@@ -25,7 +25,7 @@ import youtube_upload  # noqa: E402
 from config import CMS_MEDIA_BUCKET  # noqa: E402
 from prism_batch import GROUPS  # noqa: E402
 
-TYPES = [f"SG{n}" for n in range(1, 9)]  # 영광님 지정(2026-11-30): PRISM 8개 유형
+TYPES = [f"SG{n}" for n in range(1, 9)] + [f"PG{n}" for n in range(1, 5)]  # SG 8개 유형 + 지면 4개(영광님 지정, 11/30)
 
 
 def _save_playlists(sm, creds: dict, playlists: dict) -> None:
