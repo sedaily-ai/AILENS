@@ -107,19 +107,91 @@ def fingerprint(raw: bytes) -> int:
     return int("".join("1" if v > avg else "0" for v in px), 2)
 
 
+def _scan_text(raw: bytes) -> list | None:
+    """Rekognition DetectText 결과. 확인 못 하면 None(거르지도 자르지도 않는다)."""
+    try:
+        rk = boto3.client("rekognition", region_name=os.environ.get("AWS_REGION", "us-east-1"))
+        return rk.detect_text(Image={"Bytes": _small_jpeg(raw, 1000)})["TextDetections"]
+    except Exception as e:  # noqa: BLE001
+        print(f"[prism-thumb] 글자 찾기 실패(거르지 않음): {type(e).__name__}")
+        return None
+
+
+def _heavy(found: list, caption: str) -> bool:
+    lines = [d for d in found if d["Type"] == "LINE" and d["Confidence"] >= 80]
+    area = sum(d["Geometry"]["BoundingBox"]["Width"] * d["Geometry"]["BoundingBox"]["Height"] for d in lines)
+    # 한글은 낮은 확신도로 잡혀 위 기준을 빠져나간다(골프 앱 화면 0.089, 삼성 그래픽 0.088) — 확신도 20 이상 면적도 본다
+    return area >= 0.09 or len(lines) >= 10 or (not caption.strip() and len(lines) >= 5) or _area20(found) >= 0.08
+
+
+def _area20(found: list) -> float:
+    return sum(d["Geometry"]["BoundingBox"]["Width"] * d["Geometry"]["BoundingBox"]["Height"]
+               for d in found if d["Type"] == "LINE" and d["Confidence"] >= 20)
+
+
 def _text_heavy(raw: bytes, caption: str = "") -> bool:
     """글자가 많은 사진(인포그래픽·시세판·앱 화면)인가. 그 위에 큰 글자를 얹으면 읽히지 않는다(2026-11-30 PG2·PG4).
     11/30 후보 100여 장으로 맞춘 기준: 글자 상자가 화면의 9% 이상, 글자 줄 10개 이상,
     또는 사진 설명이 없고 글자 줄 5개 이상(신문 그래픽은 설명이 비어 있다). 확인 못 하면 False."""
-    try:
-        rk = boto3.client("rekognition", region_name=os.environ.get("AWS_REGION", "us-east-1"))
-        found = rk.detect_text(Image={"Bytes": _small_jpeg(raw, 1000)})["TextDetections"]
-    except Exception as e:  # noqa: BLE001
-        print(f"[prism-thumb] 글자 찾기 실패(거르지 않음): {type(e).__name__}")
-        return False
-    lines = [d for d in found if d["Type"] == "LINE" and d["Confidence"] >= 80]
-    area = sum(d["Geometry"]["BoundingBox"]["Width"] * d["Geometry"]["BoundingBox"]["Height"] for d in lines)
-    return area >= 0.09 or len(lines) >= 10 or (not caption.strip() and len(lines) >= 5)
+    found = _scan_text(raw)
+    return found is not None and _heavy(found, caption)
+
+
+def _text_free_band(found: list, w: int, h: int) -> tuple[int, int, int, int] | None:
+    """사진 가장자리 쪽에서 글자가 하나도 없는 가장 큰 띠(왼·오른·위·아래) → 자를 상자(px) 또는 None.
+    신문 그래픽은 한쪽에 글자 표, 다른 쪽에 사진을 둔다(11/30 SG1 삼성 휴머노이드: 왼쪽 표, 오른쪽 로봇 손).
+    한글은 Rekognition이 낮은 확신도로 엉뚱한 글자로 읽어 확신도 20 이상이면 모두 글자로 본다.
+    사진의 45% 이상이고 짧은 변이 360px 이상일 때만 쓴다."""
+    pad = 0.02
+    boxes = [d["Geometry"]["BoundingBox"] for d in found if d["Confidence"] >= 20]
+    if not boxes:
+        return None
+    left = max(0.0, min(b.get("Left", 0.0) for b in boxes) - pad)
+    right = min(1.0, max(b.get("Left", 0.0) + b["Width"] for b in boxes) + pad)
+    top = max(0.0, min(b.get("Top", 0.0) for b in boxes) - pad)
+    bottom = min(1.0, max(b.get("Top", 0.0) + b["Height"] for b in boxes) + pad)
+    bands = [(0.0, 0.0, left, 1.0), (right, 0.0, 1.0, 1.0), (0.0, 0.0, 1.0, top), (0.0, bottom, 1.0, 1.0)]
+    l, t, r, b = max(bands, key=lambda x: (x[2] - x[0]) * (x[3] - x[1]))
+    box = (int(l * w), int(t * h), int(r * w), int(b * h))
+    if (r - l) * (b - t) < 0.45 or min(box[2] - box[0], box[3] - box[1]) < 360:
+        return None
+    return box
+
+
+def _prepare(c: dict) -> dict:
+    """후보 사진의 글자를 확인한다. 글자 많은 그래픽은 글자 없는 쪽만 잘라 쓰고, 못 자르면 heavy로 표시한다."""
+    found = _scan_text(c["raw"])
+    if found is None:
+        return {**c, "heavy": False, "text": []}
+    heavy = _heavy(found, c["caption"])
+    if heavy:  # 보통 사진(현수막·명패 정도)은 자르지 않는다
+        im = Image.open(io.BytesIO(c["raw"])).convert("RGB")
+        box = _text_free_band(found, *im.size)
+        if box:
+            buf = io.BytesIO()
+            im.crop(box).save(buf, "JPEG", quality=92)
+            print(f"[prism-thumb] 글자 쪽을 잘라 냄: {c['caption'][:30]} {box}")
+            return {**c, "raw": buf.getvalue(), "heavy": False, "text": [],
+                    "caption": (c["caption"] + " (graphic text cropped out)").strip()}
+    return {**c, "heavy": heavy, "text": found}
+
+
+def _soften_text(im: Image.Image, found: list) -> Image.Image:
+    """글자 없는 사진이 없을 때 사진 속 글자 자리만 흐린다 — 큰 글자와 다투지 않고 사람·동전 같은 장면은 남는다
+    (11/30 PG2 시세판 숫자·PG4 표). 사진 전체를 흐리면 무슨 장면인지 알 수 없었다."""
+    W, H = im.size
+    # 한글 표는 칸마다 일부만 잡혀 옆으로 넓게 덮는다. 동전 무늬 같은 낱자(WORD)는 빼고 줄(LINE)만 본다.
+    px, py = 0.04, 0.015
+    mask = Image.new("L", im.size, 0)
+    d = ImageDraw.Draw(mask)
+    for f in found:
+        if f["Confidence"] < 20 or f["Type"] != "LINE":
+            continue
+        b = f["Geometry"]["BoundingBox"]
+        d.rectangle([(b.get("Left", 0) - px) * W, (b.get("Top", 0) - py) * H,
+                     (b.get("Left", 0) + b["Width"] + px) * W, (b.get("Top", 0) + b["Height"] + py) * H], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(W, H) * 0.01))
+    return Image.composite(im.filter(ImageFilter.GaussianBlur(max(W, H) * 0.012)), im, mask)
 
 
 def _same_photo(a: int, b: int) -> bool:
@@ -169,6 +241,7 @@ RULES
 - tag: every name in the tag must appear in the script and be central to this episode.
 - photo: you can SEE each candidate photo (images below, in order). Pick the one that makes the strongest thumbnail AND matches the headline.
   Prefer: a clear photo of the main person/company/product/place in the story, faces looking alert, strong subject.
+  SUBJECT: the photo must show the subject of the VIDEO TITLE (the same company, product, place or event). A look-alike from another company's article is wrong (e.g. a pharma firm's warehouse robot on a Samsung robot story). A photo marked "graphic text cropped out" is a clean photo part of a news graphic and is fine.
   Never pick: charts, graphs, tables, infographics or any image that is mostly drawn text/numbers.
   PEOPLE: only pick a photo showing an identifiable person if that exact person is named in the script and the headline is about them or their company. Never put a real person's face next to a claim that is not about them (e.g. a startup founder's face on a "workers quitting jobs" headline). Crowds or people seen from behind are fine.
   Avoid: closed eyes or awkward expressions, AI-generated illustrations, slides/screens full of text, blurry or very dark photos, generic stock scenes when a specific one exists.
@@ -202,18 +275,38 @@ _NUMBER_WORDS = re.compile(
 
 _MONEY_UNIT = re.compile(r"\b(MILLION|BILLION|TRILLION)\b")
 
+_UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+          "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+_TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+# "one"은 "one of the"처럼 숫자가 아닌 뜻으로 많이 쓰여 단위·퍼센트 앞에서만 숫자로 본다. "zero"는 바꾸지 않는다.
+_SPELLED = re.compile(rf"\b(?:({'|'.join(_TENS)})(?:[- ]({'|'.join(_UNITS[1:10])}))?|({'|'.join(_UNITS[2:])})|"
+                      r"(one)(?=\s+(?:hundred|thousand|million|billion|trillion|percent)\b))\b", re.I)
+
+
+def _words_to_digits(script: str) -> str:
+    """대본이 숫자를 영어 단어로 쓴 경우("twenty percent")를 숫자로 바꿔 검사한다.
+    낭독용 대본은 숫자를 단어로 쓰는데 썸네일은 숫자로 써야 해, 11/30 PG4가 "20%"를 3번 모두 거절당했다."""
+    def sub(m):
+        if m.group(4):
+            return "1"
+        if m.group(3):
+            return str(_UNITS.index(m.group(3).lower()))
+        return str(20 + 10 * _TENS.index(m.group(1).lower()) + (_UNITS.index(m.group(2).lower()) if m.group(2) else 0))
+    return _SPELLED.sub(sub, script)
+
 
 def check(hook: dict, script: str, used_names: tuple[str, ...] = ()) -> list[str]:
     """AI 답 검사 — 숫자는 대본에 그대로, 숫자를 단어로 쓰지 않기, 태그·사진 속 인물 이름은 대본에 있어야.
     2026-11-30: 금액엔 통화 기호(₩/$, 대본의 통화와 일치), 같은 날 다른 썸네일의 회사(used_names)는 다시 쓰지 않기."""
     sc = _norm(script)
+    sc_num = _norm(_words_to_digits(script))
     text = f"{hook.get('kicker', '')} {hook.get('headline', '')}"
     out = []
     if not (hook.get("headline") or "").strip():
         out.append("headline is empty")
     for num in re.findall(r"\d[\d,.]*\d|\d", text):
         # 다른 숫자의 일부("11" 속 "1", "223.3" 속 "223")는 안 된다 — 숫자 하나 전체로 있어야 한다
-        if not re.search(rf"(?<![\d.]){re.escape(_norm(num))}(?!\.?\d)", sc):
+        if not re.search(rf"(?<![\d.]){re.escape(_norm(num))}(?!\.?\d)", sc_num):
             out.append(f'number "{num}" does not appear in the script')
     if _NUMBER_WORDS.search(text.upper()):
         out.append("write numbers as digits, as in the script")
@@ -557,7 +650,8 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
             pool.append({**c, "raw": raw, "fp": fp})
         fresh = [c for c in pool if not any(_same_photo(c["fp"], u) for u in used_fp)]
         pool = fresh or pool
-        clean = [c for c in pool if not _text_heavy(c["raw"], c["caption"])]
+        pool = [_prepare(c) for c in pool]
+        clean = [c for c in pool if not c["heavy"]]
         # 글자 없는 사진이 2장 이상일 때만 거른다 — 1장만 남으면 주제와 안 맞는 사진이라도 골라야 해 실패했다(11/30 PG4)
         pool = (clean if len(clean) >= 2 else pool)[:MAX_CANDIDATES]
         if not pool:
@@ -574,6 +668,8 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         except Exception as e:  # noqa: BLE001 — 얼굴 위치를 모르면 가릴 수 있으니 만들지 않는다
             print(f"[prism-thumb] 얼굴 찾기 실패 — 썸네일 건너뜀: {e}")
             return None
+        if pick["heavy"]:
+            im = _soften_text(im, pick.get("text") or [])
         out = {"hook": hook, "photo_url": pick["url"]}
         for sfx, W, H, vertical in (("h", 1280, 720, False), ("v", 1080, 1920, True)):
             path = work_dir / f"thumb_{sfx}.jpg"
