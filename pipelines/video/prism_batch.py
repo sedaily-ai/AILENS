@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -509,4 +510,40 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
         print(f"[prism-batch] 제목·설명글 기록 실패(무시): {e}")
     report("done")
     print(f"[prism-batch] {item_id} — 완료")
+    _late_shorts_thumbnail(s3, status_key, status, thumbs, creds)
     return True
+
+
+# 쇼츠 썸네일 다시 지정(2026-11-30) — 업로드 직후(몇 초 뒤) 지정하면 유튜브가 영상을 처리하는 중이라 검색·목록용
+# 가로 그림만 바뀌고 쇼츠 탭 세로 그림은 처리 끝에 유튜브가 고른 장면으로 덮였다(11/26~29 실측). 처리가 끝난 뒤
+# 다시 지정하면 쇼츠 탭에도 반영된다(11/24 영상 하루 뒤 지정, 11/30 영상 약 2시간 뒤 지정 — 둘 다 반영).
+# 편은 이미 done으로 기록했으므로 다음 편 시작·완료 알림은 늦어지지 않는다. 기다리는 동안 태스크만 켜져 있다.
+# 기다릴 초(쉼표로 여러 번): 환경변수 PRISM_SHORTS_THUMB_DELAYS, 기본 600,1200(10분 뒤, 그 20분 뒤). "0"이면 끔.
+_SHORTS_THUMB_DELAYS = os.environ.get("PRISM_SHORTS_THUMB_DELAYS", "600,1200")
+
+
+def _late_shorts_thumbnail(s3, status_key: str, status: dict, thumbs: dict | None, creds: dict | None,
+                           sleep=time.sleep) -> None:
+    """쇼츠 썸네일을 시간을 두고 다시 지정한다. 어떤 실패도 밖으로 내지 않는다(편은 이미 완료)."""
+    url = status.get("youtube_shorts_url") or ""
+    if not (thumbs and creds and url and thumbs.get("v")):
+        return
+    try:
+        delays = [int(x) for x in _SHORTS_THUMB_DELAYS.split(",") if x.strip() and int(x) > 0]
+    except ValueError:
+        delays = [600, 1200]
+    video_id = url.rsplit("/", 1)[-1]
+    for n, delay in enumerate(delays, 1):
+        sleep(delay)
+        try:
+            youtube_upload.set_thumbnail(video_id, thumbs["v"], creds)
+            status["shorts_thumbnail_late"] = f"set {n}/{len(delays)}"
+            status.pop("shorts_thumbnail_late_error", None)
+            print(f"[prism-batch] 쇼츠 썸네일 다시 지정 {n}/{len(delays)} — {video_id}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[prism-batch] 쇼츠 썸네일 다시 지정 실패(무시) {n}/{len(delays)}: {e}")
+            status["shorts_thumbnail_late_error"] = str(e)[:300]
+        try:
+            _put_json(s3, status_key, status)
+        except Exception as e:  # noqa: BLE001
+            print(f"[prism-batch] 상태 기록 실패(무시): {e}")
