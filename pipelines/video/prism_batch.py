@@ -42,6 +42,7 @@ from render_from_script import _extract_render_script, _fill_missing_top_level, 
 import video_settings  # noqa: E402
 import prism_notify  # noqa: E402
 import doc_plan  # noqa: E402
+import en_links  # noqa: E402
 import seo_description  # noqa: E402
 import shorts_compose  # noqa: E402
 import youtube_upload  # noqa: E402
@@ -388,7 +389,14 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
         print(f"[prism-batch] v2 설명글 실패 — 기존 설명글 사용: {e!r}")
     # 마케팅팀 SEO·GEO 템플릿 설명글(2026-11-18) — 통과하면 위 v2 설명글을 대신한다. 검사에 걸리거나 실패하면 v2 그대로.
     seo_call = lambda system, user: call_text(system, user, model=_SCRIPT_MODEL, max_tokens=1500)  # noqa: E731
-    seo_kwargs = dict(title=meta["title"], date_label=f"{day.strftime('%b')} {day.day}, {day.year}", script_text=script_text,
+    # 영문사이트(en.sedaily.com) 기사 주소 — XML엔 없어서 영문 기사 페이지의 한국어 원문 번호로 확정한다(en_links.py). 못 찾으면 링크 없이.
+    keys = {m.group(1) for _, u in seo_description.articles_from_input(article) if (m := re.search(r"/article/(\d+)", u))}
+    try:
+        en_site = en_links.find(seo_description.english_sources(script_text), keys)
+    except Exception as e:  # noqa: BLE001
+        en_site = []
+        print(f"[prism-batch] 영문사이트 주소 찾기 실패 — 링크 없이 진행: {e!r}")
+    seo_kwargs = dict(en_site=en_site, title=meta["title"], date_label=f"{day.strftime('%b')} {day.day}, {day.year}", script_text=script_text,
                       article_text=article, investment=type_code in _INVEST_TYPES)
     try:
         desc, problems = seo_description.build(seo_call, shorts=False, chapters=chapters, **seo_kwargs)
