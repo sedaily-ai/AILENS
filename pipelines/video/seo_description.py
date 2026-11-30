@@ -45,8 +45,11 @@ _AUTOMATION_NOTE = """
 Automation note: "Source articles (title + URL)" lists the original Korean headlines with their URLs.
 "English source titles" are the English titles of the same articles. In the description, write each
 article with its English title and the URL of the matching Korean article. If you cannot match one
-with confidence, write the English title only (no URL)."""
+with confidence, write the English title only (no URL).
+Only list articles that have an English source title; leave out any other input article.
+The description must contain no Korean characters."""
 
+_HANGUL = re.compile("[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]")
 INVEST_NOTE = "This video is for information only and is not investment advice."
 _ABOUT = "About AI PRISM"
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -120,6 +123,20 @@ def verify_source_links(desc: str, arts: list[tuple[str, str]]) -> tuple[str, li
     return "\n".join(out), dropped
 
 
+def drop_korean_sources(desc: str, english_titles: list[str]) -> str:
+    """출처 목록에서 한글이 든 줄을 뺀다 — 영어 영상 설명에 한국어 기사 제목이 그대로 나갔다(2026-11-30 SG5·SG2·PG1·PG3).
+    입력 기사 중 대본에 안 쓰인 기사(영어 제목이 없는 것)가 한글 제목으로 남는 경우다. 남은 줄이 없으면 대본의 영어 출처로 채운다."""
+    lines = desc.split("\n")
+    start = next((i for i, ln in enumerate(lines) if ln.startswith("Source articles")), None)
+    if start is None:
+        return desc
+    end = next((i for i in range(start + 1, len(lines)) if not lines[i].strip()), len(lines))
+    kept = [ln for ln in lines[start + 1:end] if not _HANGUL.search(ln)]
+    if not kept:
+        kept = [re.sub(r"\s+[—-]\s+Seoul Economic Daily.*$", "", t) for t in english_titles]
+    return "\n".join(lines[:start + 1] + kept + lines[end:])
+
+
 def _insert_after_key_points(desc: str, text: str) -> str:
     parts = desc.split("\n\n")
     for i, p in enumerate(parts):
@@ -159,9 +176,18 @@ def build(call: Callable[[str, str], str], *, shorts: bool, title: str, date_lab
         "- Source articles (title + URL):\n" + "\n".join(f"  - {t}: {u}" for t, u in arts),
         "- English source titles:\n" + "\n".join(f"  - {t}" for t in english_sources(script_text)),
     ])
-    desc = call("Follow the instructions exactly. Output only the description.", user).strip()
-    desc = desc.strip("`").strip()
-    problems = _check(desc, script_text, article_text, urls)
+    system = "Follow the instructions exactly. Output only the description."
+    desc, problems = "", []
+    for attempt in range(2):  # 처음에 입력에 없는 숫자 하나가 끼는 일이 있어(11/30 SG8 "73") 문제를 알려 한 번 더 쓰게 한다
+        ask = user if not problems else (user + "\n\nYour previous description had these problems. Write it again without them:\n- "
+                                          + "\n- ".join(problems))
+        desc = call(system, ask).strip().strip("`").strip()
+        desc = drop_korean_sources(desc, english_sources(script_text))
+        problems = _check(desc, script_text, article_text, urls)
+        if _HANGUL.search(desc):
+            problems.append("Korean characters in the description")
+        if not problems:
+            break
     if problems:
         return None, problems
     desc, dropped = verify_source_links(desc, arts)
