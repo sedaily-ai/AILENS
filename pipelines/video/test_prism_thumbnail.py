@@ -33,6 +33,18 @@ def test_number_words_are_rejected():
         "write numbers as digits, as in the script"]
 
 
+def test_tens_and_hundreds_words_are_rejected():
+    # 11/28·11/30 실제로 빠져나간 표현
+    for headline in ("THIRTY PERCENT", "TWENTY PERCENT?", "FORTY-FIVE DAYS", "ONE HUNDRED"):
+        assert "write numbers as digits, as in the script" in pt.check({"headline": headline}, SCRIPT), headline
+
+
+def test_units_and_fold_words_are_allowed():
+    s = "Foreign investors sold 223 trillion won and the market halved, a fivefold drop."
+    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "223 TRILLION"}, s) == []
+    assert pt.check({"kicker": "FIVEFOLD DROP", "headline": "HALVED"}, s) == []
+
+
 def test_tag_and_person_must_be_in_script():
     assert pt.check({"headline": "11 DAYS", "tag": "Jensen Huang · Nvidia", "person": "Jensen Huang"}, SCRIPT) == []
     problems = pt.check({"headline": "11 DAYS", "tag": "Nvidia · Seoul Economic Daily", "person": "Andrew Kang"}, SCRIPT)

@@ -171,6 +171,14 @@ def _norm(t: str) -> str:
     return re.sub(r"(?<=\d),(?=\d)", "", t).lower()
 
 
+# 숫자를 영어 단어로 쓴 것(2026-11-30 "THIRTY PERCENT"·"TWENTY PERCENT?"가 ONE~TWELVE 목록을 빠져나감).
+# 단위로 쓰는 MILLION·BILLION·TRILLION과 FIVEFOLD·HALVED 같은 표현은 허용한다.
+_NUMBER_WORDS = re.compile(
+    r"\b(ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|"
+    r"SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN|TWENTY|THIRTY|FORTY|FIFTY|SIXTY|SEVENTY|EIGHTY|NINETY|"
+    r"HUNDRED|THOUSAND)\b")
+
+
 def check(hook: dict, script: str) -> list[str]:
     """AI 답 검사 — 숫자는 대본에 그대로, 숫자를 단어로 쓰지 않기, 태그·사진 속 인물 이름은 대본에 있어야."""
     sc = _norm(script)
@@ -182,7 +190,7 @@ def check(hook: dict, script: str) -> list[str]:
         # 다른 숫자의 일부("11" 속 "1", "223.3" 속 "223")는 안 된다 — 숫자 하나 전체로 있어야 한다
         if not re.search(rf"(?<![\d.]){re.escape(_norm(num))}(?!\.?\d)", sc):
             out.append(f'number "{num}" does not appear in the script')
-    if re.search(r"\b(ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE)\b", text.upper()):
+    if _NUMBER_WORDS.search(text.upper()):
         out.append("write numbers as digits, as in the script")
     for name in [t.strip() for t in (hook.get("tag") or "").split("·") if t.strip()]:
         if name.lower() not in sc:
