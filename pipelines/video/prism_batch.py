@@ -44,6 +44,7 @@ import prism_notify  # noqa: E402
 import doc_plan  # noqa: E402
 import en_links  # noqa: E402
 import seo_description  # noqa: E402
+import title_seo  # noqa: E402
 import shorts_compose  # noqa: E402
 import youtube_upload  # noqa: E402
 from youtube_upload import shorts_metadata  # noqa: E402
@@ -375,6 +376,12 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
     if type_code in _PAPER_TYPES:
         meta["title"] = paper_title(meta["title"], day, display_name)
         status["title"] = meta["title"]
+    # 제목 SEO(2026-11-30) — 핵심어가 앞에 오게 다시 쓴다(지면 PG는 "<시리즈> | 날짜" 규칙이라 그대로). 영상 안 제목 띠·썸네일은 원래 제목을 쓴다.
+    video_title = meta["title"]
+    if type_code not in _PAPER_TYPES:
+        meta["title"] = title_seo.build(lambda sy, us: call_text(sy, us, model=_SCRIPT_MODEL, max_tokens=200),
+                                        title=video_title, script_text=script_text, article_text=article)
+        status["youtube_title"] = meta["title"]
     # v2 설명글(2026-11-18) — 요약·챕터·출처·AI 고지·한국어판/영문판 링크·해시태그. 실패하면 기존 설명글 그대로.
     try:
         chapters = ""
@@ -408,6 +415,7 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
     except Exception as e:  # noqa: BLE001
         print(f"[prism-batch] SEO 설명글 실패 — v2 설명글 사용: {e!r}")
     creds = youtube_upload.load_credentials()
+    meta["description"] = seo_description.add_links(meta["description"], _series_links(type_code, creds, english_site=True))
     if creds:
         report("upload")
         try:
@@ -466,7 +474,7 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
                                          plan=short_plan, composition="DocVertical", out_name="video_shorts.mp4"):
                     raise RuntimeError("세로 렌더 실패")
             else:
-                shorts_compose.compose(work_dir / "video.mp4", shorts_path, meta["title"])
+                shorts_compose.compose(work_dir / "video.mp4", shorts_path, video_title)
         except Exception as e:  # noqa: BLE001
             print(f"[prism-batch] 쇼츠 합성 실패: {e}")
             status["youtube_shorts_error"] = str(e)[:500]
@@ -488,6 +496,12 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
                         print(f"[prism-batch] 쇼츠 SEO 설명글 검사 실패 — v2 사용: {sproblems[:5]}")
                 except Exception as e:  # noqa: BLE001
                     print(f"[prism-batch] 쇼츠 SEO 설명글 실패 — v2 사용: {e!r}")
+                if type_code not in _PAPER_TYPES:  # 쇼츠 제목은 질문·장면형으로 따로 쓴다(검사에 걸리면 롱폼 제목 그대로)
+                    smeta["title"] = title_seo.build(lambda sy, us: call_text(sy, us, model=_SCRIPT_MODEL, max_tokens=200),
+                                                     title=video_title, script_text=script_text, article_text=article,
+                                                     shorts=True) + " #Shorts"
+                smeta["description"] = seo_description.add_links(
+                    smeta["description"], _series_links(type_code, creds, full_url=status.get("youtube_url", "")))
                 review["shorts"] = {"title": smeta.get("title"), "description": smeta.get("description")}
                 if not creds:
                     raise RuntimeError("시험 모드 — 쇼츠 업로드 안 함")
@@ -529,6 +543,17 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
 # 편은 이미 done으로 기록했으므로 다음 편 시작·완료 알림은 늦어지지 않는다. 기다리는 동안 태스크만 켜져 있다.
 # 기다릴 초(쉼표로 여러 번): 환경변수 PRISM_SHORTS_THUMB_DELAYS, 기본 600,1200(10분 뒤, 그 20분 뒤). "0"이면 끔.
 _SHORTS_THUMB_DELAYS = os.environ.get("PRISM_SHORTS_THUMB_DELAYS", "600,1200")
+
+
+def _series_links(type_code: str, creds: dict | None, *, full_url: str = "", english_site: bool = False) -> list[str]:
+    """설명글 첫 문단 아래에 넣을 "▶" 링크 줄 — 본편(쇼츠만), 유형별 재생목록, 영문사이트(롱폼만). 2026-11-30."""
+    out = [f"▶ Full episode: {full_url}"] if full_url else []
+    pid = youtube_upload.playlist_for(type_code, creds or {})
+    if pid:
+        out.append(f"▶ {GROUPS.get(type_code, 'AI PRISM')} playlist: https://www.youtube.com/playlist?list={pid}")
+    if english_site:
+        out.append("▶ Seoul Economic Daily English: https://en.sedaily.com")
+    return out
 
 
 def _add_to_playlist(video_id: str, type_code: str, creds: dict, status: dict) -> None:

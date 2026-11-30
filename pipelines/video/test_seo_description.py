@@ -95,3 +95,40 @@ def test_replace_sources_uses_english_site_links():
     assert "www.sedaily.com/article" not in out
     assert "About AI PRISM" in out
     assert sd.replace_sources(DESC, [], titles) == DESC  # 확정된 기사가 없으면 그대로
+
+
+def test_add_links_goes_under_summary_and_skips_hashtag_line():
+    desc = "Summary sentence. (Nov 30, 2026 episode)\n\nKey facts:\n- One.\n\nMore Korean business news: https://en.sedaily.com"
+    out = sd.add_links(desc, ["▶ Founders playlist: https://www.youtube.com/playlist?list=PL1",
+                              "▶ Seoul Economic Daily English: https://en.sedaily.com"])
+    first = out.split("\n\n")[0].splitlines()
+    assert first[0].startswith("Summary") and first[1].startswith("▶ Founders playlist") and first[2].startswith("▶ Seoul Economic Daily English")
+    shorts = sd.add_links("#Shorts\n\nSummary.\n\nKey facts:\n- One.", ["▶ Full episode: https://www.youtube.com/watch?v=abc"])
+    assert shorts.split("\n\n")[0] == "#Shorts" and "▶ Full episode" in shorts.split("\n\n")[1]
+    assert sd.add_links(out, ["▶ Founders playlist: https://www.youtube.com/playlist?list=PL1"]) == out  # 두 번 넣지 않음
+    assert sd.add_links(desc, []) == desc
+
+
+def test_key_facts_heading_accepted_and_old_name_too():
+    for head in ("Key facts", "Key points"):
+        text = (f"Summary.\n\n{head}:\n- A 1 billion won deal.\n\nSource articles (Seoul Economic Daily, Nov 29, 2026):\nX\n\n"
+                f"{sd._ABOUT}:\nt\n\nMore Korean business news: https://en.sedaily.com\n\n#A #B #C #D #E")
+        assert sd._check(text, "1 billion won", "", set()) == []
+
+
+def test_title_seo_checks_numbers_and_falls_back():
+    import title_seo
+    script = "Hanwha raised 680 billion won in 2022."
+    good = lambda s, u: "Hanwha Solutions' 680 Billion Won IPO Promise Collapses"  # noqa: E731
+    assert title_seo.build(good, title="Old | November 30 2026", script_text=script) == "Hanwha Solutions' 680 Billion Won IPO Promise Collapses"
+    bad_num = lambda s, u: "Hanwha's 900 Billion Won IPO Promise"  # noqa: E731
+    assert title_seo.build(bad_num, title="Old", script_text=script) == "Old"
+    korean = lambda s, u: "한화 IPO 약속"  # noqa: E731
+    assert title_seo.build(korean, title="Old", script_text=script) == "Old"
+
+    def boom(s, u):
+        raise RuntimeError("x")
+    assert title_seo.build(boom, title="Old", script_text=script) == "Old"
+    too_long = lambda s, u: "A" * 80  # noqa: E731
+    assert title_seo.build(too_long, title="Old", script_text=script) == "Old"
+    assert title_seo.build(too_long, title="Old", script_text=script, shorts=True) == "Old"
