@@ -177,7 +177,31 @@ def _article(it: ET.Element) -> dict | None:
                          if img is not None else "",
         "photos": _photos(it),                                    # 기사에 붙은 사진 전부(직접 올리기 후보용, 11/30)
         "at": f"{(it.findtext('date') or '').strip()} {(it.findtext('time') or '').strip()}",
+        "authors": _authors([w.get("name", "") for w in it.findall("writers/writer")], it.findtext("author") or ""),
+        "pub_date": (it.findtext("date") or "").strip(),          # 웹 게재일(YYYY-MM-DD) — 캡션 출처 줄용
     }
+
+
+def _authors(names: list[str], author_text: str = "") -> list[str]:
+    """기자 이름 목록. XML writers → 없으면 author 글("홍길동 기자(…)")에서 "OOO 기자" 추출. 중복 제거, 순서 유지."""
+    out = [n.strip() for n in names if n and n.strip()]
+    if not out:
+        out = re.findall(r"([가-힣]{2,4})\s*기자", author_text or "")
+    return list(dict.fromkeys(out))
+
+
+def citation(art: dict) -> str:
+    """캡션 끝 출처 줄(11/30 요청) — "📰 남윤정 기자 (2026. 11. 29.). 원 기사 제목. 서울경제, https://www.sedaily.com/article/…".
+    기자 이름이 없으면 "📰 서울경제 (2026. 11. 29.). 제목. URL"(출판사 이름 중복 없이), 날짜를 모르면 날짜 칸을 뺀다."""
+    key = (art.get("key") or "").strip()
+    url = f"https://www.sedaily.com/article/{key}" if key else re.sub(r"[?#].*$", "", art.get("url") or "")
+    m = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})", art.get("pub_date") or art.get("at") or "")
+    when = f" ({m.group(1)}. {int(m.group(2))}. {int(m.group(3))}.)" if m else ""
+    title = (art.get("title") or "").strip()
+    authors = art.get("authors") or []
+    if authors:
+        return f"📰 {'·'.join(authors)} 기자{when}. {title}. 서울경제, {url}"
+    return f"📰 서울경제{when}. {title}. {url}"
 
 
 def _photos(it: ET.Element) -> list[dict]:
@@ -297,10 +321,13 @@ def awm_group(a: dict) -> str | None:
 
 def awm_candidates(date: str) -> list[dict]:
     """지면 날짜 date의 6면 이상 기사 중 첫 분류가 산업·경제, 사진 쓸 수 있는 것. group·page를 붙여 돌려준다.
+    "경제" 분류는 그 기사가 실린 면이 산업 기사 과반인 면(= Biz&Company 면에 가까움)일 때만(11/30 — 8면 경제정책면의
+    통계·물가 기사는 빼고, 10/27자 13면처럼 산업 면에 실린 경제 분류 기사는 넣기). 산업 분류는 6면 이상이면 후보.
     사진 설명이 빈 기사는 코주부와 같이 뺀다(지면 그래픽·표 가능성)."""
     paper = date.replace("-", "")
     prev = (datetime.strptime(paper, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
     found: dict[str, dict] = {}
+    page_tops: dict[int, dict[str, str]] = {}               # 면 → {기사 key: 첫 대분류} (그 면 전체 기사, 중복 제거)
     for day in (prev, paper):
         root = _xml_root(day)
         if root is None:
@@ -313,13 +340,19 @@ def awm_candidates(date: str) -> list[dict]:
             if not a:
                 continue
             a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
+            first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
+            page_tops.setdefault(a["page"], {})[a["key"] or a["id"]] = first
             g = awm_group(a)
             if g:
                 a["group"] = g
                 found[a["id"]] = a
+    industry_pages = {pg for pg, tops in page_tops.items()
+                      if sum(1 for t in tops.values() if t == "산업") * 2 > len(tops)}
     out = []
     for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
         if a["page"] < 6:                                   # 1~5면 종합면 제외
+            continue
+        if a["group"] == "경제" and a["page"] not in industry_pages:
             continue
         if not _photo_ok(a):
             continue
@@ -502,7 +535,8 @@ _BIG = {"조": 10**12, "억": 10**8, "만": 10**4, "천": 10**3}
 _NUM_RE = re.compile(
     r"(약\s*)?"
     r"((?:\d+(?:\.\d+)?\s*(?:조|억|만|천)\s*)*\d+(?:\.\d+)?(?:\s*(?:조|억|만|천))?)"
-    r"\s*(%\s*p|%\s*P|%\s*포인트|퍼센트\s*포인트|%|퍼센트|포인트|배|년|월|일|분기|차|호|위|시|세|회|번째|주년|기|대|명|건|가구|원|달러|위안|엔|유로|개|곳|종|단|층|주|㎡|GWh|MWh|GW|MW|kWh|톤)?")
+    r"\s*(%\s*p|%\s*P|%\s*포인트|퍼센트\s*포인트|%|퍼센트|포인트|배|"
+    r"년\s*(?:간|만에|만(?!기)|째)|개월(?:\s*(?:간|만에|만(?!기)|째))?|일\s*(?:간|만에|만(?!기)|째)|년|월|일|분기|차|호|위|시|세|회|번째|주년|기|대|명|건|가구|원|달러|위안|엔|유로|개|곳|종|단|층|주|㎡|GWh|MWh|GW|MW|kWh|톤)?")
 _STRICT = {"pct", "pp", "times"}                     # 이 단위는 기사에도 같은 단위로 있어야 함
 _LENIENT = {"년", "월", "일", "분기", "차", "호", "위", "시", "세", "회", "번째", "주년", "기"}  # 날짜·서수: 숫자만 있으면 통과
 
@@ -520,6 +554,9 @@ def _unit_class(u: str) -> str:
         return "pct"
     if u == "배":
         return "times"
+    m = re.match(r"(년|개월|일)(간|만에|만|째)?$", u)
+    if m and (m.group(2) or m.group(1) == "개월"):
+        return "period:" + m.group(1)   # 기간(21년간·3개월·5일째, 11/30) — 기사에도 같은 단위의 기간 표현이 있어야 함
     if u in _LENIENT:
         return "lenient"
     return "other"
@@ -549,7 +586,7 @@ def extract_numbers(text: str) -> list[dict]:
 
 def missing_numbers(text: str, source: str) -> list[str]:
     """text(AI 글)의 숫자 중 source(기사)에 근거가 없는 것. 쉼표·띄어쓰기·전각 차이는 무시.
-    %·%p·배는 기사에도 같은 단위여야 하고, 날짜·서수(년·월·일·분기·차·호·위 등)는 숫자만 있으면 통과.
+    %·%p·배·기간(N년간·N년 만에·N개월·N일째 등, 11/30)은 기사에도 같은 단위여야 하고, 날짜·서수(년·월·일·분기·차·호·위 등)는 숫자만 있으면 통과.
     "약"이 붙으면 기사 숫자를 같은 자리에서 내림·반올림한 값까지 인정(약 72만 ← 72만6454), "약" 없이 반올림하면 불일치."""
     src = extract_numbers(source)
     src_digits = {d for s in src for d in s["digits"]}
@@ -559,7 +596,7 @@ def missing_numbers(text: str, source: str) -> list[str]:
             if not all(d in src_digits for d in n["digits"]):
                 bad.append(n["raw"])
             continue
-        if n["cls"] in _STRICT:
+        if n["cls"] in _STRICT or n["cls"].startswith("period:"):
             pool = [s for s in src if s["cls"] == n["cls"]]
         else:
             pool = [s for s in src if s["cls"] != "times"]
@@ -753,14 +790,15 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
     fx =min(1.0, max(0.0, float(g.get("focus_x", 0.5))))
     buf = io.BytesIO()
     make_image(photo, g["title1"].strip(), g["title2"].strip(), fx, date).save(buf, "JPEG", quality=92)
-    caption = assemble_caption(g["caption"], photo_credit(art["photo_caption"]), kind, g.get("hashtags", []))
+    caption = assemble_caption(g["caption"], photo_credit(art["photo_caption"]), kind, g.get("hashtags", []),
+                               citation(art))
     g["focus_x"] = fx
     return buf.getvalue(), caption, g
 
 
-def assemble_caption(body: str, credit: str, kind: str, hashtags: list) -> str:
-    """캡션 본문 + 사진 출처 + 원문 + (코주부 면책) + 해시태그."""
-    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + "원문: 서울경제신문\n"
+def assemble_caption(body: str, credit: str, kind: str, hashtags: list, cite: str = "") -> str:
+    """캡션 본문 + 사진 출처 + 기사 출처(인용 형식 citation(), 없으면 "원문: 서울경제신문") + (코주부 면책) + 해시태그."""
+    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + (cite or "원문: 서울경제신문") + "\n"
             + (COJUBOO_DISCLAIMER + "\n" if kind == "cojuboo" else "") + "\n"
             + " ".join("#" + str(h).lstrip("#").replace(" ", "") for h in hashtags or []))[:2200]
 
@@ -931,7 +969,8 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
         im = make_image(p["img"], c["title1"], c["title2"], c["focus_x"], date)
         cands.append({**c, "n": n, "photo": c["photo"] + 1, "jpeg": _jpeg(im, 92),
                       "preview": _jpeg(im, 80, (540, 675)),
-                      "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags)})
+                      "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags,
+                                                  citation(art))})
     print(f"카드 후보 {len(cands)}개(사진 {len(photos)}장, 다시 쓰기 {'함' if retried else '안 함'}) {time.time() - t0:.1f}초")
     return {"candidates": cands, "n_photos": len(photos), "retried": retried, "seconds": round(time.time() - t0, 1)}
 
@@ -990,7 +1029,9 @@ def auto_post(event: dict) -> dict:
         art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids],
                            [d.get("group", "") for d in done])
     elif kind == "awm":
-        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids],
+        # 그날 코주부에 올린 기사는 뺀다(11/30 — 같은 시각에 두 계정에 같은 기사가 나가지 않게)
+        cojuboo_ids = {d["id"] for d in state.get(f"{date}_cojuboo", []) + state.get(f"{date}_cojuboo_manual", [])}
+        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids | cojuboo_ids],
                        [d.get("group", "") for d in done], [d.get("title", "") for d in done])
     else:
         recent_days = {(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(3)}
@@ -1081,6 +1122,9 @@ def article_from_page(key: str) -> dict:
         "photos": ([{"url": meta("og:image"), "w": 0, "caption": strip_html(cap.group(1)) if cap else ""}]
                    if meta("og:image") else []),                  # 페이지 경로는 대표 사진 1장만
         "at": "",
+        "authors": _authors([html.unescape(a) for a in
+                             re.findall(r'<meta[^>]+property="article:author"[^>]+content="([^"]*)"', page)]),
+        "pub_date": meta("article:published_time")[:10],
     }
 
 
