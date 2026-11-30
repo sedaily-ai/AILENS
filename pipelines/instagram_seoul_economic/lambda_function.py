@@ -348,14 +348,44 @@ def pick_ent(cands: list[dict], recent_titles: list[str], popular: list[str]) ->
     return cands[no - 1] if 1 <= no <= len(cands) else None
 
 
+_DATE_TAIL = re.compile(r"[\s,]*(?:\d{2,4}[.\-/]\d{1,2}(?:[.\-/]\d{1,2})?\.?|\d{1,2}일)\s*$")
+_AGENCY = re.compile(r"([A-Za-z가-힣]*연합뉴스|뉴스1|뉴시스)")
+_REPORTER = re.compile(r"(?<![가-힣])([가-힣]{2,4})\s?기자(?![가-힣])")
+_JUNK = " \t/,.·:;|-=()[]'\"“”‘’"
+
+
 def photo_credit(caption: str) -> str:
-    """XML 사진 설명 끝의 출처("… 삼성전자", "… 청와대사진기자단", "… 조태형 기자", "사진 제공=…")."""
-    caption = (caption or "").strip()
-    m = re.search(r"사진\s*(?:제공)?\s*=\s*([^\s,.]+)", caption)   # "사진=…", "사진 제공=…", "사진제공=…"
+    """사진 설명에서 출처 → "사진=…". 없으면 ""(캡션에서 줄을 뺀다).
+
+    순서(11/30 요청 — 출처는 OOO 기자 / 연합뉴스 / 뉴스1 / 뉴시스): ① 통신사(AP연합뉴스 등 원문 표기 그대로·뉴스1·뉴시스)
+    ② "이름 기자" ③ "사진=…"/"사진 제공=…" 표기(기업 제공 사진 등 — 기존대로 유지).
+    전엔 마지막 마침표 뒤 짧은 글을 출처로 봐서 "…오승현 기자 2026.11.27"이 "사진=27"로 나갔다 → 끝의 날짜는 버리고,
+    숫자·날짜·기호뿐인 값은 출처로 쓰지 않는다."""
+    text = (caption or "").strip()
+    while True:                                              # 끝에 붙은 날짜(2026.11.27, 11.27, 27일) 떼기
+        t = _DATE_TAIL.sub("", text).strip()
+        if t == text:
+            break
+        text = t
+
+    def ok(v: str) -> str:
+        v = v.strip(_JUNK)
+        return v if v and re.search(r"[가-힣A-Za-z]", v) else ""
+
+    hits = list(_AGENCY.finditer(text))
+    if hits:
+        return "사진=" + hits[-1].group(1)
+    hits = list(_REPORTER.finditer(text))
+    if hits:
+        return f"사진={hits[-1].group(1)} 기자"
+    m = re.search(r"(?:사진|이미지)?\s*제공\s*=\s*([^\s,.]+)|(?:사진|이미지)\s*=\s*([^\s,.]+)", text)  # 사진=·사진 제공=·제공=
+    if m and ok(m.group(1) or m.group(2)):
+        return "사진=" + ok(m.group(1) or m.group(2))
+    m = re.search(r"/\s*([가-힣A-Za-z][가-힣A-Za-z0-9]{1,14})$", text)   # "… /현대차그룹"
     if m:
         return "사진=" + m.group(1)
-    m = re.search(r"[.。]\s*([^.。]{2,15})$", caption)       # 마지막 문장이 짧으면 출처로 본다
-    return "사진=" + m.group(1).strip() if m else ""
+    m = re.search(r"[.。]\s*([^.。]{2,15})$", text)       # 기업·기관 제공 사진: 마지막 짧은 문장("… 금호타이어")
+    return "사진=" + ok(m.group(1)) if m and ok(m.group(1)) else ""
 
 
 HANJA = {"李": "이", "尹": "윤", "文": "문", "朴": "박", "金": "김", "韓": "한", "美": "미", "中": "중", "日": "일",
