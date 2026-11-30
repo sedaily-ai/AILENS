@@ -107,6 +107,21 @@ def fingerprint(raw: bytes) -> int:
     return int("".join("1" if v > avg else "0" for v in px), 2)
 
 
+def _text_heavy(raw: bytes, caption: str = "") -> bool:
+    """글자가 많은 사진(인포그래픽·시세판·앱 화면)인가. 그 위에 큰 글자를 얹으면 읽히지 않는다(2026-11-30 PG2·PG4).
+    11/30 후보 100여 장으로 맞춘 기준: 글자 상자가 화면의 9% 이상, 글자 줄 10개 이상,
+    또는 사진 설명이 없고 글자 줄 5개 이상(신문 그래픽은 설명이 비어 있다). 확인 못 하면 False."""
+    try:
+        rk = boto3.client("rekognition", region_name=os.environ.get("AWS_REGION", "us-east-1"))
+        found = rk.detect_text(Image={"Bytes": _small_jpeg(raw, 1000)})["TextDetections"]
+    except Exception as e:  # noqa: BLE001
+        print(f"[prism-thumb] 글자 찾기 실패(거르지 않음): {type(e).__name__}")
+        return False
+    lines = [d for d in found if d["Type"] == "LINE" and d["Confidence"] >= 80]
+    area = sum(d["Geometry"]["BoundingBox"]["Width"] * d["Geometry"]["BoundingBox"]["Height"] for d in lines)
+    return area >= 0.09 or len(lines) >= 10 or (not caption.strip() and len(lines) >= 5)
+
+
 def _same_photo(a: int, b: int) -> bool:
     return bin(a ^ b).count("1") <= 20
 
@@ -160,7 +175,7 @@ RULES
 
 Return JSON only: {"kicker": "...", "headline": "...", "tag": "...", "photo": <candidate number>, "person": "<English full name of the identifiable person in the chosen photo, or empty>", "why": "<10 words>"}
 
-OTHER THUMBNAILS ALREADY MADE TODAY (do not reuse their headline, main number or companies; pick a different angle):
+OTHER THUMBNAILS ALREADY MADE TODAY (do not reuse their headline, main number, companies or photo scene, e.g. the same trading-room board; pick a different angle):
 {prev}
 
 VIDEO TITLE: {title}
@@ -436,9 +451,13 @@ def _layout(hook, W, H, vertical, k):
     if hf.size < hmax * 0.62 and " " in head:
         # 두 줄로 나눠 크게 — 글꼴을 키워 가며 뜻 덩어리대로 두 줄에 맞는 가장 큰 크기를 찾는다
         two = None
+        # 헤드라인이 금액 하나뿐이면 숫자와 단위를 두 줄로 쌓는다("₩16.1 / TRILLION") — 숫자가 가장 크게 보인다
+        amount = re.fullmatch(r"([₩$]?\d[\d.,]*)\s+(MILLION|BILLION|TRILLION)(\??)", head)
         for size in range(hmax, hf.size, -4):
             f = ImageFont.truetype(ANTON, size)
-            parts = _break_lines(head, f, max_w, max_lines=2)
+            parts = ([amount.group(1), amount.group(2) + amount.group(3)] if amount
+                     and max(f.getbbox(amount.group(1))[2], f.getbbox(amount.group(2) + amount.group(3))[2]) <= max_w
+                     else None) or _break_lines(head, f, max_w, max_lines=2)
             if parts and len(parts) == 2:
                 two = (f, parts)
                 break
@@ -521,7 +540,8 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         cands = candidates(article, day)
         used = _used_today(s3, day, job_id)
         used_fp = [u["fp"] for u in used if "fp" in u]
-        prev = [f"- {u.get('kicker', '')} / {u.get('headline', '')} / {u.get('tag', '')}" for u in used]
+        prev = [f"- {u.get('kicker', '')} / {u.get('headline', '')} / {u.get('tag', '')}"
+                + (f" | photo: {u['caption'][:80]}" if u.get("caption") else "") for u in used]
         used_names = tuple(n.strip() for u in used for n in (u.get("tag") or "").split("·") if n.strip())
         pool = []
         for c in cands:
@@ -533,7 +553,10 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
                 continue
             pool.append({**c, "raw": raw, "fp": fp})
         fresh = [c for c in pool if not any(_same_photo(c["fp"], u) for u in used_fp)]
-        pool = (fresh or pool)[:MAX_CANDIDATES]
+        pool = fresh or pool
+        clean = [c for c in pool if not _text_heavy(c["raw"], c["caption"])]
+        # 글자 없는 사진이 2장 이상일 때만 거른다 — 1장만 남으면 주제와 안 맞는 사진이라도 골라야 해 실패했다(11/30 PG4)
+        pool = (clean if len(clean) >= 2 else pool)[:MAX_CANDIDATES]
         if not pool:
             print("[prism-thumb] 후보 사진 없음 — 썸네일 건너뜀")
             return None
@@ -556,7 +579,8 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         s3.put_object(Bucket=CMS_MEDIA_BUCKET, Key=f"media/prism-thumb/{day:%Y%m%d}/{job_id}.json",
                       ContentType="application/json",
                       Body=json.dumps({"fp": pick["fp"], "kicker": hook.get("kicker", ""), "headline": hook.get("headline", ""),
-                                       "tag": hook.get("tag", ""), "photo_url": pick["url"]}, ensure_ascii=False).encode("utf-8"))
+                                       "tag": hook.get("tag", ""), "photo_url": pick["url"], "caption": pick["caption"]},
+                                      ensure_ascii=False).encode("utf-8"))
         print(f"[prism-thumb] {hook.get('kicker')} / {hook.get('headline')} / {hook.get('tag')} — 사진 {pick['caption'][:40]}")
         return out
     except Exception as e:  # noqa: BLE001 — 썸네일 실패가 영상 공개를 막으면 안 된다

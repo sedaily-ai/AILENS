@@ -152,3 +152,42 @@ def test_line_breaks_keep_meaning_units():
     # 숫자 뒤 단위는 목록에 없어도 붙고, 쉼표로 끝난 숫자 뒤에서는 끊긴다
     assert pt._break_lines("2.4 GIGAWATTS", f, w("2.4 GIGAWAT"), max_lines=2) is None
     assert pt._break_lines("1973, NOT 1977", f, w("1973, NOT"), max_lines=2) == ["1973,", "NOT 1977"]
+
+
+def test_amount_headline_stacks_number_over_unit():
+    # 11/30 SG8 "₩16.1 TRILLION"이 한 줄로 작아졌다 — 금액 하나뿐인 헤드라인은 숫자/단위 두 줄로 크게
+    hook = {"kicker": "FOREIGN SELLING IN NOVEMBER", "headline": "₩16.1 TRILLION", "tag": ""}
+    lines = [t for t, _, _ in pt._layout(hook, 1280, 720, False, 1.0)[0]]
+    assert lines[-2:] == ["₩16.1", "TRILLION"]
+    # 금액이 아닌 숫자+단위는 그대로 붙인다
+    hook = {"kicker": "", "headline": "2.4 GIGAWATTS", "tag": ""}
+    assert "2.4 GIGAWATTS" in [t for t, _, _ in pt._layout(hook, 1280, 720, False, 1.0)[0]]
+
+
+def test_text_heavy_photos_are_filtered(monkeypatch):
+    def fake(lines, area):
+        box = {"Width": area / max(lines, 1), "Height": 1.0}
+        dets = [{"Type": "LINE", "Confidence": 99, "Geometry": {"BoundingBox": box}} for _ in range(lines)]
+
+        class R:
+            def detect_text(self, Image):
+                return {"TextDetections": dets}
+        monkeypatch.setattr(pt.boto3, "client", lambda *a, **k: R())
+
+    raw = io.BytesIO()
+    Image.new("RGB", (64, 64)).save(raw, "JPEG")
+    raw = raw.getvalue()
+    fake(14, 0.14)  # 딜링룸 시세판
+    assert pt._text_heavy(raw, "하나은행 딜링룸 현황판")
+    fake(10, 0.04)  # 경총 그래픽
+    assert pt._text_heavy(raw, "법정 정년연장 누적 적용 예시. 경총")
+    fake(5, 0.06)  # 설명 없는 신문 그래픽
+    assert pt._text_heavy(raw, "")
+    fake(8, 0.02)  # 행사장 현수막 — 사진으로 쓸 만하다
+    assert not pt._text_heavy(raw, "K-AI 얼라이언스 서울 밋업 행사")
+
+    class Broken:
+        def detect_text(self, Image):
+            raise RuntimeError("AccessDenied")
+    monkeypatch.setattr(pt.boto3, "client", lambda *a, **k: Broken())
+    assert not pt._text_heavy(raw, "")  # 권한이 없으면 거르지 않는다
