@@ -34,7 +34,7 @@ def main() -> None:
     parser.add_argument("--client-id")
     parser.add_argument("--client-secret")
     parser.add_argument("--privacy", default="public", choices=["public", "unlisted", "private"])
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=0, help="동의 결과를 받을 포트(기본: 빈 포트 자동)")
     parser.add_argument("--update-secret", action="store_true",
                         help="시크릿 ai-labs/prism-youtube 의 클라이언트 ID로 동의받고 refresh_token만 바꿔 저장(playlists 등 다른 값 유지)")
     args = parser.parse_args()
@@ -47,7 +47,6 @@ def main() -> None:
     if not (args.client_id and args.client_secret):
         raise SystemExit("--client-id/--client-secret 또는 --update-secret 이 필요합니다")
 
-    redirect_uri = f"http://127.0.0.1:{args.port}"
     state = secrets.token_urlsafe(16)
     received: dict = {}
 
@@ -63,13 +62,16 @@ def main() -> None:
         def log_message(self, *_):  # 요청 로그 숨김
             pass
 
-    url = _AUTH_URL + "?" + urllib.parse.urlencode({
-        "client_id": args.client_id, "redirect_uri": redirect_uri, "response_type": "code",
-        "scope": _SCOPE, "access_type": "offline", "prompt": "consent", "state": state,
-    })
-    print("브라우저에서 채널 관리자 계정으로 로그인해 허용해 주세요. 창이 안 열리면 아래 주소를 여세요:\n" + url)
-    webbrowser.open(url)
+    # 받을 포트를 먼저 연 뒤 브라우저를 연다. 기본(0)은 빈 포트를 고른다 — 데스크톱 앱 클라이언트는 127.0.0.1의
+    # 어느 포트든 받는다. 2026-11-30 8765를 다른 프로그램이 쓰고 있어 "Address already in use"로 멈췄다.
     with http.server.HTTPServer(("127.0.0.1", args.port), Handler) as server:
+        redirect_uri = f"http://127.0.0.1:{server.server_address[1]}"
+        url = _AUTH_URL + "?" + urllib.parse.urlencode({
+            "client_id": args.client_id, "redirect_uri": redirect_uri, "response_type": "code",
+            "scope": _SCOPE, "access_type": "offline", "prompt": "consent", "state": state,
+        })
+        print("브라우저에서 채널 관리자 계정으로 로그인해 허용해 주세요. 창이 안 열리면 아래 주소를 여세요:\n" + url)
+        webbrowser.open(url)
         while "code" not in received and "error" not in received:
             server.handle_request()
 
