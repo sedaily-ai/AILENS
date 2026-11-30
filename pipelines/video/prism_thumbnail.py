@@ -215,8 +215,15 @@ def check(hook: dict, script: str, used_names: tuple[str, ...] = ()) -> list[str
         out.append("the script does not say won — do not use ₩")
     if "$" in up and not re.search(r"dollar|\$|usd", sc):
         out.append("the script does not say dollars — do not use $")
-    for name in [t.strip() for t in (hook.get("tag") or "").split("·") if t.strip()]:
-        if name.lower() in {n.lower() for n in used_names}:
+    tag_names = [t.strip() for t in (hook.get("tag") or "").split("·") if t.strip()]
+    for name in {n for n in used_names if n.strip()}:
+        # 태그뿐 아니라 큰 글자(키커·헤드라인)에 같은 회사가 나와도 안 된다 — "HANWHA'S ..."처럼 소유격도 잡는다
+        in_tag = name.lower() in {t.lower() for t in tag_names}
+        # 그룹 이름만 써도 같은 회사다("Hanwha Solutions" 다음 "HANWHA UNIT") — 첫 단어가 4자 이상이면 그것도 본다
+        head = name.split()[0]
+        keys = [name] + ([head] if len(head) >= 4 and head != name else [])
+        in_text = any(re.search(rf"\b{re.escape(k.upper())}\b", up) for k in keys)
+        if in_tag or in_text:
             out.append(f'"{name}" is already on another thumbnail today — pick a different angle')
     return out
 
@@ -318,7 +325,8 @@ def _place(im, W, H, boxes, z, anchor):
     if z >= 1.0:
         return _cover(im, W, H, boxes)
     bg, _ = _cover(im, W, H, [])
-    bg = Image.blend(bg.filter(ImageFilter.GaussianBlur(28)), Image.new("RGB", (W, H), (8, 10, 16)), 0.45)
+    # 빈 곳은 흐리고 어둡게 — 밝은 사진이면 붙인 사진 옆이 흰 상자처럼 보였다(2026-11-30 SG8)
+    bg = Image.blend(bg.filter(ImageFilter.GaussianBlur(28)), Image.new("RGB", (W, H), (8, 10, 16)), 0.7)
     iw, ih = im.size
     s = max(W / iw, H / ih) * z
     nw, nh = round(iw * s), round(ih * s)
@@ -332,7 +340,22 @@ def _place(im, W, H, boxes, z, anchor):
 
     ox, px, cw = axis(nw, W, cx)
     oy, py, ch = axis(nh, H, cy)
-    bg.paste(big.crop((ox, oy, ox + cw, oy + ch)), (px, py))
+    # 붙인 사진 가장자리를 부드럽게 — 화면 안쪽으로 난 경계만 흐린다
+    feather = int(min(W, H) * 0.06)
+    mx, my = Image.new("L", (cw, ch), 255), Image.new("L", (cw, ch), 255)
+    dx, dy = ImageDraw.Draw(mx), ImageDraw.Draw(my)
+    for i in range(feather):
+        a = int(255 * i / feather)
+        if px > 0:
+            dx.line((i, 0, i, ch), fill=a)
+        if px + cw < W:
+            dx.line((cw - 1 - i, 0, cw - 1 - i, ch), fill=a)
+        if py > 0:
+            dy.line((0, i, cw, i), fill=a)
+        if py + ch < H:
+            dy.line((0, ch - 1 - i, cw, ch - 1 - i), fill=a)
+    mask = ImageChops.multiply(mx, my)
+    bg.paste(big.crop((ox, oy, ox + cw, oy + ch)), (px, py), mask)
     return bg, [(b[0] * nw - ox + px, b[1] * nh - oy + py, b[2] * nw - ox + px, b[3] * nh - oy + py, b[4]) for b in boxes]
 
 
@@ -461,7 +484,7 @@ def render(im: Image.Image, prot01: list[tuple], hook: dict, W: int, H: int, ver
     # 글자 주변만 어둡게, 얼굴·사람 머리 자리는 빼고
     pad_x, pad_y = int(W * 0.07), int(H * 0.07)
     shade = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(shade).rectangle((x - pad_x, y - pad_y, x + bw + pad_x, y + bh + pad_y), fill=175)
+    ImageDraw.Draw(shade).rectangle((x - pad_x, y - pad_y, x + bw + pad_x, y + bh + pad_y), fill=215)  # 글자 많은 사진(시세판 등) 위에서도 읽히게(2026-11-30 175→215)
     shade = shade.filter(ImageFilter.GaussianBlur(int(min(W, H) * 0.09)))
     keep = Image.new("L", (W, H), 0)
     kd = ImageDraw.Draw(keep)

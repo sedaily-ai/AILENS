@@ -58,6 +58,14 @@ def test_company_already_used_today_is_rejected():
     # 11/30 한화가 SG3·PG1 두 편에 나왔다
     problems = pt.check({"headline": "11 DAYS", "tag": "Nvidia · Jensen Huang"}, SCRIPT, used_names=("Nvidia",))
     assert problems == ['"Nvidia" is already on another thumbnail today — pick a different angle']
+    # 태그가 아니라 키커에 나와도 같다(SG3 "HANWHA'S ..." 다음 PG1 "HANWHA UNIT")
+    problems = pt.check({"kicker": "NVIDIA'S RETURN", "headline": "11 DAYS"}, SCRIPT, used_names=("Nvidia",))
+    assert problems == ['"Nvidia" is already on another thumbnail today — pick a different angle']
+    s = "Hanwha Solutions raised 680 billion won. A Hanwha unit sold a 1 trillion won stake."
+    assert pt.check({"kicker": "HANWHA UNIT STAKE", "headline": "₩1 TRILLION"}, s, used_names=("Hanwha Solutions",)) == [
+        '"Hanwha Solutions" is already on another thumbnail today — pick a different angle']
+    assert pt.check({"kicker": "NVIDIAN RETURN", "headline": "11 DAYS"}, "Nvidian came back after 11 days.",
+                    used_names=("Nvidia",)) == []
 
 
 def test_vertical_text_stays_above_shorts_ui():
