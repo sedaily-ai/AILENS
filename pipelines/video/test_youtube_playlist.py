@@ -21,8 +21,15 @@ def test_add_to_playlist_body(monkeypatch):
                       {"snippet": {"playlistId": "PL1", "resourceId": {"kind": "youtube#video", "videoId": "abcdefghijk"}}})]
 
 
+def test_remove_from_playlist_uses_item_id(monkeypatch):
+    calls = []
+    monkeypatch.setattr(yu, "_api", lambda method, path, creds, body=None, token=None: calls.append((method, path)) or {})
+    yu.remove_from_playlist("ITEM1", {}, token="t")
+    assert calls == [("DELETE", "playlistItems?id=ITEM1")]
+
+
 def test_playlist_video_ids_follows_pages(monkeypatch):
-    pages = iter([{"items": [{"contentDetails": {"videoId": "a"}}], "nextPageToken": "n"},
-                  {"items": [{"contentDetails": {"videoId": "b"}}]}])
+    pages = iter([{"items": [{"id": "i1", "contentDetails": {"videoId": "a"}}], "nextPageToken": "n"},
+                  {"items": [{"id": "i2", "contentDetails": {"videoId": "b"}}]}])
     monkeypatch.setattr(yu, "_api", lambda *a, **k: next(pages))
     assert yu.playlist_video_ids("PL1", {}, token="t") == {"a", "b"}

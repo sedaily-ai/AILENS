@@ -243,17 +243,27 @@ def create_playlist(title: str, description: str, creds: dict, privacy: str = "p
         "status": {"privacyStatus": privacy}})["id"]
 
 
-def playlist_video_ids(playlist_id: str, creds: dict, token: str | None = None) -> set[str]:
-    """재생목록에 이미 든 영상 ID(같은 영상을 두 번 넣지 않으려고)."""
+def playlist_items(playlist_id: str, creds: dict, token: str | None = None) -> dict[str, str]:
+    """재생목록에 든 {영상 ID: 항목 ID}."""
     token = token or _access_token(creds)
-    ids, page = set(), ""
+    items, page = {}, ""
     while True:
         res = _api("GET", f"playlistItems?part=contentDetails&maxResults=50&playlistId={playlist_id}"
                           + (f"&pageToken={page}" if page else ""), creds, token=token)
-        ids |= {i["contentDetails"]["videoId"] for i in res.get("items", [])}
+        items.update({i["contentDetails"]["videoId"]: i["id"] for i in res.get("items", [])})
         page = res.get("nextPageToken", "")
         if not page:
-            return ids
+            return items
+
+
+def playlist_video_ids(playlist_id: str, creds: dict, token: str | None = None) -> set[str]:
+    """재생목록에 이미 든 영상 ID(같은 영상을 두 번 넣지 않으려고)."""
+    return set(playlist_items(playlist_id, creds, token))
+
+
+def remove_from_playlist(item_id: str, creds: dict, token: str | None = None) -> None:
+    """재생목록에서 항목을 뺀다(playlistItems.delete, 할당량 50). 영상 자체는 지워지지 않는다."""
+    _api("DELETE", f"playlistItems?id={item_id}", creds, token=token)
 
 
 def set_thumbnail(video_id: str, jpg_path: Path, creds: dict) -> None:
