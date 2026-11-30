@@ -131,9 +131,12 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
 | 화면 | `page.html` (`GET /`, 누구나) — 공용 비밀번호를 한 번 넣으면 브라우저가 기억(localStorage) |
 | 비밀번호 | 헤더 `X-Upload-Key` ↔ SSM SecureString `/sedaily-lens/instagram/upload-password`(5분 캐시). 틀리면 401 + 1초 지연 |
 | 확인 | `GET /auth` → 200/401 |
-| 올리기 | `POST /post` `{"url": "...", "channel": "seoul_economic"\|"co.ju.boo", "force": false}` → `post_url()` |
+| 카드 만들기 | `POST /prepare` `{"url", "channel", "prepare_id"(화면이 정한 32자리 hex), "force"}` → 후보 최대 3개(미리보기 data URI)·캡션. 게시 안 함 |
+| 결과 다시 받기 | `GET /prepare?id=` → 200 결과 / 202 아직 / 400 오류 (60초에 504로 끊겨도 Lambda는 끝까지 돌고 화면이 4초마다 다시 받음) |
+| 고른 카드 올리기 | `POST /publish` `{"prepare_id", "choice": 1~3, "force"}` → 게시·기록, 두 번 눌러도 한 번만 |
+| 바로 올리기(예전) | `POST /post` `{"url": "...", "channel": "seoul_economic"\|"co.ju.boo", "force": false}` → `post_url()` — 화면은 안 씀, 호환용 |
 | 기록 | `GET /history?channel=...` → 그 채널 최근 30건 |
-| 수동 호출 | `{"action": "post_url", "url": "...", "channel": "...", "dry_run": true}`, `{"action": "history", "channel": "..."}` |
+| 수동 호출 | `{"action": "post_url", "url": "...", "channel": "...", "dry_run": true}`, `{"action": "prepare", "url": "...", "channel": "..."}`(후보만, S3 저장 안 함), `{"action": "history", "channel": "..."}` |
 | 자동 게시 | 그 밖의 이벤트 → `auto_post()` (front·ent·cojuboo 그대로) |
 
 - 채널: 서울경제(@seoul_economic) · 코주부(@co.ju.boo) 연결됨, 어썸머니는 화면에 "연결 전"으로만 보이고 서버도 거절.
@@ -143,6 +146,21 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
   중복은 **계정별**(서울경제 키끼리 / `_cojuboo` 들어간 키끼리)로 막는다(`force`로 허용).
 - 링크 인식: `…sedaily.com/…/article/{번호}` (www·m·signal). 최근 4일 daily-xml에서 `key`로 찾고, 없으면 기사 페이지를
   직접 읽는다(og:title·og:image·부제·본문·figcaption).
+
+### 카드 후보 3개 보고 고르기 (11/30)
+
+화면 흐름: 채널·링크 → [카드 만들기] → 후보 카드 3장 → [이걸로 선택] → [인스타에 업로드]. [다시 만들기]로 새 후보.
+
+- 후보 = 제목 2줄이 서로 다른 카드. AI에 **4개**(1개 예비)를 한 번에 받아 숫자 대조·투자 권유(코주부)·한자·따옴표 검사를
+  통과한 앞의 3개를 보여 준다. 3개가 안 되거나 캡션이 걸리면, 첫 답이 15초 안에 왔을 때만 1번 다시 쓰게 한다(60초 한도).
+- 사진: 기사의 XML `image` 중 카드로 쓸 만한 것(가로 600px 이상, 그래픽·표 아님) 최대 3장 → 후보마다 다른 사진(모자라면
+  앞에서부터 돌려 씀). 1장뿐이면 같은 사진에 제목만 다르다. 기사 페이지 경로(XML에 없는 기사)는 대표 사진 1장.
+- 캡션은 1개. 사진 출처 줄(`사진=…`)만 고른 사진에 맞춰 바뀐다.
+- 고르기 전 카드·캡션은 비공개 `instagram/preview/{prepare_id}/{n}.jpg`·`{prepare_id}.json`(+`.resp.json` 화면 응답)에 둔다.
+  만든 지 24시간 지난 후보는 올리지 않는다. 고른 카드만 공개 `media/instagram/seoul_economic/…/manual-{기사}.jpg`로 올라간다.
+  기록은 예전과 같은 `{날짜}_manual` / `{날짜}_cojuboo_manual`(via `manual_pick`).
+- IAM: `iam-policy.json`에 `PreviewDraft`(instagram/preview/* Get·Put) 추가 필요.
+- 11/30 로컬 실측: 사진 3장 기사 31.5초(응답 249KB), 사진 1장 코주부 기사 58초(응답 169KB) — 그래서 504 뒤 다시 받기를 둔다.
 
 배포 기록(11/27 11:24 KST):
 1. SSM SecureString `/sedaily-lens/instagram/upload-password` 생성(태그 6키, Workload=instagram-seoul-economic).
