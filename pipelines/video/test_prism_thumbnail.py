@@ -191,3 +191,12 @@ def test_text_heavy_photos_are_filtered(monkeypatch):
             raise RuntimeError("AccessDenied")
     monkeypatch.setattr(pt.boto3, "client", lambda *a, **k: Broken())
     assert not pt._text_heavy(raw, "")  # 권한이 없으면 거르지 않는다
+
+
+def test_vertical_headline_stacks_and_kicker_stays_readable():
+    # 11/30 세로판: 폭이 좁아 "₩680 BILLION"이 한 줄로 작아졌고, 얼굴을 피해 줄이면 키커가 57px까지 작아졌다
+    hook = {"kicker": "HANWHA UNIT'S 2022 RAISE", "headline": "₩680 BILLION", "tag": ""}
+    lines = [t for t, _, _ in pt._layout(hook, 1080, 1920, True, 1.0)[0]]
+    assert lines[-2:] == ["₩680", "BILLION"]
+    small = pt._layout({"kicker": "US-BARRED NVIDIA CHIPS", "headline": "FOUND IN CHINA", "tag": ""}, 1080, 1920, True, 0.6)[0]
+    assert small[0][1].size >= int(1920 * 0.05 * 0.85)
