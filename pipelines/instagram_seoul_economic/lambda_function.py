@@ -281,6 +281,81 @@ def pick_cojuboo(cands: list[dict], recent_groups: list[str]) -> dict | None:
     return None
 
 
+
+# ── 1-4. 어썸머니(@awsomemoney_official) 기사 — 그날 지면의 산업·경제 기사(11/30 결정) ──
+# Biz&Company 지면 이름은 XML에 없다. 사용자 결정: 첫 분류(대분류)가 산업·경제인 6면 이상 지면 기사.
+
+AWM_GROUPS = ("산업", "경제")
+# 하루 5건 — 산업 우선, 경제를 섞는다. 칸마다 이 순서의 주제를 먼저 찾고 없으면 다른 쪽으로 채운다.
+AWM_ORDER = ("산업", "산업", "경제", "산업", "경제")
+
+
+def awm_group(a: dict) -> str | None:
+    first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
+    return first if first in AWM_GROUPS else None
+
+
+def awm_candidates(date: str) -> list[dict]:
+    """지면 날짜 date의 6면 이상 기사 중 첫 분류가 산업·경제, 사진 쓸 수 있는 것. group·page를 붙여 돌려준다.
+    사진 설명이 빈 기사는 코주부와 같이 뺀다(지면 그래픽·표 가능성)."""
+    paper = date.replace("-", "")
+    prev = (datetime.strptime(paper, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
+    found: dict[str, dict] = {}
+    for day in (prev, paper):
+        root = _xml_root(day)
+        if root is None:
+            continue
+        for it in root:
+            p = it.find("paper")
+            if p is None or (p.findtext("publishInfo/date") or "").strip() != paper:
+                continue
+            a = _article(it)
+            if not a:
+                continue
+            a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
+            g = awm_group(a)
+            if g:
+                a["group"] = g
+                found[a["id"]] = a
+    out = []
+    for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
+        if a["page"] < 6:                                   # 1~5면 종합면 제외
+            continue
+        if not _photo_ok(a):
+            continue
+        if not (a.get("photo_caption") or "").strip():
+            print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
+            continue
+        out.append(a)
+    return out
+
+
+def _lead_word(title: str) -> str:
+    """제목 첫 낱말(따옴표·괄호·[단독] 등 뗀 것) — 같은 회사·주제가 연달아 나가지 않게 비교용."""
+    t = re.sub(r"^\s*(\[[^\]]*\]\s*)+", "", title or "")
+    t = re.sub(r"[\"'“”‘’()\[\]<>《》「」…·,]", " ", t)
+    words = t.split()
+    return re.sub(r"(은|는|이|가|의|도|와|과|에|로|으로|,)$", "", words[0]) if words else ""
+
+
+def pick_awm(cands: list[dict], recent_groups: list[str], recent_titles: list[str] | None = None) -> dict | None:
+    """오늘 n번째 칸 → AWM_ORDER[n] 주제(산업/경제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 다른 주제.
+    바로 전 게시물과 제목 첫 낱말이 같으면(같은 회사·주제) 다음 후보."""
+    if not cands:
+        return None
+    n = len(recent_groups)
+    want = AWM_ORDER[n % len(AWM_ORDER)]
+    last = _lead_word(recent_titles[-1]) if recent_titles else ""
+    key = lambda a: (a["page"], a["at"])  # noqa: E731
+    for pool in ([a for a in cands if a["group"] == want], cands):
+        pool = sorted(pool, key=key)
+        fresh = [a for a in pool if not last or _lead_word(a["title"]) != last]
+        if fresh:
+            return fresh[0]
+        if pool:
+            return pool[0]
+    return None
+
 # ── 1-2. 연예 기사(S3 daily-xml, 최근 24시간) ──────────────────────
 
 def ent_candidates(now: datetime) -> list[dict]:
@@ -558,7 +633,8 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 
 
 PROMPT_LABEL = {"front": "서울경제신문 지면 1면 기사", "ent": "서울경제 연예·영화 기사",
-                "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사"}
+                "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사",
+                "awm": "서울경제신문 지면 경제·산업 기사"}
 COJUBOO_RULE = """
 [코주부 추가 규칙] 코인·주식·부동산 정보 계정이다. 투자 권유로 읽힐 표현 금지: 매수·매도 권유, "지금 사야", "급등 예상", "추천 종목", "투자 기회" 같은 말.
 기사 사실만 전하고, 특정 종목을 사라·팔라는 뉘앙스를 피한다.
@@ -874,11 +950,13 @@ ENT_HOURS = {10, 16, 19, 21}                # 연예
 # 코주부(09·11·13·15·17시)는 EventBridge 입력 {"kind": "cojuboo"}로만 부른다(시각 판단 없음).
 COJUBOO_IG_ID = os.environ.get("COJUBOO_IG_ID", "17841446436396009")   # @co.ju.boo — 같은 시스템 사용자 토큰
 MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "5"))
+MAX_AWM_PER_DAY = int(os.environ.get("MAX_AWM_PER_DAY", "5"))
+AWM_START = os.environ.get("AWM_START", "2026-12-01")                 # 어썸머니 자동 게시 시작일(11/30 결정, 평일만은 cron MON-FRI)
 COJUBOO_START = os.environ.get("COJUBOO_START", "2026-11-30")         # 이 날짜 전엔 게시 안 함(11/27 결정: 다음 주 월요일 시작). 평일만은 EventBridge cron(MON-FRI)이 맡는다.
 
 
 def auto_post(event: dict) -> dict:
-    """EventBridge 자동 게시(1면·연예·코주부) — 한 번에 1건."""
+    """EventBridge 자동 게시(1면·연예·코주부·어썸머니) — 한 번에 1건."""
     now = datetime.fromisoformat(event["now"]).replace(tzinfo=KST) if event.get("now") else datetime.now(KST)  # now는 시험용
     date = event.get("date") or now.strftime("%Y-%m-%d")
     kind = event.get("kind") or ("ent" if now.hour in ENT_HOURS else "front")
@@ -886,9 +964,12 @@ def auto_post(event: dict) -> dict:
     if kind == "cojuboo" and date < COJUBOO_START and not dry_run:
         print(f"코주부는 {COJUBOO_START}부터 — {date} 건너뜀")
         return {"date": date, "kind": kind, "skipped": "before start"}
-    limit = {"front": MAX_PER_DAY, "ent": MAX_ENT_PER_DAY, "cojuboo": MAX_COJUBOO_PER_DAY}[kind]
-    key = {"front": date, "ent": f"{date}_ent", "cojuboo": f"{date}_cojuboo"}[kind]   # 기록 키
-    ig_user_id = COJUBOO_IG_ID if kind == "cojuboo" else IG_USER_ID
+    if kind == "awm" and date < AWM_START and not dry_run:
+        print(f"어썸머니는 {AWM_START}부터 — {date} 건너뜀")
+        return {"date": date, "kind": kind, "skipped": "before start"}
+    limit = {"front": MAX_PER_DAY, "ent": MAX_ENT_PER_DAY, "cojuboo": MAX_COJUBOO_PER_DAY, "awm": MAX_AWM_PER_DAY}[kind]
+    key = {"front": date, "ent": f"{date}_ent", "cojuboo": f"{date}_cojuboo", "awm": f"{date}_awm"}[kind]   # 기록 키
+    ig_user_id = {"cojuboo": COJUBOO_IG_ID, "awm": AWESOME_IG_ID}.get(kind, IG_USER_ID)
 
     state = load_state()
     done = state.get(key, [])
@@ -898,7 +979,7 @@ def auto_post(event: dict) -> dict:
 
     failed = state.get(f"{key}_failed", [])
     # 계정별로 중복을 본다 — 서울경제(1면·연예)와 코주부는 같은 기사가 나가도 된다(11/27 결정)
-    me = "co.ju.boo" if kind == "cojuboo" else "seoul_economic"
+    me = {"cojuboo": "co.ju.boo", "awm": "awsomemoney_official"}.get(kind, "seoul_economic")
     same_account = lambda k: account_of_key(k) == me                       # noqa: E731
     posted_ids = {d["id"] for k, v in state.items() if not k.endswith("_failed") and same_account(k) for d in v}
     skip_ids = posted_ids | set(failed)                       # 실패한 기사는 다음 시간대에 건너뜀
@@ -908,6 +989,9 @@ def auto_post(event: dict) -> dict:
     elif kind == "cojuboo":
         art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids],
                            [d.get("group", "") for d in done])
+    elif kind == "awm":
+        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids],
+                       [d.get("group", "") for d in done], [d.get("title", "") for d in done])
     else:
         recent_days = {(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(3)}
         rows = sorted((k[:10], d.get("at", ""), d.get("title", "")) for k, v in state.items()
@@ -926,10 +1010,10 @@ def auto_post(event: dict) -> dict:
             LAST_JPEG = jpeg                                  # 로컬 시험용(Lambda 응답엔 바이트를 넣지 않음)
             return {"date": date, "kind": kind, "dry_run": True, "article": art["title"], "group": art.get("group"),
                     "id": art["id"], "title": [g["title1"], g["title2"]], "caption": caption}
-        sub = f"cojuboo/{date}" if kind == "cojuboo" else date
+        sub = {"cojuboo": f"cojuboo/{date}", "awm": f"awm/{date}"}.get(kind, date)
         link = publish_single(jpeg, f"{S3_PREFIX}/{sub}/{art['id']}.jpg", caption, get_token(), ig_user_id)
         row = {"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M")}
-        if kind == "cojuboo":
+        if kind in ("cojuboo", "awm"):
             row["group"] = art.get("group", "")
         done.append(row)
         state[key] = done
@@ -1004,7 +1088,7 @@ def is_ent(art: dict) -> bool:
     return any(c.startswith("연예,") or c == "문화·라이프,문화,영화" for c in art.get("categories", []))
 
 
-# @awsomemoney_official(어썸머니) — 11/30 연결. 사이트 직접 올리기만(자동 게시 없음), 같은 시스템 사용자 토큰.
+# @awsomemoney_official(어썸머니) — 11/30 연결. 사이트 직접 올리기 + 평일 자동 게시(kind "awm"), 같은 시스템 사용자 토큰.
 AWESOME_IG_ID = os.environ.get("AWESOME_IG_ID", "17841457699213582")
 
 # 직접 올리기 채널 — 화면 드롭다운 값 → (게시 계정, 기록 키 접미사, 이미지 하위 폴더)
@@ -1017,7 +1101,7 @@ CHANNELS = {
 STATE_KINDS = {"": ("seoul_economic", "1면"), "_ent": ("seoul_economic", "연예"),
                "_manual": ("seoul_economic", "직접"),
                "_cojuboo": ("co.ju.boo", "자동"), "_cojuboo_manual": ("co.ju.boo", "직접"),
-               "_awm_manual": ("awsomemoney_official", "직접")}
+               "_awm": ("awsomemoney_official", "자동"), "_awm_manual": ("awsomemoney_official", "직접")}
 
 
 def account_of_key(k: str) -> str:
