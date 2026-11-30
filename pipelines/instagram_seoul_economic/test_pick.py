@@ -1,0 +1,102 @@
+"""직접 올리기 '카드 후보 3개' 단위 테스트 — AWS·AI 호출 없음.
+
+    python -m unittest pipelines/instagram_seoul_economic/test_pick.py
+"""
+import importlib.util
+import json
+import os
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("MODEL_ID", "test-model")
+os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
+_spec = importlib.util.spec_from_file_location("se", Path(__file__).with_name("lambda_function.py"))
+se = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(se)
+
+ART = {"id": "X1", "key": "1", "title": "현대글로비스, 1만800대 운반선 명명", "sub_title": "길이 230m",
+       "content": "현대글로비스가 소형차 1만800대를 실을 수 있는 운반선을 띄웠다. 이규복 대표는 \"독보적 경쟁력을 갖췄다\"고 말했다.",
+       "photo_caption": "", "photo_url": "u0", "photo_w": 800,
+       "photos": [{"url": "u1", "w": 1200, "caption": "명명식 모습"},
+                  {"url": "u2", "w": 500, "caption": "작은 사진"},
+                  {"url": "u3", "w": 1000, "caption": "운반선 그래픽"},
+                  {"url": "u4", "w": 900, "caption": "선박 전경"}]}
+
+
+class PickTest(unittest.TestCase):
+    def test_usable_photos_filters_small_and_graphic(self):
+        self.assertEqual([p["url"] for p in se.usable_photos(ART)], ["u1", "u4"])
+
+    def test_usable_photos_falls_back_to_main(self):
+        art = {**ART, "photos": [{"url": "u2", "w": 300, "caption": ""}]}
+        self.assertEqual([p["url"] for p in se.usable_photos(art)], ["u0"])
+
+    def test_photo_rotation(self):
+        self.assertEqual([se.photo_for(k, 2) for k in range(4)], [0, 1, 0, 1])
+        self.assertEqual([se.photo_for(k, 1) for k in range(3)], [0, 0, 0])
+
+    def test_screen_keeps_three_and_drops_bad_numbers(self):
+        g = {"candidates": [
+            {"title1": "글로비스 운반선", "title2": "3만대 싣는다", "focus_x": 0.3},      # 기사에 없는 숫자 → 탈락
+            {"title1": "현대글로비스", "title2": "1만800대 운반선", "focus_x": 0.5},
+            {"title1": "이규복 대표", "title2": "\"독보적 경쟁력 갖췄다\"", "focus_x": 0.7},
+            {"title1": "길이 230m", "title2": "세계 최대 운반선", "focus_x": 2},          # 예비(4번째)
+        ]}
+        good, probs = se.screen_candidates(g, ART, "front", 2)
+        self.assertEqual(len(good), 3)
+        self.assertTrue(any("3만" in p for p in probs))
+        self.assertEqual([c["photo"] for c in good], [1, 0, 1])                       # 후보 2·3·4의 사진 번호
+        self.assertEqual(good[2]["focus_x"], 1.0)
+
+    def test_screen_cojuboo_blocks_advice(self):
+        g = {"candidates": [{"title1": "글로비스 주식", "title2": "지금 사야 할 때", "focus_x": 0.5}]}
+        good, probs = se.screen_candidates(g, ART, "cojuboo", 1)
+        self.assertEqual(good, [])
+        self.assertTrue(any("투자 권유" in p for p in probs))
+
+    def test_merge_dedupes(self):
+        a = [{"title1": "a", "title2": "b"}]
+        out = se._merge(a, [{"title1": "a", "title2": "b"}, {"title1": "c", "title2": "d"}])
+        self.assertEqual([(c["title1"], c["title2"]) for c in out], [("a", "b"), ("c", "d")])
+
+    def test_caption_credit_follows_photo(self):
+        cap = se.assemble_caption("본문", "사진=현대글로비스", "cojuboo", ["글로비스"])
+        self.assertIn("사진=현대글로비스\n원문: 서울경제신문\n" + se.COJUBOO_DISCLAIMER, cap)
+        self.assertTrue(cap.endswith("#글로비스"))
+
+
+def _ev(method, path, body=None, key="", qs=None):
+    return {"requestContext": {"http": {"method": method}}, "rawPath": path, "headers": {"x-upload-key": key},
+            "body": json.dumps(body or {}), "queryStringParameters": qs}
+
+
+class RouterTest(unittest.TestCase):
+    def setUp(self):
+        se._upload_key_cache.update({"v": "pw", "at": 1e18})
+        self._sleep, se.time.sleep = se.time.sleep, lambda s: None
+
+    def tearDown(self):
+        se.time.sleep = self._sleep
+
+    def test_new_paths_need_password(self):
+        for m, p in (("POST", "/prepare"), ("POST", "/publish"), ("GET", "/prepare")):
+            self.assertEqual(se.http_router(_ev(m, p, key="wrong"))["statusCode"], 401, p)
+
+    def test_prepare_poll_pending_and_bad_id(self):
+        orig = se.prepare_result
+        se.prepare_result = lambda pid: None
+        try:
+            r = se.http_router(_ev("GET", "/prepare", key="pw", qs={"id": "a" * 32}))
+            self.assertEqual(r["statusCode"], 202)
+            r = se.http_router(_ev("GET", "/prepare", key="pw", qs={"id": "../x"}))
+            self.assertEqual(r["statusCode"], 400)
+        finally:
+            se.prepare_result = orig
+
+    def test_publish_rejects_bad_id(self):
+        r = se.http_router(_ev("POST", "/publish", {"prepare_id": "nope", "choice": 1}, key="pw"))
+        self.assertEqual(r["statusCode"], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

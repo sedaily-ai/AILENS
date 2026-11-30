@@ -34,6 +34,15 @@
    "Resource": "arn:aws:s3:::sedaily-mbti-cms-media-dev/instagram/seoul_economic_posted.json"
   },
   {
+   "Sid": "PreviewDraft",
+   "Effect": "Allow",
+   "Action": [
+    "s3:GetObject",
+    "s3:PutObject"
+   ],
+   "Resource": "arn:aws:s3:::sedaily-mbti-cms-media-dev/instagram/preview/*"
+  },
+  {
    "Sid": "StateListForNoSuchKey",
    "Effect": "Allow",
    "Action": "s3:ListBucket",

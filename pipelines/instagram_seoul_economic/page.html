@@ -77,7 +77,31 @@
   .gate .eye svg { width:20px; height:20px; }
   .gate .err { color:var(--red); font-size:14px; margin-top:10px; min-height:20px; }
   .hidden { display:none !important; }
+  .picks { display:none; margin-top:20px; }
+  .picks.show { display:block; }
+  .picks-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .picks-head b { font-size:16px; }
+  .picks-head span { color:var(--sub); font-size:13px; }
+  .cards { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+  .cand { border:2px solid var(--line); border-radius:14px; padding:8px; background:#fff; display:flex; flex-direction:column; gap:8px;
+          transition:border-color .15s, box-shadow .15s; }
+  .cand img { width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:10px; background:#ddd; display:block; }
+  .cand .ct { font-weight:700; font-size:14px; line-height:1.4; min-height:40px; }
+  .cand .cm { color:var(--sub); font-size:12px; }
+  .cand button { font:inherit; font-weight:700; font-size:14px; border:1px solid var(--line); background:#fff; color:var(--ink);
+                 border-radius:10px; padding:10px; cursor:pointer; }
+  .cand button:hover { border-color:var(--blue); color:var(--blue-d); }
+  .cand.on { border-color:var(--blue); box-shadow:0 0 0 4px #3b6fe022; }
+  .cand.on button { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .pick-cap { margin-top:16px; }
+  .pick-cap .lbl { font-weight:700; font-size:14px; margin-bottom:6px; }
+  .pick-bar { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; align-items:center; }
+  .pick-bar .go { padding:14px 22px; }
+  .pick-bar .ghost-btn { font:inherit; font-weight:700; font-size:15px; border:1px solid var(--line); background:#fff; color:var(--ink);
+                         border-radius:12px; padding:13px 18px; cursor:pointer; }
+  .pick-bar .note { color:var(--sub); font-size:13px; }
   @media (max-width:640px) {
+    .cards { grid-template-columns:1fr; }
     .wrap { padding:20px 14px 48px; }
     .input-row { flex-direction:column; }
     button.go { padding:14px; }
@@ -97,7 +121,7 @@
 <div class="wrap" id="app">
   <header><div class="logo">S</div><h1>서울경제 인스타</h1></header>
   <nav class="tabs"><span class="tab on">인스타 바로 게시</span></nav>
-  <p class="desc">기사 링크를 붙여 넣으면 카드 이미지와 캡션을 만들어 <b id="ch-name">@seoul_economic</b>에 바로 올립니다.</p>
+  <p class="desc">기사 링크를 붙여 넣으면 카드 후보 3개와 캡션을 만들어요. 하나를 고른 뒤 <b id="ch-name">@seoul_economic</b>에 올립니다.</p>
 
   <div class="panel">
     <div class="ch-row">
@@ -110,10 +134,25 @@
     </div>
     <form id="f" class="input-row">
       <input id="url" type="url" required placeholder="https://www.sedaily.com/article/…" autocomplete="off">
-      <button class="go" id="go" type="submit">인스타에 올리기</button>
+      <button class="go" id="go" type="submit">카드 만들기</button>
     </form>
-    <div class="hint">만드는 데 15~30초쯤 걸려요. 버튼을 누르면 확인 없이 바로 올라갑니다.</div>
+    <div class="hint">후보 3개를 만드는 데 20~30초쯤 걸려요. 고르고 [인스타에 업로드]를 눌러야 올라갑니다.</div>
     <div id="status" class="status"></div>
+
+    <div id="picks" class="picks">
+      <div class="picks-head"><b>카드 후보</b><span id="p-meta"></span></div>
+      <div class="cards" id="cards"></div>
+      <div class="pick-cap">
+        <div class="lbl">캡션</div>
+        <div class="caption" id="p-caption"></div>
+        <div class="tags" id="p-tags"></div>
+      </div>
+      <div class="pick-bar">
+        <button class="go" id="upload" type="button" disabled>인스타에 업로드</button>
+        <button class="ghost-btn" id="redo" type="button">다시 만들기</button>
+        <span class="note" id="p-note">카드를 하나 고르면 업로드할 수 있어요.</span>
+      </div>
+    </div>
 
     <div id="result" class="result">
       <img id="r-img" alt="만들어진 카드">
@@ -156,17 +195,59 @@ function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp
 function showStatus(kind, html) { const s = $("status"); s.className = "status " + kind; s.innerHTML = html; }
 function hideStatus() { $("status").className = "status"; }
 
-function renderResult(r) {
-  const lines = (r.caption || "").split("\n");
+function splitCaption(caption) {
+  const lines = (caption || "").split("\n");
   const tagLine = lines.length && lines[lines.length - 1].trim().startsWith("#") ? lines.pop() : "";
+  return { text: lines.join("\n").trim(), tags: tagLine.split(/\s+/).filter(Boolean) };
+}
+
+// ── 카드 후보: 만들기 → 고르기 → 업로드 ──
+let PREP = null, CHOICE = 0;
+function renderPrepare(p) {
+  PREP = p; CHOICE = 0;
+  const kind = p.kind === "ent" ? "연예" : p.kind === "cojuboo" ? "코주부" : "뉴스";
+  $("p-meta").textContent = `${kind} · 기사 사진 ${p.n_photos}장 사용 · ${p.article.title}`;
+  $("cards").innerHTML = p.candidates.map((c) => `
+    <div class="cand" data-n="${c.n}">
+      <img src="${esc(c.image)}" alt="후보 ${c.n}">
+      <div class="ct">${esc(c.title1)}<br>${esc(c.title2)}</div>
+      <div class="cm">후보 ${c.n} · 사진 ${c.photo}</div>
+      <button type="button">이걸로 선택</button>
+    </div>`).join("");
+  $("cards").querySelectorAll(".cand").forEach((el) => el.querySelector("button").addEventListener("click", () => select(+el.dataset.n)));
+  showCaption(p.candidates[0].caption);
+  $("upload").disabled = true;
+  $("p-note").textContent = "카드를 하나 고르면 업로드할 수 있어요.";
+  $("picks").classList.add("show");
+}
+function showCaption(caption) {
+  const c = splitCaption(caption);
+  $("p-caption").textContent = c.text;
+  $("p-tags").innerHTML = c.tags.map((t) => `<span>${esc(t)}</span>`).join("");
+}
+function select(n) {
+  CHOICE = n;
+  $("cards").querySelectorAll(".cand").forEach((el) => {
+    const on = +el.dataset.n === n;
+    el.classList.toggle("on", on);
+    el.querySelector("button").textContent = on ? "✓ 선택됨" : "이걸로 선택";
+  });
+  const c = PREP.candidates.find((x) => x.n === n);
+  if (c) showCaption(c.caption);                 // 사진 출처 줄은 고른 사진에 맞게 바뀜
+  $("upload").disabled = false;
+  $("p-note").textContent = `후보 ${n}을(를) 골랐어요. [인스타에 업로드]를 누르면 바로 올라갑니다.`;
+}
+
+function renderResult(r) {
+  const { text, tags } = splitCaption(r.caption);
   $("r-img").src = r.image_url || r.image_data || "";
   $("r-done").textContent = r.permalink ? "✅ 인스타에 올렸어요" : "🧪 예시 — 실제로 올리지 않았어요";
   $("r-kind").textContent = r.kind === "ent" ? "연예" : r.kind === "cojuboo" ? "코주부 · 증권·부동산·코인" : "뉴스";
   $("r-kind").className = "badge" + (r.kind === "ent" ? " ent" : "");
   $("r-card").textContent = (r.card_title || []).join(" / ");
   $("r-title").textContent = "기사: " + (r.title || "");
-  $("r-caption").textContent = lines.join("\n").trim();
-  $("r-tags").innerHTML = tagLine.split(/\s+/).filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+  $("r-caption").textContent = text;
+  $("r-tags").innerHTML = tags.map((t) => `<span>${esc(t)}</span>`).join("");
   $("r-link").href = r.permalink || "#";
   $("r-link").textContent = r.permalink ? "인스타에서 보기 ↗" : "인스타에서 보기 (예시 — 실제 게시 안 함)";
   $("r-src").href = r.source_url || "#";
@@ -189,31 +270,76 @@ async function loadHistory() {
   catch (e) { if (e.message !== "401") $("history").innerHTML = '<div class="empty">기록을 불러오지 못했어요.</div>'; }
 }
 
-$("f").addEventListener("submit", async (e) => {
-  e.preventDefault();
+async function makeCards() {
   const url = $("url").value.trim();
   if (!url) return;
-  $("go").disabled = true; $("result").classList.remove("show");
-  showStatus("loading", '<div class="spinner"></div><span>카드와 캡션을 만들고 인스타에 올리는 중이에요… (15~30초)</span>');
+  $("go").disabled = true; $("redo").disabled = true; $("upload").disabled = true;
+  $("result").classList.remove("show"); $("picks").classList.remove("show");
+  showStatus("loading", '<div class="spinner"></div><span>카드 만드는 중… 20~30초 걸려요.</span>');
+  const pid = newId();
   try {
-    const res = await api("post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, channel: $("ch").value }) });
-    const data = await res.json();
+    let res, data = null;
+    try {
+      res = await api("prepare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, channel: $("ch").value, prepare_id: pid }) });
+      if (res.status < 500) data = await res.json();
+    } catch (e) { if (e.message === "401") throw e; }      // 연결 끊김 → 아래에서 결과 다시 받기
+    if (!data) {                                            // AI가 오래 걸려 60초에 끊김(504) — 서버는 계속 만드는 중
+      showStatus("loading", '<div class="spinner"></div><span>조금 더 걸리고 있어요… 다 되면 바로 보여 드릴게요.</span>');
+      ({ res, data } = await waitPrepare(pid));
+    }
+    if (!data) { showStatus("error", "시간이 너무 오래 걸려요. 잠시 뒤 다시 시도해 주세요."); return; }
     if (!res.ok) { showStatus("error", esc(data.error || "문제가 생겼어요.")); return; }
-    hideStatus(); renderResult(data); loadHistory();
+    hideStatus(); renderPrepare(data);
   } catch (e) { if (e.message !== "401") showStatus("error", "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요."); else hideStatus(); }
-  finally { $("go").disabled = false; }
+  finally { $("go").disabled = false; $("redo").disabled = false; }
+}
+
+function newId() {
+  const a = new Uint8Array(16); crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function waitPrepare(pid) {                         // 4초마다 최대 2분
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 4000));
+    try {
+      const res = await api("prepare?id=" + pid);
+      if (res.status === 202) continue;
+      if (res.status >= 500) continue;
+      return { res, data: await res.json() };
+    } catch (e) { if (e.message === "401") throw e; }
+  }
+  return { res: null, data: null };
+}
+
+$("f").addEventListener("submit", (e) => { e.preventDefault(); makeCards(); });
+$("redo").addEventListener("click", makeCards);
+
+$("upload").addEventListener("click", async () => {
+  if (!PREP || !CHOICE) return;
+  $("upload").disabled = true; $("redo").disabled = true; $("go").disabled = true;
+  showStatus("loading", '<div class="spinner"></div><span>인스타에 올리는 중… 10~20초 걸려요.</span>');
+  try {
+    const res = await api("publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prepare_id: PREP.prepare_id, choice: CHOICE }) });
+    const data = await res.json();
+    if (!res.ok) { showStatus("error", esc(data.error || "문제가 생겼어요.")); $("upload").disabled = false; return; }
+    hideStatus(); $("picks").classList.remove("show"); renderResult(data); loadHistory(); PREP = null;
+  } catch (e) { if (e.message !== "401") { showStatus("error", "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요."); $("upload").disabled = false; } else hideStatus(); }
+  finally { $("redo").disabled = false; $("go").disabled = false; }
 });
 
 $("ch").addEventListener("change", () => {
   $("ch-name").textContent = "@" + $("ch").value;
-  $("result").classList.remove("show"); hideStatus();
+  $("result").classList.remove("show"); $("picks").classList.remove("show"); PREP = null; hideStatus();
   if (!window.__DEMO__) loadHistory();          // 고른 채널 기록으로 다시 불러오기
 });
 
 if (window.__DEMO__) {                       // 예시 화면(로컬 캡처용)
-  $("url").value = window.__DEMO__.url || "";
-  if (window.__DEMO__.result) renderResult(window.__DEMO__.result);
-  renderHistory(window.__DEMO__.history || []);
+  const D = window.__DEMO__;
+  $("url").value = D.url || "";
+  if (D.channel) { $("ch").value = D.channel; $("ch-name").textContent = "@" + D.channel; }
+  if (D.prepare && !D.result) { renderPrepare(D.prepare); if (D.selected) select(D.selected); }
+  if (D.result) renderResult(D.result);
+  renderHistory(D.history || []);
 } else {
   const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.5 0-10-7-10-7a18 18 0 0 1 4.1-5.1M9.9 5.2A9.6 9.6 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/></svg>';

@@ -22,6 +22,9 @@ EventBridge가 매일 부른다. 한 번 부를 때 1건.
   {"kind": "front"} / {"kind": "ent"}   종류 지정(없으면 지금 시각으로 판단)
   {"now": "2026-11-26T16:00:00"}        시험용 — 그 시각인 것처럼 후보를 고른다
 게시 기록은 S3 비공개 키(STATE_KEY)로 중복을 막는다.
+
+직접 올리기 사이트(Function URL): GET / 화면, POST /prepare 카드 후보 3개 만들기 → POST /publish 고른 카드 올리기
+(11/30, README "카드 후보 3개 보고 고르기"). 예전 POST /post(바로 게시)도 남겨 둠.
 """
 from __future__ import annotations
 
@@ -35,6 +38,7 @@ import os
 import re
 import time
 import unicodedata
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -171,8 +175,22 @@ def _article(it: ET.Element) -> dict | None:
         "photo_caption": " ".join(x for x in ((img.get("caption_title") or "").strip(),
                                               (img.get("caption_content") or "").strip()) if x)
                          if img is not None else "",
+        "photos": _photos(it),                                    # 기사에 붙은 사진 전부(직접 올리기 후보용, 11/30)
         "at": f"{(it.findtext('date') or '').strip()} {(it.findtext('time') or '').strip()}",
     }
+
+
+def _photos(it: ET.Element) -> list[dict]:
+    """XML image 요소 전부 → [{url, w, caption}] (같은 주소는 한 번만)."""
+    out: list[dict] = []
+    for img in it.findall("image"):
+        url = img.get("href")
+        if not url or any(p["url"] == url for p in out):
+            continue
+        out.append({"url": url, "w": int(img.get("width") or 0),
+                    "caption": " ".join(x for x in ((img.get("caption_title") or "").strip(),
+                                                    (img.get("caption_content") or "").strip()) if x)})
+    return out
 
 
 # 사진 설명으로 알아보는 그래픽·표·로고 이미지 — 제목을 얹으면 글자가 겹쳐 지저분해 건너뜀(11/27)
@@ -629,12 +647,195 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
     fx =min(1.0, max(0.0, float(g.get("focus_x", 0.5))))
     buf = io.BytesIO()
     make_image(photo, g["title1"].strip(), g["title2"].strip(), fx, date).save(buf, "JPEG", quality=92)
-    credit = photo_credit(art["photo_caption"])
-    caption = (g["caption"].strip() + "\n\n" + (credit + "\n" if credit else "") + "원문: 서울경제신문\n"
-               + (COJUBOO_DISCLAIMER + "\n" if kind == "cojuboo" else "") + "\n"
-               + " ".join("#" + h.lstrip("#").replace(" ", "") for h in g.get("hashtags", [])))[:2200]
+    caption = assemble_caption(g["caption"], photo_credit(art["photo_caption"]), kind, g.get("hashtags", []))
     g["focus_x"] = fx
     return buf.getvalue(), caption, g
+
+
+def assemble_caption(body: str, credit: str, kind: str, hashtags: list) -> str:
+    """캡션 본문 + 사진 출처 + 원문 + (코주부 면책) + 해시태그."""
+    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + "원문: 서울경제신문\n"
+            + (COJUBOO_DISCLAIMER + "\n" if kind == "cojuboo" else "") + "\n"
+            + " ".join("#" + str(h).lstrip("#").replace(" ", "") for h in hashtags or []))[:2200]
+
+
+# ── 직접 올리기: 카드 후보 3개(11/30) ────────────────────────────────
+# 사람이 후보 3개 중 하나를 고른 뒤 올린다. 후보 = 제목 2줄이 서로 다른 카드. 기사에 쓸 만한 사진이 여러 장이면
+# 후보마다 다른 사진(최대 3장, 모자라면 앞에서부터 돌려 씀), 1장뿐이면 같은 사진에 제목만 다르다. 캡션은 하나.
+# CloudFront 응답 대기 60초 안에 끝나도록 AI 호출은 1번(후보 4개+캡션 한꺼번에, 1개는 예비) + 다시 쓰기는 첫 답이
+# 빨리 왔을 때만. 11/30 실측: 첫 답 약 25초, 다시 쓰기까지 하면 59초.
+
+N_CANDIDATES = 3               # 화면에 보여 줄 후보 수
+N_ASK = 4                      # AI에게는 1개 더(예비) 받아, 검사에 1개 걸려도 다시 쓰기 없이 3개를 채운다
+PICK_RETRY_BUDGET = 15         # 첫 AI 답이 이 초 안에 왔을 때만 다시 쓰기
+PREVIEW_PREFIX = "instagram/preview"   # 비공개(media/ 밖) — 고르기 전 카드·캡션 보관
+
+_TITLE_RULES = PROMPT[PROMPT.find("[이미지 제목]"):PROMPT.find("[사진 자르기]")]
+_CROP_RULES = PROMPT[PROMPT.find("[사진 자르기]"):PROMPT.find("[캡션]")]
+_CAPTION_RULES = PROMPT[PROMPT.find("[캡션]"):PROMPT.find("반드시 JSON")]
+PICK_PROMPT = (
+    "아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸 기사 사진(첨부, 첨부 순서대로 사진 1·2·3)·사진 설명이다.\n"
+    "서울경제 공식 인스타그램에 올릴 '사진 1장 + 본문형 캡션' 게시물의 [이미지 제목] 후보 4개와 캡션 1개를 만들어라."
+    " 사람이 후보 중 하나를 골라 올린다.\n"
+    "- 네 후보는 서로 다른 각도로 쓴다(예: 주체·상황 중심 / 핵심 숫자 중심 / 발언·결과 중심 / 배경·의미 중심)."
+    " 같은 문장을 조금만 바꾼 후보는 금지. 네 후보 모두 아래 규칙을 똑같이 지킨다.\n"
+    "- 후보 k는 [사진 배정]에 적힌 사진 위에 올라간다. 각 후보의 focus_x는 그 후보 사진 기준으로 답한다.\n\n"
+    + _TITLE_RULES + _CROP_RULES + _CAPTION_RULES
+    + '반드시 JSON 한 개만 출력: {"candidates": [{"title1": "...", "title2": "...", "focus_x": 0.5},'
+      ' {"title1": "...", "title2": "...", "focus_x": 0.5}, {"title1": "...", "title2": "...", "focus_x": 0.5},'
+      ' {"title1": "...", "title2": "...", "focus_x": 0.5}],'
+      ' "caption": "...", "hashtags": ["..."]}\n\n'
+    "[사진 설명]\n%s\n[사진 배정] %s\n[기사 제목] %s\n[부제] %s\n[본문]\n%s\n")
+
+
+def usable_photos(art: dict, limit: int = N_CANDIDATES) -> list[dict]:
+    """카드로 쓸 만한 사진(가로 600px 이상, 그래픽·표 아님) 최대 limit장. 하나도 없으면 대표 사진 1장(기존 직접 올리기와 같게)."""
+    ps = [p for p in art.get("photos") or []
+          if (not p.get("w") or p["w"] >= MIN_PHOTO_W) and not GRAPHIC_RE.search(p.get("caption") or "")]
+    if not ps and art.get("photo_url"):
+        ps = [{"url": art["photo_url"], "w": art.get("photo_w", 0), "caption": art.get("photo_caption", "")}]
+    return ps[:limit]
+
+
+def photo_for(k: int, n_photos: int) -> int:
+    """후보 k(0부터)가 쓰는 사진 번호(0부터) — 모자라면 앞에서부터 돌려 씀."""
+    return k % n_photos
+
+
+def _write_candidates(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
+    base = PICK_PROMPT.replace("서울경제신문 지면 1면 기사", PROMPT_LABEL.get(kind, PROMPT_LABEL["front"]))
+    caps = "\n".join(f"사진 {i}: {p.get('caption') or '(없음)'}" for i, p in enumerate(photos, 1))
+    assign = ", ".join(f"후보 {k + 1}=사진 {photo_for(k, len(photos)) + 1}" for k in range(N_ASK))
+    prompt = base % (caps, assign, art["title"], art["sub_title"] or "(없음)", art["content"][:6000])
+    if kind == "cojuboo":
+        prompt += COJUBOO_RULE
+    if note:
+        prompt += ("\n[다시 쓰기] 이전 답의 일부 후보·캡션에 문제가 있었다. 아래 문제를 피해서 후보 4개와 캡션을 처음부터 다시 써라.\n"
+                   + note + "\n숫자는 기사 본문에 있는 그대로(단위 포함)만 쓰고, 기사에서 찾을 수 없는 숫자는 빼라.\n")
+    content = []
+    for p in photos:
+        small = p["img"].copy()
+        small.thumbnail((1000, 1000))
+        buf = io.BytesIO()
+        small.save(buf, "JPEG", quality=82)
+        content.append({"image": {"format": "jpeg", "source": {"bytes": buf.getvalue()}}})
+    content.append({"text": prompt})
+    resp = bedrock.converse(modelId=MODEL_ID, messages=[{"role": "user", "content": content}],
+                            inferenceConfig={"maxTokens": 12000})
+    text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
+    if "{" not in text:
+        raise RuntimeError(f"AI 응답에 JSON 없음 (stop={resp.get('stopReason')})")
+    g = json.loads(text[text.find("{"): text.rfind("}") + 1])
+    if not isinstance(g.get("candidates"), list) or not g["candidates"] or not str(g.get("caption", "")).strip():
+        raise RuntimeError("AI 응답에 후보나 캡션 없음")
+    return g
+
+
+def write_candidates(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
+    try:
+        return _write_candidates(art, photos, kind, note)
+    except (RuntimeError, ValueError) as e:                 # 항목 빠뜨림·JSON 깨짐 — 한 번 더
+        print(f"AI 후보 응답 문제 → 한 번 더: {e}")
+        return _write_candidates(art, photos, kind, note)
+
+
+def screen_candidates(g: dict, art: dict, kind: str, n_photos: int) -> tuple[list[dict], list[str]]:
+    """후보 제목마다 숫자·투자 권유·한자·따옴표 검사 → (통과한 후보, 문제 목록). 후보엔 사진 번호(photo)를 붙인다."""
+    good, probs = [], []
+    for k, c in enumerate(g.get("candidates", [])[:N_ASK]):
+        if len(good) >= N_CANDIDATES:                      # 앞에서부터 통과한 3개만(4번째는 예비)
+            break
+        t1, t2 = str(c.get("title1", "")).strip(), str(c.get("title2", "")).strip()
+        if not t1 or not t2:
+            probs.append(f"후보 {k + 1}: 제목 빠짐")
+            continue
+        p = copy_problems({"title1": t1, "title2": t2, "caption": ""}, art, kind)
+        if p:
+            probs += [f"후보 {k + 1}({t1} / {t2}): {x}" for x in p]
+            continue
+        try:
+            t1, t2 = no_hanja(t1), no_hanja(t2)
+        except RuntimeError as e:
+            probs.append(f"후보 {k + 1}: {e}")
+            continue
+        t1, t2 = check_quotes(t1, art), check_quotes(t2, art)
+        t1, t2 = (check_quotes(t1 + "\n" + t2, art).split("\n", 1) + [""])[:2]
+        fx = min(1.0, max(0.0, float(c.get("focus_x", 0.5) or 0.5)))
+        good.append({"title1": t1.strip(), "title2": t2.strip(), "focus_x": fx, "photo": photo_for(k, n_photos)})
+    return good, probs
+
+
+def _merge(good: list[dict], more: list[dict]) -> list[dict]:
+    seen = {(c["title1"], c["title2"]) for c in good}
+    for c in more:
+        if len(good) >= N_CANDIDATES:
+            break
+        if (c["title1"], c["title2"]) not in seen:
+            good.append(c)
+            seen.add((c["title1"], c["title2"]))
+    return good
+
+
+def _jpeg(im: Image.Image, quality: int, size: tuple[int, int] | None = None) -> bytes:
+    if size:
+        im = im.resize(size, Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=quality)
+    return buf.getvalue()
+
+
+def prepare_cards(art: dict, kind: str, date: str) -> dict:
+    """기사 1건 → 카드 후보(최대 3, 최소 1) + 캡션. 게시·S3 저장은 하지 않는다(호출한 쪽이 함)."""
+    t0 = time.time()
+    metas = usable_photos(art)
+    if not metas:
+        raise UserError("사진이 없는 기사라 카드를 만들 수 없어요.")
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=len(metas)) as ex:
+        raws = list(ex.map(lambda m: _try_bytes(m["url"]), metas))
+    photos = [{**m, "img": Image.open(io.BytesIO(b)).convert("RGB")} for m, b in zip(metas, raws) if b]
+    if not photos:
+        raise UserError("기사 사진을 내려받지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+    # 숫자 대조 원문엔 모든 사진 설명을 넣는다(후보마다 다른 사진 설명을 근거로 쓸 수 있음)
+    src = {**art, "photo_caption": "\n".join(p.get("caption") or "" for p in photos)}
+    g = write_candidates(art, photos, kind)
+    t_first = time.time() - t0
+    good, probs = screen_candidates(g, src, kind, len(photos))
+    cap_probs = copy_problems({"caption": g["caption"]}, src, kind)
+    body, tags = g["caption"], g.get("hashtags", [])
+    retried = False
+    if (len(good) < N_CANDIDATES or cap_probs) and t_first < PICK_RETRY_BUDGET:
+        retried = True
+        note = "\n".join("- " + p for p in probs + [f"캡션: {x}" for x in cap_probs])
+        print(f"후보 검사 걸림 → 다시 쓰기: {note}")
+        g2 = write_candidates(art, photos, kind, note=note or "- 후보 4개를 모두 채워라.")
+        good2, probs2 = screen_candidates(g2, src, kind, len(photos))
+        good = _merge(good, good2)
+        if cap_probs:
+            cap2 = copy_problems({"caption": g2["caption"]}, src, kind)
+            if not cap2:
+                body, tags, cap_probs = g2["caption"], g2.get("hashtags", []), []
+    if cap_probs:
+        raise CopyCheckError("캡션: " + "; ".join(cap_probs))
+    if not good:
+        raise CopyCheckError("제목 후보가 모두 검사에 걸렸어요")
+    cands = []
+    for n, c in enumerate(good, 1):
+        p = photos[c["photo"] % len(photos)]
+        im = make_image(p["img"], c["title1"], c["title2"], c["focus_x"], date)
+        cands.append({**c, "n": n, "photo": c["photo"] + 1, "jpeg": _jpeg(im, 92),
+                      "preview": _jpeg(im, 80, (540, 675)),
+                      "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags)})
+    print(f"카드 후보 {len(cands)}개(사진 {len(photos)}장, 다시 쓰기 {'함' if retried else '안 함'}) {time.time() - t0:.1f}초")
+    return {"candidates": cands, "n_photos": len(photos), "retried": retried, "seconds": round(time.time() - t0, 1)}
+
+
+def _try_bytes(url: str) -> bytes | None:
+    try:
+        return http_bytes(url)
+    except Exception as e:  # noqa: BLE001
+        print(f"사진 내려받기 실패 {url}: {e}")
+        return None
 
 
 LAST_JPEG: bytes | None = None
@@ -762,6 +963,8 @@ def article_from_page(key: str) -> dict:
         "url": f"https://www.sedaily.com/article/{key}",
         "photo_url": meta("og:image") or None, "photo_w": 0,
         "photo_caption": strip_html(cap.group(1)) if cap else "",
+        "photos": ([{"url": meta("og:image"), "w": 0, "caption": strip_html(cap.group(1)) if cap else ""}]
+                   if meta("og:image") else []),                  # 페이지 경로는 대표 사진 1장만
         "at": "",
     }
 
@@ -785,23 +988,9 @@ def post_url(url: str, dry_run: bool = False, force: bool = False, channel: str 
     """기자가 고른 기사 링크 1건 → 카드·캡션 만들어 고른 채널에 바로 게시(dry_run이면 만들기만).
     숫자 대조·한자·따옴표 검사는 build_post 그대로. 코주부는 프롬프트 라벨 cojuboo(증권·부동산·코인) +
     투자 권유 금지·면책 문구가 적용된다."""
-    if channel not in CHANNELS:
-        raise UserError("아직 연결되지 않은 채널이에요.")
-    ch = CHANNELS[channel]
-    key = article_key(url)
-    art = find_in_xml(key) or article_from_page(key)
-    if not art.get("photo_url"):
-        raise UserError("사진이 없는 기사라 카드를 만들 수 없어요.")
-    state = load_state()
-    # 같은 계정에 같은 기사 중복 금지(서울경제와 코주부는 서로 겹쳐도 됨 — 자동 게시와 같은 규칙)
-    is_coj = channel == "co.ju.boo"
-    posted = {d["id"]: d for k, v in state.items()
-              if not k.endswith("_failed") and (("_cojuboo" in k) == is_coj) for d in v}
-    if art["id"] in posted and not force:
-        raise UserError(f"이 채널에 이미 올린 기사예요 ({posted[art['id']].get('link', '')}).")
+    ch, art, state, is_coj, kind = _manual_article(url, channel, force)
     now = datetime.now(KST)
     date = now.strftime("%Y-%m-%d")
-    kind = "cojuboo" if is_coj else ("ent" if is_ent(art) else "front")
     try:
         jpeg, caption, g = build_post(art, date, kind)
     except CopyCheckError as e:
@@ -814,17 +1003,146 @@ def post_url(url: str, dry_run: bool = False, force: bool = False, channel: str 
         global LAST_JPEG
         LAST_JPEG = jpeg
         return {**result, "dry_run": True, "image_url": None, "permalink": None}
+    s3_key, link = _publish_manual(jpeg, caption, ch, art, state, is_coj, now, url, "manual_url")
+    return {**result, "image_url": f"https://{S3_BUCKET}.s3.us-east-1.amazonaws.com/{urllib.parse.quote(s3_key)}",
+            "permalink": link}
+
+
+def _manual_article(url: str, channel: str, force: bool) -> tuple[dict, dict, dict, bool, str]:
+    """직접 올리기 공통: 채널 확인 → 기사 찾기 → 같은 계정 중복 확인. (채널 설정, 기사, 기록, 코주부 여부, 종류)."""
+    if channel not in CHANNELS:
+        raise UserError("아직 연결되지 않은 채널이에요.")
+    key = article_key(url)
+    art = find_in_xml(key) or article_from_page(key)
+    if not art.get("photo_url"):
+        raise UserError("사진이 없는 기사라 카드를 만들 수 없어요.")
+    state = load_state()
+    is_coj = channel == "co.ju.boo"
+    _check_dup(state, art["id"], is_coj, force)
+    kind = "cojuboo" if is_coj else ("ent" if is_ent(art) else "front")
+    return CHANNELS[channel], art, state, is_coj, kind
+
+
+def _check_dup(state: dict, art_id: str, is_coj: bool, force: bool) -> None:
+    """같은 계정에 같은 기사 중복 금지(서울경제와 코주부는 서로 겹쳐도 됨 — 자동 게시와 같은 규칙)."""
+    posted = {d["id"]: d for k, v in state.items()
+              if not k.endswith("_failed") and (("_cojuboo" in k) == is_coj) for d in v}
+    if art_id in posted and not force:
+        raise UserError(f"이 채널에 이미 올린 기사예요 ({posted[art_id].get('link', '')}).")
+
+
+def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict, is_coj: bool,
+                    now: datetime, url: str, via: str) -> tuple[str, str]:
+    date = now.strftime("%Y-%m-%d")
     sub = f"cojuboo/{date}" if is_coj else date
     s3_key = f"{S3_PREFIX}/{sub}/manual-{art['id']}.jpg"
     link = publish_single(jpeg, s3_key, caption, get_token(), ch["ig"])
     skey = f"{date}{ch['manual']}"                            # 자동 게시 하루 한도와 섞이지 않게 별도 키
     rows = state.get(skey, [])
     rows.append({"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M"),
-                 "via": "manual_url", "url": url})
+                 "via": via, "url": url})
     state[skey] = rows
     save_state(state)
-    return {**result, "image_url": f"https://{S3_BUCKET}.s3.us-east-1.amazonaws.com/{urllib.parse.quote(s3_key)}",
-            "permalink": link}
+    return s3_key, link
+
+
+def prepare_job(pid: str, url: str, channel: str, force: bool) -> dict:
+    """화면에서 부르는 [카드 만들기]. 결과(또는 오류)를 {pid}.resp.json에도 남긴다 — AI가 오래 걸려 CloudFront가
+    60초에 끊어도(504) Lambda는 끝까지 돌고, 화면은 GET /prepare?id=로 결과를 다시 받아 간다(11/30 실측 최대 58초)."""
+    try:
+        r = prepare(url, channel=channel, force=force, pid=pid)
+        body = r
+    except UserError as e:
+        body = {"error": str(e)}
+    except Exception as e:  # noqa: BLE001
+        print(f"카드 만들기 실패: {type(e).__name__}: {e}")
+        body = {"error": "카드를 만드는 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."}
+    s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.resp.json", ContentType="application/json",
+                  Body=json.dumps(body, ensure_ascii=False).encode("utf-8"))
+    return body
+
+
+def prepare_result(pid: str) -> dict | None:
+    """GET /prepare?id= — 다 만들었으면 결과, 아직이면 None."""
+    try:
+        return json.loads(s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.resp.json")["Body"].read())
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "AccessDenied"):
+            return None
+        raise
+
+
+def prepare(url: str, channel: str = "seoul_economic", force: bool = False, save: bool = True,
+            pid: str | None = None) -> dict:
+    """[카드 만들기] — 후보 카드(최대 3)·캡션을 만들어 비공개로 보관하고 미리보기를 돌려준다. 게시는 하지 않는다."""
+    _ch, art, _state, _is_coj, kind = _manual_article(url, channel, force)
+    date = datetime.now(KST).strftime("%Y-%m-%d")
+    try:
+        cards = prepare_cards(art, kind, date)
+    except CopyCheckError as e:
+        raise UserError(f"AI가 쓴 글에 기사와 다른 숫자·표현이 있어 카드를 만들지 않았어요: {e}") from e
+    except RuntimeError as e:
+        raise UserError(f"카드를 만들지 못했어요: {e}") from e
+    pid = pid or uuid.uuid4().hex
+    cands = cards["candidates"]
+    if save:
+        for c in cands:
+            s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}/{c['n']}.jpg", Body=c["jpeg"],
+                          ContentType="image/jpeg")
+        meta = {"created": datetime.now(KST).isoformat(timespec="seconds"), "channel": channel, "kind": kind,
+                "url": url, "force": force,
+                "article": {"id": art["id"], "title": art["title"], "url": art.get("url") or url},
+                "candidates": [{k: c[k] for k in ("n", "title1", "title2", "photo", "caption")} for c in cands]}
+        s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.json", ContentType="application/json",
+                      Body=json.dumps(meta, ensure_ascii=False).encode("utf-8"))
+    return {"prepare_id": pid, "kind": kind, "channel": channel, "seconds": cards["seconds"],
+            "n_photos": cards["n_photos"],
+            "article": {"title": art["title"], "url": art.get("url") or url},
+            "caption": cands[0]["caption"],
+            "candidates": [{"n": c["n"], "title1": c["title1"], "title2": c["title2"], "photo": c["photo"],
+                            "caption": c["caption"],
+                            "image": "data:image/jpeg;base64," + base64.b64encode(c["preview"]).decode()}
+                           for c in cands]}
+
+
+PREVIEW_TTL_H = 24          # 만든 지 이보다 오래된 후보는 다시 만들게 한다
+
+
+def publish(prepare_id: str, choice: int, force: bool = False) -> dict:
+    """[인스타에 업로드] — prepare로 만든 후보 중 choice번 카드로 게시."""
+    if not re.fullmatch(r"[0-9a-f]{32}", prepare_id or ""):
+        raise UserError("카드를 다시 만들어 주세요.")
+    try:
+        meta = json.loads(s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}.json")["Body"].read())
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "AccessDenied"):
+            raise UserError("만든 카드를 찾지 못했어요. 카드를 다시 만들어 주세요.") from e
+        raise
+    if meta.get("published"):                                   # 두 번 눌러도 한 번만 올라가게
+        return meta["published"]
+    if datetime.now(KST) - datetime.fromisoformat(meta["created"]) > timedelta(hours=PREVIEW_TTL_H):
+        raise UserError("만든 지 하루가 지난 카드예요. 카드를 다시 만들어 주세요.")
+    cand = next((c for c in meta["candidates"] if c["n"] == choice), None)
+    if not cand:
+        raise UserError("고른 카드가 없어요. 다시 골라 주세요.")
+    channel = meta["channel"]
+    if channel not in CHANNELS:
+        raise UserError("아직 연결되지 않은 채널이에요.")
+    is_coj = channel == "co.ju.boo"
+    art = meta["article"]
+    state = load_state()
+    _check_dup(state, art["id"], is_coj, force or meta.get("force", False))
+    jpeg = s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}/{choice}.jpg")["Body"].read()
+    s3_key, link = _publish_manual(jpeg, cand["caption"], CHANNELS[channel], art, state, is_coj,
+                                   datetime.now(KST), meta["url"], "manual_pick")
+    result = {"title": art["title"], "card_title": [cand["title1"], cand["title2"]], "kind": meta["kind"],
+              "channel": channel, "caption": cand["caption"], "source_url": art.get("url") or meta["url"],
+              "image_url": f"https://{S3_BUCKET}.s3.us-east-1.amazonaws.com/{urllib.parse.quote(s3_key)}",
+              "permalink": link}
+    meta["published"] = result
+    s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}.json", ContentType="application/json",
+                  Body=json.dumps(meta, ensure_ascii=False).encode("utf-8"))
+    return result
 
 
 def history(limit: int = 30, channel: str | None = None) -> list[dict]:
@@ -879,29 +1197,46 @@ def http_router(event: dict) -> dict:
     path = event.get("rawPath") or "/"
     if method == "GET" and path in ("/", "/index.html"):
         return _http(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
-    if path in ("/history", "/post", "/auth") and not _authorized(event):
+    if path in ("/history", "/post", "/auth", "/prepare", "/publish") and not _authorized(event):
         time.sleep(1)                                      # 비밀번호 마구 넣어 보기 늦추기
         return _http(401, {"error": "비밀번호가 맞지 않아요."})
     if method == "GET" and path == "/auth":
         return _http(200, {"ok": True})
+    if method == "GET" and path == "/prepare":                 # [카드 만들기] 결과 다시 받기(504 뒤)
+        pid = (event.get("queryStringParameters") or {}).get("id") or ""
+        if not re.fullmatch(r"[0-9a-f]{32}", pid):
+            return _http(400, {"error": "카드를 다시 만들어 주세요."})
+        r = prepare_result(pid)
+        if r is None:
+            return _http(202, {"pending": True})
+        return _http(400 if "error" in r else 200, r)
     if method == "GET" and path == "/history":
         ch = (event.get("queryStringParameters") or {}).get("channel") or None
         if ch and ch not in CHANNELS:
             return _http(400, {"error": "아직 연결되지 않은 채널이에요."})
         return _http(200, {"items": history(channel=ch)})
-    if method == "POST" and path == "/post":
+    if method == "POST" and path in ("/post", "/prepare", "/publish"):
         raw = event.get("body") or "{}"
         if event.get("isBase64Encoded"):
             raw = base64.b64decode(raw).decode("utf-8")
         try:
             body = json.loads(raw)
-            return _http(200, post_url(body.get("url", ""), force=bool(body.get("force")),
+            force = bool(body.get("force"))
+            if path == "/prepare":                         # 카드 후보 3개 만들기(게시 안 함)
+                pid = str(body.get("prepare_id") or "")    # 화면이 정한 번호 — 끊겨도 같은 번호로 결과를 다시 받음
+                if not re.fullmatch(r"[0-9a-f]{32}", pid):
+                    pid = uuid.uuid4().hex
+                r = prepare_job(pid, body.get("url", ""), body.get("channel", "seoul_economic"), force)
+                return _http(400 if "error" in r else 200, r)
+            if path == "/publish":                         # 고른 후보로 게시
+                return _http(200, publish(body.get("prepare_id", ""), int(body.get("choice") or 0), force=force))
+            return _http(200, post_url(body.get("url", ""), force=force,       # 예전 방식(바로 게시) — 호환용
                                        channel=body.get("channel", "seoul_economic")))
         except UserError as e:
             return _http(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
-            print(f"직접 올리기 실패: {type(e).__name__}: {e}")
-            return _http(500, {"error": "올리는 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."})
+            print(f"직접 올리기 실패({path}): {type(e).__name__}: {e}")
+            return _http(500, {"error": "처리 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."})
     return _http(404, {"error": "없는 주소예요."})
 
 
@@ -912,6 +1247,10 @@ def lambda_handler(event, context):
     if event.get("action") == "post_url":                      # 수동 호출용(콘솔·CLI)
         return post_url(event.get("url", ""), dry_run=bool(event.get("dry_run")), force=bool(event.get("force")),
                         channel=event.get("channel", "seoul_economic"))
+    if event.get("action") == "prepare":                       # 수동 시험: 후보 만들기만(save=false면 S3에도 안 남김)
+        r = prepare(event.get("url", ""), channel=event.get("channel", "seoul_economic"),
+                    force=bool(event.get("force")), save=bool(event.get("save", False)))
+        return {**r, "candidates": [{k: v for k, v in c.items() if k != "image"} for c in r["candidates"]]}
     if event.get("action") == "history":
         return {"items": history(int(event.get("limit", 30)), event.get("channel"))}
     return auto_post(event)                                   # EventBridge 자동 게시(기존 동작 그대로)
