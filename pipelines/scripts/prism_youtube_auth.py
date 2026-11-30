@@ -10,7 +10,8 @@
   python3 scripts/prism_youtube_auth.py --client-id <ID> --client-secret <SECRET> [--privacy public|unlisted|private]
 
 끝나면 Secrets Manager ai-labs/prism-youtube 에 넣을 JSON을 출력한다(이 스크립트는 AWS에 쓰지 않는다).
-권한 범위는 업로드만(youtube.upload). 표준 라이브러리만 쓴다.
+권한 범위는 업로드(youtube.upload)와 재생목록 관리(youtube.force-ssl). 표준 라이브러리만 쓴다.
+시크릿에 "playlists"가 이미 있으면 새 JSON에도 그대로 옮겨 넣는다(빠지면 재생목록에 넣지 않는다).
 """
 import argparse
 import http.server
@@ -22,7 +23,8 @@ import webbrowser
 
 _AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _TOKEN_URL = "https://oauth2.googleapis.com/token"
-_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+# 2026-11-30: 유형별 재생목록에 넣으려고 youtube.force-ssl 추가(youtube.upload만으로는 playlistItems.insert가 403)
+_SCOPE = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl"
 
 
 def main() -> None:
