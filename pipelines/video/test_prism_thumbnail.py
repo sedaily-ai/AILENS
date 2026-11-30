@@ -17,14 +17,14 @@ SCRIPT = ("Foreign investors have sold 223 trillion won of Korean shares this ye
 
 
 def test_numbers_must_appear_in_script():
-    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "223 TRILLION", "tag": ""}, SCRIPT) == []
+    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "₩223 TRILLION", "tag": ""}, SCRIPT) == []
     assert pt.check({"kicker": "KOSPI FLOOR?", "headline": "4,300?", "tag": ""}, SCRIPT) == []  # 쉼표 무시
     # "1"은 "11" 속에, "4"는 "4,300" 속에만 있다 — 숫자 일부로 맞추면 안 된다
     problems = pt.check({"kicker": "", "headline": "1 IN 4?", "tag": ""}, SCRIPT)
     assert any('"1"' in p for p in problems) and any('"4"' in p for p in problems)
     # 소수점 뒤를 떼어 낸 반올림도 안 된다
     assert pt.check({"headline": "223 TRILLION"}, "They sold 223.3 trillion won.") != []
-    assert pt.check({"headline": "223.3 TRILLION"}, "They sold 223.3 trillion won.") == []
+    assert pt.check({"headline": "₩223.3 TRILLION"}, "They sold 223.3 trillion won.") == []
     assert pt.check({"headline": "6.32%"}, "The index rose 6.32 percent.") == []
 
 
@@ -41,8 +41,40 @@ def test_tens_and_hundreds_words_are_rejected():
 
 def test_units_and_fold_words_are_allowed():
     s = "Foreign investors sold 223 trillion won and the market halved, a fivefold drop."
-    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "223 TRILLION"}, s) == []
+    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "₩223 TRILLION"}, s) == []
     assert pt.check({"kicker": "FIVEFOLD DROP", "headline": "HALVED"}, s) == []
+
+
+def test_money_needs_matching_currency_symbol():
+    # 11/30 "16.1 TRILLION"·"11.2 TRILLION" — 영어권 시청자가 원인지 달러인지 알 수 없었다
+    assert any("currency symbol" in p for p in pt.check({"headline": "223 TRILLION"}, SCRIPT))
+    assert any("do not use $" in p for p in pt.check({"headline": "$223 TRILLION"}, SCRIPT))
+    assert any("do not use ₩" in p for p in pt.check({"headline": "₩540 BILLION"}, "Korea pledged $540 billion."))
+    assert pt.check({"headline": "$540 BILLION"}, "Korea pledged $540 billion.") == []
+    assert pt.check({"kicker": "NEW HOMES", "headline": "1.2 MILLION HOMES"}, "Seoul plans 1.2 million homes.") == []
+
+
+def test_company_already_used_today_is_rejected():
+    # 11/30 한화가 SG3·PG1 두 편에 나왔다
+    problems = pt.check({"headline": "11 DAYS", "tag": "Nvidia · Jensen Huang"}, SCRIPT, used_names=("Nvidia",))
+    assert problems == ['"Nvidia" is already on another thumbnail today — pick a different angle']
+    # 태그가 아니라 키커에 나와도 같다(SG3 "HANWHA'S ..." 다음 PG1 "HANWHA UNIT")
+    problems = pt.check({"kicker": "NVIDIA'S RETURN", "headline": "11 DAYS"}, SCRIPT, used_names=("Nvidia",))
+    assert problems == ['"Nvidia" is already on another thumbnail today — pick a different angle']
+    s = "Hanwha Solutions raised 680 billion won. A Hanwha unit sold a 1 trillion won stake."
+    assert pt.check({"kicker": "HANWHA UNIT STAKE", "headline": "₩1 TRILLION"}, s, used_names=("Hanwha Solutions",)) == [
+        '"Hanwha Solutions" is already on another thumbnail today — pick a different angle']
+    assert pt.check({"kicker": "NVIDIAN RETURN", "headline": "11 DAYS"}, "Nvidian came back after 11 days.",
+                    used_names=("Nvidia",)) == []
+
+
+def test_vertical_text_stays_above_shorts_ui():
+    im = Image.new("RGB", (1600, 1000), (90, 90, 90))
+    hook = {"kicker": "HANWHA'S NET DEBT", "headline": "₩11.2 TRILLION", "tag": ""}
+    out = Image.open(io.BytesIO(pt.render(im, [(0.2, 0.0, 0.8, 0.45, 3.0)], hook, 1080, 1920, True))).convert("L")
+    # 아래 20%(쇼츠 피드의 제목·버튼 자리)엔 밝은 글자 픽셀이 없어야 한다(배치는 22% 여백, 글자 그림자 몫 2%)
+    bottom = out.crop((0, int(1920 * 0.80), 1080, 1920))
+    assert bottom.getextrema()[1] < 200
 
 
 def test_tag_and_person_must_be_in_script():
@@ -100,3 +132,62 @@ def test_render_sizes():
         out = Image.open(io.BytesIO(pt.render(im, face, hook, W, H, vertical)))
         assert out.size == (W, H)
         assert out.format == "JPEG"
+
+
+def test_line_breaks_keep_meaning_units():
+    from PIL import ImageFont
+    f = ImageFont.truetype(pt.ANTON, 100)
+    w = lambda t: f.getbbox(t)[2]
+    # 숫자와 단위는 한 줄에, 통화 기호도 숫자와 함께
+    parts = pt._break_lines("₩11.2 TRILLION", f, w("₩11.2 TRILLIO"), max_lines=2)
+    assert parts is None or parts == ["₩11.2 TRILLION"]
+    # 전치사로 줄이 끝나지 않고, 전치사 앞에서 끊는다
+    parts = pt._break_lines("RWANDA'S F1 BET TO CREATE JOBS", f, w("RWANDA'S F1 BET TO"), max_lines=2)
+    assert parts == ["RWANDA'S F1 BET", "TO CREATE JOBS"]
+    # 한 줄에 들어가면 나누지 않는다
+    assert pt._break_lines("NVIDIA IS BACK", f, w("NVIDIA IS BACK") + 5) == ["NVIDIA IS BACK"]
+    # "UP"은 숫자에 붙는다
+    parts = pt._break_lines("SHARES UP 98.8%", f, w("SHARES UP 98"), max_lines=2)
+    assert parts == ["SHARES", "UP 98.8%"]
+    # 숫자 뒤 단위는 목록에 없어도 붙고, 쉼표로 끝난 숫자 뒤에서는 끊긴다
+    assert pt._break_lines("2.4 GIGAWATTS", f, w("2.4 GIGAWAT"), max_lines=2) is None
+    assert pt._break_lines("1973, NOT 1977", f, w("1973, NOT"), max_lines=2) == ["1973,", "NOT 1977"]
+
+
+def test_amount_headline_stacks_number_over_unit():
+    # 11/30 SG8 "₩16.1 TRILLION"이 한 줄로 작아졌다 — 금액 하나뿐인 헤드라인은 숫자/단위 두 줄로 크게
+    hook = {"kicker": "FOREIGN SELLING IN NOVEMBER", "headline": "₩16.1 TRILLION", "tag": ""}
+    lines = [t for t, _, _ in pt._layout(hook, 1280, 720, False, 1.0)[0]]
+    assert lines[-2:] == ["₩16.1", "TRILLION"]
+    # 금액이 아닌 숫자+단위는 그대로 붙인다
+    hook = {"kicker": "", "headline": "2.4 GIGAWATTS", "tag": ""}
+    assert "2.4 GIGAWATTS" in [t for t, _, _ in pt._layout(hook, 1280, 720, False, 1.0)[0]]
+
+
+def test_text_heavy_photos_are_filtered(monkeypatch):
+    def fake(lines, area):
+        box = {"Width": area / max(lines, 1), "Height": 1.0}
+        dets = [{"Type": "LINE", "Confidence": 99, "Geometry": {"BoundingBox": box}} for _ in range(lines)]
+
+        class R:
+            def detect_text(self, Image):
+                return {"TextDetections": dets}
+        monkeypatch.setattr(pt.boto3, "client", lambda *a, **k: R())
+
+    raw = io.BytesIO()
+    Image.new("RGB", (64, 64)).save(raw, "JPEG")
+    raw = raw.getvalue()
+    fake(14, 0.14)  # 딜링룸 시세판
+    assert pt._text_heavy(raw, "하나은행 딜링룸 현황판")
+    fake(10, 0.04)  # 경총 그래픽
+    assert pt._text_heavy(raw, "법정 정년연장 누적 적용 예시. 경총")
+    fake(5, 0.06)  # 설명 없는 신문 그래픽
+    assert pt._text_heavy(raw, "")
+    fake(8, 0.02)  # 행사장 현수막 — 사진으로 쓸 만하다
+    assert not pt._text_heavy(raw, "K-AI 얼라이언스 서울 밋업 행사")
+
+    class Broken:
+        def detect_text(self, Image):
+            raise RuntimeError("AccessDenied")
+    monkeypatch.setattr(pt.boto3, "client", lambda *a, **k: Broken())
+    assert not pt._text_heavy(raw, "")  # 권한이 없으면 거르지 않는다

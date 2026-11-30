@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -106,6 +107,21 @@ def fingerprint(raw: bytes) -> int:
     return int("".join("1" if v > avg else "0" for v in px), 2)
 
 
+def _text_heavy(raw: bytes, caption: str = "") -> bool:
+    """글자가 많은 사진(인포그래픽·시세판·앱 화면)인가. 그 위에 큰 글자를 얹으면 읽히지 않는다(2026-11-30 PG2·PG4).
+    11/30 후보 100여 장으로 맞춘 기준: 글자 상자가 화면의 9% 이상, 글자 줄 10개 이상,
+    또는 사진 설명이 없고 글자 줄 5개 이상(신문 그래픽은 설명이 비어 있다). 확인 못 하면 False."""
+    try:
+        rk = boto3.client("rekognition", region_name=os.environ.get("AWS_REGION", "us-east-1"))
+        found = rk.detect_text(Image={"Bytes": _small_jpeg(raw, 1000)})["TextDetections"]
+    except Exception as e:  # noqa: BLE001
+        print(f"[prism-thumb] 글자 찾기 실패(거르지 않음): {type(e).__name__}")
+        return False
+    lines = [d for d in found if d["Type"] == "LINE" and d["Confidence"] >= 80]
+    area = sum(d["Geometry"]["BoundingBox"]["Width"] * d["Geometry"]["BoundingBox"]["Height"] for d in lines)
+    return area >= 0.09 or len(lines) >= 10 or (not caption.strip() and len(lines) >= 5)
+
+
 def _same_photo(a: int, b: int) -> bool:
     return bin(a ^ b).count("1") <= 20
 
@@ -140,8 +156,13 @@ STYLE (follow these real examples from our channel):
 - kicker "" / headline "THE ONLY KOREAN" / tag "Jennie · GTA 6"
 
 RULES
-- headline: 1-3 words, max 16 characters. The single most striking number, name or claim of the episode. A number with "?" or a short punchy claim works best. ALL CAPS.
-- kicker: optional, 0-4 words, max 24 characters, ALL CAPS. Sets up the headline (topic or question). Use "" if the headline stands alone.
+- topic: the headline must be about the episode's main topic as named in the VIDEO TITLE, not a side story from one of the source articles.
+- headline: 1-3 words, max 18 characters. The single most striking number, name or claim of that topic. ALL CAPS.
+  Prefer a change or comparison the viewer can feel ("UP 98.8%", "2.4X MORE", "HALVED") over a bare figure.
+- kicker: optional, 0-5 words, max 28 characters, ALL CAPS. Says what the headline measures and who it hits, so a viewer understands it without the video. Use "" only if the headline is clear alone.
+- "?": only when the script presents the number as a forecast, plan, proposal or open question. Never add "?" to a number the script states as a fact.
+- money: put the currency symbol in front of an amount: ₩ for won, $ for dollars (e.g. "₩11.2 TRILLION", "$540 BILLION"). Never convert between currencies.
+- one company per day: do not feature a company that another thumbnail today already featured (see the list below).
 - tag: optional, 2-3 proper nouns joined by " · ", max 28 characters, normal case. Use "" if not needed. Never use our brand (Seoul Economic Daily, AI PRISM) or just a country name.
 - Facts must come from the script. Never invent numbers. Do not repeat the video title word for word.
 - Numbers: write them as digits exactly as the script states them (you may drop units, e.g. "223 TRILLION" for "223 trillion won"). Never convert (no "1 IN 4" for 26.8 percent, no "ELEVEN" for 11, no rounding).
@@ -154,7 +175,7 @@ RULES
 
 Return JSON only: {"kicker": "...", "headline": "...", "tag": "...", "photo": <candidate number>, "person": "<English full name of the identifiable person in the chosen photo, or empty>", "why": "<10 words>"}
 
-OTHER THUMBNAILS ALREADY MADE TODAY (do not reuse their headline or main number; pick a different angle):
+OTHER THUMBNAILS ALREADY MADE TODAY (do not reuse their headline, main number, companies or photo scene, e.g. the same trading-room board; pick a different angle):
 {prev}
 
 VIDEO TITLE: {title}
@@ -179,8 +200,12 @@ _NUMBER_WORDS = re.compile(
     r"HUNDRED|THOUSAND)\b")
 
 
-def check(hook: dict, script: str) -> list[str]:
-    """AI 답 검사 — 숫자는 대본에 그대로, 숫자를 단어로 쓰지 않기, 태그·사진 속 인물 이름은 대본에 있어야."""
+_MONEY_UNIT = re.compile(r"\b(MILLION|BILLION|TRILLION)\b")
+
+
+def check(hook: dict, script: str, used_names: tuple[str, ...] = ()) -> list[str]:
+    """AI 답 검사 — 숫자는 대본에 그대로, 숫자를 단어로 쓰지 않기, 태그·사진 속 인물 이름은 대본에 있어야.
+    2026-11-30: 금액엔 통화 기호(₩/$, 대본의 통화와 일치), 같은 날 다른 썸네일의 회사(used_names)는 다시 쓰지 않기."""
     sc = _norm(script)
     text = f"{hook.get('kicker', '')} {hook.get('headline', '')}"
     out = []
@@ -198,10 +223,28 @@ def check(hook: dict, script: str) -> list[str]:
     person = (hook.get("person") or "").strip()
     if person and not any(len(w) > 2 and w.lower() in sc for w in person.split()):
         out.append(f"the chosen photo shows {person}, who is not in this episode — pick another photo")
+    up = text.upper()
+    if _MONEY_UNIT.search(up) and not re.search(r"[₩$]", up) and not re.search(r"\b(PERCENT|SERVERS?|UNITS?|PEOPLE|HOMES?|SHARES?|TONS?)\b", up):
+        out.append('put the currency symbol before the amount: ₩ for won, $ for dollars (e.g. "₩11.2 TRILLION")')
+    if "₩" in up and "won" not in sc:
+        out.append("the script does not say won — do not use ₩")
+    if "$" in up and not re.search(r"dollar|\$|usd", sc):
+        out.append("the script does not say dollars — do not use $")
+    tag_names = [t.strip() for t in (hook.get("tag") or "").split("·") if t.strip()]
+    for name in {n for n in used_names if n.strip()}:
+        # 태그뿐 아니라 큰 글자(키커·헤드라인)에 같은 회사가 나와도 안 된다 — "HANWHA'S ..."처럼 소유격도 잡는다
+        in_tag = name.lower() in {t.lower() for t in tag_names}
+        # 그룹 이름만 써도 같은 회사다("Hanwha Solutions" 다음 "HANWHA UNIT") — 첫 단어가 4자 이상이면 그것도 본다
+        head = name.split()[0]
+        keys = [name] + ([head] if len(head) >= 4 and head != name else [])
+        in_text = any(re.search(rf"\b{re.escape(k.upper())}\b", up) for k in keys)
+        if in_tag or in_text:
+            out.append(f'"{name}" is already on another thumbnail today — pick a different angle')
     return out
 
 
-def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes], prev: list[str]) -> dict | None:
+def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes], prev: list[str],
+           used_names: tuple[str, ...] = ()) -> dict | None:
     """AI가 사진 번호·문구를 고른다. 검사를 3번 안에 통과하지 못하면 None."""
     body = (PROMPT.replace("{prev}", "\n".join(prev) or "(none)").replace("{title}", title or "")
             .replace("{cands}", "\n".join(f"{n}. article: {c['title']} | caption: {c['caption'][:120]}"
@@ -225,7 +268,7 @@ def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes],
                 idx = int(hook.get("photo") or 0)
             except (TypeError, ValueError):
                 idx = 0
-            problems = check(hook, script_text)
+            problems = check(hook, script_text, used_names)
             if not 1 <= idx <= len(cands):
                 problems.append(f"photo must be a number from 1 to {len(cands)}")
             if not problems:
@@ -297,7 +340,8 @@ def _place(im, W, H, boxes, z, anchor):
     if z >= 1.0:
         return _cover(im, W, H, boxes)
     bg, _ = _cover(im, W, H, [])
-    bg = Image.blend(bg.filter(ImageFilter.GaussianBlur(28)), Image.new("RGB", (W, H), (8, 10, 16)), 0.45)
+    # 빈 곳은 흐리고 어둡게 — 밝은 사진이면 붙인 사진 옆이 흰 상자처럼 보였다(2026-11-30 SG8)
+    bg = Image.blend(bg.filter(ImageFilter.GaussianBlur(28)), Image.new("RGB", (W, H), (8, 10, 16)), 0.7)
     iw, ih = im.size
     s = max(W / iw, H / ih) * z
     nw, nh = round(iw * s), round(ih * s)
@@ -311,7 +355,22 @@ def _place(im, W, H, boxes, z, anchor):
 
     ox, px, cw = axis(nw, W, cx)
     oy, py, ch = axis(nh, H, cy)
-    bg.paste(big.crop((ox, oy, ox + cw, oy + ch)), (px, py))
+    # 붙인 사진 가장자리를 부드럽게 — 화면 안쪽으로 난 경계만 흐린다
+    feather = int(min(W, H) * 0.06)
+    mx, my = Image.new("L", (cw, ch), 255), Image.new("L", (cw, ch), 255)
+    dx, dy = ImageDraw.Draw(mx), ImageDraw.Draw(my)
+    for i in range(feather):
+        a = int(255 * i / feather)
+        if px > 0:
+            dx.line((i, 0, i, ch), fill=a)
+        if px + cw < W:
+            dx.line((cw - 1 - i, 0, cw - 1 - i, ch), fill=a)
+        if py > 0:
+            dy.line((0, i, cw, i), fill=a)
+        if py + ch < H:
+            dy.line((0, ch - 1 - i, cw, ch - 1 - i), fill=a)
+    mask = ImageChops.multiply(mx, my)
+    bg.paste(big.crop((ox, oy, ox + cw, oy + ch)), (px, py), mask)
     return bg, [(b[0] * nw - ox + px, b[1] * nh - oy + py, b[2] * nw - ox + px, b[3] * nh - oy + py, b[4]) for b in boxes]
 
 
@@ -325,6 +384,56 @@ def _fit(text, max_w, max_size, min_size=40):
     return ImageFont.truetype(ANTON, min_size)
 
 
+# 줄바꿈(2026-11-30): 뜻 덩어리를 깨지 않는다. 앞말에 붙는 말(숫자 뒤 단위)과 뒷말에 붙는 말(전치사·관사·통화 기호)
+# 사이에서는 끊지 않고, 줄 수는 가장 적게, 줄 길이는 고르게 — "SOUTH AFRICA / MISSES OUT ON F1"처럼.
+_GLUE_NEXT = {"A", "AN", "THE", "OF", "TO", "IN", "ON", "AT", "BY", "FOR", "WITH", "FROM", "AND", "OR", "VS", "VS.",
+              "INTO", "OVER", "UNDER", "PER", "NO", "NOT", "UP", "DOWN", "MORE", "LESS", "ITS", "THEIR"}
+_GLUE_PREV = re.compile(r"^(MILLION|BILLION|TRILLION|THOUSAND|PERCENT|%|X|TIMES|PCT|WON|DOLLARS?|YEN|YUAN)[,.!?]?$")
+_BREAK_BEFORE = {"TO", "FOR", "IN", "ON", "AT", "BY", "WITH", "FROM", "AS", "AFTER", "BEFORE", "WHILE", "OVER", "VS", "VS."}
+
+
+def _can_break(words, i):
+    """words[i-1]와 words[i] 사이에서 끊어도 되는가."""
+    a, b = words[i - 1].upper(), words[i].upper()
+    if a in _GLUE_NEXT or re.fullmatch(r"[₩$€£]", a):
+        return False
+    if _GLUE_PREV.match(b) and re.search(r"\d", a):
+        return False
+    # 숫자 뒤 단어는 그 숫자의 단위("2.4 GIGAWATTS", "11 DAYS"). 숫자가 쉼표·물음표로 끝나면 끊어도 된다("1973, / NOT 1977").
+    if re.search(r"\d[%xX]?$", a) and re.match(r"[A-Z]", b):
+        return False
+    return True
+
+
+def _break_lines(text, font, max_w, max_lines=3):
+    """가장 적은 줄 수로 max_w에 맞추고, 같은 줄 수면 길이가 고르고 앞이 짧지 않으며 전치사 앞에서 끊긴 것을 고른다.
+    맞는 나눔이 없으면 None."""
+    words = text.split()
+    if not words:
+        return []
+    n = len(words)
+    width = lambda ws: font.getbbox(" ".join(ws))[2]
+    for count in range(1, min(max_lines, n) + 1):
+        best = None
+        for cuts in itertools.combinations(range(1, n), count - 1):
+            if not all(_can_break(words, c) for c in cuts):
+                continue
+            bounds = (0,) + cuts + (n,)
+            parts = [words[bounds[j]:bounds[j + 1]] for j in range(count)]
+            ws = [width(p) for p in parts]
+            if max(ws) > max_w:
+                continue
+            score = (max(ws) - min(ws)) / max_w
+            score += sum(0.15 for j in range(1, count) if ws[j - 1] < ws[j] * 0.45)  # 윗줄만 짧게 남지 않게
+            score += sum(0.4 for p in parts if len(p) == 1 and len(p[0]) <= 3 and count > 1)  # 짧은 한 단어 줄
+            score -= sum(0.1 for c in cuts if words[c].upper() in _BREAK_BEFORE)
+            if best is None or score < best[0]:
+                best = (score, [" ".join(p) for p in parts])
+        if best:
+            return best[1]
+    return None
+
+
 def _layout(hook, W, H, vertical, k):
     """글자 덩어리 → (줄 목록[(글, 글꼴, 태그 여부)], 줄 높이들, 폭, 높이, 줄 간격, 여백)."""
     m = int(W * 0.06)
@@ -335,23 +444,27 @@ def _layout(hook, W, H, vertical, k):
     tag = (hook.get("tag") or "").strip()
     if kicker:
         kf = ImageFont.truetype(ANTON, int(H * (0.05 if vertical else 0.105) * k))
-        cur = ""
-        for w in kicker.split():
-            t = (cur + " " + w).strip()
-            if kf.getbbox(t)[2] > max_w and cur:
-                lines.append((cur, kf, False))
-                cur = w
-            else:
-                cur = t
-        lines.append((cur, kf, False))
+        parts = _break_lines(kicker, kf, max_w) or _break_lines(kicker, kf, max_w, max_lines=6) or [kicker]
+        lines += [(p, kf, False) for p in parts]
     hmax = int(H * (0.14 if vertical else 0.30) * k)
     hf = _fit(head, max_w, hmax)
     if hf.size < hmax * 0.62 and " " in head:
-        ws = head.split()
-        half = (len(ws) + 1) // 2
-        parts = [" ".join(ws[:half]), " ".join(ws[half:])]
-        hf = min((_fit(p, max_w, hmax) for p in parts), key=lambda f: f.size)
-        lines += [(p, hf, False) for p in parts]
+        # 두 줄로 나눠 크게 — 글꼴을 키워 가며 뜻 덩어리대로 두 줄에 맞는 가장 큰 크기를 찾는다
+        two = None
+        # 헤드라인이 금액 하나뿐이면 숫자와 단위를 두 줄로 쌓는다("₩16.1 / TRILLION") — 숫자가 가장 크게 보인다
+        amount = re.fullmatch(r"([₩$]?\d[\d.,]*)\s+(MILLION|BILLION|TRILLION)(\??)", head)
+        for size in range(hmax, hf.size, -4):
+            f = ImageFont.truetype(ANTON, size)
+            parts = ([amount.group(1), amount.group(2) + amount.group(3)] if amount
+                     and max(f.getbbox(amount.group(1))[2], f.getbbox(amount.group(2) + amount.group(3))[2]) <= max_w
+                     else None) or _break_lines(head, f, max_w, max_lines=2)
+            if parts and len(parts) == 2:
+                two = (f, parts)
+                break
+        if two:
+            lines += [(p, two[0], False) for p in two[1]]
+        else:
+            lines.append((head, hf, False))
     else:
         lines.append((head, hf, False))
     if tag:
@@ -374,12 +487,14 @@ def render(im: Image.Image, prot01: list[tuple], hook: dict, W: int, H: int, ver
         for k in (1.0, 0.9, 0.8, 0.7, 0.6):
             lines, heights, bw, bh, gap, m = _layout(hook, W, H, vertical, k)
             mt = int(H * 0.11) if vertical else m  # 쇼츠 탭이 위아래를 잘라 보여 준다(2026-11-25 실측 약 8%)
+            # 세로판은 쇼츠 첫 장면 표지로도 쓴다(2026-11-30). 피드 재생 화면은 아래 약 20%를 제목·버튼이 가린다.
+            mb = int(H * 0.22) if vertical else m
             xs = [m] if vertical else [m + (W - 2 * m - bw) * f / 8 for f in range(9)]
-            ys = [mt + (H - 2 * mt - bh) * f / 12 for f in range(13)]
+            ys = [mt + max(0, H - mt - mb - bh) * f / 12 for f in range(13)]
             for x in xs:
                 for y in ys:
                     ov = _overlap((x, y, x + bw, y + bh), prot) / (W * H)
-                    edge = min(x - m, W - m - bw - x) / W + min(y - mt, H - mt - bh - y) / H
+                    edge = min(x - m, W - m - bw - x) / W + min(y - mt, H - mb - bh - y) / H
                     score = ov * 40 + (1 - k) * 1.2 + edge * 0.6 + zp
                     if best is None or score < best[0]:
                         best = (score, int(x), int(y), lines, heights, bw, bh, gap, img_z, prot)
@@ -388,7 +503,7 @@ def render(im: Image.Image, prot01: list[tuple], hook: dict, W: int, H: int, ver
     # 글자 주변만 어둡게, 얼굴·사람 머리 자리는 빼고
     pad_x, pad_y = int(W * 0.07), int(H * 0.07)
     shade = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(shade).rectangle((x - pad_x, y - pad_y, x + bw + pad_x, y + bh + pad_y), fill=175)
+    ImageDraw.Draw(shade).rectangle((x - pad_x, y - pad_y, x + bw + pad_x, y + bh + pad_y), fill=215)  # 글자 많은 사진(시세판 등) 위에서도 읽히게(2026-11-30 175→215)
     shade = shade.filter(ImageFilter.GaussianBlur(int(min(W, H) * 0.09)))
     keep = Image.new("L", (W, H), 0)
     kd = ImageDraw.Draw(keep)
@@ -425,7 +540,9 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         cands = candidates(article, day)
         used = _used_today(s3, day, job_id)
         used_fp = [u["fp"] for u in used if "fp" in u]
-        prev = [f"- {u.get('kicker', '')} / {u.get('headline', '')}" for u in used]
+        prev = [f"- {u.get('kicker', '')} / {u.get('headline', '')} / {u.get('tag', '')}"
+                + (f" | photo: {u['caption'][:80]}" if u.get("caption") else "") for u in used]
+        used_names = tuple(n.strip() for u in used for n in (u.get("tag") or "").split("·") if n.strip())
         pool = []
         for c in cands:
             try:
@@ -436,11 +553,14 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
                 continue
             pool.append({**c, "raw": raw, "fp": fp})
         fresh = [c for c in pool if not any(_same_photo(c["fp"], u) for u in used_fp)]
-        pool = (fresh or pool)[:MAX_CANDIDATES]
+        pool = fresh or pool
+        clean = [c for c in pool if not _text_heavy(c["raw"], c["caption"])]
+        # 글자 없는 사진이 2장 이상일 때만 거른다 — 1장만 남으면 주제와 안 맞는 사진이라도 골라야 해 실패했다(11/30 PG4)
+        pool = (clean if len(clean) >= 2 else pool)[:MAX_CANDIDATES]
         if not pool:
             print("[prism-thumb] 후보 사진 없음 — 썸네일 건너뜀")
             return None
-        hook = choose(script_text, title, pool, [_small_jpeg(c["raw"]) for c in pool], prev)
+        hook = choose(script_text, title, pool, [_small_jpeg(c["raw"]) for c in pool], prev, used_names)
         if hook is None:
             print("[prism-thumb] 문구 검사를 통과하지 못함 — 썸네일 건너뜀")
             return None
@@ -459,7 +579,8 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         s3.put_object(Bucket=CMS_MEDIA_BUCKET, Key=f"media/prism-thumb/{day:%Y%m%d}/{job_id}.json",
                       ContentType="application/json",
                       Body=json.dumps({"fp": pick["fp"], "kicker": hook.get("kicker", ""), "headline": hook.get("headline", ""),
-                                       "tag": hook.get("tag", ""), "photo_url": pick["url"]}, ensure_ascii=False).encode("utf-8"))
+                                       "tag": hook.get("tag", ""), "photo_url": pick["url"], "caption": pick["caption"]},
+                                      ensure_ascii=False).encode("utf-8"))
         print(f"[prism-thumb] {hook.get('kicker')} / {hook.get('headline')} / {hook.get('tag')} — 사진 {pick['caption'][:40]}")
         return out
     except Exception as e:  # noqa: BLE001 — 썸네일 실패가 영상 공개를 막으면 안 된다
