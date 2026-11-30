@@ -199,6 +199,65 @@ def generate_bedrock_sd_ultra_image_bytes(prompt: str, generation_options: dict 
     return _invoke_and_decode_image(_get_bedrock_image_client(), SD_ULTRA_MODEL_ID, json.dumps(req))
 
 
+# ─────────────────────────────────────────────────────────────
+# OpenAI GPT Image — 지면 1면 자동 발행(frontpage_auto) 전용 (2026-11-30)
+#
+# 같은 누리호 기사 8컷 비교에서 sd_ultra는 3컷에 그림 속 글자·마크가 들어갔고 GPT는 0컷이었다.
+# 모델 선택은 admin 발행 문서가 아니라 환경변수 WEBTOON_IMAGE_MODEL=gpt_image로 한다
+# (frontpage_auto/taskdef.json만 설정 — mustknow·admin 실험실은 계속 발행 문서의 모델을 쓴다).
+# 키는 OpenAI 조직 지원 크레딧 키(서비스 계정 lens-webtoon-image-prod, 프로젝트 AI_LENS).
+# ─────────────────────────────────────────────────────────────
+
+GPT_IMAGE_MODEL = "gpt-image-2.5-sunburst"
+GPT_IMAGE_SIZE = "1536x1024"  # 3:2 가로 — sd_ultra(BEDROCK_ASPECT_RATIO)와 같은 비율
+GPT_IMAGE_QUALITY = "high"
+GPT_IMAGE_SECRET_ID = "ai-labs/openai-webtoon-image"
+_GPT_IMAGE_URL = "https://api.openai.com/v1/images/generations"
+_GPT_IMAGE_TIMEOUT_S = 300  # 실측 컷당 25~33초. hang만 걸러낸다.
+
+_gpt_image_key: str | None = None
+
+
+def _get_gpt_image_key() -> str:
+    global _gpt_image_key
+    if _gpt_image_key is None:
+        import boto3  # noqa: lazy
+
+        sm = boto3.client("secretsmanager", region_name="us-east-1")
+        secret = json.loads(sm.get_secret_value(SecretId=GPT_IMAGE_SECRET_ID)["SecretString"])
+        _gpt_image_key = secret["OPENAI_API_KEY"]
+    return _gpt_image_key
+
+
+def generate_gpt_image_bytes(prompt: str) -> bytes:
+    """OpenAI Images API 1회 호출 — 성공 시 PNG bytes, 실패 시 예외(재시도는 호출부 책임).
+    안전 필터 거부(moderation_blocked)는 Bedrock과 같은 "Filter reason: prompt" 문구의 ValueError로
+    바꿔 generate_cut_image_to_file()의 프롬프트 순화 재시도를 그대로 탄다."""
+    import urllib.error
+    import urllib.request
+
+    body = json.dumps({
+        "model": GPT_IMAGE_MODEL,
+        "prompt": prompt,
+        "size": GPT_IMAGE_SIZE,
+        "quality": GPT_IMAGE_QUALITY,
+        "n": 1,
+    }).encode()
+    req = urllib.request.Request(_GPT_IMAGE_URL, data=body, headers={
+        "Authorization": f"Bearer {_get_gpt_image_key()}",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=_GPT_IMAGE_TIMEOUT_S) as res:
+            data = json.loads(res.read())
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:300]
+        if "moderation_blocked" in detail:
+            raise ValueError(f"GPT Image 안전 필터 거부. Filter reason: prompt ({detail})") from e
+        raise RuntimeError(f"GPT Image 생성 실패({e.code}): {detail}") from e
+    return base64.b64decode(data["data"][0]["b64_json"])
+
+
 def _retry_generate_and_write(bytes_fn, out_path: Path, retries: int) -> bool:
     """공통 재시도 + 파일 쓰기 래퍼 — 모델별 생성 호출(bytes_fn)만 다르고
     재시도(12/24/36초 백오프)와 실패 로그는 같다."""
@@ -308,6 +367,14 @@ def _generate_cut_once(
         # 스타일 힌트가 포함된 짧은 프롬프트를 쓴다(참고 이미지 컨디셔닝이 없는 순수 text-to-image).
         prompt = build_style_guide_prompt(camera, scene)
         return generate_nova_canvas_image_bytes(prompt)
+
+    if model == "gpt_image":
+        # sd_ultra와 같은 프롬프트(각본 image_prompt + 공통 무문자 규칙). seed·negative는 OpenAI가 받지 않는다.
+        prompt = build_background_prompt(
+            camera, scene, style="",
+            include_scene_reinforcement=False, include_character_reinforcement=False,
+        )
+        return generate_gpt_image_bytes(prompt)
 
     # "sd_ultra"(기본, 알 수 없는 값도 여기로 폴백)
     prompt = build_background_prompt(
