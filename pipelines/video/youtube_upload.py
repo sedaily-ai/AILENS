@@ -231,9 +231,11 @@ def playlist_for(type_code: str, creds: dict) -> str:
 
 
 def add_to_playlist(video_id: str, playlist_id: str, creds: dict, token: str | None = None) -> None:
-    """영상을 재생목록 끝에 넣는다(playlistItems.insert, 할당량 50). 실패하면 예외."""
+    """영상을 재생목록 맨 위에 넣는다(playlistItems.insert position 0, 할당량 50) — 최신 영상이 위에 오게(2026-11-30).
+    위치를 안 주면 맨 아래에 붙는다. 실패하면 예외."""
     _api("POST", "playlistItems?part=snippet", creds, token=token, body={
-        "snippet": {"playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": video_id}}})
+        "snippet": {"playlistId": playlist_id, "position": 0,
+                    "resourceId": {"kind": "youtube#video", "videoId": video_id}}})
 
 
 def create_playlist(title: str, description: str, creds: dict, privacy: str = "public") -> str:
