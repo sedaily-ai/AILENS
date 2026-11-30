@@ -12,7 +12,7 @@
   AWS_PROFILE=yeonggwang python3 scripts/prism_youtube_auth.py --update-secret
 
 끝나면 Secrets Manager ai-labs/prism-youtube 에 넣을 JSON을 출력한다(이 스크립트는 AWS에 쓰지 않는다).
-권한 범위는 업로드(youtube.upload)와 재생목록 관리(youtube.force-ssl). 표준 라이브러리만 쓴다.
+권한 범위는 업로드(youtube.upload), 재생목록·댓글·자막 관리(youtube.force-ssl), 분석 읽기(yt-analytics.readonly). 표준 라이브러리만 쓴다.
 시크릿에 "playlists"가 이미 있으면 새 JSON에도 그대로 옮겨 넣는다(빠지면 재생목록에 넣지 않는다).
 """
 import argparse
@@ -25,8 +25,13 @@ import webbrowser
 
 _AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _TOKEN_URL = "https://oauth2.googleapis.com/token"
-# 2026-11-30: 유형별 재생목록에 넣으려고 youtube.force-ssl 추가(youtube.upload만으로는 playlistItems.insert가 403)
-_SCOPE = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl"
+# 2026-11-30: 유형별 재생목록에 넣으려고 youtube.force-ssl 추가(youtube.upload만으로는 playlistItems.insert가 403).
+# 같은 날 노출·클릭률·유입 경로를 읽으려고 yt-analytics.readonly 추가(읽기 전용). 구글 클라우드에서 YouTube Analytics API도 사용 설정해야 한다.
+_SCOPE = " ".join([
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
+])
 
 
 def main() -> None:
