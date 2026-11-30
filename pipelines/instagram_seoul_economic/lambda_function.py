@@ -1224,30 +1224,70 @@ def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict,
     return s3_key, link
 
 
-def prepare_job(pid: str, url: str, channel: str, force: bool) -> dict:
-    """화면에서 부르는 [카드 만들기]. 결과(또는 오류)를 {pid}.resp.json에도 남긴다 — AI가 오래 걸려 CloudFront가
-    60초에 끊어도(504) Lambda는 끝까지 돌고, 화면은 GET /prepare?id=로 결과를 다시 받아 간다(11/30 실측 최대 58초)."""
+# [카드 만들기]는 비동기(11/30): POST /prepare는 링크·채널만 확인하고 상태 파일(working)을 쓴 뒤 같은 Lambda를
+# 비동기로 다시 불러(InvocationType=Event) 바로 돌려준다 → CloudFront 원본 응답 60초 한도와 무관.
+# 실제 후보 생성은 action "prepare_job"이 하고 끝나면 상태 파일을 ready(후보·캡션) 또는 error로 덮어쓴다.
+# 화면은 GET /prepare?id=로 3초마다 상태를 본다. 함수 비동기 재시도는 0회(같은 카드를 두 번 만들지 않게).
+PREPARE_STALE_S = 300       # working으로 이보다 오래 남아 있으면 실패로 본다(Lambda 시간 한도 300초)
+_lambda_client = None
+
+
+def _status_key(pid: str) -> str:
+    return f"{PREVIEW_PREFIX}/{pid}.resp.json"
+
+
+def _write_status(pid: str, body: dict) -> None:
+    s3.put_object(Bucket=S3_BUCKET, Key=_status_key(pid), ContentType="application/json",
+                  Body=json.dumps(body, ensure_ascii=False).encode("utf-8"))
+
+
+def prepare_start(url: str, channel: str, force: bool, pid: str | None = None) -> dict:
+    """POST /prepare — 링크·채널·중복만 확인하고 작업을 넘긴 뒤 바로 {prepare_id, status: working}."""
+    global _lambda_client
+    pid = pid if re.fullmatch(r"[0-9a-f]{32}", pid or "") else uuid.uuid4().hex
+    _manual_article(url, channel, force)                       # 잘못된 링크·채널·이미 올린 기사면 여기서 UserError
+    _write_status(pid, {"status": "working", "started": time.time()})
+    _lambda_client = _lambda_client or boto3.client("lambda")
     try:
-        r = prepare(url, channel=channel, force=force, pid=pid)
-        body = r
+        _lambda_client.invoke(FunctionName=os.environ.get("AWS_LAMBDA_FUNCTION_NAME", "sedaily-instagram-seoul-economic"),
+                              InvocationType="Event",
+                              Payload=json.dumps({"action": "prepare_job", "pid": pid, "url": url,
+                                                  "channel": channel, "force": force}).encode())
+    except Exception as e:  # noqa: BLE001
+        print(f"카드 만들기 접수 실패: {type(e).__name__}: {e}")
+        _write_status(pid, {"status": "error", "error": "카드 만들기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요."})
+        raise UserError("카드 만들기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.") from e
+    return {"prepare_id": pid, "status": "working"}
+
+
+def prepare_job(pid: str, url: str, channel: str, force: bool) -> dict:
+    """비동기로 불린 [카드 만들기] 본작업 — 결과(또는 오류)를 상태 파일에 쓴다."""
+    try:
+        body = {**prepare(url, channel=channel, force=force, pid=pid), "status": "ready"}
     except UserError as e:
-        body = {"error": str(e)}
+        body = {"status": "error", "error": str(e)}
     except Exception as e:  # noqa: BLE001
         print(f"카드 만들기 실패: {type(e).__name__}: {e}")
-        body = {"error": "카드를 만드는 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."}
-    s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.resp.json", ContentType="application/json",
-                  Body=json.dumps(body, ensure_ascii=False).encode("utf-8"))
+        body = {"status": "error", "error": "카드를 만드는 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."}
+    _write_status(pid, body)
     return body
 
 
 def prepare_result(pid: str) -> dict | None:
-    """GET /prepare?id= — 다 만들었으면 결과, 아직이면 None."""
+    """GET /prepare?id= — 상태 파일(working / ready / error). 없으면 None. 너무 오래 working이면 error로 본다."""
     try:
-        return json.loads(s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.resp.json")["Body"].read())
+        r = json.loads(s3.get_object(Bucket=S3_BUCKET, Key=_status_key(pid))["Body"].read())
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "AccessDenied"):
             return None
         raise
+    if "status" not in r:                                      # 예전 형식(결과만 저장) 호환
+        r["status"] = "error" if "error" in r else "ready"
+    if r["status"] == "working":
+        r["elapsed"] = round(time.time() - float(r.get("started") or time.time()))
+        if r["elapsed"] > PREPARE_STALE_S:
+            return {"status": "error", "error": "시간이 너무 오래 걸려요. 다시 시도해 주세요."}
+    return r
 
 
 def prepare(url: str, channel: str = "seoul_economic", force: bool = False, save: bool = True,
@@ -1379,14 +1419,16 @@ def http_router(event: dict) -> dict:
         return _http(401, {"error": "비밀번호가 맞지 않아요."})
     if method == "GET" and path == "/auth":
         return _http(200, {"ok": True})
-    if method == "GET" and path == "/prepare":                 # [카드 만들기] 결과 다시 받기(504 뒤)
+    if method == "GET" and path == "/prepare":                 # [카드 만들기] 진행 상태 보기(3초마다)
         pid = (event.get("queryStringParameters") or {}).get("id") or ""
         if not re.fullmatch(r"[0-9a-f]{32}", pid):
             return _http(400, {"error": "카드를 다시 만들어 주세요."})
         r = prepare_result(pid)
         if r is None:
-            return _http(202, {"pending": True})
-        return _http(400 if "error" in r else 200, r)
+            return _http(404, {"status": "error", "error": "만들던 카드를 찾지 못했어요. 다시 만들어 주세요."})
+        if r["status"] == "working":
+            return _http(202, r)
+        return _http(400 if r["status"] == "error" else 200, r)
     if method == "GET" and path == "/history":
         ch = (event.get("queryStringParameters") or {}).get("channel") or None
         if ch and ch not in CHANNELS:
@@ -1399,12 +1441,10 @@ def http_router(event: dict) -> dict:
         try:
             body = json.loads(raw)
             force = bool(body.get("force"))
-            if path == "/prepare":                         # 카드 후보 3개 만들기(게시 안 함)
-                pid = str(body.get("prepare_id") or "")    # 화면이 정한 번호 — 끊겨도 같은 번호로 결과를 다시 받음
-                if not re.fullmatch(r"[0-9a-f]{32}", pid):
-                    pid = uuid.uuid4().hex
-                r = prepare_job(pid, body.get("url", ""), body.get("channel", "seoul_economic"), force)
-                return _http(400 if "error" in r else 200, r)
+            if path == "/prepare":                         # 카드 후보 3개 만들기 접수(게시 안 함) — 바로 202
+                r = prepare_start(body.get("url", ""), body.get("channel", "seoul_economic"), force,
+                                  str(body.get("prepare_id") or ""))
+                return _http(202, r)
             if path == "/publish":                         # 고른 후보로 게시
                 return _http(200, publish(body.get("prepare_id", ""), int(body.get("choice") or 0), force=force))
             return _http(200, post_url(body.get("url", ""), force=force,       # 예전 방식(바로 게시) — 호환용
@@ -1428,6 +1468,12 @@ def lambda_handler(event, context):
         r = prepare(event.get("url", ""), channel=event.get("channel", "seoul_economic"),
                     force=bool(event.get("force")), save=bool(event.get("save", False)))
         return {**r, "candidates": [{k: v for k, v in c.items() if k != "image"} for c in r["candidates"]]}
+    if event.get("action") == "prepare_job":                   # POST /prepare가 비동기로 넘긴 본작업
+        if not re.fullmatch(r"[0-9a-f]{32}", event.get("pid") or ""):
+            return {"status": "error", "error": "bad pid"}
+        r = prepare_job(event.get("pid", ""), event.get("url", ""), event.get("channel", "seoul_economic"),
+                        bool(event.get("force")))
+        return {"status": r.get("status"), "error": r.get("error")}
     if event.get("action") == "history":
         return {"items": history(int(event.get("limit", 30)), event.get("channel"))}
     return auto_post(event)                                   # EventBridge 자동 게시(기존 동작 그대로)

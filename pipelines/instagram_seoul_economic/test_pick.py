@@ -82,16 +82,62 @@ class RouterTest(unittest.TestCase):
         for m, p in (("POST", "/prepare"), ("POST", "/publish"), ("GET", "/prepare")):
             self.assertEqual(se.http_router(_ev(m, p, key="wrong"))["statusCode"], 401, p)
 
-    def test_prepare_poll_pending_and_bad_id(self):
+    def test_prepare_poll_states_and_bad_id(self):
         orig = se.prepare_result
-        se.prepare_result = lambda pid: None
         try:
-            r = se.http_router(_ev("GET", "/prepare", key="pw", qs={"id": "a" * 32}))
-            self.assertEqual(r["statusCode"], 202)
+            for state, code in (({"status": "working", "elapsed": 5}, 202), ({"status": "ready", "candidates": []}, 200),
+                                ({"status": "error", "error": "x"}, 400), (None, 404)):
+                se.prepare_result = lambda pid, s=state: s
+                r = se.http_router(_ev("GET", "/prepare", key="pw", qs={"id": "a" * 32}))
+                self.assertEqual(r["statusCode"], code, state)
             r = se.http_router(_ev("GET", "/prepare", key="pw", qs={"id": "../x"}))
             self.assertEqual(r["statusCode"], 400)
         finally:
             se.prepare_result = orig
+
+    def test_prepare_post_is_async(self):
+        """POST /prepare는 링크만 확인하고 같은 Lambda를 비동기(Event)로 불러 바로 202."""
+        from unittest import mock
+        fake = mock.Mock()
+        with mock.patch.object(se, "_manual_article", return_value=None) as ma, \
+             mock.patch.object(se, "_write_status") as ws, mock.patch.object(se, "_lambda_client", fake), \
+             mock.patch.object(se, "prepare") as heavy:
+            r = se.http_router(_ev("POST", "/prepare", {"url": "https://www.sedaily.com/article/1",
+                                                        "channel": "co.ju.boo", "prepare_id": "b" * 32}, key="pw"))
+        self.assertEqual(r["statusCode"], 202)
+        self.assertEqual(json.loads(r["body"]), {"prepare_id": "b" * 32, "status": "working"})
+        heavy.assert_not_called()                                  # 무거운 생성은 여기서 안 함
+        ma.assert_called_once()
+        self.assertEqual(ws.call_args[0][1]["status"], "working")
+        kw = fake.invoke.call_args.kwargs
+        self.assertEqual(kw["InvocationType"], "Event")
+        self.assertEqual(json.loads(kw["Payload"])["action"], "prepare_job")
+
+    def test_prepare_post_bad_link_is_400(self):
+        from unittest import mock
+        with mock.patch.object(se, "_manual_article", side_effect=se.UserError("서울경제 기사 링크가 아니에요.")), \
+             mock.patch.object(se, "_write_status") as ws:
+            r = se.http_router(_ev("POST", "/prepare", {"url": "x"}, key="pw"))
+        self.assertEqual(r["statusCode"], 400)
+        ws.assert_not_called()
+
+    def test_prepare_job_writes_ready_or_error(self):
+        from unittest import mock
+        with mock.patch.object(se, "prepare", return_value={"prepare_id": "c" * 32, "candidates": []}), \
+             mock.patch.object(se, "_write_status") as ws:
+            se.prepare_job("c" * 32, "u", "seoul_economic", False)
+        self.assertEqual(ws.call_args[0][1]["status"], "ready")
+        with mock.patch.object(se, "prepare", side_effect=se.UserError("이미 올린 기사예요")), \
+             mock.patch.object(se, "_write_status") as ws:
+            se.prepare_job("c" * 32, "u", "seoul_economic", False)
+        self.assertEqual(ws.call_args[0][1], {"status": "error", "error": "이미 올린 기사예요"})
+
+    def test_prepare_result_stale(self):
+        from unittest import mock
+        body = json.dumps({"status": "working", "started": se.time.time() - 999}).encode()
+        with mock.patch.object(se, "s3") as s3:
+            s3.get_object.return_value = {"Body": mock.Mock(read=lambda: body)}
+            self.assertEqual(se.prepare_result("d" * 32)["status"], "error")
 
     def test_publish_rejects_bad_id(self):
         r = se.http_router(_ev("POST", "/publish", {"prepare_id": "nope", "choice": 1}, key="pw"))
