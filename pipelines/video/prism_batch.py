@@ -452,7 +452,7 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
         try:
             if doc_layout:
                 # 다큐 틀 쇼츠 — 롱폼을 세로 틀에 끼우지 않고, 훅·숫자 컷만 골라 세로 화면으로 따로 렌더한다(약 50초).
-                short_script, short_plan = doc_plan.build_shorts(script)
+                short_script, short_plan = doc_plan.build_shorts(script, cover=_shorts_cover_url(s3, thumbs, day, job_id))
                 if not render_and_upload(s3, f"{job_id}-shorts", short_script, work_dir, _voice_override(type_code),
                                          plan=short_plan, composition="DocVertical", out_name="video_shorts.mp4"):
                     raise RuntimeError("세로 렌더 실패")
@@ -520,6 +520,21 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
 # 편은 이미 done으로 기록했으므로 다음 편 시작·완료 알림은 늦어지지 않는다. 기다리는 동안 태스크만 켜져 있다.
 # 기다릴 초(쉼표로 여러 번): 환경변수 PRISM_SHORTS_THUMB_DELAYS, 기본 600,1200(10분 뒤, 그 20분 뒤). "0"이면 끔.
 _SHORTS_THUMB_DELAYS = os.environ.get("PRISM_SHORTS_THUMB_DELAYS", "600,1200")
+
+
+def _shorts_cover_url(s3, thumbs: dict | None, day: dt.date, job_id: str) -> str | None:
+    """세로 썸네일을 공개 media/ 경로에 올려 쇼츠 첫 장면(doc_plan cover)으로 쓸 URL을 돌려준다(2026-11-30).
+    Remotion Lambda가 이 URL에서 이미지를 받는다. 썸네일이 없거나 올리기가 실패하면 None → 예전 글자 첫 장면."""
+    path = (thumbs or {}).get("v")
+    if not path or not Path(path).exists():
+        return None
+    key = f"media/prism-thumb/{day:%Y%m%d}/{job_id}-v.jpg"
+    try:
+        s3.upload_file(str(path), CMS_MEDIA_BUCKET, key, ExtraArgs={"ContentType": "image/jpeg"})
+    except Exception as e:  # noqa: BLE001 — 표지가 없어도 쇼츠는 나가야 한다
+        print(f"[prism-batch] 쇼츠 표지 올리기 실패 — 글자 첫 장면 사용: {e!r}")
+        return None
+    return f"https://{CMS_MEDIA_BUCKET}.s3.us-east-1.amazonaws.com/{key}"
 
 
 def _late_shorts_thumbnail(s3, status_key: str, status: dict, thumbs: dict | None, creds: dict | None,

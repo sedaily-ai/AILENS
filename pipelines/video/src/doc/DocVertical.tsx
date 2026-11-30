@@ -17,6 +17,7 @@ const TAIL = V_TIMING.tail;
 const FPS = DOC_FPS;
 
 export type VScene =
+  | { kind: "cover"; src: string }
   | { kind: "photo"; src: string; lines: string[]; sub?: string }
   | { kind: "grid"; total: number; highlight?: number; label: string }
   | { kind: "number"; kicker?: string; big: string; unit?: string; sub?: string; count?: boolean; from?: number; instant?: boolean }
@@ -49,6 +50,19 @@ const Backdrop: React.FC = () => {
 
 // 첫 장면은 첫 프레임부터 완성된 모습이어야 쇼츠 표지로 쓸 수 있다 → 등장 지연을 음수로 줘서 0프레임에 이미 보이게 한다.
 const NOW = -40;
+
+// 쇼츠 표지(2026-11-30) — prism_thumbnail이 만든 세로 썸네일(기사 사진 + 큰 문구, 1080x1920)을 첫 장면에 그대로 깐다.
+// 0프레임부터 완성된 모습이라 피드 첫 화면 = 썸네일이 된다. 글자는 이미지에 들어 있어 따로 그리지 않는다.
+const VCover: React.FC<{ src: string }> = ({ src }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const scale = interpolate(frame, [0, durationInFrames], [1.0, 1.04]);
+  return (
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      <Img src={audioSrc(src)} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})`, transformOrigin: "50% 40%" }} />
+    </AbsoluteFill>
+  );
+};
 
 const VPhoto: React.FC<{ src: string; lines: string[]; sub?: string }> = ({ src, lines, sub }) => {
   const frame = useCurrentFrame();
@@ -217,6 +231,8 @@ const VEnd: React.FC<{ lines: string[] }> = ({ lines }) => (
 
 const Switch: React.FC<{ s: VScene }> = ({ s }) => {
   switch (s.kind) {
+    case "cover":
+      return <VCover src={s.src} />;
     case "photo":
       return <VPhoto src={s.src} lines={s.lines} sub={s.sub} />;
     case "grid":

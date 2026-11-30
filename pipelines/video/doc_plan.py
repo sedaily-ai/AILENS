@@ -174,8 +174,12 @@ def shorts_cut_indices(script: dict) -> list[int]:
     return sorted(picked) + closing
 
 
-def build_shorts(script: dict) -> tuple[dict, list[dict]]:
-    """쇼츠용 대본(고른 컷만)과 세로 장면 계획."""
+def build_shorts(script: dict, cover: str | None = None) -> tuple[dict, list[dict]]:
+    """쇼츠용 대본(고른 컷만)과 세로 장면 계획.
+
+    cover(세로 썸네일 이미지 URL, prism_thumbnail)가 있으면 첫 장면을 그 이미지 전체 화면으로 바꾼다(2026-11-30).
+    쇼츠 피드는 첫 프레임을 보고 넘길지 정하는데, 글자만 있는 차콜 화면보다 사진·큰 숫자 표지가 눈에 띈다.
+    첫 컷의 음성·길이는 그대로 두고 화면만 바꾼다. cover가 없으면 예전처럼 첫 컷 글자 화면이다."""
     idx = shorts_cut_indices(script)
     cuts = [dict(script["cuts"][i]) for i in idx]
     for c in cuts:
@@ -184,7 +188,10 @@ def build_shorts(script: dict) -> tuple[dict, list[dict]]:
             c["audioFile"] = None  # 혹시 롱폼 음성이 붙어 있으면 새로 합성하게
             c.pop("audioFile")
     short = {**script, "cuts": cuts}
-    return short, build_plan(short, vertical=True)
+    plan = build_plan(short, vertical=True)
+    if cover and plan and cuts[0].get("type") != "closing":
+        plan[0] = {"kind": "cover", "src": cover}
+    return short, plan
 
 
 if __name__ == "__main__":
