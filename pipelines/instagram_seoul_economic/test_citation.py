@@ -47,6 +47,12 @@ class Citation(unittest.TestCase):
                          "pub_date": "2026-01-05", "authors": ["가나다"]})
         self.assertEqual(c, "📰 가나다 기자 (2026. 1. 5.). [단독] 제목. 서울경제, https://www.sedaily.com/article/1")
 
+    def test_title_ending_punctuation(self):
+        c = se.citation({"key": "9", "title": "무슨 사연 있길래?", "pub_date": "2026-11-30", "authors": []})
+        self.assertEqual(c, "📰 서울경제 (2026. 11. 30.). 무슨 사연 있길래? https://www.sedaily.com/article/9")
+        c = se.citation({"key": "9", "title": "대박…", "pub_date": "2026-11-30", "authors": ["가나다"]})
+        self.assertIn("대박… 서울경제, ", c)
+
     def test_caption_order(self):
         cap = se.assemble_caption("본문", "사진=권욱 기자", "cojuboo", ["태그"], "📰 출처")
         self.assertIn("사진=권욱 기자\n📰 출처\n" + se.COJUBOO_DISCLAIMER, cap)

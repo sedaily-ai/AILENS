@@ -198,10 +198,11 @@ def citation(art: dict) -> str:
     m = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})", art.get("pub_date") or art.get("at") or "")
     when = f" ({m.group(1)}. {int(m.group(2))}. {int(m.group(3))}.)" if m else ""
     title = (art.get("title") or "").strip()
+    end = " " if title.endswith(("?", "!", ".", "…", "？", "！")) else ". "   # "…있길래?." 처럼 마침표가 겹치지 않게
     authors = art.get("authors") or []
     if authors:
-        return f"📰 {'·'.join(authors)} 기자{when}. {title}. 서울경제, {url}"
-    return f"📰 서울경제{when}. {title}. {url}"
+        return f"📰 {'·'.join(authors)} 기자{when}. {title}{end}서울경제, {url}"
+    return f"📰 서울경제{when}. {title}{end}{url}"
 
 
 def _photos(it: ET.Element) -> list[dict]:
@@ -285,17 +286,21 @@ def cojuboo_candidates(date: str) -> list[dict]:
     return out
 
 
-# 하루 5건 = 주식 3 · 부동산 1 · 코인 1 (11/27 결정). 칸마다 이 순서의 주제를 먼저 찾는다.
-COJUBOO_ORDER = ("주식", "부동산", "주식", "코인", "주식")
+# 하루 10건 = 주식 4 · 부동산 3 · 코인 3 (11/30 결정, 평일). 시각별 주제는 EventBridge 입력 topic으로 준다:
+#   05:30·06:30·07:30·08:30 주식 / 10:00·13:00·16:00 부동산 / 11:30·14:30·17:30 코인 (KST).
+# topic이 없으면(수동 호출 등) 하루 시간표 순서(COJUBOO_ORDER)의 n번째 주제를 쓴다(하위 호환).
+COJUBOO_ORDER = ("주식", "주식", "주식", "주식", "부동산", "코인", "부동산", "코인", "부동산", "코인")
+COJUBOO_QUOTA = {g: COJUBOO_ORDER.count(g) for g in ("주식", "부동산", "코인")}
 
 
-def pick_cojuboo(cands: list[dict], recent_groups: list[str]) -> dict | None:
-    """오늘 n번째 칸 → COJUBOO_ORDER[n] 주제의 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이 남은 다른 주제, 그래도 없으면 아무 주제."""
+def pick_cojuboo(cands: list[dict], recent_groups: list[str], topic: str | None = None) -> dict | None:
+    """topic(또는 오늘 n번째 칸의 COJUBOO_ORDER 주제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이 남은 다른 주제,
+    그래도 없으면 아무 주제."""
     if not cands:
         return None
     n = len(recent_groups)
-    want = COJUBOO_ORDER[n % len(COJUBOO_ORDER)]
-    quota = {g: COJUBOO_ORDER.count(g) - recent_groups.count(g) for g in COJUBOO_GROUPS}
+    want = topic if topic in COJUBOO_QUOTA else COJUBOO_ORDER[n % len(COJUBOO_ORDER)]
+    quota = {g: COJUBOO_QUOTA[g] - recent_groups.count(g) for g in COJUBOO_GROUPS if g in COJUBOO_QUOTA}
     key = lambda a: (a["page"], a["at"])  # noqa: E731
     for pool in ([a for a in cands if a["group"] == want],
                  [a for a in cands if quota.get(a["group"], 0) > 0],
@@ -988,7 +993,7 @@ FRONT_HOURS = {6, 7, 8, 12, 14}             # 1면 — EventBridge 입력 {"kind
 ENT_HOURS = {10, 16, 19, 21}                # 연예
 # 코주부(09·11·13·15·17시)는 EventBridge 입력 {"kind": "cojuboo"}로만 부른다(시각 판단 없음).
 COJUBOO_IG_ID = os.environ.get("COJUBOO_IG_ID", "17841446436396009")   # @co.ju.boo — 같은 시스템 사용자 토큰
-MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "5"))
+MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "10"))   # 11/30: 주식 4·부동산 3·코인 3
 MAX_AWM_PER_DAY = int(os.environ.get("MAX_AWM_PER_DAY", "5"))
 AWM_START = os.environ.get("AWM_START", "2026-12-01")                 # 어썸머니 자동 게시 시작일(11/30 결정, 평일만은 cron MON-FRI)
 COJUBOO_START = os.environ.get("COJUBOO_START", "2026-11-30")         # 이 날짜 전엔 게시 안 함(11/27 결정: 다음 주 월요일 시작). 평일만은 EventBridge cron(MON-FRI)이 맡는다.
@@ -1027,7 +1032,7 @@ def auto_post(event: dict) -> dict:
         art = todo[0] if todo else None
     elif kind == "cojuboo":
         art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids],
-                           [d.get("group", "") for d in done])
+                           [d.get("group", "") for d in done], event.get("topic"))
     elif kind == "awm":
         # 그날 코주부에 올린 기사는 뺀다(11/30 — 같은 시각에 두 계정에 같은 기사가 나가지 않게)
         cojuboo_ids = {d["id"] for d in state.get(f"{date}_cojuboo", []) + state.get(f"{date}_cojuboo_manual", [])}
