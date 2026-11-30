@@ -17,14 +17,14 @@ SCRIPT = ("Foreign investors have sold 223 trillion won of Korean shares this ye
 
 
 def test_numbers_must_appear_in_script():
-    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "223 TRILLION", "tag": ""}, SCRIPT) == []
+    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "₩223 TRILLION", "tag": ""}, SCRIPT) == []
     assert pt.check({"kicker": "KOSPI FLOOR?", "headline": "4,300?", "tag": ""}, SCRIPT) == []  # 쉼표 무시
     # "1"은 "11" 속에, "4"는 "4,300" 속에만 있다 — 숫자 일부로 맞추면 안 된다
     problems = pt.check({"kicker": "", "headline": "1 IN 4?", "tag": ""}, SCRIPT)
     assert any('"1"' in p for p in problems) and any('"4"' in p for p in problems)
     # 소수점 뒤를 떼어 낸 반올림도 안 된다
     assert pt.check({"headline": "223 TRILLION"}, "They sold 223.3 trillion won.") != []
-    assert pt.check({"headline": "223.3 TRILLION"}, "They sold 223.3 trillion won.") == []
+    assert pt.check({"headline": "₩223.3 TRILLION"}, "They sold 223.3 trillion won.") == []
     assert pt.check({"headline": "6.32%"}, "The index rose 6.32 percent.") == []
 
 
@@ -41,8 +41,32 @@ def test_tens_and_hundreds_words_are_rejected():
 
 def test_units_and_fold_words_are_allowed():
     s = "Foreign investors sold 223 trillion won and the market halved, a fivefold drop."
-    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "223 TRILLION"}, s) == []
+    assert pt.check({"kicker": "FOREIGN SELLING", "headline": "₩223 TRILLION"}, s) == []
     assert pt.check({"kicker": "FIVEFOLD DROP", "headline": "HALVED"}, s) == []
+
+
+def test_money_needs_matching_currency_symbol():
+    # 11/30 "16.1 TRILLION"·"11.2 TRILLION" — 영어권 시청자가 원인지 달러인지 알 수 없었다
+    assert any("currency symbol" in p for p in pt.check({"headline": "223 TRILLION"}, SCRIPT))
+    assert any("do not use $" in p for p in pt.check({"headline": "$223 TRILLION"}, SCRIPT))
+    assert any("do not use ₩" in p for p in pt.check({"headline": "₩540 BILLION"}, "Korea pledged $540 billion."))
+    assert pt.check({"headline": "$540 BILLION"}, "Korea pledged $540 billion.") == []
+    assert pt.check({"kicker": "NEW HOMES", "headline": "1.2 MILLION HOMES"}, "Seoul plans 1.2 million homes.") == []
+
+
+def test_company_already_used_today_is_rejected():
+    # 11/30 한화가 SG3·PG1 두 편에 나왔다
+    problems = pt.check({"headline": "11 DAYS", "tag": "Nvidia · Jensen Huang"}, SCRIPT, used_names=("Nvidia",))
+    assert problems == ['"Nvidia" is already on another thumbnail today — pick a different angle']
+
+
+def test_vertical_text_stays_above_shorts_ui():
+    im = Image.new("RGB", (1600, 1000), (90, 90, 90))
+    hook = {"kicker": "HANWHA'S NET DEBT", "headline": "₩11.2 TRILLION", "tag": ""}
+    out = Image.open(io.BytesIO(pt.render(im, [(0.2, 0.0, 0.8, 0.45, 3.0)], hook, 1080, 1920, True))).convert("L")
+    # 아래 20%(쇼츠 피드의 제목·버튼 자리)엔 밝은 글자 픽셀이 없어야 한다(배치는 22% 여백, 글자 그림자 몫 2%)
+    bottom = out.crop((0, int(1920 * 0.80), 1080, 1920))
+    assert bottom.getextrema()[1] < 200
 
 
 def test_tag_and_person_must_be_in_script():

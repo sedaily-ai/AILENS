@@ -140,8 +140,13 @@ STYLE (follow these real examples from our channel):
 - kicker "" / headline "THE ONLY KOREAN" / tag "Jennie · GTA 6"
 
 RULES
-- headline: 1-3 words, max 16 characters. The single most striking number, name or claim of the episode. A number with "?" or a short punchy claim works best. ALL CAPS.
-- kicker: optional, 0-4 words, max 24 characters, ALL CAPS. Sets up the headline (topic or question). Use "" if the headline stands alone.
+- topic: the headline must be about the episode's main topic as named in the VIDEO TITLE, not a side story from one of the source articles.
+- headline: 1-3 words, max 18 characters. The single most striking number, name or claim of that topic. ALL CAPS.
+  Prefer a change or comparison the viewer can feel ("UP 98.8%", "2.4X MORE", "HALVED") over a bare figure.
+- kicker: optional, 0-5 words, max 28 characters, ALL CAPS. Says what the headline measures and who it hits, so a viewer understands it without the video. Use "" only if the headline is clear alone.
+- "?": only when the script presents the number as a forecast, plan, proposal or open question. Never add "?" to a number the script states as a fact.
+- money: put the currency symbol in front of an amount: ₩ for won, $ for dollars (e.g. "₩11.2 TRILLION", "$540 BILLION"). Never convert between currencies.
+- one company per day: do not feature a company that another thumbnail today already featured (see the list below).
 - tag: optional, 2-3 proper nouns joined by " · ", max 28 characters, normal case. Use "" if not needed. Never use our brand (Seoul Economic Daily, AI PRISM) or just a country name.
 - Facts must come from the script. Never invent numbers. Do not repeat the video title word for word.
 - Numbers: write them as digits exactly as the script states them (you may drop units, e.g. "223 TRILLION" for "223 trillion won"). Never convert (no "1 IN 4" for 26.8 percent, no "ELEVEN" for 11, no rounding).
@@ -154,7 +159,7 @@ RULES
 
 Return JSON only: {"kicker": "...", "headline": "...", "tag": "...", "photo": <candidate number>, "person": "<English full name of the identifiable person in the chosen photo, or empty>", "why": "<10 words>"}
 
-OTHER THUMBNAILS ALREADY MADE TODAY (do not reuse their headline or main number; pick a different angle):
+OTHER THUMBNAILS ALREADY MADE TODAY (do not reuse their headline, main number or companies; pick a different angle):
 {prev}
 
 VIDEO TITLE: {title}
@@ -179,8 +184,12 @@ _NUMBER_WORDS = re.compile(
     r"HUNDRED|THOUSAND)\b")
 
 
-def check(hook: dict, script: str) -> list[str]:
-    """AI 답 검사 — 숫자는 대본에 그대로, 숫자를 단어로 쓰지 않기, 태그·사진 속 인물 이름은 대본에 있어야."""
+_MONEY_UNIT = re.compile(r"\b(MILLION|BILLION|TRILLION)\b")
+
+
+def check(hook: dict, script: str, used_names: tuple[str, ...] = ()) -> list[str]:
+    """AI 답 검사 — 숫자는 대본에 그대로, 숫자를 단어로 쓰지 않기, 태그·사진 속 인물 이름은 대본에 있어야.
+    2026-11-30: 금액엔 통화 기호(₩/$, 대본의 통화와 일치), 같은 날 다른 썸네일의 회사(used_names)는 다시 쓰지 않기."""
     sc = _norm(script)
     text = f"{hook.get('kicker', '')} {hook.get('headline', '')}"
     out = []
@@ -198,10 +207,21 @@ def check(hook: dict, script: str) -> list[str]:
     person = (hook.get("person") or "").strip()
     if person and not any(len(w) > 2 and w.lower() in sc for w in person.split()):
         out.append(f"the chosen photo shows {person}, who is not in this episode — pick another photo")
+    up = text.upper()
+    if _MONEY_UNIT.search(up) and not re.search(r"[₩$]", up) and not re.search(r"\b(PERCENT|SERVERS?|UNITS?|PEOPLE|HOMES?|SHARES?|TONS?)\b", up):
+        out.append('put the currency symbol before the amount: ₩ for won, $ for dollars (e.g. "₩11.2 TRILLION")')
+    if "₩" in up and "won" not in sc:
+        out.append("the script does not say won — do not use ₩")
+    if "$" in up and not re.search(r"dollar|\$|usd", sc):
+        out.append("the script does not say dollars — do not use $")
+    for name in [t.strip() for t in (hook.get("tag") or "").split("·") if t.strip()]:
+        if name.lower() in {n.lower() for n in used_names}:
+            out.append(f'"{name}" is already on another thumbnail today — pick a different angle')
     return out
 
 
-def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes], prev: list[str]) -> dict | None:
+def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes], prev: list[str],
+           used_names: tuple[str, ...] = ()) -> dict | None:
     """AI가 사진 번호·문구를 고른다. 검사를 3번 안에 통과하지 못하면 None."""
     body = (PROMPT.replace("{prev}", "\n".join(prev) or "(none)").replace("{title}", title or "")
             .replace("{cands}", "\n".join(f"{n}. article: {c['title']} | caption: {c['caption'][:120]}"
@@ -225,7 +245,7 @@ def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes],
                 idx = int(hook.get("photo") or 0)
             except (TypeError, ValueError):
                 idx = 0
-            problems = check(hook, script_text)
+            problems = check(hook, script_text, used_names)
             if not 1 <= idx <= len(cands):
                 problems.append(f"photo must be a number from 1 to {len(cands)}")
             if not problems:
@@ -374,12 +394,14 @@ def render(im: Image.Image, prot01: list[tuple], hook: dict, W: int, H: int, ver
         for k in (1.0, 0.9, 0.8, 0.7, 0.6):
             lines, heights, bw, bh, gap, m = _layout(hook, W, H, vertical, k)
             mt = int(H * 0.11) if vertical else m  # 쇼츠 탭이 위아래를 잘라 보여 준다(2026-11-25 실측 약 8%)
+            # 세로판은 쇼츠 첫 장면 표지로도 쓴다(2026-11-30). 피드 재생 화면은 아래 약 20%를 제목·버튼이 가린다.
+            mb = int(H * 0.22) if vertical else m
             xs = [m] if vertical else [m + (W - 2 * m - bw) * f / 8 for f in range(9)]
-            ys = [mt + (H - 2 * mt - bh) * f / 12 for f in range(13)]
+            ys = [mt + max(0, H - mt - mb - bh) * f / 12 for f in range(13)]
             for x in xs:
                 for y in ys:
                     ov = _overlap((x, y, x + bw, y + bh), prot) / (W * H)
-                    edge = min(x - m, W - m - bw - x) / W + min(y - mt, H - mt - bh - y) / H
+                    edge = min(x - m, W - m - bw - x) / W + min(y - mt, H - mb - bh - y) / H
                     score = ov * 40 + (1 - k) * 1.2 + edge * 0.6 + zp
                     if best is None or score < best[0]:
                         best = (score, int(x), int(y), lines, heights, bw, bh, gap, img_z, prot)
@@ -425,7 +447,8 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         cands = candidates(article, day)
         used = _used_today(s3, day, job_id)
         used_fp = [u["fp"] for u in used if "fp" in u]
-        prev = [f"- {u.get('kicker', '')} / {u.get('headline', '')}" for u in used]
+        prev = [f"- {u.get('kicker', '')} / {u.get('headline', '')} / {u.get('tag', '')}" for u in used]
+        used_names = tuple(n.strip() for u in used for n in (u.get("tag") or "").split("·") if n.strip())
         pool = []
         for c in cands:
             try:
@@ -440,7 +463,7 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         if not pool:
             print("[prism-thumb] 후보 사진 없음 — 썸네일 건너뜀")
             return None
-        hook = choose(script_text, title, pool, [_small_jpeg(c["raw"]) for c in pool], prev)
+        hook = choose(script_text, title, pool, [_small_jpeg(c["raw"]) for c in pool], prev, used_names)
         if hook is None:
             print("[prism-thumb] 문구 검사를 통과하지 못함 — 썸네일 건너뜀")
             return None
