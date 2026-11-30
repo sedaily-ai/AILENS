@@ -81,19 +81,18 @@ def backfill(creds: dict, dry_run: bool, limit: int = 0) -> None:
     s3 = boto3.client("s3", region_name="us-east-1")
     longs: dict[str, list[str]] = {}
     shorts: dict[str, set[str]] = {}
-    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=CMS_MEDIA_BUCKET, Prefix="media/prism-batch/"):
-        for obj in page.get("Contents", []):
-            if not obj["Key"].endswith(".status.json"):
-                continue
-            st = json.loads(s3.get_object(Bucket=CMS_MEDIA_BUCKET, Key=obj["Key"])["Body"].read())
-            if st.get("type") not in TYPES:
-                continue
-            vid = _video_id(st.get("youtube_url"))
-            if vid and vid not in longs.setdefault(st["type"], []):
-                longs[st["type"]].append(vid)
-            svid = _video_id(st.get("youtube_shorts_url"))
-            if svid:
-                shorts.setdefault(st["type"], set()).add(svid)
+    keys = sorted(obj["Key"] for page in s3.get_paginator("list_objects_v2").paginate(Bucket=CMS_MEDIA_BUCKET, Prefix="media/prism-batch/")
+                  for obj in page.get("Contents", []) if obj["Key"].endswith(".status.json"))  # 묶음 이름이 날짜로 시작 — 오래된 것부터
+    for key in keys:
+        st = json.loads(s3.get_object(Bucket=CMS_MEDIA_BUCKET, Key=key)["Body"].read())
+        if st.get("type") not in TYPES:
+            continue
+        vid = _video_id(st.get("youtube_url"))
+        if vid and vid not in longs.setdefault(st["type"], []):
+            longs[st["type"]].append(vid)
+        svid = _video_id(st.get("youtube_shorts_url"))
+        if svid:
+            shorts.setdefault(st["type"], set()).add(svid)
     token = youtube_upload._access_token(creds)
     total = 0
     for t in TYPES:
@@ -119,7 +118,7 @@ def backfill(creds: dict, dry_run: bool, limit: int = 0) -> None:
                     youtube_upload.add_to_playlist(v, pid, creds, token)
                 total += 1
             except Exception as e:  # noqa: BLE001 — 지운 영상 등은 건너뛴다
-                if "quotaExceeded" in str(e):
+                if "quota" in str(e).lower():
                     raise SystemExit(f"오늘 할당량을 다 씀 — 처리 {total}개. 내일 다시 실행하면 이어서 한다.")
                 print(f"  {op} {v} 실패: {e}")
     print(("(dry-run) " if dry_run else "") + f"처리 {total}개")

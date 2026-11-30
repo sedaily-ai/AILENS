@@ -18,7 +18,7 @@ def test_add_to_playlist_body(monkeypatch):
     monkeypatch.setattr(yu, "_api", lambda method, path, creds, body=None, token=None: calls.append((method, path, body)) or {})
     yu.add_to_playlist("abcdefghijk", "PL1", {}, token="t")
     assert calls == [("POST", "playlistItems?part=snippet",
-                      {"snippet": {"playlistId": "PL1", "resourceId": {"kind": "youtube#video", "videoId": "abcdefghijk"}}})]
+                      {"snippet": {"playlistId": "PL1", "position": 0, "resourceId": {"kind": "youtube#video", "videoId": "abcdefghijk"}}})]
 
 
 def test_remove_from_playlist_uses_item_id(monkeypatch):
