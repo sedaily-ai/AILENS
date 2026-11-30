@@ -82,6 +82,12 @@
      "bedrock:InferenceProfileArn": "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/02pyphvnvieh"
     }
    }
+  },
+  {
+   "Sid": "SelfInvokePrepare",
+   "Effect": "Allow",
+   "Action": "lambda:InvokeFunction",
+   "Resource": "arn:aws:lambda:us-east-1:887078546492:function:sedaily-instagram-seoul-economic"
   }
  ]
 }

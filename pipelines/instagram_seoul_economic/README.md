@@ -20,7 +20,9 @@
 | 알림 | Slack #03_lens-alarm | 보내지 않음(CloudWatch 로그만) |
 
 같은 점: 1080×1350, 제목 2줄(1줄 흰색·2줄 파란색 (91,141,239)), 글자는 가운데 900px 안,
-캡션 형식(도입 → 📌×2 → 마무리 → `사진=출처` → `원문: 서울경제신문` → AI 해시태그 5~7개).
+캡션 형식(도입 → 📌×2 → 마무리 → `사진=출처` → 기사 출처 인용 줄 → AI 해시태그 5~7개).
+기사 출처 인용 줄(11/30 요청, 예전 `원문: 서울경제신문`): `📰 남윤정 기자 (2026. 11. 29.). 원 기사 제목. 서울경제, https://www.sedaily.com/article/{번호}` —
+기자 여러 명은 `A·B 기자`, 기자 이름이 없으면 `📰 서울경제 (날짜). 제목. URL`, 제목이 ?·!·…로 끝나면 마침표를 겹치지 않는다(`citation()`).
 
 ## 기사 고르기
 
@@ -43,7 +45,18 @@
 - AI가 "올릴 만한 기사 없음"이라고 하면 그 칸은 비운다(애매하면 안 올리는 쪽).
 - 평일엔 연예 기사가 하루 9~13건이라 충분하지만, 주말·월요일엔 하루 1건 정도라 0~1건만 올라간다(11/19~26 실측).
 
-## 코주부(@co.ju.boo) 자동 게시 (평일 09·11·13·15·17시, 11/30 시작)
+## 코주부(@co.ju.boo) 자동 게시 (평일 하루 10건, 11/30 시간표 변경)
+
+| KST(평일) | 주제 | EventBridge 규칙 | 입력 |
+|---|---|---|---|
+| 05:30·06:30·07:30·08:30 | 주식 | `sedaily-instagram-seoul-economic-cojuboo` cron(30 20-23 ? * SUN-THU *) | `{"kind":"cojuboo","topic":"주식"}` |
+| 10:00·13:00·16:00 | 부동산 | `sedaily-instagram-seoul-economic-cojuboo-realestate` cron(0 1,4,7 ? * MON-FRI *) | `{"kind":"cojuboo","topic":"부동산"}` |
+| 11:30·14:30·17:30 | 코인 | `sedaily-instagram-seoul-economic-cojuboo-coin` cron(30 2,5,8 ? * MON-FRI *) | `{"kind":"cojuboo","topic":"코인"}` |
+
+- 새벽 주식 칸은 UTC로 전날이라 요일이 SUN-THU다(= KST 월~금). 하루 최대 10건(`MAX_COJUBOO_PER_DAY`) = 주식 4·부동산 3·코인 3(`COJUBOO_QUOTA`).
+- 그 주제 후보가 없으면 몫이 남은 다른 주제, 그래도 없으면 아무 주제로 채운다. `topic`이 없으면 시간표 순서(`COJUBOO_ORDER`) n번째 주제(하위 호환).
+
+아래는 11/27 첫 설계(평일 09·11·13·15·17시, 5건) 기록이다.
 
 같은 Lambda·같은 카드(서울경제 로고 그대로)로 코주부 계정에도 올린다. EventBridge 규칙
 `sedaily-instagram-seoul-economic-cojuboo` cron(0 0,2,4,6,8 ? * MON-FRI *) 입력 `{"kind":"cojuboo"}`, 하루 최대 5건 = 주식 3·부동산 1·코인 1(순서 주식→부동산→주식→코인→주식, 그 주제가 없으면 다른 주제로 채움). 1~5면 종합면 기사는 제외. 코드의 `COJUBOO_START`(2026-11-30) 전엔 게시하지 않는다.
@@ -60,7 +73,25 @@
   (`/sedaily-lens/instagram/token-seoul-economic`). IG 사용자 ID `17841446436396009`(환경변수 `COJUBOO_IG_ID`로 바꿀 수 있음).
 - 11/27 규칙을 평일(MON-FRI)로 바꿔 켬, 실제 첫 게시는 11/30(월) 09시(코드의 시작일 조건). 끄기: `aws events disable-rule --name sedaily-instagram-seoul-economic-cojuboo`.
 
-## 숫자 규칙 (11/27, 1면·연예·코주부 공통)
+## 어썸머니(@awsomemoney_official) 자동 게시 (평일 09·11·13·15·17시, 12/1 시작)
+
+11/30 보완: 그날 코주부에 올린 기사는 제외. "경제" 분류는 그 기사가 실린 면이 산업 기사 과반인 면(같은 지면 날짜·면 번호)일 때만 후보 — 8면 경제정책면의 통계·물가 기사는 빠지고, Biz&Company 면에 실린 경제 분류 기사는 들어간다. 규칙 생성 완료(`…-awm`, `events-awm`).
+
+같은 Lambda·같은 카드(서울경제 로고, 파란 둘째 줄)·같은 토큰. kind `"awm"`, 하루 최대 5건(`MAX_AWM_PER_DAY`), 코주부와 같은 시각.
+**EventBridge 규칙은 아직 만들지 않았다**(샘플 확인 후 생성): 이름안 `sedaily-instagram-seoul-economic-awm` cron(0 0,2,4,6,8 ? * MON-FRI *)
+입력 `{"kind":"awm"}` + Lambda 리소스 정책 `events-awm`. 코드의 `AWM_START`(기본 2026-12-01) 전엔 게시하지 않는다(dry_run은 됨).
+
+- **후보(11/30 결정):** 그날 지면(publishInfo/date = 오늘) 기사 중 **첫 분류(대분류)가 "산업" 또는 "경제"**, **6면 이상**.
+  Biz&Company 지면 이름은 XML에 없어 분류로 고른다(10/27자 Biz&Company 13면 기사도 경제 2·산업 3으로 섞여 있었음).
+  사진 규칙은 코주부와 같다 — 600px 이상, 그래픽·표 사진 제외, 사진 설명이 빈 기사 제외.
+- **순서:** 칸마다 산업→산업→경제→산업→경제(`AWM_ORDER`) 주제의 지면 앞쪽 기사, 없으면 다른 주제. 바로 전 게시물과 제목 첫 낱말이
+  같으면(같은 회사·주제) 다음 후보(`_lead_word`).
+- 계정별 중복: 기록 키 `{날짜}_awm`(자동)·`{날짜}_awm_manual`(직접) — `account_of_key`가 `_awm`을 어썸머니로 본다. 서울경제·코주부와 같은 기사가 나가도 된다.
+- 카드·캡션 규칙은 서울경제와 같다(숫자 대조·따옴표·한자 검사), 프롬프트 기사 소개 "서울경제신문 지면 경제·산업 기사", 면책 문구 없음.
+- 이미지 `media/instagram/seoul_economic/awm/{날짜}/`.
+- 11/30 지면 기준: 산업·경제 기사 24건 → 사진 조건 통과 19건(산업 14·경제 5). "경제" 분류엔 물가·통계·정책 기사(8면 경제면)가 섞인다.
+
+## 숫자 규칙 (11/27, 1면·연예·코주부·어썸머니 공통)
 
 AI가 지시를 어기고 기사에 없는 숫자를 만든 적이 있어(700조·2000조 → "3배") 프롬프트와 코드 둘 다로 막는다.
 
@@ -93,7 +124,7 @@ AI가 지시를 어기고 기사에 없는 숫자를 만든 적이 있어(700조
 |---|---|
 | Lambda | `sedaily-instagram-seoul-economic` (python3.12, x86_64, 300초, 1024MB, 비동기 재시도 0) |
 | IAM 역할 | `sedaily-instagram-seoul-economic-role` — `iam-policy.json` + 관리형 AWSLambdaBasicExecutionRole |
-| EventBridge | `sedaily-instagram-seoul-economic-front` cron(0 21,22,23,3,5 * * ? *) 입력 {"kind":"front"} = 06·07·08·12·14시 KST / `sedaily-instagram-seoul-economic-ent` cron(0 1,7,10,12 * * ? *) 입력 {"kind":"ent"} = 10·16·19·21시 KST / `sedaily-instagram-seoul-economic-cojuboo` cron(0 0,2,4,6,8 ? * MON-FRI *) 입력 {"kind":"cojuboo"} = 평일 09·11·13·15·17시 KST (+ Lambda 리소스 정책 `events-front`·`events-ent`·`events-cojuboo`). 1면 11/26·연예 11/27 켬, 코주부는 11/27 켬(11/30부터 게시) |
+| EventBridge | `sedaily-instagram-seoul-economic-front` cron(0 21,22,23,3,5 * * ? *) 입력 {"kind":"front"} = 06·07·08·12·14시 KST / `sedaily-instagram-seoul-economic-ent` cron(0 1,7,10,12 * * ? *) 입력 {"kind":"ent"} = 10·16·19·21시 KST / `sedaily-instagram-seoul-economic-cojuboo` cron(0 0,2,4,6,8 ? * MON-FRI *) 입력 {"kind":"cojuboo"} = 평일 09·11·13·15·17시 KST (+ Lambda 리소스 정책 `events-front`·`events-ent`·`events-cojuboo`). 1면 11/26·연예 11/27 켬, 코주부는 11/27 켬(11/30부터 게시). 어썸머니 `sedaily-instagram-seoul-economic-awm` cron(0 0,2,4,6,8 ? * MON-FRI *) 입력 {"kind":"awm"} 평일 09·11·13·15·17시(+ `events-awm`, 11/30 생성, 첫 게시 12/1). 코주부는 11/30부터 규칙 3개(주식 새벽·부동산·코인, 위 코주부 표) + `events-cojuboo-realestate`·`events-cojuboo-coin` |
 | Bedrock 앱 프로필 | `seoul-economic-instagram-sonnet-5` (02pyphvnvieh) — `us.anthropic.claude-sonnet-5` 복사, 비용 태그용 |
 | 토큰 | SSM SecureString `/sedaily-lens/instagram/token-seoul-economic` — "서울경제 LENS" 시스템 사용자 `seoul-economic-publisher`(ID 61596631964956, Employee, 만료 없음, instagram_basic·instagram_content_publish) |
 | 게시 기록 | `s3://sedaily-mbti-cms-media-dev/instagram/seoul_economic_posted.json` |
@@ -139,7 +170,7 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
 | 수동 호출 | `{"action": "post_url", "url": "...", "channel": "...", "dry_run": true}`, `{"action": "prepare", "url": "...", "channel": "..."}`(후보만, S3 저장 안 함), `{"action": "history", "channel": "..."}` |
 | 자동 게시 | 그 밖의 이벤트 → `auto_post()` (front·ent·cojuboo 그대로) |
 
-- 채널: 서울경제(@seoul_economic) · 코주부(@co.ju.boo) · 어썸머니(@awsomemoney_official, 11/30) 연결됨. 어썸머니는 **사이트 직접 올리기만**(자동 게시 없음), 카드·캡션은 서울경제와 같은 규칙(면책 문구 없음).
+- 채널: 서울경제(@seoul_economic) · 코주부(@co.ju.boo) · 어썸머니(@awsomemoney_official, 11/30) 연결됨. 어썸머니는 사이트 직접 올리기 + 평일 자동 게시(12/1~), 카드·캡션은 서울경제와 같은 규칙(면책 문구 없음).
 - 코주부로 올리면 프롬프트 라벨 "증권·부동산·코인", 투자 권유 금지 검사, 캡션 끝 면책 문구가 적용된다.
   서울경제는 분류가 연예·영화면 연예 말투, 아니면 1면 뉴스 제목체.
 - 기록 키: 서울경제 `{날짜}_manual`, 코주부 `{날짜}_cojuboo_manual`, 어썸머니 `{날짜}_awm_manual` — 자동 게시 하루 한도와 섞이지 않는다.

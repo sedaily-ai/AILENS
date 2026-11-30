@@ -177,7 +177,32 @@ def _article(it: ET.Element) -> dict | None:
                          if img is not None else "",
         "photos": _photos(it),                                    # 기사에 붙은 사진 전부(직접 올리기 후보용, 11/30)
         "at": f"{(it.findtext('date') or '').strip()} {(it.findtext('time') or '').strip()}",
+        "authors": _authors([w.get("name", "") for w in it.findall("writers/writer")], it.findtext("author") or ""),
+        "pub_date": (it.findtext("date") or "").strip(),          # 웹 게재일(YYYY-MM-DD) — 캡션 출처 줄용
     }
+
+
+def _authors(names: list[str], author_text: str = "") -> list[str]:
+    """기자 이름 목록. XML writers → 없으면 author 글("홍길동 기자(…)")에서 "OOO 기자" 추출. 중복 제거, 순서 유지."""
+    out = [n.strip() for n in names if n and n.strip()]
+    if not out:
+        out = re.findall(r"([가-힣]{2,4})\s*기자", author_text or "")
+    return list(dict.fromkeys(out))
+
+
+def citation(art: dict) -> str:
+    """캡션 끝 출처 줄(11/30 요청) — "📰 남윤정 기자 (2026. 11. 29.). 원 기사 제목. 서울경제, https://www.sedaily.com/article/…".
+    기자 이름이 없으면 "📰 서울경제 (2026. 11. 29.). 제목. URL"(출판사 이름 중복 없이), 날짜를 모르면 날짜 칸을 뺀다."""
+    key = (art.get("key") or "").strip()
+    url = f"https://www.sedaily.com/article/{key}" if key else re.sub(r"[?#].*$", "", art.get("url") or "")
+    m = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})", art.get("pub_date") or art.get("at") or "")
+    when = f" ({m.group(1)}. {int(m.group(2))}. {int(m.group(3))}.)" if m else ""
+    title = (art.get("title") or "").strip()
+    end = " " if title.endswith(("?", "!", ".", "…", "？", "！")) else ". "   # "…있길래?." 처럼 마침표가 겹치지 않게
+    authors = art.get("authors") or []
+    if authors:
+        return f"📰 {'·'.join(authors)} 기자{when}. {title}{end}서울경제, {url}"
+    return f"📰 서울경제{when}. {title}{end}{url}"
 
 
 def _photos(it: ET.Element) -> list[dict]:
@@ -261,17 +286,21 @@ def cojuboo_candidates(date: str) -> list[dict]:
     return out
 
 
-# 하루 5건 = 주식 3 · 부동산 1 · 코인 1 (11/27 결정). 칸마다 이 순서의 주제를 먼저 찾는다.
-COJUBOO_ORDER = ("주식", "부동산", "주식", "코인", "주식")
+# 하루 10건 = 주식 4 · 부동산 3 · 코인 3 (11/30 결정, 평일). 시각별 주제는 EventBridge 입력 topic으로 준다:
+#   05:30·06:30·07:30·08:30 주식 / 10:00·13:00·16:00 부동산 / 11:30·14:30·17:30 코인 (KST).
+# topic이 없으면(수동 호출 등) 하루 시간표 순서(COJUBOO_ORDER)의 n번째 주제를 쓴다(하위 호환).
+COJUBOO_ORDER = ("주식", "주식", "주식", "주식", "부동산", "코인", "부동산", "코인", "부동산", "코인")
+COJUBOO_QUOTA = {g: COJUBOO_ORDER.count(g) for g in ("주식", "부동산", "코인")}
 
 
-def pick_cojuboo(cands: list[dict], recent_groups: list[str]) -> dict | None:
-    """오늘 n번째 칸 → COJUBOO_ORDER[n] 주제의 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이 남은 다른 주제, 그래도 없으면 아무 주제."""
+def pick_cojuboo(cands: list[dict], recent_groups: list[str], topic: str | None = None) -> dict | None:
+    """topic(또는 오늘 n번째 칸의 COJUBOO_ORDER 주제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이 남은 다른 주제,
+    그래도 없으면 아무 주제."""
     if not cands:
         return None
     n = len(recent_groups)
-    want = COJUBOO_ORDER[n % len(COJUBOO_ORDER)]
-    quota = {g: COJUBOO_ORDER.count(g) - recent_groups.count(g) for g in COJUBOO_GROUPS}
+    want = topic if topic in COJUBOO_QUOTA else COJUBOO_ORDER[n % len(COJUBOO_ORDER)]
+    quota = {g: COJUBOO_QUOTA[g] - recent_groups.count(g) for g in COJUBOO_GROUPS if g in COJUBOO_QUOTA}
     key = lambda a: (a["page"], a["at"])  # noqa: E731
     for pool in ([a for a in cands if a["group"] == want],
                  [a for a in cands if quota.get(a["group"], 0) > 0],
@@ -280,6 +309,90 @@ def pick_cojuboo(cands: list[dict], recent_groups: list[str]) -> dict | None:
             return min(pool, key=key)
     return None
 
+
+
+# ── 1-4. 어썸머니(@awsomemoney_official) 기사 — 그날 지면의 산업·경제 기사(11/30 결정) ──
+# Biz&Company 지면 이름은 XML에 없다. 사용자 결정: 첫 분류(대분류)가 산업·경제인 6면 이상 지면 기사.
+
+AWM_GROUPS = ("산업", "경제")
+# 하루 5건 — 산업 우선, 경제를 섞는다. 칸마다 이 순서의 주제를 먼저 찾고 없으면 다른 쪽으로 채운다.
+AWM_ORDER = ("산업", "산업", "경제", "산업", "경제")
+
+
+def awm_group(a: dict) -> str | None:
+    first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
+    return first if first in AWM_GROUPS else None
+
+
+def awm_candidates(date: str) -> list[dict]:
+    """지면 날짜 date의 6면 이상 기사 중 첫 분류가 산업·경제, 사진 쓸 수 있는 것. group·page를 붙여 돌려준다.
+    "경제" 분류는 그 기사가 실린 면이 산업 기사 과반인 면(= Biz&Company 면에 가까움)일 때만(11/30 — 8면 경제정책면의
+    통계·물가 기사는 빼고, 10/27자 13면처럼 산업 면에 실린 경제 분류 기사는 넣기). 산업 분류는 6면 이상이면 후보.
+    사진 설명이 빈 기사는 코주부와 같이 뺀다(지면 그래픽·표 가능성)."""
+    paper = date.replace("-", "")
+    prev = (datetime.strptime(paper, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
+    found: dict[str, dict] = {}
+    page_tops: dict[int, dict[str, str]] = {}               # 면 → {기사 key: 첫 대분류} (그 면 전체 기사, 중복 제거)
+    for day in (prev, paper):
+        root = _xml_root(day)
+        if root is None:
+            continue
+        for it in root:
+            p = it.find("paper")
+            if p is None or (p.findtext("publishInfo/date") or "").strip() != paper:
+                continue
+            a = _article(it)
+            if not a:
+                continue
+            a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
+            first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
+            page_tops.setdefault(a["page"], {})[a["key"] or a["id"]] = first
+            g = awm_group(a)
+            if g:
+                a["group"] = g
+                found[a["id"]] = a
+    industry_pages = {pg for pg, tops in page_tops.items()
+                      if sum(1 for t in tops.values() if t == "산업") * 2 > len(tops)}
+    out = []
+    for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
+        if a["page"] < 6:                                   # 1~5면 종합면 제외
+            continue
+        if a["group"] == "경제" and a["page"] not in industry_pages:
+            continue
+        if not _photo_ok(a):
+            continue
+        if not (a.get("photo_caption") or "").strip():
+            print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
+            continue
+        out.append(a)
+    return out
+
+
+def _lead_word(title: str) -> str:
+    """제목 첫 낱말(따옴표·괄호·[단독] 등 뗀 것) — 같은 회사·주제가 연달아 나가지 않게 비교용."""
+    t = re.sub(r"^\s*(\[[^\]]*\]\s*)+", "", title or "")
+    t = re.sub(r"[\"'“”‘’()\[\]<>《》「」…·,]", " ", t)
+    words = t.split()
+    return re.sub(r"(은|는|이|가|의|도|와|과|에|로|으로|,)$", "", words[0]) if words else ""
+
+
+def pick_awm(cands: list[dict], recent_groups: list[str], recent_titles: list[str] | None = None) -> dict | None:
+    """오늘 n번째 칸 → AWM_ORDER[n] 주제(산업/경제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 다른 주제.
+    바로 전 게시물과 제목 첫 낱말이 같으면(같은 회사·주제) 다음 후보."""
+    if not cands:
+        return None
+    n = len(recent_groups)
+    want = AWM_ORDER[n % len(AWM_ORDER)]
+    last = _lead_word(recent_titles[-1]) if recent_titles else ""
+    key = lambda a: (a["page"], a["at"])  # noqa: E731
+    for pool in ([a for a in cands if a["group"] == want], cands):
+        pool = sorted(pool, key=key)
+        fresh = [a for a in pool if not last or _lead_word(a["title"]) != last]
+        if fresh:
+            return fresh[0]
+        if pool:
+            return pool[0]
+    return None
 
 # ── 1-2. 연예 기사(S3 daily-xml, 최근 24시간) ──────────────────────
 
@@ -427,7 +540,8 @@ _BIG = {"조": 10**12, "억": 10**8, "만": 10**4, "천": 10**3}
 _NUM_RE = re.compile(
     r"(약\s*)?"
     r"((?:\d+(?:\.\d+)?\s*(?:조|억|만|천)\s*)*\d+(?:\.\d+)?(?:\s*(?:조|억|만|천))?)"
-    r"\s*(%\s*p|%\s*P|%\s*포인트|퍼센트\s*포인트|%|퍼센트|포인트|배|년|월|일|분기|차|호|위|시|세|회|번째|주년|기|대|명|건|가구|원|달러|위안|엔|유로|개|곳|종|단|층|주|㎡|GWh|MWh|GW|MW|kWh|톤)?")
+    r"\s*(%\s*p|%\s*P|%\s*포인트|퍼센트\s*포인트|%|퍼센트|포인트|배|"
+    r"년\s*(?:간|만에|만(?!기)|째)|개월(?:\s*(?:간|만에|만(?!기)|째))?|일\s*(?:간|만에|만(?!기)|째)|년|월|일|분기|차|호|위|시|세|회|번째|주년|기|대|명|건|가구|원|달러|위안|엔|유로|개|곳|종|단|층|주|㎡|GWh|MWh|GW|MW|kWh|톤)?")
 _STRICT = {"pct", "pp", "times"}                     # 이 단위는 기사에도 같은 단위로 있어야 함
 _LENIENT = {"년", "월", "일", "분기", "차", "호", "위", "시", "세", "회", "번째", "주년", "기"}  # 날짜·서수: 숫자만 있으면 통과
 
@@ -445,6 +559,9 @@ def _unit_class(u: str) -> str:
         return "pct"
     if u == "배":
         return "times"
+    m = re.match(r"(년|개월|일)(간|만에|만|째)?$", u)
+    if m and (m.group(2) or m.group(1) == "개월"):
+        return "period:" + m.group(1)   # 기간(21년간·3개월·5일째, 11/30) — 기사에도 같은 단위의 기간 표현이 있어야 함
     if u in _LENIENT:
         return "lenient"
     return "other"
@@ -474,7 +591,7 @@ def extract_numbers(text: str) -> list[dict]:
 
 def missing_numbers(text: str, source: str) -> list[str]:
     """text(AI 글)의 숫자 중 source(기사)에 근거가 없는 것. 쉼표·띄어쓰기·전각 차이는 무시.
-    %·%p·배는 기사에도 같은 단위여야 하고, 날짜·서수(년·월·일·분기·차·호·위 등)는 숫자만 있으면 통과.
+    %·%p·배·기간(N년간·N년 만에·N개월·N일째 등, 11/30)은 기사에도 같은 단위여야 하고, 날짜·서수(년·월·일·분기·차·호·위 등)는 숫자만 있으면 통과.
     "약"이 붙으면 기사 숫자를 같은 자리에서 내림·반올림한 값까지 인정(약 72만 ← 72만6454), "약" 없이 반올림하면 불일치."""
     src = extract_numbers(source)
     src_digits = {d for s in src for d in s["digits"]}
@@ -484,7 +601,7 @@ def missing_numbers(text: str, source: str) -> list[str]:
             if not all(d in src_digits for d in n["digits"]):
                 bad.append(n["raw"])
             continue
-        if n["cls"] in _STRICT:
+        if n["cls"] in _STRICT or n["cls"].startswith("period:"):
             pool = [s for s in src if s["cls"] == n["cls"]]
         else:
             pool = [s for s in src if s["cls"] != "times"]
@@ -558,7 +675,8 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 
 
 PROMPT_LABEL = {"front": "서울경제신문 지면 1면 기사", "ent": "서울경제 연예·영화 기사",
-                "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사"}
+                "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사",
+                "awm": "서울경제신문 지면 경제·산업 기사"}
 COJUBOO_RULE = """
 [코주부 추가 규칙] 코인·주식·부동산 정보 계정이다. 투자 권유로 읽힐 표현 금지: 매수·매도 권유, "지금 사야", "급등 예상", "추천 종목", "투자 기회" 같은 말.
 기사 사실만 전하고, 특정 종목을 사라·팔라는 뉘앙스를 피한다.
@@ -677,14 +795,15 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
     fx =min(1.0, max(0.0, float(g.get("focus_x", 0.5))))
     buf = io.BytesIO()
     make_image(photo, g["title1"].strip(), g["title2"].strip(), fx, date).save(buf, "JPEG", quality=92)
-    caption = assemble_caption(g["caption"], photo_credit(art["photo_caption"]), kind, g.get("hashtags", []))
+    caption = assemble_caption(g["caption"], photo_credit(art["photo_caption"]), kind, g.get("hashtags", []),
+                               citation(art))
     g["focus_x"] = fx
     return buf.getvalue(), caption, g
 
 
-def assemble_caption(body: str, credit: str, kind: str, hashtags: list) -> str:
-    """캡션 본문 + 사진 출처 + 원문 + (코주부 면책) + 해시태그."""
-    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + "원문: 서울경제신문\n"
+def assemble_caption(body: str, credit: str, kind: str, hashtags: list, cite: str = "") -> str:
+    """캡션 본문 + 사진 출처 + 기사 출처(인용 형식 citation(), 없으면 "원문: 서울경제신문") + (코주부 면책) + 해시태그."""
+    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + (cite or "원문: 서울경제신문") + "\n"
             + (COJUBOO_DISCLAIMER + "\n" if kind == "cojuboo" else "") + "\n"
             + " ".join("#" + str(h).lstrip("#").replace(" ", "") for h in hashtags or []))[:2200]
 
@@ -855,7 +974,8 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
         im = make_image(p["img"], c["title1"], c["title2"], c["focus_x"], date)
         cands.append({**c, "n": n, "photo": c["photo"] + 1, "jpeg": _jpeg(im, 92),
                       "preview": _jpeg(im, 80, (540, 675)),
-                      "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags)})
+                      "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags,
+                                                  citation(art))})
     print(f"카드 후보 {len(cands)}개(사진 {len(photos)}장, 다시 쓰기 {'함' if retried else '안 함'}) {time.time() - t0:.1f}초")
     return {"candidates": cands, "n_photos": len(photos), "retried": retried, "seconds": round(time.time() - t0, 1)}
 
@@ -873,12 +993,14 @@ FRONT_HOURS = {6, 7, 8, 12, 14}             # 1면 — EventBridge 입력 {"kind
 ENT_HOURS = {10, 16, 19, 21}                # 연예
 # 코주부(09·11·13·15·17시)는 EventBridge 입력 {"kind": "cojuboo"}로만 부른다(시각 판단 없음).
 COJUBOO_IG_ID = os.environ.get("COJUBOO_IG_ID", "17841446436396009")   # @co.ju.boo — 같은 시스템 사용자 토큰
-MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "5"))
+MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "10"))   # 11/30: 주식 4·부동산 3·코인 3
+MAX_AWM_PER_DAY = int(os.environ.get("MAX_AWM_PER_DAY", "5"))
+AWM_START = os.environ.get("AWM_START", "2026-12-01")                 # 어썸머니 자동 게시 시작일(11/30 결정, 평일만은 cron MON-FRI)
 COJUBOO_START = os.environ.get("COJUBOO_START", "2026-11-30")         # 이 날짜 전엔 게시 안 함(11/27 결정: 다음 주 월요일 시작). 평일만은 EventBridge cron(MON-FRI)이 맡는다.
 
 
 def auto_post(event: dict) -> dict:
-    """EventBridge 자동 게시(1면·연예·코주부) — 한 번에 1건."""
+    """EventBridge 자동 게시(1면·연예·코주부·어썸머니) — 한 번에 1건."""
     now = datetime.fromisoformat(event["now"]).replace(tzinfo=KST) if event.get("now") else datetime.now(KST)  # now는 시험용
     date = event.get("date") or now.strftime("%Y-%m-%d")
     kind = event.get("kind") or ("ent" if now.hour in ENT_HOURS else "front")
@@ -886,9 +1008,12 @@ def auto_post(event: dict) -> dict:
     if kind == "cojuboo" and date < COJUBOO_START and not dry_run:
         print(f"코주부는 {COJUBOO_START}부터 — {date} 건너뜀")
         return {"date": date, "kind": kind, "skipped": "before start"}
-    limit = {"front": MAX_PER_DAY, "ent": MAX_ENT_PER_DAY, "cojuboo": MAX_COJUBOO_PER_DAY}[kind]
-    key = {"front": date, "ent": f"{date}_ent", "cojuboo": f"{date}_cojuboo"}[kind]   # 기록 키
-    ig_user_id = COJUBOO_IG_ID if kind == "cojuboo" else IG_USER_ID
+    if kind == "awm" and date < AWM_START and not dry_run:
+        print(f"어썸머니는 {AWM_START}부터 — {date} 건너뜀")
+        return {"date": date, "kind": kind, "skipped": "before start"}
+    limit = {"front": MAX_PER_DAY, "ent": MAX_ENT_PER_DAY, "cojuboo": MAX_COJUBOO_PER_DAY, "awm": MAX_AWM_PER_DAY}[kind]
+    key = {"front": date, "ent": f"{date}_ent", "cojuboo": f"{date}_cojuboo", "awm": f"{date}_awm"}[kind]   # 기록 키
+    ig_user_id = {"cojuboo": COJUBOO_IG_ID, "awm": AWESOME_IG_ID}.get(kind, IG_USER_ID)
 
     state = load_state()
     done = state.get(key, [])
@@ -898,7 +1023,7 @@ def auto_post(event: dict) -> dict:
 
     failed = state.get(f"{key}_failed", [])
     # 계정별로 중복을 본다 — 서울경제(1면·연예)와 코주부는 같은 기사가 나가도 된다(11/27 결정)
-    me = "co.ju.boo" if kind == "cojuboo" else "seoul_economic"
+    me = {"cojuboo": "co.ju.boo", "awm": "awsomemoney_official"}.get(kind, "seoul_economic")
     same_account = lambda k: account_of_key(k) == me                       # noqa: E731
     posted_ids = {d["id"] for k, v in state.items() if not k.endswith("_failed") and same_account(k) for d in v}
     skip_ids = posted_ids | set(failed)                       # 실패한 기사는 다음 시간대에 건너뜀
@@ -907,7 +1032,12 @@ def auto_post(event: dict) -> dict:
         art = todo[0] if todo else None
     elif kind == "cojuboo":
         art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids],
-                           [d.get("group", "") for d in done])
+                           [d.get("group", "") for d in done], event.get("topic"))
+    elif kind == "awm":
+        # 그날 코주부에 올린 기사는 뺀다(11/30 — 같은 시각에 두 계정에 같은 기사가 나가지 않게)
+        cojuboo_ids = {d["id"] for d in state.get(f"{date}_cojuboo", []) + state.get(f"{date}_cojuboo_manual", [])}
+        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids | cojuboo_ids],
+                       [d.get("group", "") for d in done], [d.get("title", "") for d in done])
     else:
         recent_days = {(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(3)}
         rows = sorted((k[:10], d.get("at", ""), d.get("title", "")) for k, v in state.items()
@@ -926,10 +1056,10 @@ def auto_post(event: dict) -> dict:
             LAST_JPEG = jpeg                                  # 로컬 시험용(Lambda 응답엔 바이트를 넣지 않음)
             return {"date": date, "kind": kind, "dry_run": True, "article": art["title"], "group": art.get("group"),
                     "id": art["id"], "title": [g["title1"], g["title2"]], "caption": caption}
-        sub = f"cojuboo/{date}" if kind == "cojuboo" else date
+        sub = {"cojuboo": f"cojuboo/{date}", "awm": f"awm/{date}"}.get(kind, date)
         link = publish_single(jpeg, f"{S3_PREFIX}/{sub}/{art['id']}.jpg", caption, get_token(), ig_user_id)
         row = {"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M")}
-        if kind == "cojuboo":
+        if kind in ("cojuboo", "awm"):
             row["group"] = art.get("group", "")
         done.append(row)
         state[key] = done
@@ -997,6 +1127,9 @@ def article_from_page(key: str) -> dict:
         "photos": ([{"url": meta("og:image"), "w": 0, "caption": strip_html(cap.group(1)) if cap else ""}]
                    if meta("og:image") else []),                  # 페이지 경로는 대표 사진 1장만
         "at": "",
+        "authors": _authors([html.unescape(a) for a in
+                             re.findall(r'<meta[^>]+property="article:author"[^>]+content="([^"]*)"', page)]),
+        "pub_date": meta("article:published_time")[:10],
     }
 
 
@@ -1004,7 +1137,7 @@ def is_ent(art: dict) -> bool:
     return any(c.startswith("연예,") or c == "문화·라이프,문화,영화" for c in art.get("categories", []))
 
 
-# @awsomemoney_official(어썸머니) — 11/30 연결. 사이트 직접 올리기만(자동 게시 없음), 같은 시스템 사용자 토큰.
+# @awsomemoney_official(어썸머니) — 11/30 연결. 사이트 직접 올리기 + 평일 자동 게시(kind "awm"), 같은 시스템 사용자 토큰.
 AWESOME_IG_ID = os.environ.get("AWESOME_IG_ID", "17841457699213582")
 
 # 직접 올리기 채널 — 화면 드롭다운 값 → (게시 계정, 기록 키 접미사, 이미지 하위 폴더)
@@ -1017,7 +1150,7 @@ CHANNELS = {
 STATE_KINDS = {"": ("seoul_economic", "1면"), "_ent": ("seoul_economic", "연예"),
                "_manual": ("seoul_economic", "직접"),
                "_cojuboo": ("co.ju.boo", "자동"), "_cojuboo_manual": ("co.ju.boo", "직접"),
-               "_awm_manual": ("awsomemoney_official", "직접")}
+               "_awm": ("awsomemoney_official", "자동"), "_awm_manual": ("awsomemoney_official", "직접")}
 
 
 def account_of_key(k: str) -> str:
@@ -1091,30 +1224,70 @@ def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict,
     return s3_key, link
 
 
-def prepare_job(pid: str, url: str, channel: str, force: bool) -> dict:
-    """화면에서 부르는 [카드 만들기]. 결과(또는 오류)를 {pid}.resp.json에도 남긴다 — AI가 오래 걸려 CloudFront가
-    60초에 끊어도(504) Lambda는 끝까지 돌고, 화면은 GET /prepare?id=로 결과를 다시 받아 간다(11/30 실측 최대 58초)."""
+# [카드 만들기]는 비동기(11/30): POST /prepare는 링크·채널만 확인하고 상태 파일(working)을 쓴 뒤 같은 Lambda를
+# 비동기로 다시 불러(InvocationType=Event) 바로 돌려준다 → CloudFront 원본 응답 60초 한도와 무관.
+# 실제 후보 생성은 action "prepare_job"이 하고 끝나면 상태 파일을 ready(후보·캡션) 또는 error로 덮어쓴다.
+# 화면은 GET /prepare?id=로 3초마다 상태를 본다. 함수 비동기 재시도는 0회(같은 카드를 두 번 만들지 않게).
+PREPARE_STALE_S = 300       # working으로 이보다 오래 남아 있으면 실패로 본다(Lambda 시간 한도 300초)
+_lambda_client = None
+
+
+def _status_key(pid: str) -> str:
+    return f"{PREVIEW_PREFIX}/{pid}.resp.json"
+
+
+def _write_status(pid: str, body: dict) -> None:
+    s3.put_object(Bucket=S3_BUCKET, Key=_status_key(pid), ContentType="application/json",
+                  Body=json.dumps(body, ensure_ascii=False).encode("utf-8"))
+
+
+def prepare_start(url: str, channel: str, force: bool, pid: str | None = None) -> dict:
+    """POST /prepare — 링크·채널·중복만 확인하고 작업을 넘긴 뒤 바로 {prepare_id, status: working}."""
+    global _lambda_client
+    pid = pid if re.fullmatch(r"[0-9a-f]{32}", pid or "") else uuid.uuid4().hex
+    _manual_article(url, channel, force)                       # 잘못된 링크·채널·이미 올린 기사면 여기서 UserError
+    _write_status(pid, {"status": "working", "started": time.time()})
+    _lambda_client = _lambda_client or boto3.client("lambda")
     try:
-        r = prepare(url, channel=channel, force=force, pid=pid)
-        body = r
+        _lambda_client.invoke(FunctionName=os.environ.get("AWS_LAMBDA_FUNCTION_NAME", "sedaily-instagram-seoul-economic"),
+                              InvocationType="Event",
+                              Payload=json.dumps({"action": "prepare_job", "pid": pid, "url": url,
+                                                  "channel": channel, "force": force}).encode())
+    except Exception as e:  # noqa: BLE001
+        print(f"카드 만들기 접수 실패: {type(e).__name__}: {e}")
+        _write_status(pid, {"status": "error", "error": "카드 만들기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요."})
+        raise UserError("카드 만들기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.") from e
+    return {"prepare_id": pid, "status": "working"}
+
+
+def prepare_job(pid: str, url: str, channel: str, force: bool) -> dict:
+    """비동기로 불린 [카드 만들기] 본작업 — 결과(또는 오류)를 상태 파일에 쓴다."""
+    try:
+        body = {**prepare(url, channel=channel, force=force, pid=pid), "status": "ready"}
     except UserError as e:
-        body = {"error": str(e)}
+        body = {"status": "error", "error": str(e)}
     except Exception as e:  # noqa: BLE001
         print(f"카드 만들기 실패: {type(e).__name__}: {e}")
-        body = {"error": "카드를 만드는 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."}
-    s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.resp.json", ContentType="application/json",
-                  Body=json.dumps(body, ensure_ascii=False).encode("utf-8"))
+        body = {"status": "error", "error": "카드를 만드는 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."}
+    _write_status(pid, body)
     return body
 
 
 def prepare_result(pid: str) -> dict | None:
-    """GET /prepare?id= — 다 만들었으면 결과, 아직이면 None."""
+    """GET /prepare?id= — 상태 파일(working / ready / error). 없으면 None. 너무 오래 working이면 error로 본다."""
     try:
-        return json.loads(s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.resp.json")["Body"].read())
+        r = json.loads(s3.get_object(Bucket=S3_BUCKET, Key=_status_key(pid))["Body"].read())
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "AccessDenied"):
             return None
         raise
+    if "status" not in r:                                      # 예전 형식(결과만 저장) 호환
+        r["status"] = "error" if "error" in r else "ready"
+    if r["status"] == "working":
+        r["elapsed"] = round(time.time() - float(r.get("started") or time.time()))
+        if r["elapsed"] > PREPARE_STALE_S:
+            return {"status": "error", "error": "시간이 너무 오래 걸려요. 다시 시도해 주세요."}
+    return r
 
 
 def prepare(url: str, channel: str = "seoul_economic", force: bool = False, save: bool = True,
@@ -1246,14 +1419,16 @@ def http_router(event: dict) -> dict:
         return _http(401, {"error": "비밀번호가 맞지 않아요."})
     if method == "GET" and path == "/auth":
         return _http(200, {"ok": True})
-    if method == "GET" and path == "/prepare":                 # [카드 만들기] 결과 다시 받기(504 뒤)
+    if method == "GET" and path == "/prepare":                 # [카드 만들기] 진행 상태 보기(3초마다)
         pid = (event.get("queryStringParameters") or {}).get("id") or ""
         if not re.fullmatch(r"[0-9a-f]{32}", pid):
             return _http(400, {"error": "카드를 다시 만들어 주세요."})
         r = prepare_result(pid)
         if r is None:
-            return _http(202, {"pending": True})
-        return _http(400 if "error" in r else 200, r)
+            return _http(404, {"status": "error", "error": "만들던 카드를 찾지 못했어요. 다시 만들어 주세요."})
+        if r["status"] == "working":
+            return _http(202, r)
+        return _http(400 if r["status"] == "error" else 200, r)
     if method == "GET" and path == "/history":
         ch = (event.get("queryStringParameters") or {}).get("channel") or None
         if ch and ch not in CHANNELS:
@@ -1266,12 +1441,10 @@ def http_router(event: dict) -> dict:
         try:
             body = json.loads(raw)
             force = bool(body.get("force"))
-            if path == "/prepare":                         # 카드 후보 3개 만들기(게시 안 함)
-                pid = str(body.get("prepare_id") or "")    # 화면이 정한 번호 — 끊겨도 같은 번호로 결과를 다시 받음
-                if not re.fullmatch(r"[0-9a-f]{32}", pid):
-                    pid = uuid.uuid4().hex
-                r = prepare_job(pid, body.get("url", ""), body.get("channel", "seoul_economic"), force)
-                return _http(400 if "error" in r else 200, r)
+            if path == "/prepare":                         # 카드 후보 3개 만들기 접수(게시 안 함) — 바로 202
+                r = prepare_start(body.get("url", ""), body.get("channel", "seoul_economic"), force,
+                                  str(body.get("prepare_id") or ""))
+                return _http(202, r)
             if path == "/publish":                         # 고른 후보로 게시
                 return _http(200, publish(body.get("prepare_id", ""), int(body.get("choice") or 0), force=force))
             return _http(200, post_url(body.get("url", ""), force=force,       # 예전 방식(바로 게시) — 호환용
@@ -1295,6 +1468,12 @@ def lambda_handler(event, context):
         r = prepare(event.get("url", ""), channel=event.get("channel", "seoul_economic"),
                     force=bool(event.get("force")), save=bool(event.get("save", False)))
         return {**r, "candidates": [{k: v for k, v in c.items() if k != "image"} for c in r["candidates"]]}
+    if event.get("action") == "prepare_job":                   # POST /prepare가 비동기로 넘긴 본작업
+        if not re.fullmatch(r"[0-9a-f]{32}", event.get("pid") or ""):
+            return {"status": "error", "error": "bad pid"}
+        r = prepare_job(event.get("pid", ""), event.get("url", ""), event.get("channel", "seoul_economic"),
+                        bool(event.get("force")))
+        return {"status": r.get("status"), "error": r.get("error")}
     if event.get("action") == "history":
         return {"items": history(int(event.get("limit", 30)), event.get("channel"))}
     return auto_post(event)                                   # EventBridge 자동 게시(기존 동작 그대로)

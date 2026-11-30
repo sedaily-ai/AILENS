@@ -275,20 +275,18 @@ async function makeCards() {
   if (!url) return;
   $("go").disabled = true; $("redo").disabled = true; $("upload").disabled = true;
   $("result").classList.remove("show"); $("picks").classList.remove("show");
-  showStatus("loading", '<div class="spinner"></div><span>카드 만드는 중… 20~30초 걸려요.</span>');
+  const loading = (s) => showStatus("loading", `<div class="spinner"></div><span>카드 만드는 중… (${s}초) 보통 30~60초 걸려요.</span>`);
+  loading(0);
   const pid = newId();
   try {
-    let res, data = null;
-    try {
-      res = await api("prepare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, channel: $("ch").value, prepare_id: pid }) });
-      if (res.status < 500) data = await res.json();
-    } catch (e) { if (e.message === "401") throw e; }      // 연결 끊김 → 아래에서 결과 다시 받기
-    if (!data) {                                            // AI가 오래 걸려 60초에 끊김(504) — 서버는 계속 만드는 중
-      showStatus("loading", '<div class="spinner"></div><span>조금 더 걸리고 있어요… 다 되면 바로 보여 드릴게요.</span>');
-      ({ res, data } = await waitPrepare(pid));
-    }
-    if (!data) { showStatus("error", "시간이 너무 오래 걸려요. 잠시 뒤 다시 시도해 주세요."); return; }
-    if (!res.ok) { showStatus("error", esc(data.error || "문제가 생겼어요.")); return; }
+    // 1) 접수 — 서버는 링크만 확인하고 바로 답한다(비동기). 실제 카드는 뒤에서 만든다.
+    const res = await api("prepare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, channel: $("ch").value, prepare_id: pid }) });
+    const acc = await res.json();
+    if (!res.ok) { showStatus("error", esc(acc.error || "문제가 생겼어요.")); return; }
+    // 2) 3초마다 상태 확인, 3분 넘으면 그만
+    const { res: r2, data } = await waitPrepare(acc.prepare_id || pid, loading);
+    if (!data) { showStatus("error", "시간이 오래 걸려요. 다시 시도해 주세요."); return; }
+    if (!r2.ok || data.status !== "ready") { showStatus("error", esc(data.error || "문제가 생겼어요.")); return; }
     hideStatus(); renderPrepare(data);
   } catch (e) { if (e.message !== "401") showStatus("error", "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요."); else hideStatus(); }
   finally { $("go").disabled = false; $("redo").disabled = false; }
@@ -298,13 +296,14 @@ function newId() {
   const a = new Uint8Array(16); crypto.getRandomValues(a);
   return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function waitPrepare(pid) {                         // 4초마다 최대 2분
-  for (let i = 0; i < 30; i++) {
-    await new Promise((r) => setTimeout(r, 4000));
+async function waitPrepare(pid, onTick) {                 // 3초마다 상태 확인, 최대 3분
+  const t0 = Date.now();
+  while (Date.now() - t0 < 180000) {
+    await new Promise((r) => setTimeout(r, 3000));
+    if (onTick) onTick(Math.round((Date.now() - t0) / 1000));
     try {
       const res = await api("prepare?id=" + pid);
-      if (res.status === 202) continue;
-      if (res.status >= 500) continue;
+      if (res.status === 202 || res.status >= 500) continue;   // 아직 만드는 중 / 잠깐 오류 → 다시 확인
       return { res, data: await res.json() };
     } catch (e) { if (e.message === "401") throw e; }
   }
