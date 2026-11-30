@@ -898,7 +898,8 @@ def auto_post(event: dict) -> dict:
 
     failed = state.get(f"{key}_failed", [])
     # 계정별로 중복을 본다 — 서울경제(1면·연예)와 코주부는 같은 기사가 나가도 된다(11/27 결정)
-    same_account = (lambda k: "_cojuboo" in k) if kind == "cojuboo" else (lambda k: "_cojuboo" not in k)
+    me = "co.ju.boo" if kind == "cojuboo" else "seoul_economic"
+    same_account = lambda k: account_of_key(k) == me                       # noqa: E731
     posted_ids = {d["id"] for k, v in state.items() if not k.endswith("_failed") and same_account(k) for d in v}
     skip_ids = posted_ids | set(failed)                       # 실패한 기사는 다음 시간대에 건너뜀
     if kind == "front":
@@ -1003,22 +1004,36 @@ def is_ent(art: dict) -> bool:
     return any(c.startswith("연예,") or c == "문화·라이프,문화,영화" for c in art.get("categories", []))
 
 
-# 직접 올리기 채널 — 화면 드롭다운 값 → (게시 계정, 기록 키 접미사). 어썸머니는 연결 전이라 없음.
+# @awsomemoney_official(어썸머니) — 11/30 연결. 사이트 직접 올리기만(자동 게시 없음), 같은 시스템 사용자 토큰.
+AWESOME_IG_ID = os.environ.get("AWESOME_IG_ID", "17841457699213582")
+
+# 직접 올리기 채널 — 화면 드롭다운 값 → (게시 계정, 기록 키 접미사, 이미지 하위 폴더)
 CHANNELS = {
-    "seoul_economic": {"ig": IG_USER_ID, "manual": "_manual"},
-    "co.ju.boo": {"ig": COJUBOO_IG_ID, "manual": "_cojuboo_manual"},
+    "seoul_economic": {"ig": IG_USER_ID, "manual": "_manual", "sub": ""},
+    "co.ju.boo": {"ig": COJUBOO_IG_ID, "manual": "_cojuboo_manual", "sub": "cojuboo"},
+    "awsomemoney_official": {"ig": AWESOME_IG_ID, "manual": "_awm_manual", "sub": "awm"},
 }
 # 기록 키 접미사 → (채널, 화면 표시 종류)
 STATE_KINDS = {"": ("seoul_economic", "1면"), "_ent": ("seoul_economic", "연예"),
                "_manual": ("seoul_economic", "직접"),
-               "_cojuboo": ("co.ju.boo", "자동"), "_cojuboo_manual": ("co.ju.boo", "직접")}
+               "_cojuboo": ("co.ju.boo", "자동"), "_cojuboo_manual": ("co.ju.boo", "직접"),
+               "_awm_manual": ("awsomemoney_official", "직접")}
+
+
+def account_of_key(k: str) -> str:
+    """게시 기록 키 → 계정. 중복 확인은 계정별로 한다(_cojuboo = 코주부, _awm = 어썸머니, 나머지 = 서울경제)."""
+    if "_cojuboo" in k:
+        return "co.ju.boo"
+    if "_awm" in k:
+        return "awsomemoney_official"
+    return "seoul_economic"
 
 
 def post_url(url: str, dry_run: bool = False, force: bool = False, channel: str = "seoul_economic") -> dict:
     """기자가 고른 기사 링크 1건 → 카드·캡션 만들어 고른 채널에 바로 게시(dry_run이면 만들기만).
     숫자 대조·한자·따옴표 검사는 build_post 그대로. 코주부는 프롬프트 라벨 cojuboo(증권·부동산·코인) +
     투자 권유 금지·면책 문구가 적용된다."""
-    ch, art, state, is_coj, kind = _manual_article(url, channel, force)
+    ch, art, state, _is_coj, kind = _manual_article(url, channel, force)
     now = datetime.now(KST)
     date = now.strftime("%Y-%m-%d")
     try:
@@ -1033,7 +1048,7 @@ def post_url(url: str, dry_run: bool = False, force: bool = False, channel: str 
         global LAST_JPEG
         LAST_JPEG = jpeg
         return {**result, "dry_run": True, "image_url": None, "permalink": None}
-    s3_key, link = _publish_manual(jpeg, caption, ch, art, state, is_coj, now, url, "manual_url")
+    s3_key, link = _publish_manual(jpeg, caption, ch, art, state, now, url, "manual_url")
     return {**result, "image_url": f"https://{S3_BUCKET}.s3.us-east-1.amazonaws.com/{urllib.parse.quote(s3_key)}",
             "permalink": link}
 
@@ -1048,23 +1063,23 @@ def _manual_article(url: str, channel: str, force: bool) -> tuple[dict, dict, di
         raise UserError("사진이 없는 기사라 카드를 만들 수 없어요.")
     state = load_state()
     is_coj = channel == "co.ju.boo"
-    _check_dup(state, art["id"], is_coj, force)
-    kind = "cojuboo" if is_coj else ("ent" if is_ent(art) else "front")
+    _check_dup(state, art["id"], channel, force)
+    kind = "cojuboo" if is_coj else ("ent" if is_ent(art) else "front")     # 어썸머니는 서울경제와 같은 규칙
     return CHANNELS[channel], art, state, is_coj, kind
 
 
-def _check_dup(state: dict, art_id: str, is_coj: bool, force: bool) -> None:
-    """같은 계정에 같은 기사 중복 금지(서울경제와 코주부는 서로 겹쳐도 됨 — 자동 게시와 같은 규칙)."""
+def _check_dup(state: dict, art_id: str, channel: str, force: bool) -> None:
+    """같은 계정에 같은 기사 중복 금지(계정끼리는 서로 겹쳐도 됨 — 자동 게시와 같은 규칙)."""
     posted = {d["id"]: d for k, v in state.items()
-              if not k.endswith("_failed") and (("_cojuboo" in k) == is_coj) for d in v}
+              if not k.endswith("_failed") and account_of_key(k) == channel for d in v}
     if art_id in posted and not force:
         raise UserError(f"이 채널에 이미 올린 기사예요 ({posted[art_id].get('link', '')}).")
 
 
-def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict, is_coj: bool,
+def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict,
                     now: datetime, url: str, via: str) -> tuple[str, str]:
     date = now.strftime("%Y-%m-%d")
-    sub = f"cojuboo/{date}" if is_coj else date
+    sub = f"{ch['sub']}/{date}" if ch["sub"] else date
     s3_key = f"{S3_PREFIX}/{sub}/manual-{art['id']}.jpg"
     link = publish_single(jpeg, s3_key, caption, get_token(), ch["ig"])
     skey = f"{date}{ch['manual']}"                            # 자동 게시 하루 한도와 섞이지 않게 별도 키
@@ -1158,12 +1173,11 @@ def publish(prepare_id: str, choice: int, force: bool = False) -> dict:
     channel = meta["channel"]
     if channel not in CHANNELS:
         raise UserError("아직 연결되지 않은 채널이에요.")
-    is_coj = channel == "co.ju.boo"
     art = meta["article"]
     state = load_state()
-    _check_dup(state, art["id"], is_coj, force or meta.get("force", False))
+    _check_dup(state, art["id"], channel, force or meta.get("force", False))
     jpeg = s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}/{choice}.jpg")["Body"].read()
-    s3_key, link = _publish_manual(jpeg, cand["caption"], CHANNELS[channel], art, state, is_coj,
+    s3_key, link = _publish_manual(jpeg, cand["caption"], CHANNELS[channel], art, state,
                                    datetime.now(KST), meta["url"], "manual_pick")
     result = {"title": art["title"], "card_title": [cand["title1"], cand["title2"]], "kind": meta["kind"],
               "channel": channel, "caption": cand["caption"], "source_url": art.get("url") or meta["url"],
@@ -1176,7 +1190,7 @@ def publish(prepare_id: str, choice: int, force: bool = False) -> dict:
 
 
 def history(limit: int = 30, channel: str | None = None) -> list[dict]:
-    """게시 기록 최신순. channel을 주면 그 채널 것만(서울경제 = 1면·연예·직접, 코주부 = 자동·직접)."""
+    """게시 기록 최신순. channel을 주면 그 채널 것만(서울경제 = 1면·연예·직접, 코주부 = 자동·직접, 어썸머니 = 직접)."""
     rows = []
     for k, v in load_state().items():
         if k.endswith("_failed") or k[10:] not in STATE_KINDS:

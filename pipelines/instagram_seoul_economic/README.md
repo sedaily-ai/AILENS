@@ -139,11 +139,12 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
 | 수동 호출 | `{"action": "post_url", "url": "...", "channel": "...", "dry_run": true}`, `{"action": "prepare", "url": "...", "channel": "..."}`(후보만, S3 저장 안 함), `{"action": "history", "channel": "..."}` |
 | 자동 게시 | 그 밖의 이벤트 → `auto_post()` (front·ent·cojuboo 그대로) |
 
-- 채널: 서울경제(@seoul_economic) · 코주부(@co.ju.boo) 연결됨, 어썸머니는 화면에 "연결 전"으로만 보이고 서버도 거절.
+- 채널: 서울경제(@seoul_economic) · 코주부(@co.ju.boo) · 어썸머니(@awsomemoney_official, 11/30) 연결됨. 어썸머니는 **사이트 직접 올리기만**(자동 게시 없음), 카드·캡션은 서울경제와 같은 규칙(면책 문구 없음).
 - 코주부로 올리면 프롬프트 라벨 "증권·부동산·코인", 투자 권유 금지 검사, 캡션 끝 면책 문구가 적용된다.
   서울경제는 분류가 연예·영화면 연예 말투, 아니면 1면 뉴스 제목체.
-- 기록 키: 서울경제 `{날짜}_manual`, 코주부 `{날짜}_cojuboo_manual` — 자동 게시 하루 한도와 섞이지 않는다.
-  중복은 **계정별**(서울경제 키끼리 / `_cojuboo` 들어간 키끼리)로 막는다(`force`로 허용).
+- 기록 키: 서울경제 `{날짜}_manual`, 코주부 `{날짜}_cojuboo_manual`, 어썸머니 `{날짜}_awm_manual` — 자동 게시 하루 한도와 섞이지 않는다.
+  중복은 **계정별**로 막는다(`account_of_key`: `_cojuboo` = 코주부, `_awm` = 어썸머니, 나머지 = 서울경제, `force`로 허용).
+  이미지는 `media/instagram/seoul_economic/{cojuboo|awm}/{날짜}/`(서울경제는 `{날짜}/`).
 - 링크 인식: `…sedaily.com/…/article/{번호}` (www·m·signal). 최근 4일 daily-xml에서 `key`로 찾고, 없으면 기사 페이지를
   직접 읽는다(og:title·og:image·부제·본문·figcaption).
 
@@ -182,3 +183,19 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
 - 사이트만 닫기: `aws lambda delete-function-url-config --function-name sedaily-instagram-seoul-economic` (자동 게시는 그대로).
 - 코드까지 되돌리기: 배포 직전 코드(CodeSha256 `sn5sNMyGKc3LxTBDTZ8fEEa0RgD8nytq67RmR9mqsXw=`, 브랜치 feat/instagram-seoul-economic a541543d)를
   그 브랜치에서 `build_zip.py`로 다시 묶어 `update-function-code`.
+
+## 어썸머니(@awsomemoney_official) 연결 (2026-11-30)
+
+- IG 사용자 ID `17841457699213582`(환경변수 `AWESOME_IG_ID`로 바꿀 수 있음). 토큰은 서울경제·코주부와 같은 것
+  (`/sedaily-lens/instagram/token-seoul-economic`, 시스템 사용자 `seoul-economic-publisher`).
+- 계정은 자기 비즈니스 포트폴리오 **"어썸머니"** 소유이고, 인스타 로그인 신분이 그 포트폴리오 전체 관리자다.
+- 연결 순서(이대로 해야 됐다):
+  1. 어썸머니 포트폴리오(인스타 로그인)에서 **파트너 할당** → "서울경제 LENS"(`1277934024536624`), Instagram 계정 · 콘텐츠 권한만.
+  2. "서울경제 LENS"에서 시스템 사용자에 배정하려 하니 어썸머니 칸이 회색("추가 설정을 사용하려면 Instagram에 로그인하세요")이고,
+     [로그인]은 "사용자 이름이 일치하지 않습니다"로 계속 실패했다(브라우저에 여러 인스타 계정이 로그인된 상태).
+  3. 해결: 어썸머니 포트폴리오에서 **서경미래(ai09@sedaily.com)를 사람으로 초대**(포트폴리오 Basic, @awsomemoney_official **Full access**).
+     자산 고를 때 뜨는 "Allow Instagram profile access?"에서 [Confirm] → 초대 메일로 수락(이름 서경미래).
+  4. 그 뒤 "서울경제 LENS" → 시스템 사용자 → seoul-economic-publisher → 자산 할당에서 어썸머니 칸이 풀림 → 콘텐츠 권한 배정.
+     ("모두 선택"을 누르면 이미 할당된 계정까지 잡혀 권한이 바뀔 수 있으니 어썸머니만 체크.)
+  5. 확인: 토큰으로 계정 조회, 컨테이너 생성 FINISHED(게시 안 함), 게시 한도 0/100.
+
