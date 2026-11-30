@@ -46,7 +46,9 @@ ITEMS = [
     _item("9", "다른 날 지면", ["산업,기업,비즈니스"], 11, date="20261128"),          # 지면 날짜 다름 → 제외
     _item("10", "삼성전자 파운드리 수주", ["산업,기업,비즈니스"], 14),
     _item("11", "웹 기사", ["산업,기업,비즈니스"], None),                             # 지면 정보 없음 → 제외
-    _item("12", "가계부채 증가", ["경제,금융정책,금융정책", "산업,기업,비즈니스"], 9),  # 첫 분류 = 경제
+    _item("12", "가계부채 증가", ["경제,금융정책,금융정책", "산업,기업,비즈니스"], 9),  # 9면 = 경제 면 → 제외(11/30)
+    _item("13", "고급휘발유 소비 감소", ["경제,경제일반,경제일반"], 11),             # 11면 = 산업 과반 면 → 경제지만 후보
+    _item("14", "LG전자 멕시코 캠퍼스", ["산업,기업,비즈니스"], 11),
 ]
 
 
@@ -61,9 +63,10 @@ class AwmTest(unittest.TestCase):
 
     def test_candidates_filter(self):
         c = se.awm_candidates("2026-11-30")
-        self.assertEqual([a["key"] for a in c], ["2", "12", "1", "5", "10"])   # 면 순서
+        # 8면(경제 1건)·9면(경제 과반)의 경제 기사는 빠지고, 11면(산업 2·경제 1)의 경제 기사(13)는 들어간다
+        self.assertEqual([a["key"] for a in c], ["1", "13", "14", "5", "10"])   # 면 순서
         self.assertEqual({a["key"]: a["group"] for a in c},
-                         {"1": "산업", "2": "경제", "5": "산업", "10": "산업", "12": "경제"})
+                         {"1": "산업", "13": "경제", "14": "산업", "5": "산업", "10": "산업"})
 
     def test_pick_order_industry_first(self):
         c = se.awm_candidates("2026-11-30")
@@ -73,9 +76,9 @@ class AwmTest(unittest.TestCase):
             picked.append(a)
             groups.append(a["group"])
             titles.append(a["title"])
-        self.assertEqual(groups, ["산업", "산업", "경제", "산업", "경제"])
-        # 1번째 칸 = 지면 앞쪽 산업(11면 삼성전자), 2번째 칸 = 같은 '삼성전자'를 피해 12면 현대차
-        self.assertEqual([a["key"] for a in picked], ["1", "5", "2", "10", "12"])
+        # 경제 후보가 1건뿐이라 5번째 칸은 산업으로 채운다
+        self.assertEqual(groups, ["산업", "산업", "경제", "산업", "산업"])
+        self.assertEqual([a["key"] for a in picked], ["1", "14", "13", "5", "10"])
 
     def test_pick_falls_back_to_other_group(self):
         c = [a for a in se.awm_candidates("2026-11-30") if a["group"] == "경제"]
@@ -91,6 +94,13 @@ class AwmTest(unittest.TestCase):
             r = se.auto_post({"kind": "awm", "date": "2026-11-30"})
         self.assertEqual(r["skipped"], "before start")
         ls.assert_not_called()
+
+    def test_skip_cojuboo_posted(self):
+        state = {"2026-12-01_cojuboo": [{"id": "N1", "title": "삼성전자 반도체 투자"}]}
+        with mock.patch.object(se, "load_state", return_value=state),              mock.patch.object(se, "awm_candidates", return_value=se.awm_candidates("2026-11-30")),              mock.patch.object(se, "build_post", side_effect=RuntimeError("stop")) as bp:
+            with self.assertRaises(RuntimeError):
+                se.auto_post({"kind": "awm", "date": "2026-12-01", "dry_run": True})
+        self.assertEqual(bp.call_args[0][0]["key"], "14")    # 코주부에 올린 N1(삼성전자)은 건너뜀
 
     def test_account_of_awm_key(self):
         self.assertEqual(se.account_of_key("2026-12-01_awm"), "awsomemoney_official")
