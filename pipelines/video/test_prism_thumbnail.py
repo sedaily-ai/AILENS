@@ -124,3 +124,23 @@ def test_render_sizes():
         out = Image.open(io.BytesIO(pt.render(im, face, hook, W, H, vertical)))
         assert out.size == (W, H)
         assert out.format == "JPEG"
+
+
+def test_line_breaks_keep_meaning_units():
+    from PIL import ImageFont
+    f = ImageFont.truetype(pt.ANTON, 100)
+    w = lambda t: f.getbbox(t)[2]
+    # 숫자와 단위는 한 줄에, 통화 기호도 숫자와 함께
+    parts = pt._break_lines("₩11.2 TRILLION", f, w("₩11.2 TRILLIO"), max_lines=2)
+    assert parts is None or parts == ["₩11.2 TRILLION"]
+    # 전치사로 줄이 끝나지 않고, 전치사 앞에서 끊는다
+    parts = pt._break_lines("RWANDA'S F1 BET TO CREATE JOBS", f, w("RWANDA'S F1 BET TO"), max_lines=2)
+    assert parts == ["RWANDA'S F1 BET", "TO CREATE JOBS"]
+    # 한 줄에 들어가면 나누지 않는다
+    assert pt._break_lines("NVIDIA IS BACK", f, w("NVIDIA IS BACK") + 5) == ["NVIDIA IS BACK"]
+    # "UP"은 숫자에 붙는다
+    parts = pt._break_lines("SHARES UP 98.8%", f, w("SHARES UP 98"), max_lines=2)
+    assert parts == ["SHARES", "UP 98.8%"]
+    # 숫자 뒤 단위는 목록에 없어도 붙고, 쉼표로 끝난 숫자 뒤에서는 끊긴다
+    assert pt._break_lines("2.4 GIGAWATTS", f, w("2.4 GIGAWAT"), max_lines=2) is None
+    assert pt._break_lines("1973, NOT 1977", f, w("1973, NOT"), max_lines=2) == ["1973,", "NOT 1977"]

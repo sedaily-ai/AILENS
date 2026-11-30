@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -345,6 +346,56 @@ def _fit(text, max_w, max_size, min_size=40):
     return ImageFont.truetype(ANTON, min_size)
 
 
+# 줄바꿈(2026-11-30): 뜻 덩어리를 깨지 않는다. 앞말에 붙는 말(숫자 뒤 단위)과 뒷말에 붙는 말(전치사·관사·통화 기호)
+# 사이에서는 끊지 않고, 줄 수는 가장 적게, 줄 길이는 고르게 — "SOUTH AFRICA / MISSES OUT ON F1"처럼.
+_GLUE_NEXT = {"A", "AN", "THE", "OF", "TO", "IN", "ON", "AT", "BY", "FOR", "WITH", "FROM", "AND", "OR", "VS", "VS.",
+              "INTO", "OVER", "UNDER", "PER", "NO", "NOT", "UP", "DOWN", "MORE", "LESS", "ITS", "THEIR"}
+_GLUE_PREV = re.compile(r"^(MILLION|BILLION|TRILLION|THOUSAND|PERCENT|%|X|TIMES|PCT|WON|DOLLARS?|YEN|YUAN)[,.!?]?$")
+_BREAK_BEFORE = {"TO", "FOR", "IN", "ON", "AT", "BY", "WITH", "FROM", "AS", "AFTER", "BEFORE", "WHILE", "OVER", "VS", "VS."}
+
+
+def _can_break(words, i):
+    """words[i-1]와 words[i] 사이에서 끊어도 되는가."""
+    a, b = words[i - 1].upper(), words[i].upper()
+    if a in _GLUE_NEXT or re.fullmatch(r"[₩$€£]", a):
+        return False
+    if _GLUE_PREV.match(b) and re.search(r"\d", a):
+        return False
+    # 숫자 뒤 단어는 그 숫자의 단위("2.4 GIGAWATTS", "11 DAYS"). 숫자가 쉼표·물음표로 끝나면 끊어도 된다("1973, / NOT 1977").
+    if re.search(r"\d[%xX]?$", a) and re.match(r"[A-Z]", b):
+        return False
+    return True
+
+
+def _break_lines(text, font, max_w, max_lines=3):
+    """가장 적은 줄 수로 max_w에 맞추고, 같은 줄 수면 길이가 고르고 앞이 짧지 않으며 전치사 앞에서 끊긴 것을 고른다.
+    맞는 나눔이 없으면 None."""
+    words = text.split()
+    if not words:
+        return []
+    n = len(words)
+    width = lambda ws: font.getbbox(" ".join(ws))[2]
+    for count in range(1, min(max_lines, n) + 1):
+        best = None
+        for cuts in itertools.combinations(range(1, n), count - 1):
+            if not all(_can_break(words, c) for c in cuts):
+                continue
+            bounds = (0,) + cuts + (n,)
+            parts = [words[bounds[j]:bounds[j + 1]] for j in range(count)]
+            ws = [width(p) for p in parts]
+            if max(ws) > max_w:
+                continue
+            score = (max(ws) - min(ws)) / max_w
+            score += sum(0.15 for j in range(1, count) if ws[j - 1] < ws[j] * 0.45)  # 윗줄만 짧게 남지 않게
+            score += sum(0.4 for p in parts if len(p) == 1 and len(p[0]) <= 3 and count > 1)  # 짧은 한 단어 줄
+            score -= sum(0.1 for c in cuts if words[c].upper() in _BREAK_BEFORE)
+            if best is None or score < best[0]:
+                best = (score, [" ".join(p) for p in parts])
+        if best:
+            return best[1]
+    return None
+
+
 def _layout(hook, W, H, vertical, k):
     """글자 덩어리 → (줄 목록[(글, 글꼴, 태그 여부)], 줄 높이들, 폭, 높이, 줄 간격, 여백)."""
     m = int(W * 0.06)
@@ -355,23 +406,23 @@ def _layout(hook, W, H, vertical, k):
     tag = (hook.get("tag") or "").strip()
     if kicker:
         kf = ImageFont.truetype(ANTON, int(H * (0.05 if vertical else 0.105) * k))
-        cur = ""
-        for w in kicker.split():
-            t = (cur + " " + w).strip()
-            if kf.getbbox(t)[2] > max_w and cur:
-                lines.append((cur, kf, False))
-                cur = w
-            else:
-                cur = t
-        lines.append((cur, kf, False))
+        parts = _break_lines(kicker, kf, max_w) or _break_lines(kicker, kf, max_w, max_lines=6) or [kicker]
+        lines += [(p, kf, False) for p in parts]
     hmax = int(H * (0.14 if vertical else 0.30) * k)
     hf = _fit(head, max_w, hmax)
     if hf.size < hmax * 0.62 and " " in head:
-        ws = head.split()
-        half = (len(ws) + 1) // 2
-        parts = [" ".join(ws[:half]), " ".join(ws[half:])]
-        hf = min((_fit(p, max_w, hmax) for p in parts), key=lambda f: f.size)
-        lines += [(p, hf, False) for p in parts]
+        # 두 줄로 나눠 크게 — 글꼴을 키워 가며 뜻 덩어리대로 두 줄에 맞는 가장 큰 크기를 찾는다
+        two = None
+        for size in range(hmax, hf.size, -4):
+            f = ImageFont.truetype(ANTON, size)
+            parts = _break_lines(head, f, max_w, max_lines=2)
+            if parts and len(parts) == 2:
+                two = (f, parts)
+                break
+        if two:
+            lines += [(p, two[0], False) for p in two[1]]
+        else:
+            lines.append((head, hf, False))
     else:
         lines.append((head, hf, False))
     if tag:
