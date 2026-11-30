@@ -98,5 +98,49 @@ class RouterTest(unittest.TestCase):
         self.assertEqual(r["statusCode"], 400)
 
 
+class AccountKeyTest(unittest.TestCase):
+    """기록 키 → 계정 판별(11/30 어썸머니 추가). 어썸머니 기록이 서울경제 중복 목록에 섞이면 안 된다."""
+
+    def test_account_of_key(self):
+        cases = {"2026-11-30": "seoul_economic", "2026-11-30_ent": "seoul_economic",
+                 "2026-11-30_manual": "seoul_economic", "2026-11-30_failed": "seoul_economic",
+                 "2026-11-30_cojuboo": "co.ju.boo", "2026-11-30_cojuboo_manual": "co.ju.boo",
+                 "2026-11-30_cojuboo_failed": "co.ju.boo",
+                 "2026-11-30_awm_manual": "awsomemoney_official"}
+        for k, want in cases.items():
+            self.assertEqual(se.account_of_key(k), want, k)
+
+    def test_dup_is_per_account(self):
+        state = {"2026-11-30_awm_manual": [{"id": "A1", "link": "l1"}],
+                 "2026-11-30": [{"id": "S1", "link": "l2"}],
+                 "2026-11-30_cojuboo": [{"id": "C1", "link": "l3"}]}
+        se._check_dup(state, "A1", "seoul_economic", False)          # 어썸머니에 올린 기사는 서울경제에 올려도 됨
+        se._check_dup(state, "S1", "awsomemoney_official", False)
+        se._check_dup(state, "C1", "awsomemoney_official", False)
+        with self.assertRaises(se.UserError):
+            se._check_dup(state, "A1", "awsomemoney_official", False)
+        with self.assertRaises(se.UserError):
+            se._check_dup(state, "S1", "seoul_economic", False)
+        se._check_dup(state, "A1", "awsomemoney_official", True)     # force면 허용
+
+    def test_channel_config(self):
+        ch = se.CHANNELS["awsomemoney_official"]
+        self.assertEqual(ch["ig"], "17841457699213582")
+        self.assertEqual(ch["manual"], "_awm_manual")
+        self.assertEqual(se.STATE_KINDS["_awm_manual"], ("awsomemoney_official", "직접"))
+
+    def test_history_filters_awm(self):
+        state = {"2026-11-30_awm_manual": [{"id": "A1", "title": "a", "link": "l1", "at": "11:00"}],
+                 "2026-11-30": [{"id": "S1", "title": "s", "link": "l2", "at": "06:00"}]}
+        orig = se.load_state
+        se.load_state = lambda: state
+        try:
+            rows = se.history(channel="awsomemoney_official")
+            self.assertEqual([r["title"] for r in rows], ["a"])
+            self.assertEqual([r["title"] for r in se.history(channel="seoul_economic")], ["s"])
+        finally:
+            se.load_state = orig
+
+
 if __name__ == "__main__":
     unittest.main()
