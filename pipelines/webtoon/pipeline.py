@@ -49,7 +49,18 @@ _PROVIDER_CONFIG = {
     "sd_ultra": dict(retries=3),
     "stable_image_core": dict(retries=3),
     "sd35_large": dict(retries=3),
+    "gpt_image": dict(retries=3),
 }
+
+# 실행 환경별 이미지 모델 고정(2026-11-30). frontpage_auto 태스크만 WEBTOON_IMAGE_MODEL=gpt_image로
+# 지면 1면 웹툰을 GPT Image로 만든다. 비어 있거나 _PROVIDER_CONFIG에 없는 값이면 admin 발행 문서를 따른다.
+_IMAGE_MODEL_OVERRIDE = os.environ.get("WEBTOON_IMAGE_MODEL", "").strip()
+
+
+def _resolve_image_model() -> str:
+    if _IMAGE_MODEL_OVERRIDE in _PROVIDER_CONFIG:
+        return _IMAGE_MODEL_OVERRIDE
+    return get_active_image_model()
 
 # 이미지 프롬프트 조립(characters_block, SCENE/CHARACTER_REINFORCEMENT)과 컷 생성·디스패치
 # (generate_cut_image_to_file)는 common/webtoon_image.py에 있다. admin 이미지 실험 패널과 같은 로직을
@@ -313,7 +324,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
     # 3단계: 이미지 생성
     print(f"{tag} 3단계 이미지 생성 ({N_CUTS}컷)")
     # 이미지 모델은 기사 처리 시작 때 admin 발행 문서에서 한 번 읽는다.
-    active_model = get_active_image_model()
+    active_model = _resolve_image_model()
 
     # 기사 단위 seed를 정해 8컷에 같이 쓰고 1_script.json에 남긴다.
     # 재실행(resume)이면 저장된 값을 다시 써서 같은 조건으로 한 컷만 다시 뽑을 수 있다.
