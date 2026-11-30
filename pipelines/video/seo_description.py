@@ -19,8 +19,9 @@ Structure:
 1. Opening summary: 1-2 sentences. Put the 1-2 main keywords in the first
    sentence. For long-form, end with the date, e.g. "(Nov 17, 2026 episode)".
    It must make sense on its own.
-2. "Key points": 3 bullets for long-form, 2 for Shorts. One short sentence
-   each, with concrete facts.
+2. "Key facts": 3 bullets for long-form, 2 for Shorts. Each bullet is one
+   self-contained sentence that names the company or person, gives a concrete
+   number, and says when, so it makes sense read on its own.
 3. "Source articles (Seoul Economic Daily, DATE)": one line per article,
    formatted "Article title: URL". If a URL is missing, write the title only.
 4. "About AI PRISM": use the fixed text below.
@@ -52,6 +53,7 @@ The description must contain no Korean characters."""
 _HANGUL = re.compile("[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]")
 INVEST_NOTE = "This video is for information only and is not investment advice."
 _ABOUT = "About AI PRISM"
+_KEY_HEAD = re.compile(r"^\s*Key (?:facts|points)\b", re.M)  # 2026-11-30 Key points → Key facts(문장 단위로 인용되게). 옛 이름도 받는다
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _URL = re.compile(r"https?://\S+")
 
@@ -90,7 +92,9 @@ def _check(desc: str, script_text: str, article_text: str, urls: set[str]) -> li
         u = u.rstrip(").,")
         if u not in urls and u != "https://en.sedaily.com":
             problems.append(f"입력에 없는 URL {u}")
-    for must in ("Key points", "Source articles", _ABOUT, "https://en.sedaily.com"):
+    if not _KEY_HEAD.search(desc):
+        problems.append("'Key facts' 문단 없음")
+    for must in ("Source articles", _ABOUT, "https://en.sedaily.com"):
         if must not in desc:
             problems.append(f"'{must}' 문단 없음")
     if len(re.findall(r"(?<!\w)#\w+", desc)) < 3:
@@ -151,10 +155,25 @@ def replace_sources(desc: str, en_site: list[dict], english_titles: list[str]) -
     return "\n".join(lines[:start + 1] + rows + lines[end:])
 
 
+def add_links(desc: str, links: list[str]) -> str:
+    """설명글 첫 문단(요약) 바로 아래에 "▶ ..." 링크 줄을 넣는다 — 유튜브는 더보기 전 첫 두세 줄만 보여 주므로
+    재생목록·본편·영문사이트 링크가 거기 보이게(2026-11-30). 해시태그만 있는 첫 줄(#Shorts)은 건너뛴다. 이미 있는 링크는 다시 넣지 않는다."""
+    parts = desc.split("\n\n")
+    i = 0
+    while i < len(parts) - 1 and all(w.startswith("#") for w in parts[i].split()):
+        i += 1
+    head = "\n\n".join(parts[:i + 1])
+    links = [ln for ln in links if ln and ln.split(": ", 1)[-1] not in head]  # 아래쪽 "More Korean business news" 같은 줄과는 따로 본다
+    if not links:
+        return desc
+    parts[i] = parts[i] + "\n" + "\n".join(links)
+    return "\n\n".join(parts)
+
+
 def _insert_after_key_points(desc: str, text: str) -> str:
     parts = desc.split("\n\n")
     for i, p in enumerate(parts):
-        if p.lstrip().startswith("Key points"):
+        if _KEY_HEAD.match(p.lstrip()):
             parts.insert(i + 1, text)
             return "\n\n".join(parts)
     return desc + "\n\n" + text
@@ -165,7 +184,7 @@ def _shorts_fix(desc: str) -> str:
     desc = re.sub(r"\s*\([A-Z][a-z]{2} \d{1,2}, 20\d\d episode\)", "", desc, count=1)
     out, in_kp, n = [], False, 0
     for line in desc.split("\n"):
-        if line.lstrip().startswith("Key points"):
+        if _KEY_HEAD.match(line.lstrip()):
             in_kp, n = True, 0
         elif in_kp and line.lstrip().startswith("-"):
             n += 1
