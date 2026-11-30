@@ -443,12 +443,14 @@ def _layout(hook, W, H, vertical, k):
     head = (hook.get("headline") or "").strip().upper()
     tag = (hook.get("tag") or "").strip()
     if kicker:
-        kf = ImageFont.truetype(ANTON, int(H * (0.05 if vertical else 0.105) * k))
+        # 세로판 키커는 85% 밑으로 줄이지 않는다 — 휴대폰에서 57px 키커는 읽히지 않았다(11/30 SG5)
+        kf = ImageFont.truetype(ANTON, int(H * (0.05 * max(k, 0.85) if vertical else 0.105 * k)))
         parts = _break_lines(kicker, kf, max_w) or _break_lines(kicker, kf, max_w, max_lines=6) or [kicker]
         lines += [(p, kf, False) for p in parts]
     hmax = int(H * (0.14 if vertical else 0.30) * k)
     hf = _fit(head, max_w, hmax)
-    if hf.size < hmax * 0.62 and " " in head:
+    # 세로판은 폭이 좁아 한 줄 헤드라인이 작아진다 — 조금이라도 덜 크면 두 줄을 먼저 시도한다(2026-11-30)
+    if hf.size < hmax * (0.9 if vertical else 0.62) and " " in head:
         # 두 줄로 나눠 크게 — 글꼴을 키워 가며 뜻 덩어리대로 두 줄에 맞는 가장 큰 크기를 찾는다
         two = None
         # 헤드라인이 금액 하나뿐이면 숫자와 단위를 두 줄로 쌓는다("₩16.1 / TRILLION") — 숫자가 가장 크게 보인다
@@ -461,7 +463,7 @@ def _layout(hook, W, H, vertical, k):
             if parts and len(parts) == 2:
                 two = (f, parts)
                 break
-        if two:
+        if two and two[0].size >= hf.size * 1.2:  # 두 줄로 나눠도 20% 이상 커지지 않으면 한 줄이 낫다
             lines += [(p, two[0], False) for p in two[1]]
         else:
             lines.append((head, hf, False))
@@ -495,7 +497,8 @@ def render(im: Image.Image, prot01: list[tuple], hook: dict, W: int, H: int, ver
                 for y in ys:
                     ov = _overlap((x, y, x + bw, y + bh), prot) / (W * H)
                     edge = min(x - m, W - m - bw - x) / W + min(y - mt, H - mb - bh - y) / H
-                    score = ov * 40 + (1 - k) * 1.2 + edge * 0.6 + zp
+                    # 세로판은 위아래로 옮길 자리가 넉넉하니 글자를 줄이기보다 옮긴다(11/30 SG5 키커가 작아짐)
+                    score = ov * 40 + (1 - k) * (3.0 if vertical else 1.2) + edge * 0.6 + zp
                     if best is None or score < best[0]:
                         best = (score, int(x), int(y), lines, heights, bw, bh, gap, img_z, prot)
     _, x, y, lines, heights, bw, bh, gap, img, prot = best
