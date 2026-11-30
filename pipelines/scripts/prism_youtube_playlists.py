@@ -35,11 +35,34 @@ def _save_playlists(sm, creds: dict, playlists: dict) -> None:
     creds["playlists"] = secret["playlists"]
 
 
+def _key(title: str) -> str:
+    return re.sub(r"s$", "", re.sub(r"[^a-z&]", "", title.lower()))  # "CEOs"="CEO", "Early Career"="Early Careers"
+
+
+def _channel_playlists(creds: dict) -> dict[str, str]:
+    """채널에 이미 있는 재생목록 {이름 키: ID}. 11/30 채널에 유형 이름 재생목록이 이미 있었다(손으로 만든 것)."""
+    out, page = {}, ""
+    while True:
+        res = youtube_upload._api("GET", "playlists?part=snippet&mine=true&maxResults=50"
+                                  + (f"&pageToken={page}" if page else ""), creds)
+        out.update({_key(p["snippet"]["title"]): p["id"] for p in res.get("items", [])})
+        page = res.get("nextPageToken", "")
+        if not page:
+            return out
+
+
 def create(creds: dict, sm) -> None:
+    """유형마다 채널에 같은 이름 재생목록이 있으면 그것을 쓰고, 없으면 만든다."""
     made = {}
+    existing = _channel_playlists(creds)
     for t in TYPES:
         if youtube_upload.playlist_for(t, creds):
-            print(f"{t} 이미 있음: {youtube_upload.playlist_for(t, creds)}")
+            print(f"{t} 이미 연결됨: {youtube_upload.playlist_for(t, creds)}")
+            continue
+        if _key(GROUPS[t]) in existing:
+            made[t] = existing[_key(GROUPS[t])]
+            _save_playlists(sm, creds, made)
+            print(f"{t} 채널의 기존 재생목록 연결: {made[t]}")
             continue
         pid = youtube_upload.create_playlist(f"AI PRISM | {GROUPS[t]}",
                                              f"AI PRISM by Seoul Economic Daily — {GROUPS[t]}.", creds)
@@ -53,7 +76,7 @@ def _video_id(url: str) -> str:
     return m.group(1) if m else ""
 
 
-def backfill(creds: dict, dry_run: bool) -> None:
+def backfill(creds: dict, dry_run: bool, limit: int = 0) -> None:
     s3 = boto3.client("s3", region_name="us-east-1")
     by_type: dict[str, list[str]] = {}
     for page in s3.get_paginator("list_objects_v2").paginate(Bucket=CMS_MEDIA_BUCKET, Prefix="media/prism-batch/"):
@@ -79,6 +102,8 @@ def backfill(creds: dict, dry_run: bool) -> None:
         todo = [v for v in vids if v not in have]
         print(f"{t} {GROUPS[t]}: 영상 {len(vids)}개, 이미 {len(vids) - len(todo)}개, 넣을 것 {len(todo)}개")
         for v in todo:
+            if limit and total >= limit:
+                break
             if dry_run:
                 continue
             try:
@@ -96,6 +121,7 @@ def main() -> None:
     p.add_argument("--create", action="store_true")
     p.add_argument("--backfill", action="store_true")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--limit", type=int, default=0, help="이번에 넣을 최대 개수(할당량 50씩) — 그날 업로드 몫을 남긴다")
     args = p.parse_args()
     creds = youtube_upload.load_credentials()
     if not creds:
@@ -103,7 +129,7 @@ def main() -> None:
     if args.create:
         create(creds, boto3.client("secretsmanager", region_name="us-east-1"))
     if args.backfill:
-        backfill(creds, args.dry_run)
+        backfill(creds, args.dry_run, args.limit)
 
 
 if __name__ == "__main__":
