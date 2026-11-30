@@ -210,6 +210,52 @@ def upload(mp4_path: Path, meta: dict, creds: dict) -> str:
 _THUMBNAIL_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={}&uploadType=media"
 
 
+_API = "https://www.googleapis.com/youtube/v3/"
+
+
+def _api(method: str, path: str, creds: dict, body: dict | None = None, token: str | None = None) -> dict:
+    """YouTube Data API 호출(JSON). 재생목록은 youtube.force-ssl 권한이 있어야 한다(youtube.upload만으로는 403)."""
+    req = urllib.request.Request(
+        _API + path, data=json.dumps(body).encode() if body is not None else None, method=method,
+        headers={"Authorization": f"Bearer {token or _access_token(creds)}", "Content-Type": "application/json; charset=UTF-8"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return json.loads(res.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"{path.split('?')[0]} {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
+
+
+def playlist_for(type_code: str, creds: dict) -> str:
+    """편 유형(SG1~SG8 등) → 재생목록 ID. 시크릿의 "playlists" {"SG1": "PL...", ...}에 없으면 ""(넣지 않음)."""
+    return (creds.get("playlists") or {}).get(type_code, "")
+
+
+def add_to_playlist(video_id: str, playlist_id: str, creds: dict, token: str | None = None) -> None:
+    """영상을 재생목록 끝에 넣는다(playlistItems.insert, 할당량 50). 실패하면 예외."""
+    _api("POST", "playlistItems?part=snippet", creds, token=token, body={
+        "snippet": {"playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": video_id}}})
+
+
+def create_playlist(title: str, description: str, creds: dict, privacy: str = "public") -> str:
+    """재생목록을 만들고 ID를 돌려준다(playlists.insert, 할당량 50)."""
+    return _api("POST", "playlists?part=snippet,status", creds, body={
+        "snippet": {"title": title, "description": description, "defaultLanguage": "en"},
+        "status": {"privacyStatus": privacy}})["id"]
+
+
+def playlist_video_ids(playlist_id: str, creds: dict, token: str | None = None) -> set[str]:
+    """재생목록에 이미 든 영상 ID(같은 영상을 두 번 넣지 않으려고)."""
+    token = token or _access_token(creds)
+    ids, page = set(), ""
+    while True:
+        res = _api("GET", f"playlistItems?part=contentDetails&maxResults=50&playlistId={playlist_id}"
+                          + (f"&pageToken={page}" if page else ""), creds, token=token)
+        ids |= {i["contentDetails"]["videoId"] for i in res.get("items", [])}
+        page = res.get("nextPageToken", "")
+        if not page:
+            return ids
+
+
 def set_thumbnail(video_id: str, jpg_path: Path, creds: dict) -> None:
     """영상 썸네일 지정(thumbnails.set, 2MB 이하 JPEG). youtube.upload 권한으로 된다(2026-11-25 실측, 쇼츠 포함).
     실패하면 예외(HTTP 응답 본문 포함)."""

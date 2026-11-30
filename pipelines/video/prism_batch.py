@@ -406,6 +406,7 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
             video_id = youtube_upload.upload(work_dir / "video.mp4", meta, creds)
             status["youtube_url"] = f"https://www.youtube.com/watch?v={video_id}"
             print(f"[prism-batch] {item_id} — 유튜브 업로드 {status['youtube_url']}")
+            _add_to_playlist(video_id, type_code, creds, status, "playlist")
         except Exception as e:  # noqa: BLE001
             print(f"[prism-batch] 유튜브 업로드 실패: {e}")
             status["youtube_error"] = str(e)[:500]
@@ -485,6 +486,7 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
                 video_id = youtube_upload.upload(shorts_path, smeta, creds)
                 status["youtube_shorts_url"] = f"https://www.youtube.com/shorts/{video_id}"
                 print(f"[prism-batch] {item_id} — 유튜브 쇼츠 업로드 {status['youtube_shorts_url']}")
+                _add_to_playlist(video_id, type_code, creds, status, "shorts_playlist")
                 if thumbs:
                     try:
                         youtube_upload.set_thumbnail(video_id, thumbs["v"], creds)
@@ -520,6 +522,20 @@ def _run(s3, work_dir: Path, *, batch_id: str, item_id: str, job_id: str, articl
 # 편은 이미 done으로 기록했으므로 다음 편 시작·완료 알림은 늦어지지 않는다. 기다리는 동안 태스크만 켜져 있다.
 # 기다릴 초(쉼표로 여러 번): 환경변수 PRISM_SHORTS_THUMB_DELAYS, 기본 600,1200(10분 뒤, 그 20분 뒤). "0"이면 끔.
 _SHORTS_THUMB_DELAYS = os.environ.get("PRISM_SHORTS_THUMB_DELAYS", "600,1200")
+
+
+def _add_to_playlist(video_id: str, type_code: str, creds: dict, status: dict, key: str) -> None:
+    """편 유형별 재생목록에 넣는다(2026-11-30). 시크릿에 그 유형의 재생목록이 없으면 넣지 않는다.
+    실패해도 업로드·편 완료에는 영향이 없다 — 나중에 scripts/prism_youtube_playlists.py --backfill로 채운다."""
+    playlist_id = youtube_upload.playlist_for(type_code, creds)
+    if not playlist_id:
+        return
+    try:
+        youtube_upload.add_to_playlist(video_id, playlist_id, creds)
+        status[key] = playlist_id
+    except Exception as e:  # noqa: BLE001
+        print(f"[prism-batch] 재생목록 넣기 실패(무시): {e}")
+        status[f"{key}_error"] = str(e)[:300]
 
 
 def _shorts_cover_url(s3, thumbs: dict | None, day: dt.date, job_id: str) -> str | None:

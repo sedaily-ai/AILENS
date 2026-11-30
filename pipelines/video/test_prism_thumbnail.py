@@ -200,3 +200,22 @@ def test_vertical_headline_stacks_and_kicker_stays_readable():
     assert lines[-2:] == ["₩680", "BILLION"]
     small = pt._layout({"kicker": "US-BARRED NVIDIA CHIPS", "headline": "FOUND IN CHINA", "tag": ""}, 1080, 1920, True, 0.6)[0]
     assert small[0][1].size >= int(1920 * 0.05 * 0.85)
+
+
+def test_graphic_text_side_is_cropped_out():
+    # 11/30 SG1: 왼쪽 40%는 글자 표, 오른쪽은 로봇 손 사진 — 오른쪽만 잘라 쓴다
+    def line(l, t, w, h, conf=30):
+        return {"Type": "LINE", "Confidence": conf, "Geometry": {"BoundingBox": {"Left": l, "Top": t, "Width": w, "Height": h}}}
+    found = [line(0.02, 0.1 * k, 0.3, 0.05) for k in range(1, 8)] + [line(0.0, 0.88, 0.4, 0.1, 99)]
+    l, t, r, b = pt._text_free_band(found, 1200, 616)
+    assert (t, b) == (0, 616) and 500 <= l <= 520 and r == 1200
+    # 글자가 사진 전체에 퍼져 있으면(시세판) 자르지 않는다
+    assert pt._text_free_band([line(0.05, 0.1, 0.9, 0.8)], 1200, 616) is None
+
+
+def test_spelled_numbers_in_script_count_as_digits():
+    # 11/30 PG4: 대본은 "twenty percent", 썸네일은 "20%" — 3번 모두 거절당했다
+    script = "Seoul is considering a twenty percent cap. Thirty-five exchanges. SK On said one trillion won."
+    assert pt.check({"kicker": "SEOUL'S 20% CAP", "headline": "35 EXCHANGES"}, script) == []
+    assert pt.check({"kicker": "", "headline": "40% CAP"}, script) == ['number "40" does not appear in the script']
+    assert pt.check({"kicker": "", "headline": "₩1 TRILLION", "tag": "SK On"}, script) == []
