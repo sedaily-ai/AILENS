@@ -137,6 +137,20 @@ def drop_korean_sources(desc: str, english_titles: list[str]) -> str:
     return "\n".join(lines[:start + 1] + kept + lines[end:])
 
 
+def replace_sources(desc: str, en_site: list[dict], english_titles: list[str]) -> str:
+    """출처 목록을 영문사이트 기사로 다시 쓴다(2026-11-30). 영문사이트에서 확정한 기사는 "영문 제목: 영문사이트 주소",
+    확정 못 한 대본의 영어 출처는 제목만. 한국어 기사 주소(www.sedaily.com)는 영상 설명에 쓰지 않는다."""
+    lines = desc.split("\n")
+    start = next((i for i, ln in enumerate(lines) if ln.startswith("Source articles")), None)
+    if start is None or not en_site:
+        return desc
+    end = next((i for i in range(start + 1, len(lines)) if not lines[i].strip()), len(lines))
+    matched = {f["script_title"] for f in en_site}
+    rows = [f"{f['title']}: {f['url']}" for f in en_site]
+    rows += [re.sub(r"\s+[—-]\s+Seoul Economic Daily.*$", "", t) for t in english_titles if t not in matched]
+    return "\n".join(lines[:start + 1] + rows + lines[end:])
+
+
 def _insert_after_key_points(desc: str, text: str) -> str:
     parts = desc.split("\n\n")
     for i, p in enumerate(parts):
@@ -164,7 +178,8 @@ def _shorts_fix(desc: str) -> str:
 
 
 def build(call: Callable[[str, str], str], *, shorts: bool, title: str, date_label: str, script_text: str,
-          article_text: str, chapters: str = "", investment: bool = False) -> tuple[str | None, list[str]]:
+          article_text: str, chapters: str = "", investment: bool = False,
+          en_site: list[dict] | None = None) -> tuple[str | None, list[str]]:
     """(설명글, 문제 목록). 문제가 있으면 설명글은 None. call(system, user) → 모델 응답 텍스트."""
     arts = articles_from_input(article_text)
     urls = {u for _, u in arts}
@@ -193,6 +208,7 @@ def build(call: Callable[[str, str], str], *, shorts: bool, title: str, date_lab
     desc, dropped = verify_source_links(desc, arts)
     if dropped:
         print(f"[seo_description] 짝이 확실하지 않아 URL 뺌: {dropped}")
+    desc = replace_sources(desc, en_site or [], english_sources(script_text))
     if shorts:
         desc = _shorts_fix(desc)
     if chapters and not shorts:
