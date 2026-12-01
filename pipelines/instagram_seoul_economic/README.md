@@ -183,7 +183,8 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
 | 확인 | `GET /auth` → 200/401 |
 | 카드 만들기 | `POST /prepare` `{"url", "channel", "prepare_id"(화면이 정한 32자리 hex), "force"}` → 후보 최대 3개(미리보기 data URI)·캡션. 게시 안 함 |
 | 결과 다시 받기 | `GET /prepare?id=` → 200 결과 / 202 아직 / 400 오류 (60초에 504로 끊겨도 Lambda는 끝까지 돌고 화면이 4초마다 다시 받음) |
-| 고른 카드 올리기 | `POST /publish` `{"prepare_id", "choice": 1~3, "force"}` → 게시·기록, 두 번 눌러도 한 번만 |
+| 제목 고쳐 미리보기 | `POST /render` `{"prepare_id", "choice", "title1", "title2"}` → 같은 사진·가로 위치(focus_x)로 카드를 다시 그려 미리보기(data URI). 고친 카드는 `instagram/preview/{id}/{n}.edit.jpg`에 보관. 한 줄 30자까지, 신문 한자(李·中 등)는 한글로 바꾸고 그 밖 한자는 400. 게시 안 함 (12/1) |
+| 고른 카드 올리기 | `POST /publish` `{"prepare_id", "choice": 1~3, "force", "title1"?, "title2"?, "caption"?}` → 게시·기록, 두 번 눌러도 한 번만. 제목이 AI 것과 다르면 고친 카드(미리보기한 것, 없으면 다시 그림)로, caption은 사람이 고친 그대로(줄 끝 공백·빈 줄 정리, 2200자). 사람이 고친 글엔 숫자 대조 등 AI 검사를 하지 않음. 고쳤으면 기록 줄에 `"edited": true` (12/1) |
 | 바로 올리기(예전) | `POST /post` `{"url": "...", "channel": "seoul_economic"\|"co.ju.boo", "force": false}` → `post_url()` — 화면은 안 씀, 호환용 |
 | 기록 | `GET /history?channel=...` → 그 채널 최근 30건 |
 | 수동 호출 | `{"action": "post_url", "url": "...", "channel": "...", "dry_run": true}`, `{"action": "prepare", "url": "...", "channel": "..."}`(후보만, S3 저장 안 함), `{"action": "history", "channel": "..."}` |
