@@ -51,6 +51,12 @@ class Cojuboo(unittest.TestCase):
                 se.auto_post({"kind": "cojuboo", "topic": "코인", "date": "2026-12-01", "dry_run": True})
         self.assertEqual(bp.call_args[0][0]["id"], "N4")
 
+    def test_top_first(self):
+        cands = [_a(1, "주식", 18), _a(2, "주식", 19), _a(3, "부동산", 20)]
+        cands[1]["top"] = True                                            # 19면 면머리가 18면 일반 기사보다 먼저
+        self.assertEqual(se.pick_cojuboo(cands, [], "주식")["id"], "N2")
+        self.assertEqual(se.pick_cojuboo(cands, [], "부동산")["id"], "N3")
+
     def test_skips_awm_posted_same_day(self):
         state = {"2026-12-01_awm_manual": [{"id": "N4", "title": "코인 기사 4"}]}
         with mock.patch.object(se, "load_state", return_value=state), \

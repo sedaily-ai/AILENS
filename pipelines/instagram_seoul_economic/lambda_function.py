@@ -255,7 +255,7 @@ def cojuboo_group(a: dict) -> str | None:
 
 
 def cojuboo_candidates(date: str) -> list[dict]:
-    """지면 날짜 date의 기사 중 코주부 주제(주식·부동산·코인), 사진 쓸 수 있는 것. group·page를 붙여 돌려준다."""
+    """지면 날짜 date의 기사 중 코주부 주제(주식·부동산·코인), 사진 쓸 수 있는 것. group·page·top(면머리)을 붙여 돌려준다."""
     paper = date.replace("-", "")
     prev = (datetime.strptime(paper, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
     found: dict[str, dict] = {}
@@ -271,6 +271,7 @@ def cojuboo_candidates(date: str) -> list[dict]:
             if not a:
                 continue
             a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
+            a["top"] = (p.findtext("editingInfo/paragraph") or "").strip() == "TOP"
             g = cojuboo_group(a)
             if g:
                 a["group"] = g
@@ -279,9 +280,14 @@ def cojuboo_candidates(date: str) -> list[dict]:
     for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
         if a["page"] < 6:                                   # 1~5면 종합면 제외 — 분류가 엉뚱하게 붙은 기사가 많다(11/27 신현송 기사가 '부동산')
             continue
-        if not _photo_ok(a):
+        if a["top"]:
+            # 면머리는 이미지가 표·그래프뿐이어도 올린다(12/1 — 어썸머니와 같이). 사진 없음·작은 사진만 뺀다.
+            if not a["photo_url"] or (a["photo_w"] and a["photo_w"] < MIN_PHOTO_W):
+                print(f"면머리지만 사진 없음·작음 — 건너뜀: {a['title']}")
+                continue
+        elif not _photo_ok(a):
             continue
-        if not (a.get("photo_caption") or "").strip():     # 지면 그래픽·표는 사진 설명이 비어 있는 경우가 많다(11/27 K바이오 기사)
+        elif not (a.get("photo_caption") or "").strip():   # 지면 그래픽·표는 사진 설명이 비어 있는 경우가 많다(11/27 K바이오 기사)
             print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
             continue
         out.append(a)
@@ -296,14 +302,14 @@ COJUBOO_QUOTA = {g: COJUBOO_ORDER.count(g) for g in ("주식", "부동산", "코
 
 
 def pick_cojuboo(cands: list[dict], recent_groups: list[str], topic: str | None = None) -> dict | None:
-    """topic(또는 오늘 n번째 칸의 COJUBOO_ORDER 주제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이 남은 다른 주제,
-    그래도 없으면 아무 주제."""
+    """topic(또는 오늘 n번째 칸의 COJUBOO_ORDER 주제)의 면머리(TOP) → 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이
+    남은 다른 주제, 그래도 없으면 아무 주제."""
     if not cands:
         return None
     n = len(recent_groups)
     want = topic if topic in COJUBOO_QUOTA else COJUBOO_ORDER[n % len(COJUBOO_ORDER)]
     quota = {g: COJUBOO_QUOTA[g] - recent_groups.count(g) for g in COJUBOO_GROUPS if g in COJUBOO_QUOTA}
-    key = lambda a: (a["page"], a["at"])  # noqa: E731
+    key = lambda a: (not a.get("top"), a["page"], a["at"])  # noqa: E731  — 12/1: 면머리 먼저
     for pool in ([a for a in cands if a["group"] == want],
                  [a for a in cands if quota.get(a["group"], 0) > 0],
                  cands):
