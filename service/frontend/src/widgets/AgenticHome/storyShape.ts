@@ -63,29 +63,52 @@ export function toStoryCards(posts: CmsLens[], n = 6): StoryCard[] {
 }
 
 // ── 질문에 맞는 기사 찾기 (대화 입구의 첫 버전: 검색만 하고 글을 지어내지 않는다) ─────────────────────────────
-const FILLER = new Set(['알려줘', '알려', '설명해줘', '설명', '쉽게', '어떻게', '무엇', '뭐야', '해줘', '줘', '요즘', '최근', '꼭', '대해', '관련', '있어', '있나', '어때']);
-const LATEST_WORDS = ['오늘', '방금', '최신', '뉴스 3', '꼭 알아야', '핵심'];
+const FILLER = new Set([
+  '알려줘', '알려', '설명해줘', '설명', '쉽게', '어떻게', '무엇', '뭐야', '해줘', '줘', '요즘', '최근', '꼭', '대해', '관련', '있어', '있나', '어때',
+  '오늘', '방금', '최신', '뉴스', '뉴스까지', '가지만', '3가지', '알아야', '제일', '중', '출근', '전', '전에', '1분', '안에', '볼', '정리해줘', '반영됐어', '기준',
+  '준서처럼', '민철처럼', '하은이', '하은처럼', '소율처럼', '결론부터', '사람', '중심으로',
+]);
+const LATEST_WORDS = ['오늘', '방금', '최신', '출근 전에', '1분 안에', '뉴스 3', '꼭 알아야', '핵심'];
+const CATEGORY_HINTS: Array<[RegExp, string[]]> = [
+  [/부동산|아파트|재건축/u, ['부동산']],
+  [/시장|증시|주식|코스피|코스닥/u, ['시그널', '금융']],
+  [/기업|산업|회사/u, ['산업', '시그널']],
+  [/정부|정책|법안/u, ['정치', '경제', '금융']],
+  [/사회|사건|안전/u, ['사회']],
+  [/국제|해외|미국|중국/u, ['국제']],
+  [/문화|트렌드|라이프/u, ['문화']],
+];
 
 function tokens(q: string): string[] {
   return q.toLowerCase().split(/[^0-9a-z가-힣]+/).map((t) => t.replace(/(은|는|이|가|을|를|의|에|도|만|와|과|로|으로)$/u, '')).filter((t) => t.length >= 2 && !FILLER.has(t));
 }
 
-/** 질문과 겹치는 단어가 많은 기사 순. "오늘 …"처럼 날짜를 묻는 질문이거나 겹치는 단어가 없으면 최신 기사를 돌려준다(isLatest=true). */
+/** 질문과 겹치는 단어·분야가 많은 기사 순. "오늘"은 주제 단어가 없을 때만 전체 최신으로 해석한다. */
 export function rankStories(posts: CmsLens[], q: string, n = 3, prefer: string[] = []): { stories: StoryCard[]; isLatest: boolean } {
-  // 고른 에디터의 분야(prefer)에 속한 기사를 같은 조건이면 앞에 둔다(없다고 빼지는 않는다).
   const fav = (s: StoryCard) => (prefer.includes(s.category) ? 1 : 0);
-  const all = toStoryCards(posts, posts.length);
+  const hinted = CATEGORY_HINTS.filter(([pattern]) => pattern.test(q)).flatMap(([, categories]) => categories);
+  const categoryScore = (s: StoryCard) => (hinted.includes(s.category) ? 1 : 0);
+  const dateMatch = q.match(/(20\d{2})년\s*(\d{1,2})월\s*(\d{1,2})일\s*기준/u);
+  const dateTo = dateMatch ? `${dateMatch[1]}-${dateMatch[2].padStart(2, '0')}-${dateMatch[3].padStart(2, '0')}` : null;
+  const all = toStoryCards(posts, posts.length).filter((s) => !dateTo || s.date <= dateTo);
   const byId = new Map(posts.map((p) => [p.id, p] as const));
   const wantsLatest = LATEST_WORDS.some((w) => q.includes(w));
-  const toks = tokens(q);
-  if (wantsLatest || toks.length === 0) return { stories: [...all.slice(0, 12)].sort((a, b) => fav(b) - fav(a)).slice(0, n), isLatest: true };  // 최신 12건 안에서 에디터 분야를 앞으로
+  const toks = tokens(q)
+    .filter((t) => !CATEGORY_HINTS.some(([pattern]) => pattern.test(t)))
+    .filter((t) => !/^20\d{2}년?$|^\d{1,2}(?:월|일)$/u.test(t));
+  if (wantsLatest && toks.length === 0) {
+    const pool = hinted.length ? all.filter((s) => categoryScore(s)) : all;
+    return { stories: [...pool.slice(0, 12)].sort((a, b) => fav(b) - fav(a)).slice(0, n), isLatest: true };
+  }
+  if (toks.length === 0 && hinted.length === 0) return { stories: all.slice(0, n), isLatest: true };
   const scored = all
     .map((s) => {
       const p = byId.get(s.id);
       const hay = `${s.headline} ${s.context} ${s.points.join(' ')} ${s.category} ${(p?.lenses ?? []).flatMap((l) => l.bullets ?? []).join(' ')}`.toLowerCase();
       const hits = toks.filter((t) => hay.includes(t)).length;
       const inHead = toks.filter((t) => s.headline.toLowerCase().includes(t)).length;
-      return { s, score: hits + inHead > 0 ? hits + inHead + fav(s) * 0.5 : 0 };
+      const score = hits + inHead + categoryScore(s) * 3;
+      return { s, score: score > 0 ? score + fav(s) * 0.5 : 0 };
     })
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);

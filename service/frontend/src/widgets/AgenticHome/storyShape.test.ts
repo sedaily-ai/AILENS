@@ -53,6 +53,27 @@ describe('rankStories', () => {
     expect(rankStories([a, b], '금리 소식', 2, ['금융']).stories[0].id).toBe('b');
   });
 
+  it('분야가 있는 오늘 질문은 그 분야 최신만 돌려준다', () => {
+    const a = { ...lens('signal', '2026-12-02', 'p', ['letter']), headline: '증시 반등', category: '시그널' };
+    const b = { ...lens('house', '2026-12-01', 'p', ['letter']), headline: '재건축 속도', category: '부동산' };
+    const r = rankStories([a, b], '오늘 부동산 뉴스만 세 줄로');
+    expect(r.isLatest).toBe(true);
+    expect(r.stories.map((s) => s.id)).toEqual(['house']);
+  });
+
+  it('오늘과 주제어가 같이 있으면 전체 최신으로 덮지 않는다', () => {
+    const a = { ...lens('latest', '2026-12-02', 'p', ['letter']), headline: '은행 소식', category: '금융' };
+    const b = { ...lens('chip', '2026-12-01', 'p', ['letter']), headline: '반도체 생산 증가', category: '산업' };
+    expect(rankStories([a, b], '반도체 업계에서 일하면 오늘 뭘 봐야 해').stories[0].id).toBe('chip');
+  });
+
+  it('과거 기준일 뒤의 기사를 섞지 않는다', () => {
+    const before = lens('before', '2026-11-01', 'p', ['letter']);
+    const future = lens('future', '2026-12-01', 'p', ['letter']);
+    const r = rankStories([future, before], '2026년 11월 1일 기준으로 알려줘');
+    expect(r.stories.map((s) => s.id)).toEqual(['before']);
+  });
+
   it('겹치는 기사가 하나도 없으면 빈 목록(지어내지 않는다)', () => {
     expect(rankStories(posts, '축구 결과 알려줘')).toEqual({ stories: [], isLatest: false });
   });

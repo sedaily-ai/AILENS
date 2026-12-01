@@ -34,11 +34,12 @@ function parseQuestions(md) {
     const id = line.match(/^\*\*([A-Z]+-\d{2})\*\*$/)?.[1];
     if (id) {
       if (current?.query) out.push(current);
-      current = { id, query: '', expectedAction: 'answer', requiresContext: false };
+      current = { id, query: '', expectedAction: 'answer', requiresContext: false, requiresArchive: false };
       continue;
     }
     if (!current) continue;
     if (line.startsWith('- 선행 맥락:')) current.requiresContext = true;
+    if (line.startsWith('- 데이터 요구:')) current.requiresArchive = true;
     const q = line.match(/^- 질문: [“"](.+)[”"]$/)?.[1];
     if (q) current.query = q;
     const action = line.match(/^- 기대 행동: ([a-z_]+)/)?.[1];
@@ -83,7 +84,7 @@ for (const q of questions) {
     status,
     latencyMs: Math.round(performance.now() - started),
     observedAction: action,
-    actionMatch: q.requiresContext ? null : q.expectedAction === action,
+    actionMatch: q.requiresContext || q.requiresArchive ? null : q.expectedAction === action,
     citationLinksValid: citationsValid(body?.answer),
     resultCount: body?.stories?.length ?? 0,
     candidates: (body?.stories ?? []).map((s, i) => ({
@@ -108,9 +109,10 @@ const summary = {
   nonEmpty: runs.filter((r) => r.resultCount > 0).length,
   empty: runs.filter((r) => r.resultCount === 0).length,
   citationsValid: runs.filter((r) => r.citationLinksValid).length,
-  actionScored: runs.filter((r) => !r.requiresContext).length,
+  actionScored: runs.filter((r) => !r.requiresContext && !r.requiresArchive).length,
   actionMatch: runs.filter((r) => r.actionMatch === true).length,
   contextSkipped: runs.filter((r) => r.requiresContext).length,
+  archiveSkipped: runs.filter((r) => r.requiresArchive).length,
   expectedActions: Object.fromEntries(Object.entries(byExpected).map(([k, v]) => [k, v.length])),
   observedActions: Object.fromEntries(Object.entries(Object.groupBy(runs, (r) => r.observedAction)).map(([k, v]) => [k, v.length])),
   latencyMs: {
