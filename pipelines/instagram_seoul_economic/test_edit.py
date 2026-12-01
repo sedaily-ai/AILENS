@@ -81,9 +81,9 @@ class EditTest(unittest.TestCase):
 
     def test_hanja_rejected(self):
         with self.assertRaises(se.UserError):
-            se.render(PID, 1, "盧 전 대통령", "둘째 줄")
+            se.render(PID, 1, "鬱陵島 방문", "둘째 줄")
         with self.assertRaises(se.UserError):
-            se.publish(PID, 1, title1="盧 전 대통령", title2="둘째 줄")
+            se.publish(PID, 1, title1="鬱陵島 방문", title2="둘째 줄")
         se._publish_manual.assert_not_called()
 
     def test_empty_title_rejected(self):
