@@ -1,3 +1,3 @@
-export { AgenticHome } from './AgenticHome';
-export { toStoryCards } from './storyShape';
+export { ChatHome } from './ChatHome';
+export { toStoryCards, rankStories } from './storyShape';
 export type { StoryCard } from './storyShape';

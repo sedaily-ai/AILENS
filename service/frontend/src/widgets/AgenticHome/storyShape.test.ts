@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CmsLens } from '@/shared/lib/api/cmsPostTypes';
-import { toStoryCards } from './storyShape';
+import { rankStories, toStoryCards } from './storyShape';
 
 function lens(id: string, date: string, photo: string | null, formats: Array<'letter' | 'webtoon' | 'video'>): CmsLens {
   return {
@@ -26,5 +26,34 @@ describe('toStoryCards', () => {
 
   it('n건만 돌려준다', () => {
     expect(toStoryCards([lens('1', '2026-12-01', 'p', []), lens('2', '2026-12-02', 'p', [])], 1)).toHaveLength(1);
+  });
+});
+
+describe('rankStories', () => {
+  const posts = [
+    { ...lens('chip', '2026-12-01', 'p', ['letter']), headline: '반도체 수출이 늘었다', context: 'HBM 수요가 늘었다' },
+    { ...lens('house', '2026-11-30', 'p', ['letter']), headline: '한강변 재건축 속도', context: '서울 아파트 정비사업' },
+  ];
+
+  it('질문과 겹치는 기사를 앞에 둔다', () => {
+    const { stories, isLatest } = rankStories(posts, '요즘 반도체 수출은 왜 늘었어?');
+    expect(isLatest).toBe(false);
+    expect(stories[0].id).toBe('chip');
+  });
+
+  it('오늘을 묻거나 겹치는 단어가 없으면 최신 기사', () => {
+    expect(rankStories(posts, '오늘 꼭 알아야 할 뉴스 3가지만 알려줘').isLatest).toBe(true);
+    expect(rankStories(posts, '??').isLatest).toBe(true);
+  });
+
+  it('고른 에디터의 분야를 같은 조건에서 앞에 둔다', () => {
+    const a = { ...lens('a', '2026-12-02', 'p', ['letter']), headline: '금리 소식', category: '사회' };
+    const b = { ...lens('b', '2026-12-01', 'p', ['letter']), headline: '금리 소식', category: '금융' };
+    expect(rankStories([a, b], '금리 소식', 2, []).stories[0].id).toBe('a');
+    expect(rankStories([a, b], '금리 소식', 2, ['금융']).stories[0].id).toBe('b');
+  });
+
+  it('겹치는 기사가 하나도 없으면 빈 목록(지어내지 않는다)', () => {
+    expect(rankStories(posts, '축구 결과 알려줘')).toEqual({ stories: [], isLatest: false });
   });
 });

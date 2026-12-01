@@ -61,3 +61,34 @@ export function toStoryCards(posts: CmsLens[], n = 6): StoryCard[] {
     stories: storiesOf(l),
   }));
 }
+
+// ── 질문에 맞는 기사 찾기 (대화 입구의 첫 버전: 검색만 하고 글을 지어내지 않는다) ─────────────────────────────
+const FILLER = new Set(['알려줘', '알려', '설명해줘', '설명', '쉽게', '어떻게', '무엇', '뭐야', '해줘', '줘', '요즘', '최근', '꼭', '대해', '관련', '있어', '있나', '어때']);
+const LATEST_WORDS = ['오늘', '뉴스 3', '꼭 알아야', '핵심'];
+
+function tokens(q: string): string[] {
+  return q.toLowerCase().split(/[^0-9a-z가-힣]+/).map((t) => t.replace(/(은|는|이|가|을|를|의|에|도|만|와|과|로|으로)$/u, '')).filter((t) => t.length >= 2 && !FILLER.has(t));
+}
+
+/** 질문과 겹치는 단어가 많은 기사 순. "오늘 …"처럼 날짜를 묻는 질문이거나 겹치는 단어가 없으면 최신 기사를 돌려준다(isLatest=true). */
+export function rankStories(posts: CmsLens[], q: string, n = 3, prefer: string[] = []): { stories: StoryCard[]; isLatest: boolean } {
+  // 고른 에디터의 분야(prefer)에 속한 기사를 같은 조건이면 앞에 둔다(없다고 빼지는 않는다).
+  const fav = (s: StoryCard) => (prefer.includes(s.category) ? 1 : 0);
+  const all = toStoryCards(posts, posts.length);
+  const byId = new Map(posts.map((p) => [p.id, p] as const));
+  const wantsLatest = LATEST_WORDS.some((w) => q.includes(w));
+  const toks = tokens(q);
+  if (wantsLatest || toks.length === 0) return { stories: [...all.slice(0, 12)].sort((a, b) => fav(b) - fav(a)).slice(0, n), isLatest: true };  // 최신 12건 안에서 에디터 분야를 앞으로
+  const scored = all
+    .map((s) => {
+      const p = byId.get(s.id);
+      const hay = `${s.headline} ${s.context} ${s.points.join(' ')} ${s.category} ${(p?.lenses ?? []).flatMap((l) => l.bullets ?? []).join(' ')}`.toLowerCase();
+      const hits = toks.filter((t) => hay.includes(t)).length;
+      const inHead = toks.filter((t) => s.headline.toLowerCase().includes(t)).length;
+      return { s, score: hits + inHead > 0 ? hits + inHead + fav(s) * 0.5 : 0 };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (scored.length === 0) return { stories: [], isLatest: false };
+  return { stories: scored.slice(0, n).map((x) => x.s), isLatest: false };
+}
