@@ -64,7 +64,7 @@ export function toStoryCards(posts: CmsLens[], n = 6): StoryCard[] {
 
 // ── 질문에 맞는 기사 찾기 (대화 입구의 첫 버전: 검색만 하고 글을 지어내지 않는다) ─────────────────────────────
 const FILLER = new Set(['알려줘', '알려', '설명해줘', '설명', '쉽게', '어떻게', '무엇', '뭐야', '해줘', '줘', '요즘', '최근', '꼭', '대해', '관련', '있어', '있나', '어때']);
-const LATEST_WORDS = ['오늘', '뉴스 3', '꼭 알아야', '핵심'];
+const LATEST_WORDS = ['오늘', '방금', '최신', '뉴스 3', '꼭 알아야', '핵심'];
 
 function tokens(q: string): string[] {
   return q.toLowerCase().split(/[^0-9a-z가-힣]+/).map((t) => t.replace(/(은|는|이|가|을|를|의|에|도|만|와|과|로|으로)$/u, '')).filter((t) => t.length >= 2 && !FILLER.has(t));

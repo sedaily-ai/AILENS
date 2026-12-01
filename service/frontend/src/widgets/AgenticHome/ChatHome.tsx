@@ -64,8 +64,9 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
     try {
       const res = await fetch(`/api/ask?q=${encodeURIComponent(question)}&agent=${agent.id}`);
       if (!res.ok) throw new Error(`ask ${res.status}`);
-      const data = (await res.json()) as { answer: GroundedAnswer; stories: StoryCard[] };
-      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: agent.id, answer: data.answer, stories: data.stories } : x)));
+      const data = (await res.json()) as { action: string; agent: AgentId; answer: GroundedAnswer; stories: StoryCard[] };
+      if (data.action === 'agent' && data.agent !== agent.id) pickAgent(data.agent);
+      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: data.agent ?? agent.id, answer: data.answer, stories: data.stories } : x)));
     } catch {
       const answer: GroundedAnswer = {
         mode: 'extractive',
