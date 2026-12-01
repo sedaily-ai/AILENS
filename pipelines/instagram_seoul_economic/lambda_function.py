@@ -1024,23 +1024,18 @@ def auto_post(event: dict) -> dict:
         return {"date": date, "kind": kind, "skipped": "daily limit"}
 
     failed = state.get(f"{key}_failed", [])
-    # 계정별로 중복을 본다 — 서울경제(1면·연예)와 코주부는 같은 기사가 나가도 된다(11/27 결정)
-    me = {"cojuboo": "co.ju.boo", "awm": "awsomemoney_official"}.get(kind, "seoul_economic")
-    same_account = lambda k: account_of_key(k) == me                       # noqa: E731
-    posted_ids = {d["id"] for k, v in state.items() if not k.endswith("_failed") and same_account(k) for d in v}
+    # 세 계정(서울경제·코주부·어썸머니) 어디든 한 번 올린 기사는 다시 올리지 않는다(12/1 — 11/30 현대차그룹 기사가
+    # 어썸머니 13시·코주부 17:30에 겹쳐 나감. 예전엔 계정별로만 봤다). 수동 게시 기록도 포함.
+    posted_ids = {d["id"] for k, v in state.items() if not k.endswith("_failed") for d in v}
     skip_ids = posted_ids | set(failed)                       # 실패한 기사는 다음 시간대에 건너뜀
     if kind == "front":
         todo = [a for a in front_page(date) if a["id"] not in skip_ids]
         art = todo[0] if todo else None
     elif kind == "cojuboo":
-        # 그날 어썸머니에 올린 기사는 뺀다(12/1 — 11/30 현대차그룹 기사가 어썸머니 13시·코주부 17:30에 겹쳐 나감)
-        awm_ids = {d["id"] for d in state.get(f"{date}_awm", []) + state.get(f"{date}_awm_manual", [])}
-        art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids | awm_ids],
+        art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids],
                            [d.get("group", "") for d in done], event.get("topic"))
     elif kind == "awm":
-        # 그날 코주부에 올린 기사는 뺀다(11/30 — 같은 시각에 두 계정에 같은 기사가 나가지 않게)
-        cojuboo_ids = {d["id"] for d in state.get(f"{date}_cojuboo", []) + state.get(f"{date}_cojuboo_manual", [])}
-        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids | cojuboo_ids],
+        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids],
                        [d.get("group", "") for d in done], [d.get("title", "") for d in done])
     else:
         recent_days = {(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(3)}
@@ -1158,7 +1153,7 @@ STATE_KINDS = {"": ("seoul_economic", "1면"), "_ent": ("seoul_economic", "연�
 
 
 def account_of_key(k: str) -> str:
-    """게시 기록 키 → 계정. 중복 확인은 계정별로 한다(_cojuboo = 코주부, _awm = 어썸머니, 나머지 = 서울경제)."""
+    """게시 기록 키 → 계정. (_cojuboo = 코주부, _awm = 어썸머니, 나머지 = 서울경제)."""
     if "_cojuboo" in k:
         return "co.ju.boo"
     if "_awm" in k:
@@ -1206,11 +1201,16 @@ def _manual_article(url: str, channel: str, force: bool) -> tuple[dict, dict, di
 
 
 def _check_dup(state: dict, art_id: str, channel: str, force: bool) -> None:
-    """같은 계정에 같은 기사 중복 금지(계정끼리는 서로 겹쳐도 됨 — 자동 게시와 같은 규칙)."""
-    posted = {d["id"]: d for k, v in state.items()
-              if not k.endswith("_failed") and account_of_key(k) == channel for d in v}
-    if art_id in posted and not force:
-        raise UserError(f"이 채널에 이미 올린 기사예요 ({posted[art_id].get('link', '')}).")
+    """세 계정 어디든 이미 올린 기사면 막는다(12/1 — 자동 게시와 같은 규칙). force면 통과(API 호출만, 화면엔 없음)."""
+    if force:
+        return
+    for k, v in state.items():
+        if k.endswith("_failed"):
+            continue
+        for d in v:
+            if d.get("id") == art_id:
+                where = "이 채널" if account_of_key(k) == channel else f"다른 채널(@{account_of_key(k)})"
+                raise UserError(f"{where}에 이미 올린 기사예요 ({d.get('link', '')}).")
 
 
 def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict,

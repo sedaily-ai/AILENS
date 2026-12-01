@@ -7,6 +7,7 @@ import json
 import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 os.environ.setdefault("MODEL_ID", "test-model")
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
@@ -156,18 +157,29 @@ class AccountKeyTest(unittest.TestCase):
         for k, want in cases.items():
             self.assertEqual(se.account_of_key(k), want, k)
 
-    def test_dup_is_per_account(self):
+    def test_dup_across_all_accounts(self):
         state = {"2026-11-30_awm_manual": [{"id": "A1", "link": "l1"}],
                  "2026-11-30": [{"id": "S1", "link": "l2"}],
-                 "2026-11-30_cojuboo": [{"id": "C1", "link": "l3"}]}
-        se._check_dup(state, "A1", "seoul_economic", False)          # 어썸머니에 올린 기사는 서울경제에 올려도 됨
-        se._check_dup(state, "S1", "awsomemoney_official", False)
-        se._check_dup(state, "C1", "awsomemoney_official", False)
-        with self.assertRaises(se.UserError):
-            se._check_dup(state, "A1", "awsomemoney_official", False)
-        with self.assertRaises(se.UserError):
-            se._check_dup(state, "S1", "seoul_economic", False)
-        se._check_dup(state, "A1", "awsomemoney_official", True)     # force면 허용
+                 "2026-11-30_cojuboo": [{"id": "C1", "link": "l3"}],
+                 "2026-11-30_cojuboo_failed": ["F1"]}
+        for art_id, ch in [("A1", "seoul_economic"), ("S1", "awsomemoney_official"), ("C1", "awsomemoney_official"),
+                           ("A1", "awsomemoney_official"), ("S1", "seoul_economic"), ("C1", "seoul_economic")]:
+            with self.assertRaises(se.UserError, msg=(art_id, ch)):
+                se._check_dup(state, art_id, ch, False)               # 12/1: 세 계정 어디든 올렸으면 막음
+        se._check_dup(state, "F1", "co.ju.boo", False)                # 실패 기록은 중복 아님
+        se._check_dup(state, "N1", "co.ju.boo", False)
+        se._check_dup(state, "A1", "seoul_economic", True)            # force면 허용
+
+    def test_auto_skips_other_account_posts(self):
+        state = {"2026-12-01": [{"id": "N4"}]}                        # 서울경제에 나간 기사
+        cands = [{"id": "N4", "title": "코인 기사", "group": "코인", "page": 22, "at": "2026-11-30 18:00:00"},
+                 {"id": "N5", "title": "주식 기사", "group": "주식", "page": 18, "at": "2026-11-30 18:00:00"}]
+        with mock.patch.object(se, "load_state", return_value=state), \
+             mock.patch.object(se, "cojuboo_candidates", return_value=cands), \
+             mock.patch.object(se, "build_post", side_effect=RuntimeError("stop")) as bp:
+            with self.assertRaises(RuntimeError):
+                se.auto_post({"kind": "cojuboo", "topic": "코인", "date": "2026-12-01", "dry_run": True})
+        self.assertEqual(bp.call_args[0][0]["id"], "N5")
 
     def test_channel_config(self):
         ch = se.CHANNELS["awsomemoney_official"]
