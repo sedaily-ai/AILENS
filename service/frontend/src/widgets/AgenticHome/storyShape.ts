@@ -69,6 +69,7 @@ const FILLER = new Set([
   '준서처럼', '민철처럼', '하은이', '하은처럼', '소율처럼', '결론부터', '사람', '중심으로',
 ]);
 const LATEST_WORDS = ['오늘', '방금', '최신', '출근 전에', '1분 안에', '뉴스 3', '꼭 알아야', '핵심'];
+const GENERIC_CATEGORY_TOKENS = new Set(['시장', '기업', '산업', '회사', '정부', '정책', '법안', '사회', '사건', '안전', '국제', '해외', '문화', '트렌드', '라이프']);
 const CATEGORY_HINTS: Array<[RegExp, string[]]> = [
   [/부동산|아파트|재건축/u, ['부동산']],
   [/시장|증시|주식|코스피|코스닥/u, ['시그널', '금융']],
@@ -94,7 +95,7 @@ export function rankStories(posts: CmsLens[], q: string, n = 3, prefer: string[]
   const byId = new Map(posts.map((p) => [p.id, p] as const));
   const wantsLatest = LATEST_WORDS.some((w) => q.includes(w));
   const toks = tokens(q)
-    .filter((t) => !CATEGORY_HINTS.some(([pattern]) => pattern.test(t)))
+    .filter((t) => !GENERIC_CATEGORY_TOKENS.has(t))
     .filter((t) => !/^20\d{2}년?$|^\d{1,2}(?:월|일)$/u.test(t));
   if (wantsLatest && toks.length === 0) {
     const pool = hinted.length ? all.filter((s) => categoryScore(s)) : all;
@@ -113,5 +114,5 @@ export function rankStories(posts: CmsLens[], q: string, n = 3, prefer: string[]
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
   if (scored.length === 0) return { stories: [], isLatest: false };
-  return { stories: scored.slice(0, n).map((x) => x.s), isLatest: false };
+  return { stories: scored.slice(0, n).map((x) => x.s), isLatest: wantsLatest };
 }
