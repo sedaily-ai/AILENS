@@ -247,7 +247,9 @@ def cojuboo_group(a: dict) -> str | None:
         return "코인"
     if "부동산" in tops:
         return "부동산"
-    if "증권" in tops and a.get("page", 0) >= 6:          # 신문 뒤쪽 증권면(Market-signal 지면에 가깝게)
+    first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
+    # 첫 분류가 증권인 기사만(12/1 — 11면 현대차그룹 기사가 세 번째 분류 '증권' 하나로 주식이 됨)
+    if first == "증권" and a.get("page", 0) >= 6:        # 신문 뒤쪽 증권면(Market-signal 지면에 가깝게)
         return "주식"
     return None
 
@@ -1031,7 +1033,9 @@ def auto_post(event: dict) -> dict:
         todo = [a for a in front_page(date) if a["id"] not in skip_ids]
         art = todo[0] if todo else None
     elif kind == "cojuboo":
-        art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids],
+        # 그날 어썸머니에 올린 기사는 뺀다(12/1 — 11/30 현대차그룹 기사가 어썸머니 13시·코주부 17:30에 겹쳐 나감)
+        awm_ids = {d["id"] for d in state.get(f"{date}_awm", []) + state.get(f"{date}_awm_manual", [])}
+        art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids | awm_ids],
                            [d.get("group", "") for d in done], event.get("topic"))
     elif kind == "awm":
         # 그날 코주부에 올린 기사는 뺀다(11/30 — 같은 시각에 두 계정에 같은 기사가 나가지 않게)

@@ -51,6 +51,22 @@ class Cojuboo(unittest.TestCase):
                 se.auto_post({"kind": "cojuboo", "topic": "코인", "date": "2026-12-01", "dry_run": True})
         self.assertEqual(bp.call_args[0][0]["id"], "N4")
 
+    def test_skips_awm_posted_same_day(self):
+        state = {"2026-12-01_awm_manual": [{"id": "N4", "title": "코인 기사 4"}]}
+        with mock.patch.object(se, "load_state", return_value=state), \
+             mock.patch.object(se, "cojuboo_candidates", return_value=CANDS), \
+             mock.patch.object(se, "build_post", side_effect=RuntimeError("stop")) as bp:
+            with self.assertRaises(RuntimeError):
+                se.auto_post({"kind": "cojuboo", "topic": "코인", "date": "2026-12-01", "dry_run": True})
+        self.assertNotEqual(bp.call_args[0][0]["id"], "N4")             # 어썸머니에 나간 코인 기사는 건너뜀
+
+    def test_stock_needs_first_category(self):
+        hyundai = {"title": "지구 883바퀴 달렸다…현대차그룹의 품질 집념", "page": 11,
+                   "categories": ["산업,기업,비즈니스", "산업,기업일반,기업일반", "증권,국내증시,거래소"]}
+        self.assertIsNone(se.cojuboo_group(hyundai))                      # 세 번째 분류만 증권 → 주식 아님
+        stock = {"title": "개별 종목 VI 발동 2배", "page": 18, "categories": ["증권,국내증시,거래소"]}
+        self.assertEqual(se.cojuboo_group(stock), "주식")
+
 
 if __name__ == "__main__":
     unittest.main()
