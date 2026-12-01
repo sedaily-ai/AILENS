@@ -110,6 +110,19 @@
 그 사이 다른 실행이 썼으면 412 → 다시 읽어 다시 더함(최대 6회). 시작할 때 `load_state()`로 읽은 값은 기사 고르기에만 쓴다.
 `save_state()`(전체 덮어쓰기)는 복구용으로만 남김. 테스트 `test_state.py`.
 
+## 서울경제 '연예' 칸 → 홈페이지 '많이 본 뉴스' 순위 (12/1 변경)
+
+매일 10·16·19·21시(규칙 `sedaily-instagram-seoul-economic-ent`, 입력 `{"kind":"ent"}`, 기록 키 `{날짜}_ent` 모두 그대로)에
+연예·영화 기사 대신 **홈페이지 www.sedaily.com '많이 본 뉴스' 순위**대로 1건씩 올린다(하루 4건, `MAX_ENT_PER_DAY`).
+
+- 순서(`popular_queue`): 홈 1~10위 → 다 쓰면 **사회(/society)·정치(/politics) '많이 본 뉴스' 번갈아**(사회1·정치1·사회2…).
+- 제외: **오피니언(칼럼·사설)만** — 목록 분야(`cate`)가 '오피니언'이거나 XML 첫 분류가 '오피니언'. 사건사고 등은 올린다(12/1 결정).
+- 세 채널 어디든 이미 올린 기사·실패 기사는 건너뜀. 사진 규칙은 일반 기사와 같다(`_photo_ok`, 설명 없는 그래픽 제외).
+- 기사 찾기(`articles_by_keys`): 링크의 기사 번호 = XML `<key>`. 며칠 지난 기사도 순위에 있어 오늘부터 하루씩 거슬러 최대 7일 읽고 다 찾으면 멈춤. 못 찾으면 다음 순위.
+- 화면 읽기 실패·구조 변경 → 그 페이지는 빈 목록(로그). 홈이 안 되면 사회·정치만, 다 안 되면 그 칸 건너뜀.
+- 우리 회사 사이트라 robots.txt 허용(네이버 언론사 페이지는 robots.txt 전체 금지라 하지 않기로 함).
+- 기록 줄 `group`에 "홈 3위"·"사회 1위"처럼 출처·순위를 남긴다. 예전 연예 고르기(`ent_candidates`·`pick_ent`·`ENT_PICK_PROMPT`)는 되돌릴 때를 위해 코드에 남겨 두고 쓰지 않는다.
+
 ## 숫자 규칙 (11/27, 1면·연예·코주부·어썸머니 공통)
 
 AI가 지시를 어기고 기사에 없는 숫자를 만든 적이 있어(700조·2000조 → "3배") 프롬프트와 코드 둘 다로 막는다.
@@ -188,7 +201,7 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
 | 바로 올리기(예전) | `POST /post` `{"url": "...", "channel": "seoul_economic"\|"co.ju.boo", "force": false}` → `post_url()` — 화면은 안 씀, 호환용 |
 | 기록 | `GET /history?channel=...` → 그 채널 최근 30건 |
 | 수동 호출 | `{"action": "post_url", "url": "...", "channel": "...", "dry_run": true}`, `{"action": "prepare", "url": "...", "channel": "..."}`(후보만, S3 저장 안 함), `{"action": "history", "channel": "..."}` |
-| 자동 게시 | 그 밖의 이벤트 → `auto_post()` (front·ent·cojuboo 그대로) |
+| 자동 게시 | 그 밖의 이벤트 → `auto_post()` (front·ent(12/1부터 홈페이지 많이 본 뉴스)·cojuboo·awm) |
 
 - 채널: 서울경제(@seoul_economic) · 코주부(@co.ju.boo) · 어썸머니(@awsomemoney_official, 11/30) 연결됨. 어썸머니는 사이트 직접 올리기 + 평일 자동 게시(12/1~), 카드·캡션은 서울경제와 같은 규칙(면책 문구 없음).
 - 코주부로 올리면 프롬프트 라벨 "증권·부동산·코인", 투자 권유 금지 검사, 캡션 끝 면책 문구가 적용된다.

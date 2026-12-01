@@ -549,7 +549,87 @@ def pick_awm(cands: list[dict], recent_groups: list[str], recent_titles: list[st
             return pool[0]
     return None
 
-# ── 1-2. 연예 기사(S3 daily-xml, 최근 24시간) ──────────────────────
+# ── 1-2. 홈페이지 '많이 본 뉴스' 순위(12/1 — 서울경제 연예 칸을 대신함) ──────────────
+# 차장님 요청(12/1): 연예 자리(매일 10·16·19·21시, EventBridge 입력 {"kind":"ent"} 그대로)에 홈페이지 www.sedaily.com
+# '많이 본 뉴스' 1~10위를 순위대로 올린다. 오피니언(칼럼·사설)만 빼고 사건사고 등은 그대로. 다 쓰면 사회·정치 면
+# '많이 본 뉴스'를 번갈아(사회1·정치1·사회2…). 기사는 링크의 기사 번호(key)로 daily-xml에서 찾는다(최근 7일).
+# 우리 회사 사이트(robots.txt 허용). 순위·분야는 XML에 없어 화면을 읽는다.
+
+POPULAR_HOME = "https://www.sedaily.com/"
+POPULAR_SUB = ("https://www.sedaily.com/society", "https://www.sedaily.com/politics")   # 번갈아
+POPULAR_XML_DAYS = 7
+
+
+def popular_ranking(url: str) -> list[dict]:
+    """그 페이지 '많이 본 뉴스' → [{rank, key, title, cate}] (최대 10). 읽기 실패·구조 변경이면 빈 목록."""
+    try:
+        page = http_bytes(url).decode("utf-8", "ignore")
+    except Exception as e:  # noqa: BLE001
+        print(f"많이 본 뉴스 읽기 실패 {url}: {type(e).__name__}: {e}")
+        return []
+    i = page.find("많이 본 뉴스")
+    if i < 0:
+        print(f"많이 본 뉴스 못 찾음 {url}")
+        return []
+    out = []
+    for m in re.finditer(r'<span class="counter">(\d+)</span>.*?article/(\d+).*?<h2 class="headline">\s*<a[^>]*>(.*?)</a>'
+                         r'.*?<p class="cate">\s*(.*?)\s*</p>', page[i:i + 20000], re.S):
+        out.append({"rank": int(m.group(1)), "key": m.group(2),
+                    "title": html.unescape(re.sub(r"<[^>]+>", "", m.group(3))).strip(), "cate": m.group(4).strip()})
+        if len(out) >= 10:
+            break
+    return out
+
+
+def popular_queue() -> list[dict]:
+    """올릴 순서: 홈 1~10위 → 사회·정치 번갈아. 오피니언(목록 분야)은 여기서 뺀다. 같은 기사는 한 번만."""
+    home = [{**x, "src": "홈"} for x in popular_ranking(POPULAR_HOME)]
+    soc, pol = ([{**x, "src": name} for x in popular_ranking(u)] for name, u in zip(("사회", "정치"), POPULAR_SUB))
+    mixed = [x for i in range(max(len(soc), len(pol))) for x in (soc[i:i + 1] + pol[i:i + 1])]   # 사회1·정치1·사회2…
+    out, seen = [], set()
+    for x in home + mixed:
+        if x["key"] in seen or x["cate"].startswith("오피니언"):
+            continue
+        seen.add(x["key"])
+        out.append(x)
+    return out
+
+
+def articles_by_keys(keys: set[str], now: datetime, days: int = POPULAR_XML_DAYS) -> dict[str, dict]:
+    """기사 번호 → XML 기사. 오늘부터 하루씩 거슬러 읽다가 다 찾으면 멈춘다(최대 days일)."""
+    found: dict[str, dict] = {}
+    for i in range(days):
+        if keys <= found.keys():
+            break
+        root = _xml_root((now - timedelta(days=i)).strftime("%Y%m%d"))
+        for it in (root if root is not None else []):
+            k = (it.findtext("key") or "").strip()
+            if k in keys and k not in found:
+                a = _article(it)
+                if a:
+                    found[k] = a
+    return found
+
+
+def pick_popular(queue: list[dict], arts: dict[str, dict], skip_ids: set[str]) -> dict | None:
+    """순서대로 첫 '올릴 수 있는' 기사 — XML에 있고, 오피니언 분류 아니고, 세 채널 미게시·미실패, 사진 규칙 통과."""
+    for x in queue:
+        a = arts.get(x["key"])
+        if not a:
+            print(f"많이 본 뉴스 {x['src']} {x['rank']}위 XML에 없음 — 다음: {x['title'][:30]}")
+            continue
+        if (a["categories"][0] if a["categories"] else "").startswith("오피니언"):
+            continue
+        if a["id"] in skip_ids:
+            continue
+        if not _photo_ok(a) or _maybe_graphic(a):
+            continue
+        a["group"] = f"{x['src']} {x['rank']}위"
+        return a
+    return None
+
+
+# ── (예전) 연예 기사 — 12/1부터 쓰지 않음(위 '많이 본 뉴스'로 바뀜). 되돌릴 때를 위해 남겨 둔다 ──────
 
 def ent_candidates(now: datetime) -> list[dict]:
     """now 기준 최근 24시간에 웹에 올라온 연예 기사 + 영화 기사(리뷰·인터뷰 판단은 AI), 사진 있는 것만."""
@@ -885,7 +965,7 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 """
 
 
-PROMPT_LABEL = {"front": "서울경제신문 지면 1면 기사", "ent": "서울경제 연예·영화 기사",
+PROMPT_LABEL = {"front": "서울경제신문 지면 1면 기사", "ent": "서울경제 홈페이지 많이 본 뉴스 기사",
                 "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사",
                 "awm": "서울경제신문 지면 산업 섹션(Biz&Company·Tech&biz·Bio&biz·Life&biz) 기사"}
 COJUBOO_RULE = """
@@ -1202,7 +1282,7 @@ def _try_bytes(url: str) -> bytes | None:
 
 LAST_JPEG: bytes | None = None
 FRONT_HOURS = {6, 7, 8, 12, 14}             # 1면 — EventBridge 입력 {"kind": "front"}가 없을 때 시각으로 판단
-ENT_HOURS = {10, 16, 19, 21}                # 연예
+ENT_HOURS = {10, 16, 19, 21}                # 연예 칸(12/1부터 홈페이지 많이 본 뉴스)
 # 코주부(09·11·13·15·17시)는 EventBridge 입력 {"kind": "cojuboo"}로만 부른다(시각 판단 없음).
 COJUBOO_IG_ID = os.environ.get("COJUBOO_IG_ID", "17841446436396009")   # @co.ju.boo — 같은 시스템 사용자 토큰
 MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "10"))   # 11/30: 주식 4·부동산 3·코인 3
@@ -1248,11 +1328,9 @@ def auto_post(event: dict) -> dict:
         art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids],
                        [d.get("group", "") for d in done], [d.get("title", "") for d in done])
     else:
-        recent_days = {(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(3)}
-        rows = sorted((k[:10], d.get("at", ""), d.get("title", "")) for k, v in state.items()
-                      if k[:10] in recent_days and k.endswith("_ent") for d in v)
-        recent = [r[2] for r in rows]                         # 최근 3일 연예 게시, 시간 순(마지막 = 바로 전 게시물)
-        art = pick_ent([a for a in ent_candidates(now) if a["id"] not in skip_ids], recent, popular_keys())
+        # 12/1: 연예 대신 홈페이지 '많이 본 뉴스' 순위(기록 키 {date}_ent·규칙 그대로)
+        queue = popular_queue()
+        art = pick_popular(queue, articles_by_keys({x["key"] for x in queue}, now), skip_ids)
     if not art:
         print(f"{key} 올릴 기사 없음 (게시 {len(done)}건)")      # 1면 4건뿐인 날의 14시·일요일·휴간일, 연예 후보 없음
         return {"date": date, "kind": kind, "skipped": "no article"}
@@ -1268,8 +1346,8 @@ def auto_post(event: dict) -> dict:
         sub = {"cojuboo": f"cojuboo/{date}", "awm": f"awm/{date}"}.get(kind, date)
         link = publish_single(jpeg, f"{S3_PREFIX}/{sub}/{art['id']}.jpg", caption, get_token(), ig_user_id)
         row = {"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M")}
-        if kind in ("cojuboo", "awm"):
-            row["group"] = art.get("group", "")
+        if kind in ("cojuboo", "awm", "ent"):
+            row["group"] = art.get("group", "")               # ent = '홈 2위'처럼 출처·순위
         state = update_state(add_row(key, row))           # 최신 기록에 내 줄만 더함(12/1 — 전체 덮어쓰기 사고)
         print(f"게시 완료 {key} ({len(state.get(key, []))}/{limit}) {link}")
         return {"date": date, "kind": kind, "link": link}
