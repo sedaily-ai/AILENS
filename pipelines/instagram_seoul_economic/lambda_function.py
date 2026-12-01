@@ -65,7 +65,8 @@ TOKEN_PARAM = os.environ.get("TOKEN_PARAM", "/sedaily-lens/instagram/token-seoul
 MODEL_ID = os.environ["MODEL_ID"]
 MAX_PER_DAY = int(os.environ.get("MAX_PER_DAY", "5"))              # 1면
 MAX_ENT_PER_DAY = int(os.environ.get("MAX_ENT_PER_DAY", "4"))      # 연예
-MIN_PHOTO_W = 600                          # 이보다 작은 사진은 1080px로 키우면 흐려져 건너뜀
+MIN_PHOTO_W = 500                          # 이보다 작은 사진은 1080px로 키우면 흐려져 건너뜀(12/1 600→500: 지면 기사 7%가 500px대,
+                                           # 12/1자 1면 LG엔솔 500px 카드도 볼 만했음. 400px 이하는 대부분 인물 얼굴 컷)
 
 FONT = HERE / "fonts" / "Pretendard-ExtraBold.otf"
 FONT_SEMI = HERE / "fonts" / "Pretendard-SemiBold.otf"
@@ -222,6 +223,15 @@ def _photos(it: ET.Element) -> list[dict]:
 GRAPHIC_RE = re.compile(r"그래픽|자료\s*=|인포그래픽|도표|\bCI\b|로고|캡처|캡쳐")
 
 
+def _maybe_graphic(a: dict) -> bool:
+    """사진 설명이 비어 있고 이미지 주소가 사진(news-p)이 아니면 지면 그래픽·표로 본다. 서울경제 이미지 주소는
+    사진 news-p, 그래픽 news-g로 나뉜다(12/1 확인 — 설명 없는 이미지 229건 중 news-g 129·news-p 96).
+    전엔 설명이 비면 모두 뺐는데, 설명만 빠진 진짜 사진(news-p)은 살린다."""
+    if (a.get("photo_caption") or "").strip():
+        return False
+    return "/news-p." not in (a.get("photo_url") or "")
+
+
 def _top_photo_ok(a: dict) -> bool:
     """면머리(TOP) 기사 — 사진만 있으면 된다. 작아도(12/1자 1면 LG엔솔 500px), 표·그래프여도(12/1 차장님) 올린다."""
     if not a["photo_url"]:
@@ -294,7 +304,7 @@ def cojuboo_candidates(date: str) -> list[dict]:
                 continue
         elif not _photo_ok(a):
             continue
-        elif not (a.get("photo_caption") or "").strip():   # 지면 그래픽·표는 사진 설명이 비어 있는 경우가 많다(11/27 K바이오 기사)
+        elif _maybe_graphic(a):                             # 지면 그래픽·표는 사진 설명이 비어 있는 경우가 많다(11/27 K바이오 기사)
             print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
             continue
         out.append(a)
@@ -410,7 +420,7 @@ def awm_candidates(date: str) -> list[dict]:
                 continue
         elif not _photo_ok(a):
             continue
-        elif not (a.get("photo_caption") or "").strip():
+        elif _maybe_graphic(a):
             print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
             continue
         a["group"] = g
@@ -947,7 +957,7 @@ PICK_PROMPT = (
 
 
 def usable_photos(art: dict, limit: int = N_CANDIDATES) -> list[dict]:
-    """카드로 쓸 만한 사진(가로 600px 이상, 그래픽·표 아님) 최대 limit장. 하나도 없으면 대표 사진 1장(기존 직접 올리기와 같게)."""
+    """카드로 쓸 만한 사진(가로 MIN_PHOTO_W 이상, 그래픽·표 아님) 최대 limit장. 하나도 없으면 대표 사진 1장(기존 직접 올리기와 같게)."""
     ps = [p for p in art.get("photos") or []
           if (not p.get("w") or p["w"] >= MIN_PHOTO_W) and not GRAPHIC_RE.search(p.get("caption") or "")]
     if not ps and art.get("photo_url"):

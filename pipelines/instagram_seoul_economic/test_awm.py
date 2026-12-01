@@ -144,10 +144,19 @@ class AwmTest(unittest.TestCase):
     def test_front_top_small_photo(self):
         # 12/1자 1면 LG엔솔 면머리(500px)가 빠져 06시가 비었다 → 면머리는 작아도 넣는다
         roots = {"20261201": _root([_item("70", "LG엔솔 ESS", ["산업,기업,비즈니스"], 1, top=True, w=500),
-                                    _item("71", "작은 1면 기사", ["정치,정치일반"], 1, w=500),
+                                    _item("71", "작은 1면 기사", ["정치,정치일반"], 1, w=400),
                                     _item("72", "1면 기사", ["정치,정치일반"], 1)])}
         with mock.patch.object(se, "_xml_root", side_effect=lambda d: roots.get(d)):
             self.assertEqual([a["key"] for a in se.front_page("2026-12-01")], ["70", "72"])
+
+    def test_photo_rules_500_and_news_p(self):
+        # 12/1: 500px 통과(400px 제외), 설명 없는 이미지는 주소가 news-p(사진)면 통과·news-g(그래픽)면 제외
+        mk = lambda w, url, cap="": {"title": "t", "photo_url": url, "photo_w": w, "photo_caption": cap}  # noqa: E731
+        self.assertTrue(se._photo_ok(mk(500, "https://w/news-p.v1.a_P1.jpg", "설명")))
+        self.assertFalse(se._photo_ok(mk(400, "https://w/news-p.v1.a_P1.jpg", "설명")))
+        self.assertFalse(se._maybe_graphic(mk(800, "https://w/news-p.v1.a_P1.jpg")))
+        self.assertTrue(se._maybe_graphic(mk(800, "https://w/news-g.v1.a_P1.jpg")))
+        self.assertFalse(se._maybe_graphic(mk(800, "https://w/news-g.v1.a_P1.jpg", "설명 있음")))
 
     def test_daily_limit_10(self):
         self.assertEqual(se.MAX_AWM_PER_DAY, 10)
