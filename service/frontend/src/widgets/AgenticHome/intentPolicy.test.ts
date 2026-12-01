@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyQuestion } from './intentPolicy';
+import { classifyQuestion, contextMode } from './intentPolicy';
 
 describe('classifyQuestion', () => {
   it.each([
@@ -16,6 +16,14 @@ describe('classifyQuestion', () => {
     ['오늘 꼭 알아야 할 뉴스 3개', 'answer'],
     ['반도체 수출은 왜 늘었어?', 'answer'],
   ])('%s → %s', (q, action) => expect(classifyQuestion(q).action).toBe(action));
+
+  it('후속 질문이 현재 기사 한 건인지 관련 흐름 검색인지 구분한다', () => {
+    expect(contextMode('이 뉴스가 한 문장으로 무슨 뜻이야?')).toBe('direct');
+    expect(contextMode('소율처럼 가볍게 설명해줘')).toBe('direct');
+    expect(contextMode('이 회사 이야기는 처음부터 어떻게 흘러왔어?')).toBe('related');
+    expect(contextMode('그때 신문 1면에서는 어떻게 다뤘어?')).toBe('related');
+    expect(contextMode('오늘 부동산 뉴스 알려줘')).toBeNull();
+  });
 
   it('에디터 변경 대상을 구조화한다', () => {
     expect(classifyQuestion('민철로 바꿔줘')).toMatchObject({ action: 'agent', agent: 'mincheol' });

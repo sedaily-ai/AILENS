@@ -15,6 +15,15 @@ const AGENT_NAMES: Array<[RegExp, AgentId]> = [
 const UMBRELLA = /^(삼성|현대|SK|LG|한화|롯데)(?:은|는|이|가|의)?\s/u;
 const PERSON_REP = /[가-힣]{2,4}\s*대표/u;
 
+export type ContextMode = 'direct' | 'related' | null;
+
+/** 직전 기사 없이는 뜻이 완성되지 않는 후속 질문. direct는 현재 기사 한 건, related는 현재 기사를 검색 확장어로 쓴다. */
+export function contextMode(q: string): ContextMode {
+  if (/이\s*(?:뉴스|기사)|이게|여기\s*나온|이\s*표|기사\s*제목|(?:준서|민철|하은|소율)처럼.*설명/u.test(q)) return 'direct';
+  if (/이\s*회사|이\s*사안|이\s*숫자|지난번|그때|1년\s*전|입장.*바뀌|아직\s*안\s*끝/u.test(q)) return 'related';
+  return null;
+}
+
 export function classifyQuestion(q: string): IntentDecision {
   const text = q.trim();
 

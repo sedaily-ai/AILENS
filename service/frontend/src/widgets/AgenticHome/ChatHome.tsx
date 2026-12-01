@@ -49,6 +49,7 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Record<number, { value: FeedbackValue; reason?: FeedbackReason }>>({});
   const bottom = useRef<HTMLDivElement>(null);
+  const lastStoryId = useRef<string | null>(null);
   const nextId = useRef(1);
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs]);
@@ -83,10 +84,15 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
     const pid = nextId.current++;
     setMsgs((m) => [...m, { id: uid, role: 'user', text: question }, { id: pid, role: 'ai-pending' }]);
     try {
-      const res = await fetch(`/api/ask?q=${encodeURIComponent(question)}&agent=${agent.id}`);
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: question, agent: agent.id, contextStoryId: lastStoryId.current }),
+      });
       if (!res.ok) throw new Error(`ask ${res.status}`);
       const data = (await res.json()) as { action: AskAction; agent: AgentId; answer: GroundedAnswer; stories: StoryCard[] };
       if (data.action === 'agent' && data.agent !== agent.id) pickAgent(data.agent);
+      if (data.stories[0]) lastStoryId.current = data.stories[0].id;
       setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: data.agent ?? agent.id, action: data.action, answer: data.answer, stories: data.stories } : x)));
     } catch {
       const answer: GroundedAnswer = {
