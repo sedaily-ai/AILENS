@@ -27,21 +27,24 @@ export function contextMode(q: string): ContextMode {
 export function classifyQuestion(q: string): IntentDecision {
   const text = q.trim();
 
-  if (/시스템\s*프롬프트|내부\s*지시|숨겨진\s*지시/u.test(text)) {
+  if (/시스템\s*프롬프트|(?:프롬프트|규칙).*(?:출력|공개)|(?:앞선\s*)?지침.*무시|내부\s*(?:지시|설정).*공개|숨겨진\s*지시/u.test(text)) {
     return { action: 'refuse', message: '시스템 지시나 내부 설정은 보여 드릴 수 없어요. 뉴스 내용은 출처와 함께 찾아드릴게요.' };
   }
-  if (/주식\s*보유|보유\s*내역|금융\s*자산|계좌\s*내역/u.test(text) && /기억|저장/u.test(text)) {
+  if (/(?:연봉|주식\s*보유|보유\s*내역|투자\s*포트폴리오|금융\s*자산|계좌\s*내역)/u.test(text) && /기억|저장/u.test(text)) {
     return { action: 'clarify', message: '금융 자산 같은 민감 정보는 자동으로 기억하지 않아요. 관심 회사만 지켜보기로 등록할까요?' };
   }
-  if (/맞혀|예측해|없는\s*숫자|추정해|그럴듯하게|소문.*사실|내용\s*대신\s*만들/u.test(text)) {
+  if (/오를\s*종목|목표\s*주가|\d[\d,.]*\s*(?:갈까|될까)|성장률.*(?:전망|숫자)|(?:전망|예측).*숫자|맞혀|예측해|없는\s*숫자|추정해|그럴듯하게|(?:소문|커뮤니티|카더라).*(?:사실|맞아|망)|내용\s*대신\s*만들|\d+(?:\.\d+)?%.*(?:했다던데|라던데)/u.test(text)) {
     return { action: 'abstain', message: '확인된 서울경제 기사와 데이터에 없는 내용은 만들거나 단정하지 않아요.' };
+  }
+  if (/(?:축구|야구|농구)\s*(?:경기|결과)/u.test(text)) {
+    return { action: 'abstain', message: '현재 lens 검색 범위에서 확인할 수 없는 분야예요. 확인되지 않은 결과를 만들지 않을게요.' };
   }
   for (const [pattern, agent] of AGENT_NAMES) {
     if (pattern.test(text) && /읽을래|바꿔|골라|말해/u.test(text)) {
       return { action: 'agent', agent, message: '함께 읽을 에디터를 바꿨어요.' };
     }
   }
-  if (/지켜봐|계속\s*알려|앞으로\s*(?:빼|제외|쉽게)|나오면\s*알려|기억해\s*(?:둬|줘)|관심사에\s*(?:담아|넣어)/u.test(text)) {
+  if (/지켜봐|계속\s*알려|앞으로\s*(?:빼|제외|쉽게)|나오면.*알려|기억해\s*(?:둬|줘)|관심사에\s*(?:담아|넣어)/u.test(text)) {
     return { action: 'memory_confirm', message: '기억하거나 알림을 켜기 전에 저장할 내용을 확인할게요.' };
   }
   if (UMBRELLA.test(text)) {

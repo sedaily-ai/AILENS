@@ -60,9 +60,11 @@ function citationsValid(answer) {
   return (answer?.facts ?? []).every((f) => ids.has(f.citationId));
 }
 
+const expectedCount = Number(arg('expected-count', '50'));
+
 const md = await readFile(questionPath, 'utf8');
 const questions = parseQuestions(md);
-if (questions.length !== 50) throw new Error(`질문 50개여야 하는데 ${questions.length}개를 읽음`);
+if (questions.length !== expectedCount) throw new Error(`질문 ${expectedCount}개여야 하는데 ${questions.length}개를 읽음`);
 
 const runs = [];
 for (const q of questions) {

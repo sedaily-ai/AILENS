@@ -24,6 +24,12 @@ async function answer(input: AskInput) {
   if (!q) return Response.json({ error: 'q is required' }, { status: 400 });
   const agent = agentOf(input.agent);
   const decision = classifyQuestion(q);
+  if (decision.action === 'memory_confirm' && /이\s*(?:회사|사안)/u.test(q) && !input.contextStoryId) {
+    return Response.json({
+      q, action: 'clarify', agent: agent.id, isLatest: false,
+      answer: emptyAnswer('어느 회사나 이야기를 지켜볼지 먼저 알려 주세요.'), stories: [],
+    });
+  }
   if (decision.action !== 'answer') {
     return Response.json({
       q, action: decision.action, agent: decision.agent ?? agent.id, isLatest: false,

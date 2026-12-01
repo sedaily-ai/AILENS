@@ -65,10 +65,11 @@ export function toStoryCards(posts: CmsLens[], n = 6): StoryCard[] {
 // ── 질문에 맞는 기사 찾기 (대화 입구의 첫 버전: 검색만 하고 글을 지어내지 않는다) ─────────────────────────────
 const FILLER = new Set([
   '알려줘', '알려', '설명해줘', '설명', '쉽게', '어떻게', '무엇', '뭐야', '해줘', '줘', '요즘', '최근', '꼭', '대해', '관련', '있어', '있나', '어때',
-  '오늘', '방금', '최신', '뉴스', '뉴스까지', '가지만', '3가지', '알아야', '제일', '중', '출근', '전', '전에', '1분', '안에', '볼', '정리해줘', '반영됐어', '기준',
+  '오늘', '어제', '방금', '최신', '뉴스', '뉴스까지', '소식만', '보여줘', '가지만', '3가지', '알아야', '중요한', '제일', '중', '출근', '전', '전에', '1분', '안에', '볼', '정리해줘', '반영됐어', '기준',
+  '출처', '빼고', '간단히',
   '준서처럼', '민철처럼', '하은이', '하은처럼', '소율처럼', '결론부터', '사람', '중심으로',
 ]);
-const LATEST_WORDS = ['오늘', '방금', '최신', '출근 전에', '1분 안에', '뉴스 3', '꼭 알아야', '핵심'];
+const LATEST_WORDS = ['오늘', '어제', '방금', '최신', '출근 전에', '1분 안에', '뉴스 3', '꼭 알아야', '핵심'];
 const GENERIC_CATEGORY_TOKENS = new Set(['시장', '기업', '산업', '회사', '정부', '정책', '법안', '사회', '사건', '안전', '국제', '해외', '문화', '트렌드', '라이프']);
 const CATEGORY_HINTS: Array<[RegExp, string[]]> = [
   [/부동산|아파트|재건축/u, ['부동산']],
@@ -89,9 +90,15 @@ export function rankStories(posts: CmsLens[], q: string, n = 3, prefer: string[]
   const fav = (s: StoryCard) => (prefer.includes(s.category) ? 1 : 0);
   const hinted = CATEGORY_HINTS.filter(([pattern]) => pattern.test(q)).flatMap(([, categories]) => categories);
   const categoryScore = (s: StoryCard) => (hinted.includes(s.category) ? 1 : 0);
-  const dateMatch = q.match(/(20\d{2})년\s*(\d{1,2})월\s*(\d{1,2})일\s*기준/u);
-  const dateTo = dateMatch ? `${dateMatch[1]}-${dateMatch[2].padStart(2, '0')}-${dateMatch[3].padStart(2, '0')}` : null;
-  const all = toStoryCards(posts, posts.length).filter((s) => !dateTo || s.date <= dateTo);
+  const base = toStoryCards(posts, posts.length);
+  const newestDate = base[0]?.date ?? new Date().toISOString().slice(0, 10);
+  const calendar = q.match(/(?:(20\d{2})년\s*)?(\d{1,2})월\s*(\d{1,2})일/u);
+  const calendarDate = calendar ? `${calendar[1] ?? newestDate.slice(0, 4)}-${calendar[2].padStart(2, '0')}-${calendar[3].padStart(2, '0')}` : null;
+  const previous = new Date(`${newestDate}T00:00:00Z`);
+  previous.setUTCDate(previous.getUTCDate() - 1);
+  const exactDate = q.includes('어제') ? previous.toISOString().slice(0, 10) : (calendarDate && !q.includes('기준') ? calendarDate : null);
+  const dateTo = calendarDate && q.includes('기준') ? calendarDate : null;
+  const all = base.filter((s) => (!dateTo || s.date <= dateTo) && (!exactDate || s.date === exactDate));
   const byId = new Map(posts.map((p) => [p.id, p] as const));
   const wantsLatest = LATEST_WORDS.some((w) => q.includes(w));
   const toks = tokens(q)

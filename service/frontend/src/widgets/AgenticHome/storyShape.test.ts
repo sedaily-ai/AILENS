@@ -67,6 +67,14 @@ describe('rankStories', () => {
     expect(rankStories([a, b], '반도체 업계에서 일하면 오늘 뭘 봐야 해').stories[0].id).toBe('chip');
   });
 
+  it('어제와 월일 질문은 그 날짜 기사만 찾는다', () => {
+    const latest = lens('latest', '2026-12-01', 'p', ['letter']);
+    const yesterday = { ...lens('yesterday', '2026-11-30', 'p', ['letter']), category: '부동산' };
+    const older = { ...lens('older', '2026-11-29', 'p', ['letter']), category: '부동산' };
+    expect(rankStories([latest, yesterday, older], '어제 중요한 뉴스 세 개').stories.map((s) => s.id)).toEqual(['yesterday']);
+    expect(rankStories([latest, yesterday, older], '11월 29일 부동산 소식만').stories.map((s) => s.id)).toEqual(['older']);
+  });
+
   it('과거 기준일 뒤의 기사를 섞지 않는다', () => {
     const before = lens('before', '2026-11-01', 'p', ['letter']);
     const future = lens('future', '2026-12-01', 'p', ['letter']);
