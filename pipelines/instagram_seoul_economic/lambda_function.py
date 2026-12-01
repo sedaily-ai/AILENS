@@ -313,28 +313,59 @@ def pick_cojuboo(cands: list[dict], recent_groups: list[str], topic: str | None 
 
 
 
-# ── 1-4. 어썸머니(@awsomemoney_official) 기사 — 그날 지면의 산업·경제 기사(11/30 결정) ──
-# Biz&Company 지면 이름은 XML에 없다. 사용자 결정: 첫 분류(대분류)가 산업·경제인 6면 이상 지면 기사.
+# ── 1-4. 어썸머니(@awsomemoney_official) 기사 — 산업 섹션 4개 면(12/1 결정) ──────────
+# 차장님 요청(11/30): 하루 10건, Biz&Company + Tech&biz + Bio&biz + Life&biz 면 기사.
+# XML엔 면 이름이 없고(면 번호·TOP만) 면 번호는 날마다 바뀐다(11/30·12/1자 11·12·14·16면, 10/27자 13~16면,
+# 11/20자 14~19면). 순서는 늘 Biz → Tech → Bio → Life라서, "산업 기사가 과반인 첫 면(6면 이상)부터 산업 계열 기사가
+# 과반인 면이 이어지는 데까지"를 산업 섹션으로 잡고, 기사마다 분류로 네 분야를 나눈다. 한 분야가 2~3개 면에 걸치거나
+# 바이오 기사가 증권 기사와 한 면에 섞인 날(11/24·26·27자)도 있어서 면 단위가 아니라 기사 단위로 나눈다.
 
-AWM_GROUPS = ("산업", "경제")
-# 하루 5건 — 산업 우선, 경제를 섞는다. 칸마다 이 순서의 주제를 먼저 찾고 없으면 다른 쪽으로 채운다.
-AWM_ORDER = ("산업", "산업", "경제", "산업", "경제")
+AWM_SECTIONS = ("Biz&Company", "Tech&biz", "Bio&biz", "Life&biz")   # 이 순서로 돌아가며 1건씩
 
 
-def awm_group(a: dict) -> str | None:
-    first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
-    return first if first in AWM_GROUPS else None
+def awm_section(cats: list[str]) -> str | None:
+    """기사 분류 → 산업 섹션 분야. 산업 섹션 밖 분류(증권·부동산·금융 등)는 None."""
+    first = cats[0] if cats else ""
+    top = first.split(",")[0].strip()
+    if first.startswith("산업,생활") or first.startswith("문화·라이프,라이프"):
+        return "Life&biz"
+    if any(w in first for w in ("생명과학", "바이오", "건강·의료", "제약")):
+        return "Bio&biz"
+    if top == "IT·과학" or first.startswith("산업,중기·벤처"):
+        return "Tech&biz"
+    if top == "산업":
+        return "Biz&Company"
+    return None
+
+
+def awm_section_pages(arts: list[dict]) -> dict[int, str]:
+    """그날 지면 기사(page·categories) → {산업 섹션 면 번호: 그 면의 분야}. 시작 = Biz&Company 기사가 과반이고 2건 이상인
+    첫 면(6면 이상), 그 뒤로 산업 섹션 분야 기사가 절반 이상인 면이 이어지는 데까지(기사 없는 면 번호는 건너뛰고 본다).
+    면의 분야 = 그 면 기사 분야 중 가장 많은 것(같으면 AWM_SECTIONS 앞쪽). 16면(Life)에 실린 '산업,기업' 분류 빈폴 기사처럼
+    기사 분류와 면이 어긋나도 면을 따른다(12/1)."""
+    pages: dict[int, list] = {}
+    for a in arts:
+        if a["page"] >= 6:
+            pages.setdefault(a["page"], []).append(awm_section(a["categories"]))
+    out: dict[int, str] = {}
+    for pg in sorted(pages):
+        secs = pages[pg]
+        if not out:
+            if not (len(secs) >= 2 and secs.count("Biz&Company") * 2 > len(secs)):
+                continue
+        elif sum(1 for s in secs if s) * 2 < len(secs):
+            break
+        out[pg] = max(AWM_SECTIONS, key=lambda s: (secs.count(s), -AWM_SECTIONS.index(s)))
+    return out
 
 
 def awm_candidates(date: str) -> list[dict]:
-    """지면 날짜 date의 6면 이상 기사 중 첫 분류가 산업·경제, 사진 쓸 수 있는 것. group·page를 붙여 돌려준다.
-    "경제" 분류는 그 기사가 실린 면이 산업 기사 과반인 면(= Biz&Company 면에 가까움)일 때만(11/30 — 8면 경제정책면의
-    통계·물가 기사는 빼고, 10/27자 13면처럼 산업 면에 실린 경제 분류 기사는 넣기). 산업 분류는 6면 이상이면 후보.
+    """지면 날짜 date의 산업 섹션 기사, 사진 쓸 수 있는 것. group(=분야)·page·top(면머리)을 붙여 돌려준다.
+    산업 섹션 면에 실린 '경제' 분류 기사는 Biz&Company로 넣는다(10/27자 13면 K타이어처럼). 증권·부동산 등은 뺀다.
     사진 설명이 빈 기사는 코주부와 같이 뺀다(지면 그래픽·표 가능성)."""
     paper = date.replace("-", "")
     prev = (datetime.strptime(paper, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
     found: dict[str, dict] = {}
-    page_tops: dict[int, dict[str, str]] = {}               # 면 → {기사 key: 첫 대분류} (그 면 전체 기사, 중복 제거)
     for day in (prev, paper):
         root = _xml_root(day)
         if root is None:
@@ -347,25 +378,22 @@ def awm_candidates(date: str) -> list[dict]:
             if not a:
                 continue
             a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
-            first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
-            page_tops.setdefault(a["page"], {})[a["key"] or a["id"]] = first
-            g = awm_group(a)
-            if g:
-                a["group"] = g
-                found[a["id"]] = a
-    industry_pages = {pg for pg, tops in page_tops.items()
-                      if sum(1 for t in tops.values() if t == "산업") * 2 > len(tops)}
+            a["top"] = (p.findtext("editingInfo/paragraph") or "").strip() == "TOP"
+            found[a["key"] or a["id"]] = a
+    section = awm_section_pages(list(found.values()))
     out = []
-    for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
-        if a["page"] < 6:                                   # 1~5면 종합면 제외
+    for a in sorted(found.values(), key=lambda a: (a["page"], not a["top"], a["at"])):
+        if a["page"] not in section:
             continue
-        if a["group"] == "경제" and a["page"] not in industry_pages:
-            continue
+        if awm_section(a["categories"]) is None and not (a["categories"][0] if a["categories"] else "").startswith("경제"):
+            continue                                        # 섹션 면에 끼어 있는 증권·부동산 등은 뺀다
+        g = section[a["page"]]
         if not _photo_ok(a):
             continue
         if not (a.get("photo_caption") or "").strip():
             print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
             continue
+        a["group"] = g
         out.append(a)
     return out
 
@@ -379,19 +407,21 @@ def _lead_word(title: str) -> str:
 
 
 def pick_awm(cands: list[dict], recent_groups: list[str], recent_titles: list[str] | None = None) -> dict | None:
-    """오늘 n번째 칸 → AWM_ORDER[n] 주제(산업/경제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 다른 주제.
-    바로 전 게시물과 제목 첫 낱말이 같으면(같은 회사·주제) 다음 후보."""
+    """후보가 남은 분야 중 오늘 가장 덜 올린 분야부터(같으면 Biz → Tech → Bio → Life 순) — 바이오 후보가 없는 날에도
+    한 분야가 연달아 나가지 않게. 분야 안에서는 면머리(TOP) → 앞 면 → 먼저 올라온 기사.
+    바로 전 게시물과 제목 첫 낱말이 같으면(같은 회사) 다음 후보."""
     if not cands:
         return None
-    n = len(recent_groups)
-    want = AWM_ORDER[n % len(AWM_ORDER)]
     last = _lead_word(recent_titles[-1]) if recent_titles else ""
-    key = lambda a: (a["page"], a["at"])  # noqa: E731
-    for pool in ([a for a in cands if a["group"] == want], cands):
-        pool = sorted(pool, key=key)
+    key = lambda a: (not a.get("top"), a["page"], a["at"])  # noqa: E731
+    order = sorted(AWM_SECTIONS, key=lambda s: (recent_groups.count(s), AWM_SECTIONS.index(s)))
+    pools = [sorted([a for a in cands if a["group"] == s], key=key) for s in order]
+    pools.append(sorted(cands, key=key))                   # 분야 밖(예전 기록 등) 대비
+    for pool in pools:
         fresh = [a for a in pool if not last or _lead_word(a["title"]) != last]
         if fresh:
             return fresh[0]
+    for pool in pools:
         if pool:
             return pool[0]
     return None
@@ -719,7 +749,7 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 
 PROMPT_LABEL = {"front": "서울경제신문 지면 1면 기사", "ent": "서울경제 연예·영화 기사",
                 "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사",
-                "awm": "서울경제신문 지면 경제·산업 기사"}
+                "awm": "서울경제신문 지면 산업 섹션(Biz&Company·Tech&biz·Bio&biz·Life&biz) 기사"}
 COJUBOO_RULE = """
 [코주부 추가 규칙] 코인·주식·부동산 정보 계정이다. 투자 권유로 읽힐 표현 금지: 매수·매도 권유, "지금 사야", "급등 예상", "추천 종목", "투자 기회" 같은 말.
 기사 사실만 전하고, 특정 종목을 사라·팔라는 뉘앙스를 피한다.
@@ -1038,7 +1068,7 @@ ENT_HOURS = {10, 16, 19, 21}                # 연예
 # 코주부(09·11·13·15·17시)는 EventBridge 입력 {"kind": "cojuboo"}로만 부른다(시각 판단 없음).
 COJUBOO_IG_ID = os.environ.get("COJUBOO_IG_ID", "17841446436396009")   # @co.ju.boo — 같은 시스템 사용자 토큰
 MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "10"))   # 11/30: 주식 4·부동산 3·코인 3
-MAX_AWM_PER_DAY = int(os.environ.get("MAX_AWM_PER_DAY", "5"))
+MAX_AWM_PER_DAY = int(os.environ.get("MAX_AWM_PER_DAY", "10"))   # 12/1: 5→10 (차장님 요청)
 AWM_START = os.environ.get("AWM_START", "2026-12-01")                 # 어썸머니 자동 게시 시작일(11/30 결정, 평일만은 cron MON-FRI)
 COJUBOO_START = os.environ.get("COJUBOO_START", "2026-11-30")         # 이 날짜 전엔 게시 안 함(11/27 결정: 다음 주 월요일 시작). 평일만은 EventBridge cron(MON-FRI)이 맡는다.
 
