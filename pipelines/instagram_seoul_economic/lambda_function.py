@@ -65,7 +65,8 @@ TOKEN_PARAM = os.environ.get("TOKEN_PARAM", "/sedaily-lens/instagram/token-seoul
 MODEL_ID = os.environ["MODEL_ID"]
 MAX_PER_DAY = int(os.environ.get("MAX_PER_DAY", "5"))              # 1면
 MAX_ENT_PER_DAY = int(os.environ.get("MAX_ENT_PER_DAY", "4"))      # 연예
-MIN_PHOTO_W = 600                          # 이보다 작은 사진은 1080px로 키우면 흐려져 건너뜀
+MIN_PHOTO_W = 500                          # 이보다 작은 사진은 1080px로 키우면 흐려져 건너뜀(12/1 600→500: 지면 기사 7%가 500px대,
+                                           # 12/1자 1면 LG엔솔 500px 카드도 볼 만했음. 400px 이하는 대부분 인물 얼굴 컷)
 
 FONT = HERE / "fonts" / "Pretendard-ExtraBold.otf"
 FONT_SEMI = HERE / "fonts" / "Pretendard-SemiBold.otf"
@@ -153,7 +154,7 @@ def front_page(date: str) -> list[dict]:
                 a["top"] = (p.findtext("editingInfo/paragraph") or "").strip() == "TOP"
                 found[a["id"]] = a                                # 같은 기사가 두 파일에 있으면 뒤(최신)로 덮음
     arts = sorted(found.values(), key=lambda a: (not a["top"], a["at"]))
-    return [a for a in arts if _photo_ok(a)]
+    return [a for a in arts if (_top_photo_ok(a) if a["top"] else _photo_ok(a))]
 
 
 def _article(it: ET.Element) -> dict | None:
@@ -222,6 +223,23 @@ def _photos(it: ET.Element) -> list[dict]:
 GRAPHIC_RE = re.compile(r"그래픽|자료\s*=|인포그래픽|도표|\bCI\b|로고|캡처|캡쳐")
 
 
+def _maybe_graphic(a: dict) -> bool:
+    """사진 설명이 비어 있고 이미지 주소가 사진(news-p)이 아니면 지면 그래픽·표로 본다. 서울경제 이미지 주소는
+    사진 news-p, 그래픽 news-g로 나뉜다(12/1 확인 — 설명 없는 이미지 229건 중 news-g 129·news-p 96).
+    전엔 설명이 비면 모두 뺐는데, 설명만 빠진 진짜 사진(news-p)은 살린다."""
+    if (a.get("photo_caption") or "").strip():
+        return False
+    return "/news-p." not in (a.get("photo_url") or "")
+
+
+def _top_photo_ok(a: dict) -> bool:
+    """면머리(TOP) 기사 — 사진만 있으면 된다. 작아도(12/1자 1면 LG엔솔 500px), 표·그래프여도(12/1 차장님) 올린다."""
+    if not a["photo_url"]:
+        print(f"면머리지만 사진 없음 — 건너뜀: {a['title']}")
+        return False
+    return True
+
+
 def _photo_ok(a: dict) -> bool:
     if not a["photo_url"]:
         print(f"사진 없음 — 건너뜀: {a['title']}")
@@ -240,20 +258,49 @@ def _photo_ok(a: dict) -> bool:
 COJUBOO_GROUPS = ("주식", "부동산", "코인")
 
 
-def cojuboo_group(a: dict) -> str | None:
+def cojuboo_group(a: dict, market: set[int] | None = None) -> str | None:
+    """코주부 주제. 주식 = 마켓 시그널 면(market)에 실린 기사(12/1 — 코주부 주식은 마켓 시그널 지면).
+    market을 모르면(None) 예전 규칙: 첫 분류가 증권인 6면 이상 기사(12/1 — 11면 현대차그룹 기사가 세 번째 분류 '증권'
+    하나로 주식이 됐던 것을 막은 규칙). 부동산·코인은 분류·제목으로 찾는다(그대로)."""
     tops = {c.split(",")[0] for c in a["categories"]}
     text = " ".join(a["categories"]) + " " + a["title"]
     if "블록체인" in tops or "코인" in text or "가상자산" in text:
         return "코인"
     if "부동산" in tops:
         return "부동산"
-    if "증권" in tops and a.get("page", 0) >= 6:          # 신문 뒤쪽 증권면(Market-signal 지면에 가깝게)
+    if market is not None:
+        return "주식" if a.get("page") in market else None
+    first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
+    if first == "증권" and a.get("page", 0) >= 6:
         return "주식"
     return None
 
 
+def market_signal_pages(arts: list[dict]) -> set[int]:
+    """그날 지면 기사(page·categories) → 마켓 시그널 면 번호. XML엔 면 이름이 없어 분류로 찾는다.
+    마켓 시그널은 산업 섹션(어썸머니 4개 면) 바로 뒤에 오는 증권 면 2~3개다(12/1 사용자 확인: 12/1자 17·19면,
+    21·22면은 부동산 면이라 아님). 산업 섹션 뒤에서 첫 분류가 증권·Signal인 기사가 과반인 면부터, 그런 면이 이어지는 데까지.
+    (11/24자 14면처럼 산업 섹션 안에 증권 분류가 섞인 면은 건너뛴다.)"""
+    pages: dict[int, list[str]] = {}
+    for a in arts:
+        if a["page"] >= 6:
+            pages.setdefault(a["page"], []).append((a["categories"][0] if a["categories"] else "").split(",")[0].strip())
+    section = awm_section_pages(arts)
+    start = max(section) if section else 5
+    out: set[int] = set()
+    for pg in sorted(pages):
+        if pg <= start:
+            continue
+        tops = pages[pg]
+        if sum(1 for x in tops if x in ("증권", "Signal")) * 2 > len(tops):
+            out.add(pg)
+        elif out:
+            break
+    return out
+
+
 def cojuboo_candidates(date: str) -> list[dict]:
-    """지면 날짜 date의 기사 중 코주부 주제(주식·부동산·코인), 사진 쓸 수 있는 것. group·page를 붙여 돌려준다."""
+    """지면 날짜 date의 기사 중 코주부 주제(주식·부동산·코인), 사진 쓸 수 있는 것. group·page·top(면머리)을 붙여 돌려준다."""
     paper = date.replace("-", "")
     prev = (datetime.strptime(paper, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
     found: dict[str, dict] = {}
@@ -269,17 +316,28 @@ def cojuboo_candidates(date: str) -> list[dict]:
             if not a:
                 continue
             a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
-            g = cojuboo_group(a)
-            if g:
-                a["group"] = g
-                found[a["id"]] = a
+            a["top"] = (p.findtext("editingInfo/paragraph") or "").strip() == "TOP"
+            found[a["key"] or a["id"]] = a
+    market = market_signal_pages(list(found.values()))
+    if not market:
+        print("마켓 시그널 면을 못 찾음 — 주식은 첫 분류가 증권인 기사로")
+    for k in list(found):
+        g = cojuboo_group(found[k], market or None)
+        if g:
+            found[k]["group"] = g
+        else:
+            del found[k]
     out = []
     for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
         if a["page"] < 6:                                   # 1~5면 종합면 제외 — 분류가 엉뚱하게 붙은 기사가 많다(11/27 신현송 기사가 '부동산')
             continue
-        if not _photo_ok(a):
+        if a["top"]:
+            # 면머리는 이미지가 표·그래프뿐이어도 올린다(12/1 — 어썸머니와 같이). 작은 사진도 올린다(사진 없음만 뺌).
+            if not _top_photo_ok(a):
+                continue
+        elif not _photo_ok(a):
             continue
-        if not (a.get("photo_caption") or "").strip():     # 지면 그래픽·표는 사진 설명이 비어 있는 경우가 많다(11/27 K바이오 기사)
+        elif _maybe_graphic(a):                             # 지면 그래픽·표는 사진 설명이 비어 있는 경우가 많다(11/27 K바이오 기사)
             print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
             continue
         out.append(a)
@@ -294,14 +352,14 @@ COJUBOO_QUOTA = {g: COJUBOO_ORDER.count(g) for g in ("주식", "부동산", "코
 
 
 def pick_cojuboo(cands: list[dict], recent_groups: list[str], topic: str | None = None) -> dict | None:
-    """topic(또는 오늘 n번째 칸의 COJUBOO_ORDER 주제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이 남은 다른 주제,
-    그래도 없으면 아무 주제."""
+    """topic(또는 오늘 n번째 칸의 COJUBOO_ORDER 주제)의 면머리(TOP) → 지면 앞쪽 기사. 그 주제 후보가 없으면 아직 몫이
+    남은 다른 주제, 그래도 없으면 아무 주제."""
     if not cands:
         return None
     n = len(recent_groups)
     want = topic if topic in COJUBOO_QUOTA else COJUBOO_ORDER[n % len(COJUBOO_ORDER)]
     quota = {g: COJUBOO_QUOTA[g] - recent_groups.count(g) for g in COJUBOO_GROUPS if g in COJUBOO_QUOTA}
-    key = lambda a: (a["page"], a["at"])  # noqa: E731
+    key = lambda a: (not a.get("top"), a["page"], a["at"])  # noqa: E731  — 12/1: 면머리 먼저
     for pool in ([a for a in cands if a["group"] == want],
                  [a for a in cands if quota.get(a["group"], 0) > 0],
                  cands):
@@ -311,28 +369,59 @@ def pick_cojuboo(cands: list[dict], recent_groups: list[str], topic: str | None 
 
 
 
-# ── 1-4. 어썸머니(@awsomemoney_official) 기사 — 그날 지면의 산업·경제 기사(11/30 결정) ──
-# Biz&Company 지면 이름은 XML에 없다. 사용자 결정: 첫 분류(대분류)가 산업·경제인 6면 이상 지면 기사.
+# ── 1-4. 어썸머니(@awsomemoney_official) 기사 — 산업 섹션 4개 면(12/1 결정) ──────────
+# 차장님 요청(11/30): 하루 10건, Biz&Company + Tech&biz + Bio&biz + Life&biz 면 기사.
+# XML엔 면 이름이 없고(면 번호·TOP만) 면 번호는 날마다 바뀐다(11/30·12/1자 11·12·14·16면, 10/27자 13~16면,
+# 11/20자 14~19면). 순서는 늘 Biz → Tech → Bio → Life라서, "산업 기사가 과반인 첫 면(6면 이상)부터 산업 계열 기사가
+# 과반인 면이 이어지는 데까지"를 산업 섹션으로 잡고, 기사마다 분류로 네 분야를 나눈다. 한 분야가 2~3개 면에 걸치거나
+# 바이오 기사가 증권 기사와 한 면에 섞인 날(11/24·26·27자)도 있어서 면 단위가 아니라 기사 단위로 나눈다.
 
-AWM_GROUPS = ("산업", "경제")
-# 하루 5건 — 산업 우선, 경제를 섞는다. 칸마다 이 순서의 주제를 먼저 찾고 없으면 다른 쪽으로 채운다.
-AWM_ORDER = ("산업", "산업", "경제", "산업", "경제")
+AWM_SECTIONS = ("Biz&Company", "Tech&biz", "Bio&biz", "Life&biz")   # 이 순서로 돌아가며 1건씩
 
 
-def awm_group(a: dict) -> str | None:
-    first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
-    return first if first in AWM_GROUPS else None
+def awm_section(cats: list[str]) -> str | None:
+    """기사 분류 → 산업 섹션 분야. 산업 섹션 밖 분류(증권·부동산·금융 등)는 None."""
+    first = cats[0] if cats else ""
+    top = first.split(",")[0].strip()
+    if first.startswith("산업,생활") or first.startswith("문화·라이프,라이프"):
+        return "Life&biz"
+    if any(w in first for w in ("생명과학", "바이오", "건강·의료", "제약")):
+        return "Bio&biz"
+    if top == "IT·과학" or first.startswith("산업,중기·벤처"):
+        return "Tech&biz"
+    if top == "산업":
+        return "Biz&Company"
+    return None
+
+
+def awm_section_pages(arts: list[dict]) -> dict[int, str]:
+    """그날 지면 기사(page·categories) → {산업 섹션 면 번호: 그 면의 분야}. 시작 = Biz&Company 기사가 과반이고 2건 이상인
+    첫 면(6면 이상), 그 뒤로 산업 섹션 분야 기사가 절반 이상인 면이 이어지는 데까지(기사 없는 면 번호는 건너뛰고 본다).
+    면의 분야 = 그 면 기사 분야 중 가장 많은 것(같으면 AWM_SECTIONS 앞쪽). 16면(Life)에 실린 '산업,기업' 분류 빈폴 기사처럼
+    기사 분류와 면이 어긋나도 면을 따른다(12/1)."""
+    pages: dict[int, list] = {}
+    for a in arts:
+        if a["page"] >= 6:
+            pages.setdefault(a["page"], []).append(awm_section(a["categories"]))
+    out: dict[int, str] = {}
+    for pg in sorted(pages):
+        secs = pages[pg]
+        if not out:
+            if not (len(secs) >= 2 and secs.count("Biz&Company") * 2 > len(secs)):
+                continue
+        elif sum(1 for s in secs if s) * 2 < len(secs):
+            break
+        out[pg] = max(AWM_SECTIONS, key=lambda s: (secs.count(s), -AWM_SECTIONS.index(s)))
+    return out
 
 
 def awm_candidates(date: str) -> list[dict]:
-    """지면 날짜 date의 6면 이상 기사 중 첫 분류가 산업·경제, 사진 쓸 수 있는 것. group·page를 붙여 돌려준다.
-    "경제" 분류는 그 기사가 실린 면이 산업 기사 과반인 면(= Biz&Company 면에 가까움)일 때만(11/30 — 8면 경제정책면의
-    통계·물가 기사는 빼고, 10/27자 13면처럼 산업 면에 실린 경제 분류 기사는 넣기). 산업 분류는 6면 이상이면 후보.
+    """지면 날짜 date의 산업 섹션 기사, 사진 쓸 수 있는 것. group(=분야)·page·top(면머리)을 붙여 돌려준다.
+    산업 섹션 면에 실린 '경제' 분류 기사는 Biz&Company로 넣는다(10/27자 13면 K타이어처럼). 증권·부동산 등은 뺀다.
     사진 설명이 빈 기사는 코주부와 같이 뺀다(지면 그래픽·표 가능성)."""
     paper = date.replace("-", "")
     prev = (datetime.strptime(paper, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
     found: dict[str, dict] = {}
-    page_tops: dict[int, dict[str, str]] = {}               # 면 → {기사 key: 첫 대분류} (그 면 전체 기사, 중복 제거)
     for day in (prev, paper):
         root = _xml_root(day)
         if root is None:
@@ -345,25 +434,29 @@ def awm_candidates(date: str) -> list[dict]:
             if not a:
                 continue
             a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
-            first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
-            page_tops.setdefault(a["page"], {})[a["key"] or a["id"]] = first
-            g = awm_group(a)
-            if g:
-                a["group"] = g
-                found[a["id"]] = a
-    industry_pages = {pg for pg, tops in page_tops.items()
-                      if sum(1 for t in tops.values() if t == "산업") * 2 > len(tops)}
+            a["top"] = (p.findtext("editingInfo/paragraph") or "").strip() == "TOP"
+            found[a["key"] or a["id"]] = a
+    section = awm_section_pages(list(found.values()))
     out = []
-    for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
-        if a["page"] < 6:                                   # 1~5면 종합면 제외
+    for a in sorted(found.values(), key=lambda a: (a["page"], not a["top"], a["at"])):
+        if a["page"] not in section:
             continue
-        if a["group"] == "경제" and a["page"] not in industry_pages:
+        if (not a["top"] and awm_section(a["categories"]) is None
+                and not (a["categories"][0] if a["categories"] else "").startswith("경제")):
+            continue                                        # 섹션 면에 끼어 있는 증권·부동산 등은 뺀다(면머리는 분류와 상관없이 그 면 대표 —
+                                                            # 11/27자 15면 Bio 면머리 "현금 대신 지분…K바이오" 첫 분류가 증권)
+        g = section[a["page"]]
+        if a["top"]:
+            # 면머리는 이미지가 표·그래프 한 장뿐이어도 올린다(12/1 차장님 "표 있어도 괜찮음" — Bio&biz 면머리 절반 넘게,
+            # Biz&Company 면머리 약 40%가 그래픽뿐). 작은 사진도 올린다(사진 없음만 뺌, 12/1).
+            if not _top_photo_ok(a):
+                continue
+        elif not _photo_ok(a):
             continue
-        if not _photo_ok(a):
-            continue
-        if not (a.get("photo_caption") or "").strip():
+        elif _maybe_graphic(a):
             print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
             continue
+        a["group"] = g
         out.append(a)
     return out
 
@@ -377,19 +470,21 @@ def _lead_word(title: str) -> str:
 
 
 def pick_awm(cands: list[dict], recent_groups: list[str], recent_titles: list[str] | None = None) -> dict | None:
-    """오늘 n번째 칸 → AWM_ORDER[n] 주제(산업/경제)의 지면 앞쪽 기사. 그 주제 후보가 없으면 다른 주제.
-    바로 전 게시물과 제목 첫 낱말이 같으면(같은 회사·주제) 다음 후보."""
+    """후보가 남은 분야 중 오늘 가장 덜 올린 분야부터(같으면 Biz → Tech → Bio → Life 순) — 바이오 후보가 없는 날에도
+    한 분야가 연달아 나가지 않게. 분야 안에서는 면머리(TOP) → 앞 면 → 먼저 올라온 기사.
+    바로 전 게시물과 제목 첫 낱말이 같으면(같은 회사) 다음 후보."""
     if not cands:
         return None
-    n = len(recent_groups)
-    want = AWM_ORDER[n % len(AWM_ORDER)]
     last = _lead_word(recent_titles[-1]) if recent_titles else ""
-    key = lambda a: (a["page"], a["at"])  # noqa: E731
-    for pool in ([a for a in cands if a["group"] == want], cands):
-        pool = sorted(pool, key=key)
+    key = lambda a: (not a.get("top"), a["page"], a["at"])  # noqa: E731
+    order = sorted(AWM_SECTIONS, key=lambda s: (recent_groups.count(s), AWM_SECTIONS.index(s)))
+    pools = [sorted([a for a in cands if a["group"] == s], key=key) for s in order]
+    pools.append(sorted(cands, key=key))                   # 분야 밖(예전 기록 등) 대비
+    for pool in pools:
         fresh = [a for a in pool if not last or _lead_word(a["title"]) != last]
         if fresh:
             return fresh[0]
+    for pool in pools:
         if pool:
             return pool[0]
     return None
@@ -503,7 +598,11 @@ def photo_credit(caption: str) -> str:
 
 HANJA = {"李": "이", "尹": "윤", "文": "문", "朴": "박", "金": "김", "韓": "한", "美": "미", "中": "중", "日": "일",
          "北": "북", "靑": "청", "與": "여", "野": "야", "檢": "검", "黃": "황", "英": "영", "獨": "독", "露": "러",
-         "故": "고", "前": "전", "現": "현", "新": "신", "對": "대", "佛": "프", "伊": "이", "印": "인"}
+         "故": "고", "前": "전", "現": "현", "新": "신", "對": "대", "佛": "프", "伊": "이", "印": "인",
+         # 12/1 추가 — 06시 1면 "김정은, 첫 국빈 訪中"이 訪 때문에 실패해 그 칸이 비었다
+         "訪": "방", "車": "차", "株": "주", "證": "증", "銀": "은", "兆": "조", "億": "억", "社": "사", "軍": "군",
+         "黨": "당", "政": "정", "法": "법", "反": "반", "親": "친", "非": "비", "外": "외", "稅": "세", "女": "여",
+         "男": "남", "核": "핵", "弗": "달러", "習": "시", "濠": "호", "歐": "유", "加": "캐"}
 
 
 def check_quotes(t: str, art: dict) -> str:
@@ -521,10 +620,18 @@ def check_quotes(t: str, art: dict) -> str:
     return t
 
 
+HANJA_RE = re.compile(r"[一-鿿㐀-䶿豈-﫿]")
+
+
+def hanja_left(t: str) -> list[str]:
+    """HANJA로 바꾸고도 남는 한자 글자들."""
+    return HANJA_RE.findall("".join(HANJA.get(c, c) for c in t))
+
+
 def no_hanja(t: str) -> str:
     """제목 글꼴(Pretendard)에 한자가 없어 네모로 깨진다 → 신문에 자주 쓰는 한자는 한글로, 나머지가 남으면 실패."""
     t = "".join(HANJA.get(c, c) for c in t)
-    if re.search(r"[一-鿿㐀-䶿豈-﫿]", t):
+    if HANJA_RE.search(t):
         raise RuntimeError(f"제목에 한자가 남음: {t}")
     return t
 
@@ -618,7 +725,6 @@ def missing_numbers(text: str, source: str) -> list[str]:
 ADVICE_RE = re.compile(
     r"(매수|매도|투자)\s*(기회|추천|타이밍|적기|하세요|해야|할\s*때)|지금\s*(사|팔|담|매수|매도)|사야\s*(할|한다|해|합니다)|팔아야|"
     r"급등\s*(예상|임박)|추천\s*(종목|주)|기회(를\s*잡|입니다|예요|일까|로\s*삼)|수익\s*보장|대박|놓치지\s*마|담아야")
-COJUBOO_DISCLAIMER = "※ 본 게시물은 투자 권유가 아닙니다."
 
 
 def copy_problems(g: dict, art: dict, kind: str) -> list[str]:
@@ -626,9 +732,47 @@ def copy_problems(g: dict, art: dict, kind: str) -> list[str]:
     text = "\n".join((g.get("title1", ""), g.get("title2", ""), g.get("caption", "")))
     source = "\n".join((art.get("title", ""), art.get("sub_title", ""), art.get("content", ""), art.get("photo_caption", "")))
     probs = [f"기사에 없는 숫자: {x}" for x in missing_numbers(text, source)]
+    left = hanja_left(g.get("title1", "") + g.get("title2", ""))
+    if left:                                              # 12/1: 바로 실패하지 않고 한 번 다시 쓰게 한다
+        probs.append(f"카드 제목에 한자({''.join(sorted(set(left)))}) — 글꼴에 없어 깨지니 한글로만 쓸 것")
     if kind == "cojuboo":
         probs += [f"투자 권유 표현: {m.group(0)}" for m in ADVICE_RE.finditer(text)]
     return probs
+
+
+TITLE_REVIEW_PROMPT = """너는 신문 편집 데스크다. 아래 [카드 제목] 두 줄은 인스타그램 카드 사진 위에 크게 들어간다.
+독자는 기사를 읽지 않았고 이 두 줄만 본다. 다음을 엄격히 판단하라.
+1) 두 줄만 보고 '누가 무엇을 했고, 그래서 어떻게 됐는지'를 한 문장으로 말할 수 있는가?
+2) 기사 제목의 핵심 동작(늘렸다·줄였다·결정했다·연다 등)이 빠지지 않았는가?
+3) 숫자가 있다면 무엇의 숫자인지(인원·비중·금액 등) 드러나는가? 설명 없는 숫자 나열("40·40·20%%")은 실패.
+4) 문장이 "..."·"…"로 끊기거나, 1줄과 2줄이 기사에서 이어지지 않는 말끼리 엮이지 않았는가?
+하나라도 걸리면 ok=false. 반드시 JSON 한 개만: {"ok": true/false, "reason": "걸린 점 한 문장(ok면 빈 문자열)"}
+
+[기사 제목] %s
+[부제] %s
+[카드 제목] %s / %s"""
+
+
+def title_problems(g: dict, art: dict) -> list[str]:
+    """카드 제목 두 줄이 기사를 모르는 사람에게 읽히는지 AI 데스크가 한 번 본다(12/1 — '증권사 실적 악화에도 /
+    핀테크 순증 81.4%'처럼 핵심 동작이 빠지거나 숫자만 엮인 제목). 판단 실패(오류·형식)는 문제 없음으로 넘긴다."""
+    t1, t2 = g.get("title1", "").strip(), g.get("title2", "").strip()
+    if t1.endswith(("...", "…")) or t2.endswith(("...", "…")):
+        return ["카드 제목이 '...'로 끊김 — 완결된 말로 쓸 것"]
+    try:
+        resp = bedrock.converse(
+            modelId=MODEL_ID,
+            messages=[{"role": "user", "content": [{"text": TITLE_REVIEW_PROMPT % (
+                art.get("title", ""), art.get("sub_title", "") or "(없음)", t1, t2)}]}],
+            inferenceConfig={"maxTokens": 4000})
+        text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
+        r = json.loads(text[text.find("{"): text.rfind("}") + 1])
+    except Exception as e:  # noqa: BLE001
+        print(f"제목 검토 건너뜀: {type(e).__name__}: {e}")
+        return []
+    if r.get("ok") is False:
+        return [f"카드 제목이 잘 안 읽힘({t1} / {t2}): {r.get('reason', '')} — 누가 무엇을 했는지 드러나게 다시 쓸 것"]
+    return []
 
 
 # ── 2. 글(AI) ───────────────────────────────────────────────────────
@@ -640,6 +784,13 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 - 1줄은 주체·상황, 2줄은 핵심 내용·숫자. 발언이 핵심이면 짧은 따옴표 인용("...") 가능.
 - 예시 톤: "민주당, 조희대 탄핵 / 12월 안에 의결 목표", "블랙먼데이 공포에 / 증안펀드 가동 착수", "이 대통령 울산 방문 / \\"내년엔 더 좋아질 것\\""
 - 이미지 제목은 [기사 제목]·[부제]의 핵심을 짧게 다듬은 것이어야 한다. 제목·부제에 없는 본문 소재를 주제로 삼지 말 것.
+- 가장 중요: 두 줄을 이어 읽으면 기사를 안 본 사람도 '누가 무엇을 했는지(무슨 일인지)'를 한 문장으로 알 수 있어야 한다. 기사 제목의 핵심 동작(늘렸다·줄였다·결정했다 등)을 빼지 말 것.
+- 숫자는 그 숫자가 '무엇의' 숫자인지가 같은 줄에 드러날 때만 쓴다. 숫자를 넣으려고 주어·동작을 지우거나, 기사에서 이어지지 않는 말과 엮지 말 것. 이해되는 제목이 숫자보다 우선이고, 자연스럽게 안 들어가면 숫자를 빼라.
+  (나쁜 예: 기사 "실적 악화에도 인력 늘린 증권사…정규직 순증 81%%가 핀테크" → "증권사 실적 악화에도 / 핀테크 순증 81.4%%" — 무엇이 늘었는지 빠져 뜻을 알 수 없음.
+   좋은 예: "실적 나빠도 증권사 증원 / 새 정규직 81%%가 핀테크")
+- 1줄에는 '누가 + 무엇을 했나'(주체와 핵심 동작)를 넣는다. 2줄은 그 일의 결과·핵심 숫자·이유다. 주체나 동작을 줄이느라 '~에도', '~속'만 남기고 동작을 빼지 말 것.
+- 설명 없는 숫자 나열 금지(예: "3개 지수 40·40·20" — 무엇의 비율인지 모름). 숫자 앞뒤에 무엇인지(비중·인원·금액 등)를 붙인다.
+- 다 쓴 뒤 스스로 확인: 기사를 모르는 사람이 두 줄만 보고 "누가 무엇을 했고, 그래서 어떻게 됐다"를 말할 수 있는가? 아니면 다시 쓴다.
 - 따옴표 안에는 기사에 나온 발언을 그대로 쓴다. 줄일 수는 있어도 단어를 바꿔 쓰지 말 것. 그대로 넣기 길면 따옴표 없이 풀어 쓴다.
 - 한자 쓰지 말 것(글꼴에 없음). 李→이 대통령, 靑→청와대, 美→미국, 中→중국처럼 한글로.
 - 금지: ㄷㄷ·ㅋㅋ 같은 인터넷 말투, 감탄사, 궁금증만 부추기는 물음표, 과장된 표현, 이모지.
@@ -676,7 +827,7 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 
 PROMPT_LABEL = {"front": "서울경제신문 지면 1면 기사", "ent": "서울경제 연예·영화 기사",
                 "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사",
-                "awm": "서울경제신문 지면 경제·산업 기사"}
+                "awm": "서울경제신문 지면 산업 섹션(Biz&Company·Tech&biz·Bio&biz·Life&biz) 기사"}
 COJUBOO_RULE = """
 [코주부 추가 규칙] 코인·주식·부동산 정보 계정이다. 투자 권유로 읽힐 표현 금지: 매수·매도 권유, "지금 사야", "급등 예상", "추천 종목", "투자 기회" 같은 말.
 기사 사실만 전하고, 특정 종목을 사라·팔라는 뉘앙스를 피한다.
@@ -781,6 +932,7 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
     photo = Image.open(io.BytesIO(http_bytes(art["photo_url"]))).convert("RGB")
     g = write_copy(art, photo, kind)
     probs = copy_problems(g, art, kind)                  # 숫자 대조(+코주부 투자 권유) — 걸리면 지적을 붙여 1회 다시 쓰기
+    probs += title_problems(g, art)                      # 제목이 읽히는지(12/1) — 첫 답에만 보고, 다시 쓴 뒤엔 숫자 검사만 막는다
     if probs:
         print(f"글 검사 걸림 → 다시 쓰기: {probs}")
         g = write_copy(art, photo, kind, note="\n".join("- " + p for p in probs))
@@ -802,9 +954,9 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
 
 
 def assemble_caption(body: str, credit: str, kind: str, hashtags: list, cite: str = "") -> str:
-    """캡션 본문 + 사진 출처 + 기사 출처(인용 형식 citation(), 없으면 "원문: 서울경제신문") + (코주부 면책) + 해시태그."""
-    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + (cite or "원문: 서울경제신문") + "\n"
-            + (COJUBOO_DISCLAIMER + "\n" if kind == "cojuboo" else "") + "\n"
+    """캡션 본문 + 사진 출처 + 기사 출처(인용 형식 citation(), 없으면 "원문: 서울경제신문") + 해시태그.
+    코주부 면책 문구("※ 본 게시물은 투자 권유가 아닙니다.")는 12/1 요청으로 뺐다(자동·수동 모두). kind는 호환용."""
+    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + (cite or "원문: 서울경제신문") + "\n\n"
             + " ".join("#" + str(h).lstrip("#").replace(" ", "") for h in hashtags or []))[:2200]
 
 
@@ -838,7 +990,7 @@ PICK_PROMPT = (
 
 
 def usable_photos(art: dict, limit: int = N_CANDIDATES) -> list[dict]:
-    """카드로 쓸 만한 사진(가로 600px 이상, 그래픽·표 아님) 최대 limit장. 하나도 없으면 대표 사진 1장(기존 직접 올리기와 같게)."""
+    """카드로 쓸 만한 사진(가로 MIN_PHOTO_W 이상, 그래픽·표 아님) 최대 limit장. 하나도 없으면 대표 사진 1장(기존 직접 올리기와 같게)."""
     ps = [p for p in art.get("photos") or []
           if (not p.get("w") or p["w"] >= MIN_PHOTO_W) and not GRAPHIC_RE.search(p.get("caption") or "")]
     if not ps and art.get("photo_url"):
@@ -994,7 +1146,7 @@ ENT_HOURS = {10, 16, 19, 21}                # 연예
 # 코주부(09·11·13·15·17시)는 EventBridge 입력 {"kind": "cojuboo"}로만 부른다(시각 판단 없음).
 COJUBOO_IG_ID = os.environ.get("COJUBOO_IG_ID", "17841446436396009")   # @co.ju.boo — 같은 시스템 사용자 토큰
 MAX_COJUBOO_PER_DAY = int(os.environ.get("MAX_COJUBOO_PER_DAY", "10"))   # 11/30: 주식 4·부동산 3·코인 3
-MAX_AWM_PER_DAY = int(os.environ.get("MAX_AWM_PER_DAY", "5"))
+MAX_AWM_PER_DAY = int(os.environ.get("MAX_AWM_PER_DAY", "10"))   # 12/1: 5→10 (차장님 요청)
 AWM_START = os.environ.get("AWM_START", "2026-12-01")                 # 어썸머니 자동 게시 시작일(11/30 결정, 평일만은 cron MON-FRI)
 COJUBOO_START = os.environ.get("COJUBOO_START", "2026-11-30")         # 이 날짜 전엔 게시 안 함(11/27 결정: 다음 주 월요일 시작). 평일만은 EventBridge cron(MON-FRI)이 맡는다.
 
@@ -1022,10 +1174,9 @@ def auto_post(event: dict) -> dict:
         return {"date": date, "kind": kind, "skipped": "daily limit"}
 
     failed = state.get(f"{key}_failed", [])
-    # 계정별로 중복을 본다 — 서울경제(1면·연예)와 코주부는 같은 기사가 나가도 된다(11/27 결정)
-    me = {"cojuboo": "co.ju.boo", "awm": "awsomemoney_official"}.get(kind, "seoul_economic")
-    same_account = lambda k: account_of_key(k) == me                       # noqa: E731
-    posted_ids = {d["id"] for k, v in state.items() if not k.endswith("_failed") and same_account(k) for d in v}
+    # 세 계정(서울경제·코주부·어썸머니) 어디든 한 번 올린 기사는 다시 올리지 않는다(12/1 — 11/30 현대차그룹 기사가
+    # 어썸머니 13시·코주부 17:30에 겹쳐 나감. 예전엔 계정별로만 봤다). 수동 게시 기록도 포함.
+    posted_ids = {d["id"] for k, v in state.items() if not k.endswith("_failed") for d in v}
     skip_ids = posted_ids | set(failed)                       # 실패한 기사는 다음 시간대에 건너뜀
     if kind == "front":
         todo = [a for a in front_page(date) if a["id"] not in skip_ids]
@@ -1034,9 +1185,7 @@ def auto_post(event: dict) -> dict:
         art = pick_cojuboo([a for a in cojuboo_candidates(date) if a["id"] not in skip_ids],
                            [d.get("group", "") for d in done], event.get("topic"))
     elif kind == "awm":
-        # 그날 코주부에 올린 기사는 뺀다(11/30 — 같은 시각에 두 계정에 같은 기사가 나가지 않게)
-        cojuboo_ids = {d["id"] for d in state.get(f"{date}_cojuboo", []) + state.get(f"{date}_cojuboo_manual", [])}
-        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids | cojuboo_ids],
+        art = pick_awm([a for a in awm_candidates(date) if a["id"] not in skip_ids],
                        [d.get("group", "") for d in done], [d.get("title", "") for d in done])
     else:
         recent_days = {(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(3)}
@@ -1154,7 +1303,7 @@ STATE_KINDS = {"": ("seoul_economic", "1면"), "_ent": ("seoul_economic", "연�
 
 
 def account_of_key(k: str) -> str:
-    """게시 기록 키 → 계정. 중복 확인은 계정별로 한다(_cojuboo = 코주부, _awm = 어썸머니, 나머지 = 서울경제)."""
+    """게시 기록 키 → 계정. (_cojuboo = 코주부, _awm = 어썸머니, 나머지 = 서울경제)."""
     if "_cojuboo" in k:
         return "co.ju.boo"
     if "_awm" in k:
@@ -1202,11 +1351,16 @@ def _manual_article(url: str, channel: str, force: bool) -> tuple[dict, dict, di
 
 
 def _check_dup(state: dict, art_id: str, channel: str, force: bool) -> None:
-    """같은 계정에 같은 기사 중복 금지(계정끼리는 서로 겹쳐도 됨 — 자동 게시와 같은 규칙)."""
-    posted = {d["id"]: d for k, v in state.items()
-              if not k.endswith("_failed") and account_of_key(k) == channel for d in v}
-    if art_id in posted and not force:
-        raise UserError(f"이 채널에 이미 올린 기사예요 ({posted[art_id].get('link', '')}).")
+    """세 계정 어디든 이미 올린 기사면 막는다(12/1 — 자동 게시와 같은 규칙). force면 통과(API 호출만, 화면엔 없음)."""
+    if force:
+        return
+    for k, v in state.items():
+        if k.endswith("_failed"):
+            continue
+        for d in v:
+            if d.get("id") == art_id:
+                where = "이 채널" if account_of_key(k) == channel else f"다른 채널(@{account_of_key(k)})"
+                raise UserError(f"{where}에 이미 올린 기사예요 ({d.get('link', '')}).")
 
 
 def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict,
