@@ -1014,10 +1014,28 @@ ADVICE_RE = re.compile(
     r"급등\s*(예상|임박)|추천\s*(종목|주)|기회(를\s*잡|입니다|예요|일까|로\s*삼)|수익\s*보장|대박|놓치지\s*마|담아야")
 
 
+def _article_date_words(art: dict) -> str:
+    """기사 날짜(웹 게재일·지면 날짜)와 그 전날의 연·월·일을 숫자 대조 원문에 더할 글로 — AI가 "12월", "1일",
+    "12월 1일"처럼 기사 날짜를 쓰는 건 지어낸 숫자가 아니다(12/1 사이트 20121121 "기사에 없는 숫자: 12월"로 실패).
+    그 밖의 날짜는 그대로 잡는다."""
+    days = set()
+    for v in (art.get("pub_date"), art.get("at"), art.get("paper_date"), art.get("date")):
+        m = re.match(r"(\d{4})-?(\d{1,2})-?(\d{1,2})", str(v or "").strip())
+        if not m:
+            continue
+        try:
+            d = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            continue
+        days |= {d, d - timedelta(days=1)}
+    return " ".join(f"{d.year}년 {d.month}월 {d.day}일 {d.month}.{d.day}" for d in sorted(days))
+
+
 def copy_problems(g: dict, art: dict, kind: str) -> list[str]:
     """AI 결과(제목 2줄·캡션 본문)의 숫자·표현 문제. 캡션 본문 = 출처·원문·해시태그를 붙이기 전 g['caption']."""
     text = "\n".join((g.get("title1", ""), g.get("title2", ""), g.get("caption", "")))
-    source = "\n".join((art.get("title", ""), art.get("sub_title", ""), art.get("content", ""), art.get("photo_caption", "")))
+    source = "\n".join((art.get("title", ""), art.get("sub_title", ""), art.get("content", ""), art.get("photo_caption", ""),
+                        _article_date_words(art)))
     probs = [f"기사에 없는 숫자: {x}" for x in missing_numbers(text, source)]
     left = hanja_left(g.get("title1", "") + g.get("title2", ""))
     if left:                                              # 12/1: 바로 실패하지 않고 한 번 다시 쓰게 한다
@@ -1332,8 +1350,11 @@ def write_candidates(art: dict, photos: list[dict], kind: str, note: str = "") -
         return _write_candidates(art, photos, kind, note)
 
 
-def screen_candidates(g: dict, art: dict, kind: str, n_photos: int) -> tuple[list[dict], list[str]]:
-    """후보 제목마다 숫자·투자 권유·한자·따옴표 검사 → (통과한 후보, 문제 목록). 후보엔 사진 번호(photo)를 붙인다."""
+def screen_candidates(g: dict, art: dict, kind: str, n_photos: int,
+                      flagged: list[dict] | None = None) -> tuple[list[dict], list[str]]:
+    """후보 제목마다 숫자·투자 권유·한자·따옴표 검사 → (통과한 후보, 문제 목록). 후보엔 사진 번호(photo)를 붙인다.
+    flagged를 주면 숫자·표현 검사에만 걸린 후보를 warnings와 함께 거기에 담는다(12/1 — 사이트는 사람이 보고 고치므로
+    버리지 않고 경고로 보여 준다. 통과한 후보가 우선)."""
     good, probs = [], []
     for k, c in enumerate(g.get("candidates", [])[:N_ASK]):
         if len(good) >= N_CANDIDATES:                      # 앞에서부터 통과한 3개만(4번째는 예비)
@@ -1345,7 +1366,8 @@ def screen_candidates(g: dict, art: dict, kind: str, n_photos: int) -> tuple[lis
         p = copy_problems({"title1": t1, "title2": t2, "caption": ""}, art, kind)
         if p:
             probs += [f"후보 {k + 1}({t1} / {t2}): {x}" for x in p]
-            continue
+            if flagged is None:
+                continue
         try:
             t1, t2 = fit_hanja(t1), fit_hanja(t2)
         except RuntimeError as e:
@@ -1354,7 +1376,11 @@ def screen_candidates(g: dict, art: dict, kind: str, n_photos: int) -> tuple[lis
         t1, t2 = check_quotes(t1, art), check_quotes(t2, art)
         t1, t2 = (check_quotes(t1 + "\n" + t2, art).split("\n", 1) + [""])[:2]
         fx = min(1.0, max(0.0, float(c.get("focus_x", 0.5) or 0.5)))
-        good.append({"title1": t1.strip(), "title2": t2.strip(), "focus_x": fx, "photo": photo_for(k, n_photos)})
+        cand = {"title1": t1.strip(), "title2": t2.strip(), "focus_x": fx, "photo": photo_for(k, n_photos)}
+        if p:
+            flagged.append({**cand, "warnings": [x for x in p if not x.startswith("카드 제목에 그릴 수 없는 한자")]})
+        else:
+            good.append(cand)
     return good, probs
 
 
@@ -1393,7 +1419,8 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
     src = {**art, "photo_caption": "\n".join(p.get("caption") or "" for p in photos)}
     g = write_candidates(art, photos, kind)
     t_first = time.time() - t0
-    good, probs = screen_candidates(g, src, kind, len(photos))
+    flagged: list[dict] = []                                # 숫자·표현 검사에 걸린 후보 — 모자라면 경고와 함께 보여 줌(12/1)
+    good, probs = screen_candidates(g, src, kind, len(photos), flagged)
     cap_probs = copy_problems({"caption": g["caption"]}, src, kind)
     body, tags = g["caption"], g.get("hashtags", [])
     retried = False
@@ -1402,14 +1429,16 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
         note = "\n".join("- " + p for p in probs + [f"캡션: {x}" for x in cap_probs])
         print(f"후보 검사 걸림 → 다시 쓰기: {note}")
         g2 = write_candidates(art, photos, kind, note=note or "- 후보 4개를 모두 채워라.")
-        good2, probs2 = screen_candidates(g2, src, kind, len(photos))
+        good2, probs2 = screen_candidates(g2, src, kind, len(photos), flagged)
         good = _merge(good, good2)
         if cap_probs:
             cap2 = copy_problems({"caption": g2["caption"]}, src, kind)
             if not cap2:
                 body, tags, cap_probs = g2["caption"], g2.get("hashtags", []), []
-    if cap_probs:
-        raise CopyCheckError("캡션: " + "; ".join(cap_probs))
+    # 12/1: 사이트는 숫자·표현 검사에 걸려도 실패하지 않고 경고로 — 사람이 캡션·제목을 보고 고쳐 올린다
+    warnings = [f"캡션: {x}" for x in cap_probs]
+    if len(good) < N_CANDIDATES:
+        good = _merge(good, flagged)
     if not good:
         raise CopyCheckError("제목 후보가 모두 검사에 걸렸어요")
     cands = []
@@ -1420,8 +1449,10 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
                       "preview": _jpeg(im, 80, (540, 675)),
                       "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags,
                                                   citation(art))})
-    print(f"카드 후보 {len(cands)}개(사진 {len(photos)}장, 다시 쓰기 {'함' if retried else '안 함'}) {time.time() - t0:.1f}초")
-    return {"candidates": cands, "n_photos": len(photos), "retried": retried, "seconds": round(time.time() - t0, 1)}
+    print(f"카드 후보 {len(cands)}개(사진 {len(photos)}장, 다시 쓰기 {'함' if retried else '안 함'}, 경고 {warnings}) "
+          f"{time.time() - t0:.1f}초")
+    return {"candidates": cands, "n_photos": len(photos), "retried": retried, "seconds": round(time.time() - t0, 1),
+            "warnings": warnings}
 
 
 def _try_bytes(url: str) -> bytes | None:
@@ -1757,8 +1788,9 @@ def prepare(url: str, channel: str = "seoul_economic", force: bool = False, save
             "n_photos": cards["n_photos"],
             "article": {"title": art["title"], "url": art.get("url") or url},
             "caption": cands[0]["caption"],
+            "warnings": cards.get("warnings", []),            # 캡션 경고(12/1) — 화면이 캡션 위에 띄움
             "candidates": [{"n": c["n"], "title1": c["title1"], "title2": c["title2"], "photo": c["photo"],
-                            "caption": c["caption"],
+                            "caption": c["caption"], "warnings": c.get("warnings", []),
                             "image": "data:image/jpeg;base64," + base64.b64encode(c["preview"]).decode()}
                            for c in cands]}
 
