@@ -74,5 +74,23 @@ class Cojuboo(unittest.TestCase):
         self.assertEqual(se.cojuboo_group(stock), "주식")
 
 
+    def test_market_signal_pages(self):
+        # 12/1자 모양: 산업 섹션 11·12·14(증권 섞임)·16면 → 마켓 시그널 17·19면 → 부동산 21면에서 끝
+        mk = lambda pg, c: {"page": pg, "categories": [c]}  # noqa: E731
+        arts = [mk(11, "산업,기업"), mk(11, "산업,기업"), mk(12, "IT·과학,IT일반"), mk(12, "IT·과학,IT일반"),
+                mk(14, "증권,국내증시"), mk(14, "문화·라이프,건강·의료,제약·바이오"), mk(14, "문화·라이프,건강·의료,제약·바이오"),
+                mk(16, "산업,생활,유통"), mk(17, "증권,국내증시"), mk(17, "Signal,Deal,M&A"), mk(17, "산업,기업"),
+                mk(19, "증권,국내증시"), mk(21, "부동산,부동산일반"), mk(22, "증권,국내증시")]
+        self.assertEqual(se.market_signal_pages(arts), {17, 19})
+
+    def test_stock_is_market_signal_page(self):
+        lg = {"title": "LG화학, 새 감사인에 한영 [시그널]", "page": 17, "categories": ["산업,기업,비즈니스"]}
+        self.assertEqual(se.cojuboo_group(lg, {17, 19}), "주식")          # 분류가 산업이어도 마켓 시그널 면이면 주식
+        stock = {"title": "개별 종목 VI", "page": 9, "categories": ["증권,국내증시,거래소"]}
+        self.assertIsNone(se.cojuboo_group(stock, {17, 19}))               # 마켓 시그널 면 밖 증권 기사는 아님
+        coin = {"title": "비트코인 급락", "page": 17, "categories": ["증권,국내증시"]}
+        self.assertEqual(se.cojuboo_group(coin, {17, 19}), "코인")          # 코인 기사는 코인
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -258,18 +258,45 @@ def _photo_ok(a: dict) -> bool:
 COJUBOO_GROUPS = ("주식", "부동산", "코인")
 
 
-def cojuboo_group(a: dict) -> str | None:
+def cojuboo_group(a: dict, market: set[int] | None = None) -> str | None:
+    """코주부 주제. 주식 = 마켓 시그널 면(market)에 실린 기사(12/1 — 코주부 주식은 마켓 시그널 지면).
+    market을 모르면(None) 예전 규칙: 첫 분류가 증권인 6면 이상 기사(12/1 — 11면 현대차그룹 기사가 세 번째 분류 '증권'
+    하나로 주식이 됐던 것을 막은 규칙). 부동산·코인은 분류·제목으로 찾는다(그대로)."""
     tops = {c.split(",")[0] for c in a["categories"]}
     text = " ".join(a["categories"]) + " " + a["title"]
     if "블록체인" in tops or "코인" in text or "가상자산" in text:
         return "코인"
     if "부동산" in tops:
         return "부동산"
+    if market is not None:
+        return "주식" if a.get("page") in market else None
     first = (a["categories"][0] if a["categories"] else "").split(",")[0].strip()
-    # 첫 분류가 증권인 기사만(12/1 — 11면 현대차그룹 기사가 세 번째 분류 '증권' 하나로 주식이 됨)
-    if first == "증권" and a.get("page", 0) >= 6:        # 신문 뒤쪽 증권면(Market-signal 지면에 가깝게)
+    if first == "증권" and a.get("page", 0) >= 6:
         return "주식"
     return None
+
+
+def market_signal_pages(arts: list[dict]) -> set[int]:
+    """그날 지면 기사(page·categories) → 마켓 시그널 면 번호. XML엔 면 이름이 없어 분류로 찾는다.
+    마켓 시그널은 산업 섹션(어썸머니 4개 면) 바로 뒤에 오는 증권 면 2~3개다(12/1 사용자 확인: 12/1자 17·19면,
+    21·22면은 부동산 면이라 아님). 산업 섹션 뒤에서 첫 분류가 증권·Signal인 기사가 과반인 면부터, 그런 면이 이어지는 데까지.
+    (11/24자 14면처럼 산업 섹션 안에 증권 분류가 섞인 면은 건너뛴다.)"""
+    pages: dict[int, list[str]] = {}
+    for a in arts:
+        if a["page"] >= 6:
+            pages.setdefault(a["page"], []).append((a["categories"][0] if a["categories"] else "").split(",")[0].strip())
+    section = awm_section_pages(arts)
+    start = max(section) if section else 5
+    out: set[int] = set()
+    for pg in sorted(pages):
+        if pg <= start:
+            continue
+        tops = pages[pg]
+        if sum(1 for x in tops if x in ("증권", "Signal")) * 2 > len(tops):
+            out.add(pg)
+        elif out:
+            break
+    return out
 
 
 def cojuboo_candidates(date: str) -> list[dict]:
@@ -290,10 +317,16 @@ def cojuboo_candidates(date: str) -> list[dict]:
                 continue
             a["page"] = int((p.findtext("editingInfo/paperNumber") or "0").strip() or 0)
             a["top"] = (p.findtext("editingInfo/paragraph") or "").strip() == "TOP"
-            g = cojuboo_group(a)
-            if g:
-                a["group"] = g
-                found[a["id"]] = a
+            found[a["key"] or a["id"]] = a
+    market = market_signal_pages(list(found.values()))
+    if not market:
+        print("마켓 시그널 면을 못 찾음 — 주식은 첫 분류가 증권인 기사로")
+    for k in list(found):
+        g = cojuboo_group(found[k], market or None)
+        if g:
+            found[k]["group"] = g
+        else:
+            del found[k]
     out = []
     for a in sorted(found.values(), key=lambda a: (a["page"], a["at"])):
         if a["page"] < 6:                                   # 1~5면 종합면 제외 — 분류가 엉뚱하게 붙은 기사가 많다(11/27 신현송 기사가 '부동산')
