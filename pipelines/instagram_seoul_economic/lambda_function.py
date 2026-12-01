@@ -48,7 +48,7 @@ from pathlib import Path
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, ParamValidationError
 from PIL import Image, ImageDraw, ImageFont
 
 KST = timezone(timedelta(hours=9))
@@ -113,8 +113,68 @@ def load_state() -> dict:
 
 
 def save_state(state: dict) -> None:
+    """기록 전체를 그대로 덮어쓴다 — 복구·수동 작업용. 게시 코드는 update_state()를 쓴다."""
     s3.put_object(Bucket=S3_BUCKET, Key=STATE_KEY, ContentType="application/json",
                   Body=json.dumps(state, ensure_ascii=False, indent=1).encode("utf-8"))
+
+
+def _read_state() -> tuple[dict, str | None]:
+    try:
+        o = s3.get_object(Bucket=S3_BUCKET, Key=STATE_KEY)
+        return json.loads(o["Body"].read()), o.get("ETag")
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
+            return {}, None
+        raise
+
+
+def update_state(fn, tries: int = 6) -> dict:
+    """게시 기록에 내 줄만 더한다(12/1 사고 — 같은 시각에 돈 두 실행이 시작할 때 읽은 기록 전체를 끝에 덮어써
+    서로의 줄을 지웠다: 10시 연예↔코주부, 12시 1면↔어썸머니, 13시 코주부↔어썸머니 → 13시 어썸머니 중복 게시).
+    저장 직전에 최신 기록과 ETag를 다시 읽고 fn(state)로 고친 뒤 If-Match 조건부로 쓴다. 그 사이 다른 실행이 먼저 썼으면
+    S3가 412로 거절 → 잠깐 쉬고 다시 읽어 다시 고친다. fn은 여러 번 불려도 같은 결과여야 한다(이미 있으면 안 더함)."""
+    import copy, random
+    for i in range(tries):
+        state, etag = _read_state()
+        fn(state)
+        body = json.dumps(state, ensure_ascii=False, indent=1).encode("utf-8")
+        cond = {"IfMatch": etag} if etag else {"IfNoneMatch": "*"}
+        try:
+            s3.put_object(Bucket=S3_BUCKET, Key=STATE_KEY, ContentType="application/json", Body=body, **cond)
+            return state
+        except ParamValidationError:
+            # 런타임 botocore가 조건부 쓰기를 모르면: 그냥 쓰고 다시 읽어 내 줄이 남았는지 확인
+            s3.put_object(Bucket=S3_BUCKET, Key=STATE_KEY, ContentType="application/json", Body=body)
+            after, _ = _read_state()
+            check = copy.deepcopy(after)
+            fn(check)
+            if check == after:
+                return after
+        except ClientError as e:
+            code = str(e.response.get("Error", {}).get("Code", ""))
+            if code not in ("PreconditionFailed", "ConditionalRequestConflict", "412", "409"):
+                raise
+        print(f"게시 기록 저장 겹침 → 다시 ({i + 1}/{tries})")
+        time.sleep(0.3 * (i + 1) + random.random() * 0.5)
+    raise RuntimeError("게시 기록 저장 실패(동시 저장이 계속 겹침)")
+
+
+def add_row(key: str, row: dict):
+    """update_state용 — key 목록에 row를 더한다(같은 id가 이미 있으면 그대로)."""
+    def fn(state: dict) -> None:
+        rows = state.setdefault(key, [])
+        if not any(isinstance(d, dict) and d.get("id") == row["id"] for d in rows):
+            rows.append(row)
+    return fn
+
+
+def add_failed(key: str, art_id: str):
+    """update_state용 — {key}_failed에 기사 id를 더한다(이미 있으면 그대로)."""
+    def fn(state: dict) -> None:
+        ids = state.setdefault(f"{key}_failed", [])
+        if art_id not in ids:
+            ids.append(art_id)
+    return fn
 
 
 def strip_html(s: str) -> str:
@@ -1210,15 +1270,12 @@ def auto_post(event: dict) -> dict:
         row = {"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M")}
         if kind in ("cojuboo", "awm"):
             row["group"] = art.get("group", "")
-        done.append(row)
-        state[key] = done
-        save_state(state)
-        print(f"게시 완료 {key} ({len(done)}/{limit}) {link}")
+        state = update_state(add_row(key, row))           # 최신 기록에 내 줄만 더함(12/1 — 전체 덮어쓰기 사고)
+        print(f"게시 완료 {key} ({len(state.get(key, []))}/{limit}) {link}")
         return {"date": date, "kind": kind, "link": link}
     except Exception as e:  # noqa: BLE001
         if not dry_run:
-            state[f"{key}_failed"] = failed + [art["id"]]
-            save_state(state)
+            update_state(add_failed(key, art["id"]))
         print(f"게시 실패 {key} {art['title']}: {type(e).__name__}: {e}")
         raise
 
@@ -1370,11 +1427,8 @@ def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict,
     s3_key = f"{S3_PREFIX}/{sub}/manual-{art['id']}.jpg"
     link = publish_single(jpeg, s3_key, caption, get_token(), ch["ig"])
     skey = f"{date}{ch['manual']}"                            # 자동 게시 하루 한도와 섞이지 않게 별도 키
-    rows = state.get(skey, [])
-    rows.append({"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M"),
-                 "via": via, "url": url})
-    state[skey] = rows
-    save_state(state)
+    update_state(add_row(skey, {"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M"),
+                                "via": via, "url": url}))      # 최신 기록에 내 줄만 더함(12/1)
     return s3_key, link
 
 
