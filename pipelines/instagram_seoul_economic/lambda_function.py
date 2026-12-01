@@ -620,7 +620,6 @@ def missing_numbers(text: str, source: str) -> list[str]:
 ADVICE_RE = re.compile(
     r"(매수|매도|투자)\s*(기회|추천|타이밍|적기|하세요|해야|할\s*때)|지금\s*(사|팔|담|매수|매도)|사야\s*(할|한다|해|합니다)|팔아야|"
     r"급등\s*(예상|임박)|추천\s*(종목|주)|기회(를\s*잡|입니다|예요|일까|로\s*삼)|수익\s*보장|대박|놓치지\s*마|담아야")
-COJUBOO_DISCLAIMER = "※ 본 게시물은 투자 권유가 아닙니다."
 
 
 def copy_problems(g: dict, art: dict, kind: str) -> list[str]:
@@ -847,9 +846,9 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
 
 
 def assemble_caption(body: str, credit: str, kind: str, hashtags: list, cite: str = "") -> str:
-    """캡션 본문 + 사진 출처 + 기사 출처(인용 형식 citation(), 없으면 "원문: 서울경제신문") + (코주부 면책) + 해시태그."""
-    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + (cite or "원문: 서울경제신문") + "\n"
-            + (COJUBOO_DISCLAIMER + "\n" if kind == "cojuboo" else "") + "\n"
+    """캡션 본문 + 사진 출처 + 기사 출처(인용 형식 citation(), 없으면 "원문: 서울경제신문") + 해시태그.
+    코주부 면책 문구("※ 본 게시물은 투자 권유가 아닙니다.")는 12/1 요청으로 뺐다(자동·수동 모두). kind는 호환용."""
+    return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + (cite or "원문: 서울경제신문") + "\n\n"
             + " ".join("#" + str(h).lstrip("#").replace(" ", "") for h in hashtags or []))[:2200]
 
 

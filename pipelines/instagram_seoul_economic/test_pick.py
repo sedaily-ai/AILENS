@@ -62,7 +62,7 @@ class PickTest(unittest.TestCase):
 
     def test_caption_credit_follows_photo(self):
         cap = se.assemble_caption("본문", "사진=현대글로비스", "cojuboo", ["글로비스"])
-        self.assertIn("사진=현대글로비스\n원문: 서울경제신문\n" + se.COJUBOO_DISCLAIMER, cap)
+        self.assertIn("사진=현대글로비스\n원문: 서울경제신문\n\n#글로비스", cap)
         self.assertTrue(cap.endswith("#글로비스"))
 
 

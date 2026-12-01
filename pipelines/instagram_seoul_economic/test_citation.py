@@ -55,7 +55,8 @@ class Citation(unittest.TestCase):
 
     def test_caption_order(self):
         cap = se.assemble_caption("본문", "사진=권욱 기자", "cojuboo", ["태그"], "📰 출처")
-        self.assertIn("사진=권욱 기자\n📰 출처\n" + se.COJUBOO_DISCLAIMER, cap)
+        self.assertIn("사진=권욱 기자\n📰 출처\n\n#태그", cap)
+        self.assertNotIn("투자 권유", cap)                              # 12/1: 코주부 면책 문구 뺌
         self.assertNotIn("원문: 서울경제신문", cap)
 
 
