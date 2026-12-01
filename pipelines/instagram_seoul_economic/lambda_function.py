@@ -153,7 +153,7 @@ def front_page(date: str) -> list[dict]:
                 a["top"] = (p.findtext("editingInfo/paragraph") or "").strip() == "TOP"
                 found[a["id"]] = a                                # 같은 기사가 두 파일에 있으면 뒤(최신)로 덮음
     arts = sorted(found.values(), key=lambda a: (not a["top"], a["at"]))
-    return [a for a in arts if _photo_ok(a)]
+    return [a for a in arts if (_top_photo_ok(a) if a["top"] else _photo_ok(a))]
 
 
 def _article(it: ET.Element) -> dict | None:
@@ -222,6 +222,14 @@ def _photos(it: ET.Element) -> list[dict]:
 GRAPHIC_RE = re.compile(r"그래픽|자료\s*=|인포그래픽|도표|\bCI\b|로고|캡처|캡쳐")
 
 
+def _top_photo_ok(a: dict) -> bool:
+    """면머리(TOP) 기사 — 사진만 있으면 된다. 작아도(12/1자 1면 LG엔솔 500px), 표·그래프여도(12/1 차장님) 올린다."""
+    if not a["photo_url"]:
+        print(f"면머리지만 사진 없음 — 건너뜀: {a['title']}")
+        return False
+    return True
+
+
 def _photo_ok(a: dict) -> bool:
     if not a["photo_url"]:
         print(f"사진 없음 — 건너뜀: {a['title']}")
@@ -281,9 +289,8 @@ def cojuboo_candidates(date: str) -> list[dict]:
         if a["page"] < 6:                                   # 1~5면 종합면 제외 — 분류가 엉뚱하게 붙은 기사가 많다(11/27 신현송 기사가 '부동산')
             continue
         if a["top"]:
-            # 면머리는 이미지가 표·그래프뿐이어도 올린다(12/1 — 어썸머니와 같이). 사진 없음·작은 사진만 뺀다.
-            if not a["photo_url"] or (a["photo_w"] and a["photo_w"] < MIN_PHOTO_W):
-                print(f"면머리지만 사진 없음·작음 — 건너뜀: {a['title']}")
+            # 면머리는 이미지가 표·그래프뿐이어도 올린다(12/1 — 어썸머니와 같이). 작은 사진도 올린다(사진 없음만 뺌).
+            if not _top_photo_ok(a):
                 continue
         elif not _photo_ok(a):
             continue
@@ -398,9 +405,8 @@ def awm_candidates(date: str) -> list[dict]:
         g = section[a["page"]]
         if a["top"]:
             # 면머리는 이미지가 표·그래프 한 장뿐이어도 올린다(12/1 차장님 "표 있어도 괜찮음" — Bio&biz 면머리 절반 넘게,
-            # Biz&Company 면머리 약 40%가 그래픽뿐). 사진 없음·작은 사진만 뺀다.
-            if not a["photo_url"] or (a["photo_w"] and a["photo_w"] < MIN_PHOTO_W):
-                print(f"면머리지만 사진 없음·작음 — 건너뜀: {a['title']}")
+            # Biz&Company 면머리 약 40%가 그래픽뿐). 작은 사진도 올린다(사진 없음만 뺌, 12/1).
+            if not _top_photo_ok(a):
                 continue
         elif not _photo_ok(a):
             continue
