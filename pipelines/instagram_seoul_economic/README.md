@@ -147,8 +147,14 @@ AI가 지시를 어기고 기사에 없는 숫자를 만든 적이 있어(700조
 - 따옴표 안 발언을 바꿔 쓰기(줄이는 것만 허용) — 두 줄에 걸친 따옴표도 이어서 검사(11/27) — 지시문으로 막고, 코드(`check_quotes`)가 따옴표 속 단어가 기사의 한 문장
   안에 다 있는지 검사해 없으면 따옴표를 뗀다(지어낸 말이 발언처럼 보이지 않게)
 - 기사 제목·부제에 없는 본문 소재로 주제 바꾸기
-- **한자** — 제목 글꼴(Pretendard)에 한자가 없어 네모로 깨진다. 지시문으로 막고, 코드(`no_hanja`)가 자주 쓰는 한자
-  (李·靑·美·中 등)를 한글로 바꾸며, 그래도 남으면 그 기사를 실패 처리한다.
+- **한자(12/1)** — 제목 글꼴 Pretendard엔 한자가 없어 네모로 깨졌다(11/28 LENS "현대차 中서 고백").
+  12/1 한자 그대로 그리기를 잠깐 했다가 **가독성이 떨어져 한글로** 바꿨다. 소리가 아니라 **뜻대로** 푼다:
+  AI 지시("中→중국, 美→미국, 習→시진핑, 訪中→방중, 韓美→한미")와 표(`HANJA_WORDS` 여러 글자 단어 먼저 → `HANJA` 한 글자,
+  나라·지역 약칭은 나라 이름 전체: 中→중국, 美→미국, 日→일본, 北→북한 …, 나머지는 소리대로 332자). "현대차 中서 고백" → "현대차 중국서 고백".
+  표로도 못 바꾼 한자가 첫 답에 있으면 한 번 다시 쓰게 하고(`hanja_after_table`), 그래도 남으면 그 글자만 대체 글꼴
+  `NotoSansCJKkr-Black-hanja.otf`(Noto Sans CJK KR Black에서 KS X 1001 한자 4888자만 남긴 약 3MB 서브셋, OFL — `pipelines/_fonts/`)로
+  그린다(**안전장치**, `draw_title`). 대체 글꼴에도 없는 글자는 자동 게시 실패·사이트 400. 사이트에서 사람이 고친 제목의 한자도 같은 표로 한글로.
+  `build_zip.py`가 `pipelines/_fonts/`의 글꼴을 zip `fonts/`에 넣는다.
 
 ## 리소스 (계정 887078546492, us-east-1, 태그 6키 `Workload=instagram-seoul-economic`)
 
@@ -196,7 +202,7 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
 | 확인 | `GET /auth` → 200/401 |
 | 카드 만들기 | `POST /prepare` `{"url", "channel", "prepare_id"(화면이 정한 32자리 hex), "force"}` → 후보 최대 3개(미리보기 data URI)·캡션. 게시 안 함 |
 | 결과 다시 받기 | `GET /prepare?id=` → 200 결과 / 202 아직 / 400 오류 (60초에 504로 끊겨도 Lambda는 끝까지 돌고 화면이 4초마다 다시 받음) |
-| 제목 고쳐 미리보기 | `POST /render` `{"prepare_id", "choice", "title1", "title2"}` → 같은 사진·가로 위치(focus_x)로 카드를 다시 그려 미리보기(data URI). 고친 카드는 `instagram/preview/{id}/{n}.edit.jpg`에 보관. 한 줄 30자까지, 신문 한자(李·中 등)는 한글로 바꾸고 그 밖 한자는 400. 게시 안 함 (12/1) |
+| 제목 고쳐 미리보기 | `POST /render` `{"prepare_id", "choice", "title1", "title2"}` → 같은 사진·가로 위치(focus_x)로 카드를 다시 그려 미리보기(data URI). 고친 카드는 `instagram/preview/{id}/{n}.edit.jpg`에 보관. 한 줄 30자까지, 한자는 그대로 그리고(12/1) 대체 글꼴에도 없는 한자만 400. 게시 안 함 (12/1) |
 | 고른 카드 올리기 | `POST /publish` `{"prepare_id", "choice": 1~3, "force", "title1"?, "title2"?, "caption"?}` → 게시·기록, 두 번 눌러도 한 번만. 제목이 AI 것과 다르면 고친 카드(미리보기한 것, 없으면 다시 그림)로, caption은 사람이 고친 그대로(줄 끝 공백·빈 줄 정리, 2200자). 사람이 고친 글엔 숫자 대조 등 AI 검사를 하지 않음. 고쳤으면 기록 줄에 `"edited": true` (12/1) |
 | 바로 올리기(예전) | `POST /post` `{"url": "...", "channel": "seoul_economic"\|"co.ju.boo", "force": false}` → `post_url()` — 화면은 안 씀, 호환용 |
 | 기록 | `GET /history?channel=...` → 그 채널 최근 30건 |
