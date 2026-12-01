@@ -100,7 +100,27 @@
   .pick-bar .ghost-btn { font:inherit; font-weight:700; font-size:15px; border:1px solid var(--line); background:#fff; color:var(--ink);
                          border-radius:12px; padding:13px 18px; cursor:pointer; }
   .pick-bar .note { color:var(--sub); font-size:13px; }
+  .edit { display:none; margin-top:18px; border-top:1px dashed var(--line); padding-top:16px; }
+  .edit.show { display:grid; grid-template-columns:240px minmax(0,1fr); gap:18px; align-items:start; }
+  .edit > div { min-width:0; }
+  .edit input.t, .edit textarea { box-sizing:border-box; max-width:100%; }
+  .edit .pv img { width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:10px; background:#ddd; display:block; }
+  .edit .pv .pvnote { color:var(--sub); font-size:12px; margin-top:6px; }
+  .edit .lbl { font-weight:700; font-size:14px; margin:0 0 6px; display:flex; justify-content:space-between; gap:8px; }
+  .edit .lbl small { font-weight:400; color:var(--sub); font-size:12px; }
+  .edit .lbl small.warn { color:#b26a00; font-weight:700; }
+  .edit .lbl small.bad { color:var(--red); font-weight:700; }
+  .edit input.t { width:100%; font:inherit; font-size:16px; font-weight:700; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; }
+  .edit input.t.l2 { color:var(--blue-d); }
+  .edit textarea { width:100%; min-height:260px; font:inherit; font-size:14px; line-height:1.55; padding:10px 12px; border:1px solid var(--line); border-radius:10px; resize:vertical; }
+  .edit .row2 { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:2px 0 14px; }
+  .edit .ghost-btn { font:inherit; font-weight:700; font-size:14px; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:10px; padding:10px 14px; cursor:pointer; }
+  .edit .ghost-btn:disabled { opacity:.5; cursor:default; }
+  .edit .msg { font-size:13px; color:var(--sub); }
+  .edit .msg.bad { color:var(--red); }
   @media (max-width:640px) {
+    .edit.show { grid-template-columns:1fr; }
+    .edit .pv { max-width:280px; margin:0 auto; }
     .cards { grid-template-columns:1fr; }
     .wrap { padding:20px 14px 48px; }
     .input-row { flex-direction:column; }
@@ -136,16 +156,35 @@
       <input id="url" type="url" required placeholder="https://www.sedaily.com/article/…" autocomplete="off">
       <button class="go" id="go" type="submit">카드 만들기</button>
     </form>
-    <div class="hint">후보 3개를 만드는 데 20~30초쯤 걸려요. 고르고 [인스타에 업로드]를 눌러야 올라갑니다.</div>
+    <div class="hint">후보 3개를 만드는 데 20~30초쯤 걸려요. 고른 뒤 제목·캡션을 고칠 수 있고, [인스타에 업로드]를 눌러야 올라갑니다.</div>
     <div id="status" class="status"></div>
 
     <div id="picks" class="picks">
       <div class="picks-head"><b>카드 후보</b><span id="p-meta"></span></div>
       <div class="cards" id="cards"></div>
-      <div class="pick-cap">
+      <div class="pick-cap" id="p-capbox">
         <div class="lbl">캡션</div>
         <div class="caption" id="p-caption"></div>
         <div class="tags" id="p-tags"></div>
+      </div>
+      <div class="edit" id="edit">
+        <div class="pv">
+          <img id="e-img" alt="고른 카드 미리보기">
+          <div class="pvnote" id="e-pvnote">고른 카드예요. 제목을 고치면 [미리보기]로 다시 그려 볼 수 있어요.</div>
+        </div>
+        <div>
+          <div class="lbl">카드 제목 1줄 <small id="e-c1"></small></div>
+          <input class="t" id="e-t1" maxlength="30" autocomplete="off">
+          <div class="lbl">카드 제목 2줄 (파란 글씨) <small id="e-c2"></small></div>
+          <input class="t l2" id="e-t2" maxlength="30" autocomplete="off">
+          <div class="row2">
+            <button class="ghost-btn" id="e-render" type="button" disabled>미리보기</button>
+            <button class="ghost-btn" id="e-reset" type="button">AI가 쓴 대로 되돌리기</button>
+            <span class="msg" id="e-msg"></span>
+          </div>
+          <div class="lbl">캡션 (출처·해시태그 포함, 그대로 올라가요) <small id="e-cc"></small></div>
+          <textarea id="e-cap" spellcheck="false"></textarea>
+        </div>
       </div>
       <div class="pick-bar">
         <button class="go" id="upload" type="button" disabled>인스타에 업로드</button>
@@ -215,6 +254,7 @@ function renderPrepare(p) {
       <button type="button">이걸로 선택</button>
     </div>`).join("");
   $("cards").querySelectorAll(".cand").forEach((el) => el.querySelector("button").addEventListener("click", () => select(+el.dataset.n)));
+  closeEdit();
   showCaption(p.candidates[0].caption);
   $("upload").disabled = true;
   $("p-note").textContent = "카드를 하나 고르면 업로드할 수 있어요.";
@@ -233,10 +273,70 @@ function select(n) {
     el.querySelector("button").textContent = on ? "✓ 선택됨" : "이걸로 선택";
   });
   const c = PREP.candidates.find((x) => x.n === n);
-  if (c) showCaption(c.caption);                 // 사진 출처 줄은 고른 사진에 맞게 바뀜
+  if (c) openEdit(c);                            // 제목·캡션 직접 수정(12/1). 사진 출처 줄은 고른 사진에 맞게 바뀜
   $("upload").disabled = false;
-  $("p-note").textContent = `후보 ${n}을(를) 골랐어요. [인스타에 업로드]를 누르면 바로 올라갑니다.`;
+  $("p-note").textContent = `후보 ${n}을(를) 골랐어요. 아래에서 제목·캡션을 고칠 수 있고, [인스타에 업로드]를 누르면 올라갑니다.`;
 }
+
+// ── 제목·캡션 직접 수정(12/1) ──
+const HANJA_RE = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
+const TITLE_WARN = 14, CAP_MAX = 2200;
+let EDIT = null;                                  // {n, ai:{t1,t2,cap}, shown:{t1,t2}}
+function openEdit(c) {
+  EDIT = { n: c.n, ai: { t1: c.title1, t2: c.title2, cap: c.caption }, shown: { t1: c.title1, t2: c.title2 } };
+  $("p-capbox").classList.add("hidden");
+  $("e-img").src = c.image;
+  $("e-pvnote").textContent = "고른 카드예요. 제목을 고치면 [미리보기]로 다시 그려 볼 수 있어요.";
+  $("e-t1").value = c.title1; $("e-t2").value = c.title2; $("e-cap").value = c.caption;
+  $("e-msg").textContent = ""; $("e-msg").className = "msg";
+  $("edit").classList.add("show");
+  checkEdit();
+}
+function closeEdit() { EDIT = null; $("edit").classList.remove("show"); $("p-capbox").classList.remove("hidden"); }
+function titleNote(el, v) {
+  const n = [...v.trim()].length;
+  if (HANJA_RE.test(v)) { el.textContent = "한자는 쓸 수 없어요"; el.className = "bad"; return false; }
+  if (!n) { el.textContent = "비어 있어요"; el.className = "bad"; return false; }
+  el.textContent = n > TITLE_WARN ? `${n}자 — 길면 글자가 작아져요` : `${n}자`;
+  el.className = n > TITLE_WARN ? "warn" : "";
+  return true;
+}
+function checkEdit() {
+  if (!EDIT) return true;
+  const t1 = $("e-t1").value, t2 = $("e-t2").value, cap = $("e-cap").value;
+  const ok1 = titleNote($("e-c1"), t1), ok2 = titleNote($("e-c2"), t2);
+  const cn = [...cap].length;
+  $("e-cc").textContent = `${cn} / ${CAP_MAX}자` + (cn > CAP_MAX ? " — 넘는 부분은 잘려요" : "");
+  $("e-cc").className = cn > CAP_MAX ? "warn" : "";
+  const capOk = cap.trim().length > 0;
+  const changed = t1.trim() !== EDIT.shown.t1 || t2.trim() !== EDIT.shown.t2;
+  $("e-render").disabled = !(ok1 && ok2 && changed);
+  $("upload").disabled = !(ok1 && ok2 && capOk && CHOICE);
+  if (ok1 && ok2 && changed) { $("e-msg").textContent = "제목을 바꿨어요. [미리보기]로 카드를 확인해 보세요."; $("e-msg").className = "msg"; }
+  return ok1 && ok2 && capOk;
+}
+["e-t1", "e-t2", "e-cap"].forEach((id) => $(id).addEventListener("input", checkEdit));
+$("e-reset").addEventListener("click", () => {
+  if (!EDIT) return;
+  const c = PREP.candidates.find((x) => x.n === EDIT.n);
+  if (c) openEdit(c);
+});
+$("e-render").addEventListener("click", async () => {
+  if (!EDIT || !checkEdit()) return;
+  $("e-render").disabled = true; $("e-msg").className = "msg"; $("e-msg").textContent = "카드를 다시 그리는 중…";
+  try {
+    const res = await api("render", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prepare_id: PREP.prepare_id, choice: EDIT.n, title1: $("e-t1").value, title2: $("e-t2").value }) });
+    const data = await res.json();
+    if (!res.ok) { $("e-msg").textContent = data.error || "문제가 생겼어요."; $("e-msg").className = "msg bad"; return; }
+    $("e-img").src = data.image;
+    $("e-t1").value = data.title1; $("e-t2").value = data.title2;
+    EDIT.shown = { t1: data.title1, t2: data.title2 };
+    $("e-pvnote").textContent = "고친 제목으로 다시 그린 카드예요. 이대로 올라가요.";
+    $("e-msg").textContent = "✓ 미리보기를 고친 제목으로 바꿨어요.";
+  } catch (e) { if (e.message !== "401") { $("e-msg").textContent = "서버에 연결하지 못했어요."; $("e-msg").className = "msg bad"; } }
+  finally { checkEdit(); }
+});
 
 function renderResult(r) {
   const { text, tags } = splitCaption(r.caption);
@@ -318,17 +418,20 @@ $("upload").addEventListener("click", async () => {
   $("upload").disabled = true; $("redo").disabled = true; $("go").disabled = true;
   showStatus("loading", '<div class="spinner"></div><span>인스타에 올리는 중… 10~20초 걸려요.</span>');
   try {
-    const res = await api("publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prepare_id: PREP.prepare_id, choice: CHOICE }) });
+    if (EDIT && !checkEdit()) { showStatus("error", "제목·캡션을 확인해 주세요."); $("upload").disabled = false; return; }
+    const body = { prepare_id: PREP.prepare_id, choice: CHOICE };
+    if (EDIT) { body.title1 = $("e-t1").value; body.title2 = $("e-t2").value; body.caption = $("e-cap").value; }
+    const res = await api("publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json();
     if (!res.ok) { showStatus("error", esc(data.error || "문제가 생겼어요.")); $("upload").disabled = false; return; }
-    hideStatus(); $("picks").classList.remove("show"); renderResult(data); loadHistory(); PREP = null;
+    hideStatus(); $("picks").classList.remove("show"); closeEdit(); renderResult(data); loadHistory(); PREP = null;
   } catch (e) { if (e.message !== "401") { showStatus("error", "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요."); $("upload").disabled = false; } else hideStatus(); }
   finally { $("redo").disabled = false; $("go").disabled = false; }
 });
 
 $("ch").addEventListener("change", () => {
   $("ch-name").textContent = "@" + $("ch").value;
-  $("result").classList.remove("show"); $("picks").classList.remove("show"); PREP = null; hideStatus();
+  $("result").classList.remove("show"); $("picks").classList.remove("show"); closeEdit(); PREP = null; hideStatus();
   if (!window.__DEMO__) loadHistory();          // 고른 채널 기록으로 다시 불러오기
 });
 

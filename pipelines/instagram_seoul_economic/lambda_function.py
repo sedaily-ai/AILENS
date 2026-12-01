@@ -1184,7 +1184,7 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
     for n, c in enumerate(good, 1):
         p = photos[c["photo"] % len(photos)]
         im = make_image(p["img"], c["title1"], c["title2"], c["focus_x"], date)
-        cands.append({**c, "n": n, "photo": c["photo"] + 1, "jpeg": _jpeg(im, 92),
+        cands.append({**c, "n": n, "photo": c["photo"] + 1, "photo_url": p["url"], "jpeg": _jpeg(im, 92),
                       "preview": _jpeg(im, 80, (540, 675)),
                       "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags,
                                                   citation(art))})
@@ -1421,14 +1421,14 @@ def _check_dup(state: dict, art_id: str, channel: str, force: bool) -> None:
 
 
 def _publish_manual(jpeg: bytes, caption: str, ch: dict, art: dict, state: dict,
-                    now: datetime, url: str, via: str) -> tuple[str, str]:
+                    now: datetime, url: str, via: str, extra: dict | None = None) -> tuple[str, str]:
     date = now.strftime("%Y-%m-%d")
     sub = f"{ch['sub']}/{date}" if ch["sub"] else date
     s3_key = f"{S3_PREFIX}/{sub}/manual-{art['id']}.jpg"
     link = publish_single(jpeg, s3_key, caption, get_token(), ch["ig"])
     skey = f"{date}{ch['manual']}"                            # 자동 게시 하루 한도와 섞이지 않게 별도 키
     update_state(add_row(skey, {"id": art["id"], "title": art["title"], "link": link, "at": now.strftime("%H:%M"),
-                                "via": via, "url": url}))      # 최신 기록에 내 줄만 더함(12/1)
+                                "via": via, "url": url, **(extra or {})}))   # 최신 기록에 내 줄만 더함(12/1)
     return s3_key, link
 
 
@@ -1516,9 +1516,11 @@ def prepare(url: str, channel: str = "seoul_economic", force: bool = False, save
             s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}/{c['n']}.jpg", Body=c["jpeg"],
                           ContentType="image/jpeg")
         meta = {"created": datetime.now(KST).isoformat(timespec="seconds"), "channel": channel, "kind": kind,
-                "url": url, "force": force,
+                "url": url, "force": force, "date": date,
                 "article": {"id": art["id"], "title": art["title"], "url": art.get("url") or url},
-                "candidates": [{k: c[k] for k in ("n", "title1", "title2", "photo", "caption")} for c in cands]}
+                # focus_x·photo_url은 제목 직접 수정 때 카드를 다시 그리려고 남긴다(12/1)
+                "candidates": [{k: c.get(k) for k in ("n", "title1", "title2", "photo", "caption", "focus_x", "photo_url")}
+                               for c in cands]}
         s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}.json", ContentType="application/json",
                       Body=json.dumps(meta, ensure_ascii=False).encode("utf-8"))
     return {"prepare_id": pid, "kind": kind, "channel": channel, "seconds": cards["seconds"],
@@ -1532,41 +1534,131 @@ def prepare(url: str, channel: str = "seoul_economic", force: bool = False, save
 
 
 PREVIEW_TTL_H = 24          # 만든 지 이보다 오래된 후보는 다시 만들게 한다
+EDIT_TITLE_MAX = 30         # 직접 고친 제목 한 줄 최대 글자(화면은 14자 넘으면 경고만)
+CAPTION_MAX = 2200          # 인스타 캡션 한도
 
 
-def publish(prepare_id: str, choice: int, force: bool = False) -> dict:
-    """[인스타에 업로드] — prepare로 만든 후보 중 choice번 카드로 게시."""
+def _load_meta(prepare_id: str) -> dict:
     if not re.fullmatch(r"[0-9a-f]{32}", prepare_id or ""):
         raise UserError("카드를 다시 만들어 주세요.")
     try:
-        meta = json.loads(s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}.json")["Body"].read())
+        return json.loads(s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}.json")["Body"].read())
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "AccessDenied"):
             raise UserError("만든 카드를 찾지 못했어요. 카드를 다시 만들어 주세요.") from e
         raise
-    if meta.get("published"):                                   # 두 번 눌러도 한 번만 올라가게
-        return meta["published"]
+
+
+def _save_meta(prepare_id: str, meta: dict) -> None:
+    s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}.json", ContentType="application/json",
+                  Body=json.dumps(meta, ensure_ascii=False).encode("utf-8"))
+
+
+def _pick_cand(meta: dict, choice: int) -> dict:
     if datetime.now(KST) - datetime.fromisoformat(meta["created"]) > timedelta(hours=PREVIEW_TTL_H):
         raise UserError("만든 지 하루가 지난 카드예요. 카드를 다시 만들어 주세요.")
     cand = next((c for c in meta["candidates"] if c["n"] == choice), None)
     if not cand:
         raise UserError("고른 카드가 없어요. 다시 골라 주세요.")
+    return cand
+
+
+def clean_edit_title(t) -> str:
+    """사람이 고친 제목 한 줄 — 공백 정리, 신문 한자(李·中 등)는 한글로 바꾸고 그래도 한자가 남으면 거절(글꼴에 없어 깨짐)."""
+    t = re.sub(r"\s+", " ", str(t or "")).strip()
+    if not t:
+        raise UserError("제목 두 줄을 모두 채워 주세요.")
+    if len(t) > EDIT_TITLE_MAX:
+        raise UserError(f"제목 한 줄은 {EDIT_TITLE_MAX}자까지예요.")
+    left = hanja_left(t)
+    if left:
+        chars = "".join(sorted(set(left)))
+        raise UserError(f"제목에 한자({chars})가 있어요. 카드 글꼴에 없어 깨지니 한글로 바꿔 주세요.")
+    return "".join(HANJA.get(c, c) for c in t)
+
+
+def clean_edit_caption(c) -> str:
+    """사람이 고친 캡션 — 줄 끝 공백·연속 빈 줄 정리, 인스타 한도(2200자)로 자르기. AI 검사(숫자 대조 등)는 하지 않는다."""
+    c = str(c or "").replace("\r\n", "\n").replace("\r", "\n")
+    c = "\n".join(line.rstrip() for line in c.split("\n"))
+    c = re.sub(r"\n{3,}", "\n\n", c).strip()
+    if not c:
+        raise UserError("캡션이 비어 있어요.")
+    return c[:CAPTION_MAX]
+
+
+def _draw_edit(meta: dict, cand: dict, t1: str, t2: str) -> bytes:
+    """고친 제목으로 카드를 다시 그린다 — 후보와 같은 사진·가로 위치(focus_x)."""
+    url = cand.get("photo_url")
+    if not url:
+        raise UserError("제목 수정 기능이 생기기 전에 만든 카드예요. 카드를 다시 만들어 주세요.")
+    try:
+        photo = Image.open(io.BytesIO(http_bytes(url))).convert("RGB")
+    except Exception as e:  # noqa: BLE001
+        raise UserError("기사 사진을 내려받지 못했어요. 잠시 뒤 다시 시도해 주세요.") from e
+    fx = cand.get("focus_x")
+    fx = min(1.0, max(0.0, float(0.5 if fx is None else fx)))
+    return _jpeg(make_image(photo, t1, t2, fx, meta.get("date") or datetime.now(KST).strftime("%Y-%m-%d")), 92)
+
+
+def render(prepare_id: str, choice: int, title1, title2) -> dict:
+    """[미리보기] — 고른 후보를 사람이 고친 제목으로 다시 그려 보여 준다(게시 안 함). 그린 카드는 비공개로 보관해
+    [인스타에 업로드] 때 같은 제목이면 그대로 쓴다(12/1)."""
+    meta = _load_meta(prepare_id)
+    if meta.get("published"):
+        raise UserError("이미 올린 카드예요.")
+    cand = _pick_cand(meta, choice)
+    t1, t2 = clean_edit_title(title1), clean_edit_title(title2)
+    jpeg = _draw_edit(meta, cand, t1, t2)
+    s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}/{choice}.edit.jpg", Body=jpeg,
+                  ContentType="image/jpeg")
+    meta.setdefault("edits", {})[str(choice)] = {"title1": t1, "title2": t2}
+    _save_meta(prepare_id, meta)
+    small = _jpeg(Image.open(io.BytesIO(jpeg)), 80, (540, 675))
+    return {"title1": t1, "title2": t2, "image": "data:image/jpeg;base64," + base64.b64encode(small).decode()}
+
+
+def publish(prepare_id: str, choice: int, force: bool = False,
+            title1=None, title2=None, caption=None) -> dict:
+    """[인스타에 업로드] — prepare로 만든 후보 중 choice번 카드로 게시. title1·title2·caption을 주면 사람이 고친 것으로
+    올린다(12/1): 제목이 AI 것과 다르면 카드를 다시 그리고(미리보기로 그린 게 있으면 그것), 캡션은 정리만 해서 그대로."""
+    meta = _load_meta(prepare_id)
+    if meta.get("published"):                                   # 두 번 눌러도 한 번만 올라가게
+        return meta["published"]
+    cand = _pick_cand(meta, choice)
     channel = meta["channel"]
     if channel not in CHANNELS:
         raise UserError("아직 연결되지 않은 채널이에요.")
     art = meta["article"]
+    t1, t2 = cand["title1"], cand["title2"]
+    if title1 is not None or title2 is not None:
+        t1 = clean_edit_title(cand["title1"] if title1 is None else title1)
+        t2 = clean_edit_title(cand["title2"] if title2 is None else title2)
+    edited_title = (t1, t2) != (cand["title1"], cand["title2"])
+    cap = cand["caption"] if caption is None else clean_edit_caption(caption)
+    edited_cap = cap != cand["caption"]
     state = load_state()
     _check_dup(state, art["id"], channel, force or meta.get("force", False))
-    jpeg = s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}/{choice}.jpg")["Body"].read()
-    s3_key, link = _publish_manual(jpeg, cand["caption"], CHANNELS[channel], art, state,
-                                   datetime.now(KST), meta["url"], "manual_pick")
-    result = {"title": art["title"], "card_title": [cand["title1"], cand["title2"]], "kind": meta["kind"],
-              "channel": channel, "caption": cand["caption"], "source_url": art.get("url") or meta["url"],
+    if edited_title:
+        jpeg = None
+        if (meta.get("edits") or {}).get(str(choice)) == {"title1": t1, "title2": t2}:
+            try:
+                jpeg = s3.get_object(Bucket=S3_BUCKET,
+                                     Key=f"{PREVIEW_PREFIX}/{prepare_id}/{choice}.edit.jpg")["Body"].read()
+            except ClientError:
+                jpeg = None
+        jpeg = jpeg or _draw_edit(meta, cand, t1, t2)
+    else:
+        jpeg = s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}/{choice}.jpg")["Body"].read()
+    edited = edited_title or edited_cap
+    s3_key, link = _publish_manual(jpeg, cap, CHANNELS[channel], art, state, datetime.now(KST), meta["url"],
+                                   "manual_pick", {"edited": True} if edited else None)
+    result = {"title": art["title"], "card_title": [t1, t2], "kind": meta["kind"],
+              "channel": channel, "caption": cap, "source_url": art.get("url") or meta["url"],
               "image_url": f"https://{S3_BUCKET}.s3.us-east-1.amazonaws.com/{urllib.parse.quote(s3_key)}",
-              "permalink": link}
+              "permalink": link, "edited": edited}
     meta["published"] = result
-    s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{prepare_id}.json", ContentType="application/json",
-                  Body=json.dumps(meta, ensure_ascii=False).encode("utf-8"))
+    _save_meta(prepare_id, meta)
     return result
 
 
@@ -1622,7 +1714,7 @@ def http_router(event: dict) -> dict:
     path = event.get("rawPath") or "/"
     if method == "GET" and path in ("/", "/index.html"):
         return _http(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
-    if path in ("/history", "/post", "/auth", "/prepare", "/publish") and not _authorized(event):
+    if path in ("/history", "/post", "/auth", "/prepare", "/publish", "/render") and not _authorized(event):
         time.sleep(1)                                      # 비밀번호 마구 넣어 보기 늦추기
         return _http(401, {"error": "비밀번호가 맞지 않아요."})
     if method == "GET" and path == "/auth":
@@ -1642,7 +1734,7 @@ def http_router(event: dict) -> dict:
         if ch and ch not in CHANNELS:
             return _http(400, {"error": "아직 연결되지 않은 채널이에요."})
         return _http(200, {"items": history(channel=ch)})
-    if method == "POST" and path in ("/post", "/prepare", "/publish"):
+    if method == "POST" and path in ("/post", "/prepare", "/publish", "/render"):
         raw = event.get("body") or "{}"
         if event.get("isBase64Encoded"):
             raw = base64.b64decode(raw).decode("utf-8")
@@ -1653,8 +1745,13 @@ def http_router(event: dict) -> dict:
                 r = prepare_start(body.get("url", ""), body.get("channel", "seoul_economic"), force,
                                   str(body.get("prepare_id") or ""))
                 return _http(202, r)
-            if path == "/publish":                         # 고른 후보로 게시
-                return _http(200, publish(body.get("prepare_id", ""), int(body.get("choice") or 0), force=force))
+            if path == "/render":                          # 고친 제목으로 카드 다시 그리기(게시 안 함)
+                return _http(200, render(body.get("prepare_id", ""), int(body.get("choice") or 0),
+                                         body.get("title1"), body.get("title2")))
+            if path == "/publish":                         # 고른 후보로 게시(제목·캡션을 고쳤으면 그것으로)
+                return _http(200, publish(body.get("prepare_id", ""), int(body.get("choice") or 0), force=force,
+                                          title1=body.get("title1"), title2=body.get("title2"),
+                                          caption=body.get("caption")))
             return _http(200, post_url(body.get("url", ""), force=force,       # 예전 방식(바로 게시) — 호환용
                                        channel=body.get("channel", "seoul_economic")))
         except UserError as e:
