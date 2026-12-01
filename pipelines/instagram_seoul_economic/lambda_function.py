@@ -549,7 +549,11 @@ def photo_credit(caption: str) -> str:
 
 HANJA = {"李": "이", "尹": "윤", "文": "문", "朴": "박", "金": "김", "韓": "한", "美": "미", "中": "중", "日": "일",
          "北": "북", "靑": "청", "與": "여", "野": "야", "檢": "검", "黃": "황", "英": "영", "獨": "독", "露": "러",
-         "故": "고", "前": "전", "現": "현", "新": "신", "對": "대", "佛": "프", "伊": "이", "印": "인"}
+         "故": "고", "前": "전", "現": "현", "新": "신", "對": "대", "佛": "프", "伊": "이", "印": "인",
+         # 12/1 추가 — 06시 1면 "김정은, 첫 국빈 訪中"이 訪 때문에 실패해 그 칸이 비었다
+         "訪": "방", "車": "차", "株": "주", "證": "증", "銀": "은", "兆": "조", "億": "억", "社": "사", "軍": "군",
+         "黨": "당", "政": "정", "法": "법", "反": "반", "親": "친", "非": "비", "外": "외", "稅": "세", "女": "여",
+         "男": "남", "核": "핵", "弗": "달러", "習": "시", "濠": "호", "歐": "유", "加": "캐"}
 
 
 def check_quotes(t: str, art: dict) -> str:
@@ -567,10 +571,18 @@ def check_quotes(t: str, art: dict) -> str:
     return t
 
 
+HANJA_RE = re.compile(r"[一-鿿㐀-䶿豈-﫿]")
+
+
+def hanja_left(t: str) -> list[str]:
+    """HANJA로 바꾸고도 남는 한자 글자들."""
+    return HANJA_RE.findall("".join(HANJA.get(c, c) for c in t))
+
+
 def no_hanja(t: str) -> str:
     """제목 글꼴(Pretendard)에 한자가 없어 네모로 깨진다 → 신문에 자주 쓰는 한자는 한글로, 나머지가 남으면 실패."""
     t = "".join(HANJA.get(c, c) for c in t)
-    if re.search(r"[一-鿿㐀-䶿豈-﫿]", t):
+    if HANJA_RE.search(t):
         raise RuntimeError(f"제목에 한자가 남음: {t}")
     return t
 
@@ -671,6 +683,9 @@ def copy_problems(g: dict, art: dict, kind: str) -> list[str]:
     text = "\n".join((g.get("title1", ""), g.get("title2", ""), g.get("caption", "")))
     source = "\n".join((art.get("title", ""), art.get("sub_title", ""), art.get("content", ""), art.get("photo_caption", "")))
     probs = [f"기사에 없는 숫자: {x}" for x in missing_numbers(text, source)]
+    left = hanja_left(g.get("title1", "") + g.get("title2", ""))
+    if left:                                              # 12/1: 바로 실패하지 않고 한 번 다시 쓰게 한다
+        probs.append(f"카드 제목에 한자({''.join(sorted(set(left)))}) — 글꼴에 없어 깨지니 한글로만 쓸 것")
     if kind == "cojuboo":
         probs += [f"투자 권유 표현: {m.group(0)}" for m in ADVICE_RE.finditer(text)]
     return probs
