@@ -127,6 +127,19 @@ class AwmTest(unittest.TestCase):
         self.assertEqual(g["50"], "Life&biz")
         self.assertEqual(g["53"], "Biz&Company")
 
+    def test_top_graphic_allowed(self):
+        # 12/1: 면머리는 이미지가 그래픽(사진 설명 없음·'그래픽' 표기)이어도 후보, 일반 기사는 그대로 제외. 작은 사진은 면머리도 제외
+        roots = {"20261201": _root([
+            _item("60", "K미용의료 수출", ["문화·라이프,건강·의료,제약·바이오"], 14, top=True, caption=""),
+            _item("61", "비만약 추격", ["문화·라이프,건강·의료,제약·바이오"], 14, caption=""),
+            _item("62", "삼성 투자", ["산업,기업,비즈니스"], 11, top=True, caption="그래픽=김그래픽"),
+            _item("63", "LG 투자", ["산업,기업,비즈니스"], 11),
+            _item("64", "작은 면머리", ["산업,생활,유통"], 16, top=True, w=300),
+            _item("65", "롯데 잡카페", ["산업,생활,유통"], 16)])}
+        with mock.patch.object(se, "_xml_root", side_effect=lambda d: roots.get(d)):
+            keys = [a["key"] for a in se.awm_candidates("2026-12-01")]
+        self.assertEqual(keys, ["62", "63", "60", "65"])
+
     def test_daily_limit_10(self):
         self.assertEqual(se.MAX_AWM_PER_DAY, 10)
 

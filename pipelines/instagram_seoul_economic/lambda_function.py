@@ -385,12 +385,20 @@ def awm_candidates(date: str) -> list[dict]:
     for a in sorted(found.values(), key=lambda a: (a["page"], not a["top"], a["at"])):
         if a["page"] not in section:
             continue
-        if awm_section(a["categories"]) is None and not (a["categories"][0] if a["categories"] else "").startswith("경제"):
-            continue                                        # 섹션 면에 끼어 있는 증권·부동산 등은 뺀다
+        if (not a["top"] and awm_section(a["categories"]) is None
+                and not (a["categories"][0] if a["categories"] else "").startswith("경제")):
+            continue                                        # 섹션 면에 끼어 있는 증권·부동산 등은 뺀다(면머리는 분류와 상관없이 그 면 대표 —
+                                                            # 11/27자 15면 Bio 면머리 "현금 대신 지분…K바이오" 첫 분류가 증권)
         g = section[a["page"]]
-        if not _photo_ok(a):
+        if a["top"]:
+            # 면머리는 이미지가 표·그래프 한 장뿐이어도 올린다(12/1 차장님 "표 있어도 괜찮음" — Bio&biz 면머리 절반 넘게,
+            # Biz&Company 면머리 약 40%가 그래픽뿐). 사진 없음·작은 사진만 뺀다.
+            if not a["photo_url"] or (a["photo_w"] and a["photo_w"] < MIN_PHOTO_W):
+                print(f"면머리지만 사진 없음·작음 — 건너뜀: {a['title']}")
+                continue
+        elif not _photo_ok(a):
             continue
-        if not (a.get("photo_caption") or "").strip():
+        elif not (a.get("photo_caption") or "").strip():
             print(f"사진 설명 없음(그래픽 가능성) — 건너뜀: {a['title']}")
             continue
         a["group"] = g
