@@ -1,4 +1,5 @@
 'use client';
+'use client';
 
 // 새 홈 — AI 대화 서비스의 첫 화면 (리뉴얼 브랜치 feat/lens-agentic-renewal, 2026-12-01 시안).
 // 카테고리 메뉴 대신 대화가 중심이다: 빈 화면에는 처음 온 사람이 던질 질문(네 종류)을 보여 주고, 질문하면
@@ -8,11 +9,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { UserMenu } from '@/features/auth';
 import { AGENTS, DEFAULT_AGENT, agentOf, type AgentId } from './agents';
 import { StoryLayers } from './StoryLayers';
+import type { GroundedAnswer } from './answerShape';
 import type { StoryCard } from './storyShape';
 
 type Msg =
   | { id: number; role: 'user'; text: string }
-  | { id: number; role: 'ai'; agent: AgentId; text: string; stories: StoryCard[] }
+  | { id: number; role: 'ai'; agent: AgentId; answer: GroundedAnswer; stories: StoryCard[] }
   | { id: number; role: 'ai-pending' };
 
 const STARTERS = [
@@ -61,13 +63,18 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
     setMsgs((m) => [...m, { id: uid, role: 'user', text: question }, { id: pid, role: 'ai-pending' }]);
     try {
       const res = await fetch(`/api/ask?q=${encodeURIComponent(question)}&agent=${agent.id}`);
-      const data = (await res.json()) as { isLatest: boolean; stories: StoryCard[] };
-      const text2 = data.stories.length === 0
-        ? '서울경제 기사에서 이 질문에 맞는 글을 찾지 못했어요. 다른 말로 물어봐 주세요.'
-        : data.isLatest ? '오늘의 서울경제 소식이에요.' : `관련 기사 ${data.stories.length}건을 찾았어요. 겹을 눌러 더 열어 보세요.`;
-      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: agent.id, text: text2, stories: data.stories } : x)));
+      if (!res.ok) throw new Error(`ask ${res.status}`);
+      const data = (await res.json()) as { answer: GroundedAnswer; stories: StoryCard[] };
+      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: agent.id, answer: data.answer, stories: data.stories } : x)));
     } catch {
-      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: agent.id, text: '지금은 답을 가져오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.', stories: [] } : x)));
+      const answer: GroundedAnswer = {
+        mode: 'extractive',
+        summary: '지금은 답을 가져오지 못했어요. 잠시 뒤에 다시 물어봐 주세요.',
+        facts: [],
+        citations: [],
+        asOf: new Date().toISOString(),
+      };
+      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: agent.id, answer, stories: [] } : x)));
     } finally {
       setBusy(false);
     }
@@ -104,7 +111,7 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
                 </button>
               ))}
             </div>
-            <p className="mt-6 text-[13px] text-gray-500">시안: 지금은 질문과 맞는 서울경제 기사를 찾아 보여 드려요. 문장으로 풀어 주는 답은 준비 중이에요.</p>
+            <p className="mt-6 text-[13px] text-gray-500">지금은 서울경제 기사에서 핵심 문장을 그대로 찾아 출처와 함께 답해요. 새로운 문장을 만드는 AI 답변은 정확도 평가 뒤에 붙입니다.</p>
           </section>
         ) : (
           <ol className="space-y-6 pt-6">
@@ -120,7 +127,30 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
                     <img src={agentOf(m.agent).img} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-semibold text-gray-500">{agentOf(m.agent).name} · {agentOf(m.agent).role}</p>
-                      <p className="mt-0.5 text-[16px] text-gray-900">{agentOf(m.agent).greeting} {m.text}</p>
+                      <p className="mt-0.5 text-[16px] text-gray-900">{agentOf(m.agent).greeting} {m.answer.summary}</p>
+                      {m.answer.facts.length > 0 && (
+                        <ul className="mt-3 space-y-2">
+                          {m.answer.facts.map((fact) => {
+                            const source = m.answer.citations.find((c) => c.id === fact.citationId);
+                            return (
+                              <li key={`${fact.citationId}-${fact.text}`} className="text-[15px] leading-relaxed text-gray-800">
+                                {fact.text}{' '}
+                                {source && <Link href={source.href} className="font-semibold text-[#2f5fcf]">[{fact.citationId}]</Link>}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      {m.answer.citations.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2" aria-label="답변 근거">
+                          {m.answer.citations.map((c) => (
+                            <Link key={c.id} href={c.href} className="rounded-full bg-[#f3f6fd] px-3 py-1.5 text-[12px] text-[#2f5fcf]">
+                              {c.id} · {c.title}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                      <p className="mt-2 text-[12px] text-gray-400">서울경제 기사에서 그대로 추린 답 · AI 생성 없음</p>
                       <div className="mt-3 space-y-3">{m.stories.map((s) => <StoryLayers key={`${m.id}-${s.id}`} story={s} startLayer={agentOf(m.agent).firstLayer} />)}</div>
                     </div>
                   </div>
