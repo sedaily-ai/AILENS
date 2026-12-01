@@ -72,18 +72,18 @@ class EditTest(unittest.TestCase):
 
     def test_render_redraws_with_edited_title(self):
         r = se.render(PID, 1, "  고친   제목 ", "李대통령 방문")
-        self.assertEqual((r["title1"], r["title2"]), ("고친 제목", "이대통령 방문"))   # 공백 정리, 아는 한자는 한글로
+        self.assertEqual((r["title1"], r["title2"]), ("고친 제목", "李대통령 방문"))   # 공백 정리, 한자는 그대로(12/1 대체 글꼴)
         self.assertTrue(r["image"].startswith("data:image/jpeg;base64,"))
         args = se.make_image.call_args[0]
-        self.assertEqual((args[1], args[2], args[3]), ("고친 제목", "이대통령 방문", 0.4))   # 같은 사진 위치(focus_x)
+        self.assertEqual((args[1], args[2], args[3]), ("고친 제목", "李대통령 방문", 0.4))   # 같은 사진 위치(focus_x)
         self.assertIn(f"{se.PREVIEW_PREFIX}/{PID}/1.edit.jpg", self.s3.objs)
-        self.assertEqual(self.meta()["edits"]["1"], {"title1": "고친 제목", "title2": "이대통령 방문"})
+        self.assertEqual(self.meta()["edits"]["1"], {"title1": "고친 제목", "title2": "李대통령 방문"})
 
     def test_hanja_rejected(self):
         with self.assertRaises(se.UserError):
-            se.render(PID, 1, "鬱陵島 방문", "둘째 줄")
+            se.render(PID, 1, "龘 방문", "둘째 줄")
         with self.assertRaises(se.UserError):
-            se.publish(PID, 1, title1="鬱陵島 방문", title2="둘째 줄")
+            se.publish(PID, 1, title1="龘 방문", title2="둘째 줄")
         se._publish_manual.assert_not_called()
 
     def test_empty_title_rejected(self):

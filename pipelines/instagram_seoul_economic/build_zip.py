@@ -20,6 +20,8 @@ BUILD = HERE / "build"
 PKG = BUILD / "pkg"
 FONT_DIR = ROOT / "apps" / "mobile" / "assets" / "fonts"
 FONTS = ["Pretendard-ExtraBold.otf", "Pretendard-SemiBold.otf"]   # 제목 / 날짜
+EXTRA_FONT_DIR = ROOT / "pipelines" / "_fonts"
+EXTRA_FONTS = ["NotoSansCJKkr-Black-hanja.otf"]   # 제목 속 한자만(12/1, OFL — _fonts/README.md)
 LOGO = HERE / "sedaily-logo-white.png"   # sedaily.com 로고 SVG(흰색)+S 아이콘(favicon-228.png)을 합쳐 만든 것
 
 
@@ -37,6 +39,8 @@ def main() -> None:
     shutil.copy2(HERE / "page.html", PKG / "page.html")               # 직접 올리기 화면(Function URL GET /)
     for f in FONTS:
         shutil.copy2(FONT_DIR / f, PKG / "fonts" / f)
+    for f in EXTRA_FONTS:
+        shutil.copy2(EXTRA_FONT_DIR / f, PKG / "fonts" / f)
     shutil.copy2(LOGO, PKG / "sedaily-logo-white.png")
 
     out = BUILD / "function.zip"

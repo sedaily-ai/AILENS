@@ -196,6 +196,75 @@ def no_hanja(t: str) -> str:
     return t
 
 
+# ── 한자 그대로 그리기(12/1) ───────────────────────────────────────────
+# 제목 글꼴 Pretendard엔 한자가 없어 네모(▤)로 깨졌다(11/28 LENS "현대차 中서 고백"). 한글로 바꾸면 "중서"처럼 어색해서,
+# 한자 글자만 대체 글꼴(Noto Sans CJK KR Black — KS X 1001 한자 4888자 서브셋, SIL OFL 1.1)로 그린다.
+# 대체 글꼴에도 없는 글자만 위 HANJA 표로 한글로 바꾸고, 그래도 남으면 실패(자동 게시는 한 번 다시 쓰기).
+HANJA_FONT = HERE / "fonts" / "NotoSansCJKkr-Black-hanja.otf"
+_HANJA_CHARS_RE = re.compile("[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]")
+
+
+def _ksx1001_hanja() -> frozenset:
+    """KS X 1001(EUC-KR) 한자 4888자 — 대체 글꼴 서브셋과 같은 목록."""
+    out = set()
+    for b1 in range(0xCA, 0xFE):
+        for b2 in range(0xA1, 0xFF):
+            try:
+                c = bytes([b1, b2]).decode("euc-kr")
+            except UnicodeDecodeError:
+                continue
+            if _HANJA_CHARS_RE.match(c):
+                out.add(c)
+    return frozenset(out)
+
+
+HANJA_DRAWABLE = _ksx1001_hanja()
+
+
+def _map_undrawable(t: str) -> str:
+    """대체 글꼴에 없는 한자만 HANJA 표로 한글로(있는 한자는 그대로)."""
+    return "".join(HANJA.get(c, c) if (_HANJA_CHARS_RE.match(c) and c not in HANJA_DRAWABLE) else c for c in t)
+
+
+def hanja_undrawable(t: str) -> list:
+    """표로 바꾸고도 남는, 대체 글꼴에도 없는 한자."""
+    return [c for c in _HANJA_CHARS_RE.findall(_map_undrawable(t)) if c not in HANJA_DRAWABLE]
+
+
+def fit_hanja(t: str) -> str:
+    """카드 제목 한 줄 — 한자는 그대로 두고, 그릴 수 없는 글자만 한글로. 그래도 남으면 실패."""
+    t = _map_undrawable(t)
+    if hanja_undrawable(t):
+        raise RuntimeError(f"제목에 그릴 수 없는 한자가 남음: {t}")
+    return t
+
+
+def _title_runs(t: str) -> list:
+    """제목을 (글자들, 한자인가) 구간으로 나눈다."""
+    out: list = []
+    for c in t:
+        h = bool(_HANJA_CHARS_RE.match(c))
+        if out and out[-1][1] == h:
+            out[-1][0] += c
+        else:
+            out.append([c, h])
+    return out
+
+
+def title_width(d, t: str, f, fh) -> float:
+    return sum(d.textlength(s, font=fh if h else f) for s, h in _title_runs(t))
+
+
+def draw_title(d, cx: int, top: int, t: str, f, fh, fill) -> None:
+    """가운데 정렬로 한 줄 그리기 — 위치는 예전 anchor "mt"(위=어센더)와 같고, 한자 구간만 대체 글꼴로. 기준선을 맞춘다."""
+    base = top + f.getmetrics()[0]
+    x = cx - title_width(d, t, f, fh) / 2
+    for s, h in _title_runs(t):
+        ft = fh if h else f
+        d.text((x, base), s, font=ft, fill=fill, anchor="ls", stroke_width=2, stroke_fill=(0, 0, 0))
+        x += d.textlength(s, font=ft)
+
+
 # ── 2. 글(AI) ───────────────────────────────────────────────────────
 
 PROMPT = """아래는 서울경제 1면 기사를 AI LENS가 정리한 내용과, 게시물에 쓸 기사 사진(첨부)·사진 설명이다.
@@ -205,7 +274,7 @@ PROMPT = """아래는 서울경제 1면 기사를 AI LENS가 정리한 내용과
 - 1줄은 상황·인물, 2줄은 핵심 숫자·반전·궁금증.
 - 예시 톤: "5000피 붕괴에도 / 청와대 \\"증시 충격 일시적\\"", "미워도 삼전닉스! / 배당 잔치 열렸다 ㄷㄷ", "전기세 내다가 / 개인정보 다 털렸다?", "토스 북미까지 진출 / 이번엔 캐나다 뚫는다"
 - 짧은 인용("..."), 물음표, ㄷㄷ 허용. 이모지 금지.
-- 한자 쓰지 말 것(글꼴에 없어 네모로 깨짐). 李→이 대통령, 靑→청와대, 美→미국, 中→중국처럼 한글로.
+- 기사 제목에 쓰인 한자 약칭(中·美·日·北·李 등)은 그대로 써도 된다(카드에 한자 글꼴이 있음). 기사에 없는 한자를 새로 만들어 넣지는 말 것.
 - 사실을 과장·왜곡하지 말 것. 줄이다가 뜻이 바뀌면 안 된다(예: '첫 여성'을 '65년 만의 여성'으로 줄이면 예전에도 있었던 것처럼 읽힌다 → 금지).
 - 기사 속 서로 다른 대상·조치를 한 문장으로 합치지 말 것. 1줄의 주어·상황과 2줄의 결과는 기사에서 실제로 이어진 내용이어야 한다(예: 내신 부정행위는 '퇴학', 국가자격시험 부정행위는 '징역 5년'인데 "시험때 스마트워치 / 퇴학+징역 5년"으로 쓰면 한 사람이 둘 다 받는 것처럼 읽힌다 → 금지).
 
@@ -278,13 +347,15 @@ def make_image(photo: Image.Image, t1: str, t2: str, focus_x: float, date: str) 
     logo = Image.open(LOGO).convert("RGBA").resize((92, 92), Image.LANCZOS)
     im.paste(logo, (W - 92 - 44, 44), logo)
     size = 104
-    while size > 60 and max(d.textlength(t, font=ImageFont.truetype(str(FONT), size)) for t in (t1, t2)) > SAFE_W:
+    while size > 60 and max(title_width(d, t, ImageFont.truetype(str(FONT), size), ImageFont.truetype(str(HANJA_FONT), size))
+                             for t in (t1, t2)) > SAFE_W:
         size -= 2
     f = ImageFont.truetype(str(FONT), size)
+    fh = ImageFont.truetype(str(HANJA_FONT), size)               # 한자 글자만(12/1)
     y2 = H - 100 - size
     y1 = y2 - size - int(size * 0.24)
     for txt, yy, col in ((t1, y1, "white"), (t2, y2, BLUE)):
-        d.text((W // 2, yy), txt, font=f, fill=col, anchor="mt", stroke_width=2, stroke_fill=(0, 0, 0))
+        draw_title(d, W // 2, yy, txt, f, fh, col)
     # 날짜(매일 올라가므로 제목 위에 작게)
     ymd = datetime.strptime(date, "%Y-%m-%d")
     fd = ImageFont.truetype(str(FONT_SEMI), 32)
@@ -358,7 +429,7 @@ def lambda_handler(event, context):
         photo = Image.open(io.BytesIO(http_bytes(url))).convert("RGB")
         cap_src = photo_caption(post.get("source_url", ""), url) if post.get("photo_image_url") else ""
         g = write_copy(post, photo, cap_src)
-        g["title1"], g["title2"] = no_hanja(g["title1"].strip()), no_hanja(g["title2"].strip())
+        g["title1"], g["title2"] = fit_hanja(g["title1"].strip()), fit_hanja(g["title2"].strip())
         fx =min(1.0, max(0.0, float(g.get("focus_x", 0.5))))
         buf = io.BytesIO()
         make_image(photo, g["title1"].strip(), g["title2"].strip(), fx, date).save(buf, "JPEG", quality=92)

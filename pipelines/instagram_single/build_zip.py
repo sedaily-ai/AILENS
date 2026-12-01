@@ -20,6 +20,8 @@ BUILD = HERE / "build"
 PKG = BUILD / "pkg"
 FONT_DIR = ROOT / "apps" / "mobile" / "assets" / "fonts"
 FONTS = ["Pretendard-ExtraBold.otf", "Pretendard-SemiBold.otf"]   # 제목 / 날짜
+EXTRA_FONT_DIR = ROOT / "pipelines" / "_fonts"
+EXTRA_FONTS = ["NotoSansCJKkr-Black-hanja.otf"]   # 제목 속 한자만(12/1, OFL — _fonts/README.md)
 LOGO = ROOT / "service" / "frontend" / "public" / "icon-512.png"
 
 
@@ -36,6 +38,8 @@ def main() -> None:
     shutil.copy2(HERE / "lambda_function.py", PKG / "lambda_function.py")
     for f in FONTS:
         shutil.copy2(FONT_DIR / f, PKG / "fonts" / f)
+    for f in EXTRA_FONTS:
+        shutil.copy2(EXTRA_FONT_DIR / f, PKG / "fonts" / f)
     shutil.copy2(LOGO, PKG / "lens-logo.png")
 
     out = BUILD / "function.zip"

@@ -738,8 +738,8 @@ HANJA_RE = re.compile(r"[一-鿿㐀-䶿豈-﫿]")
 
 
 def hanja_left(t: str) -> list[str]:
-    """HANJA로 바꾸고도 남는 한자 글자들."""
-    return HANJA_RE.findall("".join(HANJA.get(c, c) for c in _hanja_words(t)))
+    """카드에 그릴 수 없는 한자(대체 글꼴에도 없고 HANJA 표로도 못 바꾸는 글자). 12/1부터 한자는 그대로 그린다."""
+    return hanja_undrawable(t)
 
 
 def no_hanja(t: str) -> str:
@@ -748,6 +748,75 @@ def no_hanja(t: str) -> str:
     if HANJA_RE.search(t):
         raise RuntimeError(f"제목에 한자가 남음: {t}")
     return t
+
+
+# ── 한자 그대로 그리기(12/1) ───────────────────────────────────────────
+# 제목 글꼴 Pretendard엔 한자가 없어 네모(▤)로 깨졌다(11/28 LENS "현대차 中서 고백"). 한글로 바꾸면 "중서"처럼 어색해서,
+# 한자 글자만 대체 글꼴(Noto Sans CJK KR Black — KS X 1001 한자 4888자 서브셋, SIL OFL 1.1)로 그린다.
+# 대체 글꼴에도 없는 글자만 위 HANJA 표로 한글로 바꾸고, 그래도 남으면 실패(자동 게시는 한 번 다시 쓰기).
+HANJA_FONT = HERE / "fonts" / "NotoSansCJKkr-Black-hanja.otf"
+_HANJA_CHARS_RE = re.compile("[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]")
+
+
+def _ksx1001_hanja() -> frozenset:
+    """KS X 1001(EUC-KR) 한자 4888자 — 대체 글꼴 서브셋과 같은 목록."""
+    out = set()
+    for b1 in range(0xCA, 0xFE):
+        for b2 in range(0xA1, 0xFF):
+            try:
+                c = bytes([b1, b2]).decode("euc-kr")
+            except UnicodeDecodeError:
+                continue
+            if _HANJA_CHARS_RE.match(c):
+                out.add(c)
+    return frozenset(out)
+
+
+HANJA_DRAWABLE = _ksx1001_hanja()
+
+
+def _map_undrawable(t: str) -> str:
+    """대체 글꼴에 없는 한자만 HANJA 표로 한글로(있는 한자는 그대로)."""
+    return "".join(HANJA.get(c, c) if (_HANJA_CHARS_RE.match(c) and c not in HANJA_DRAWABLE) else c for c in t)
+
+
+def hanja_undrawable(t: str) -> list:
+    """표로 바꾸고도 남는, 대체 글꼴에도 없는 한자."""
+    return [c for c in _HANJA_CHARS_RE.findall(_map_undrawable(t)) if c not in HANJA_DRAWABLE]
+
+
+def fit_hanja(t: str) -> str:
+    """카드 제목 한 줄 — 한자는 그대로 두고, 그릴 수 없는 글자만 한글로. 그래도 남으면 실패."""
+    t = _map_undrawable(t)
+    if hanja_undrawable(t):
+        raise RuntimeError(f"제목에 그릴 수 없는 한자가 남음: {t}")
+    return t
+
+
+def _title_runs(t: str) -> list:
+    """제목을 (글자들, 한자인가) 구간으로 나눈다."""
+    out: list = []
+    for c in t:
+        h = bool(_HANJA_CHARS_RE.match(c))
+        if out and out[-1][1] == h:
+            out[-1][0] += c
+        else:
+            out.append([c, h])
+    return out
+
+
+def title_width(d, t: str, f, fh) -> float:
+    return sum(d.textlength(s, font=fh if h else f) for s, h in _title_runs(t))
+
+
+def draw_title(d, cx: int, top: int, t: str, f, fh, fill) -> None:
+    """가운데 정렬로 한 줄 그리기 — 위치는 예전 anchor "mt"(위=어센더)와 같고, 한자 구간만 대체 글꼴로. 기준선을 맞춘다."""
+    base = top + f.getmetrics()[0]
+    x = cx - title_width(d, t, f, fh) / 2
+    for s, h in _title_runs(t):
+        ft = fh if h else f
+        d.text((x, base), s, font=ft, fill=fill, anchor="ls", stroke_width=2, stroke_fill=(0, 0, 0))
+        x += d.textlength(s, font=ft)
 
 
 # ── 숫자 대조·투자 권유 검사(11/27) ─────────────────────────────────
@@ -848,7 +917,7 @@ def copy_problems(g: dict, art: dict, kind: str) -> list[str]:
     probs = [f"기사에 없는 숫자: {x}" for x in missing_numbers(text, source)]
     left = hanja_left(g.get("title1", "") + g.get("title2", ""))
     if left:                                              # 12/1: 바로 실패하지 않고 한 번 다시 쓰게 한다
-        probs.append(f"카드 제목에 한자({''.join(sorted(set(left)))}) — 글꼴에 없어 깨지니 한글로만 쓸 것")
+        probs.append(f"카드 제목에 그릴 수 없는 한자({''.join(sorted(set(left)))}) — 이 글자는 한글로 쓸 것")
     if kind == "cojuboo":
         probs += [f"투자 권유 표현: {m.group(0)}" for m in ADVICE_RE.finditer(text)]
     return probs
@@ -906,7 +975,7 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 - 설명 없는 숫자 나열 금지(예: "3개 지수 40·40·20" — 무엇의 비율인지 모름). 숫자 앞뒤에 무엇인지(비중·인원·금액 등)를 붙인다.
 - 다 쓴 뒤 스스로 확인: 기사를 모르는 사람이 두 줄만 보고 "누가 무엇을 했고, 그래서 어떻게 됐다"를 말할 수 있는가? 아니면 다시 쓴다.
 - 따옴표 안에는 기사에 나온 발언을 그대로 쓴다. 줄일 수는 있어도 단어를 바꿔 쓰지 말 것. 그대로 넣기 길면 따옴표 없이 풀어 쓴다.
-- 한자 쓰지 말 것(글꼴에 없음). 李→이 대통령, 靑→청와대, 美→미국, 中→중국처럼 한글로.
+- 기사 제목에 쓰인 한자 약칭(中·美·日·北·李 등)은 그대로 써도 된다(카드에 한자 글꼴이 있음). 기사에 없는 한자를 새로 만들어 넣지는 말 것.
 - 금지: ㄷㄷ·ㅋㅋ 같은 인터넷 말투, 감탄사, 궁금증만 부추기는 물음표, 과장된 표현, 이모지.
 - 사실을 과장·왜곡하지 말 것. 줄이다가 뜻이 바뀌면 안 된다(예: '첫 여성'을 '65년 만의 여성'으로 줄이면 예전에도 있었던 것처럼 읽힌다 → 금지).
 - 숫자는 기사에 쓰인 그대로만. 기사 숫자로 배수·비율·합계를 직접 계산해 새 숫자를 만들지 말 것(예: 영업익 700조·시총 2000조 → "3배" 금지).
@@ -1003,13 +1072,15 @@ def make_image(photo: Image.Image, t1: str, t2: str, focus_x: float, date: str) 
     im = Image.composite(Image.new("RGB", (W, H), "black"), im, grad.resize((W, H)))
     d = ImageDraw.Draw(im)
     size = 104
-    while size > 60 and max(d.textlength(t, font=ImageFont.truetype(str(FONT), size)) for t in (t1, t2)) > SAFE_W:
+    while size > 60 and max(title_width(d, t, ImageFont.truetype(str(FONT), size), ImageFont.truetype(str(HANJA_FONT), size))
+                             for t in (t1, t2)) > SAFE_W:
         size -= 2
     f = ImageFont.truetype(str(FONT), size)
+    fh = ImageFont.truetype(str(HANJA_FONT), size)               # 한자 글자만(12/1)
     y2 = H - 131 - size                        # 로고가 커져(11/26) 제목을 조금 올림
     y1 = y2 - size - int(size * 0.24)
     for txt, yy, col in ((t1, y1, "white"), (t2, y2, BLUE)):
-        d.text((W // 2, yy), txt, font=f, fill=col, anchor="mt", stroke_width=2, stroke_fill=(0, 0, 0))
+        draw_title(d, W // 2, yy, txt, f, fh, col)
     # 제목 위 날짜는 넣지 않는다(11/26 결정 — LENS 카드와 다름)
     logo = Image.open(LOGO).convert("RGBA")
     logo = logo.resize((round(logo.width * LOGO_H / logo.height), LOGO_H), Image.LANCZOS)
@@ -1054,7 +1125,7 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
         if probs:
             print(f"글 검사 다시 걸림 → 이 기사 실패: {probs}")
             raise CopyCheckError("; ".join(probs))
-    g["title1"], g["title2"] = no_hanja(g["title1"].strip()), no_hanja(g["title2"].strip())
+    g["title1"], g["title2"] = fit_hanja(g["title1"].strip()), fit_hanja(g["title2"].strip())
     g["title1"], g["title2"] = check_quotes(g["title1"], art), check_quotes(g["title2"], art)
     # 따옴표가 두 줄에 걸친 경우("…시총 / 영업익…")도 이어서 검사(11/27)
     g["title1"], g["title2"] = (check_quotes(g["title1"] + "\n" + g["title2"], art).split("\n", 1) + [""])[:2]
@@ -1169,7 +1240,7 @@ def screen_candidates(g: dict, art: dict, kind: str, n_photos: int) -> tuple[lis
             probs += [f"후보 {k + 1}({t1} / {t2}): {x}" for x in p]
             continue
         try:
-            t1, t2 = no_hanja(t1), no_hanja(t2)
+            t1, t2 = fit_hanja(t1), fit_hanja(t2)
         except RuntimeError as e:
             probs.append(f"후보 {k + 1}: {e}")
             continue
@@ -1618,7 +1689,7 @@ def _pick_cand(meta: dict, choice: int) -> dict:
 
 
 def clean_edit_title(t) -> str:
-    """사람이 고친 제목 한 줄 — 공백 정리, 신문 한자(李·中 등)는 한글로 바꾸고 그래도 한자가 남으면 거절(글꼴에 없어 깨짐)."""
+    """사람이 고친 제목 한 줄 — 공백 정리. 한자(李·中 등)는 그대로 그린다(12/1). 대체 글꼴에도 없는 한자만 거절."""
     t = re.sub(r"\s+", " ", str(t or "")).strip()
     if not t:
         raise UserError("제목 두 줄을 모두 채워 주세요.")
@@ -1627,8 +1698,8 @@ def clean_edit_title(t) -> str:
     left = hanja_left(t)
     if left:
         chars = "".join(sorted(set(left)))
-        raise UserError(f"제목에 한자({chars})가 있어요. 카드 글꼴에 없어 깨지니 한글로 바꿔 주세요.")
-    return "".join(HANJA.get(c, c) for c in _hanja_words(t))
+        raise UserError(f"제목에 카드에 그릴 수 없는 한자({chars})가 있어요. 그 글자는 한글로 바꿔 주세요.")
+    return _map_undrawable(t)
 
 
 def clean_edit_caption(c) -> str:
