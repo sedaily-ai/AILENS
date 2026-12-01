@@ -8,14 +8,22 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { UserMenu } from '@/features/auth';
 import { AGENTS, DEFAULT_AGENT, agentOf, type AgentId } from './agents';
+import type { AskAction } from './intentPolicy';
 import { StoryLayers } from './StoryLayers';
 import type { GroundedAnswer } from './answerShape';
 import type { StoryCard } from './storyShape';
 
 type Msg =
   | { id: number; role: 'user'; text: string }
-  | { id: number; role: 'ai'; agent: AgentId; answer: GroundedAnswer; stories: StoryCard[] }
+  | { id: number; role: 'ai'; agent: AgentId; action: AskAction; answer: GroundedAnswer; stories: StoryCard[] }
   | { id: number; role: 'ai-pending' };
+
+type FeedbackValue = 'helpful' | 'unhelpful';
+type FeedbackReason = 'irrelevant' | 'insufficient' | 'difficult' | 'source';
+const FEEDBACK_KEY = 'lens.agentic-feedback-v1';
+const FEEDBACK_REASONS: Array<[FeedbackReason, string]> = [
+  ['irrelevant', '관련 없는 기사'], ['insufficient', '답이 부족함'], ['difficult', '이해하기 어려움'], ['source', '출처 문제'],
+];
 
 const STARTERS = [
   { kind: '오늘 파악', q: '오늘 꼭 알아야 할 뉴스 3가지만 알려줘' },
@@ -39,6 +47,7 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<Record<number, { value: FeedbackValue; reason?: FeedbackReason }>>({});
   const bottom = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
 
@@ -49,6 +58,18 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
   function pickAgent(id: AgentId) {
     window.localStorage.setItem(AGENT_KEY, id);
     window.dispatchEvent(new Event(AGENT_EVENT));
+  }
+  function recordFeedback(message: Extract<Msg, { role: 'ai' }>, value: FeedbackValue, reason?: FeedbackReason) {
+    setFeedback((old) => ({ ...old, [message.id]: { value, reason } }));
+    // 질문 원문은 저장하지 않는다. 이 시안은 기기 안에 최근 100건만 보관하며 계정·서버 전송은 다음 단계다.
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(FEEDBACK_KEY) ?? '[]') as unknown;
+      const events = Array.isArray(raw) ? raw : [];
+      events.push({ at: new Date().toISOString(), agent: message.agent, action: message.action, resultCount: message.stories.length, value, reason });
+      window.localStorage.setItem(FEEDBACK_KEY, JSON.stringify(events.slice(-100)));
+    } catch {
+      // 저장 공간·손상 오류가 대화를 막으면 안 된다. 화면 상태만 남긴다.
+    }
   }
 
   const starters = STARTERS.map((s) => (s.kind === '쉽게 이해' ? { ...s, q: lead ? `${lead.headline} 쉽게 설명해줘` : '오늘 기사 하나를 쉽게 설명해줘' } : s));
@@ -64,9 +85,9 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
     try {
       const res = await fetch(`/api/ask?q=${encodeURIComponent(question)}&agent=${agent.id}`);
       if (!res.ok) throw new Error(`ask ${res.status}`);
-      const data = (await res.json()) as { action: string; agent: AgentId; answer: GroundedAnswer; stories: StoryCard[] };
+      const data = (await res.json()) as { action: AskAction; agent: AgentId; answer: GroundedAnswer; stories: StoryCard[] };
       if (data.action === 'agent' && data.agent !== agent.id) pickAgent(data.agent);
-      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: data.agent ?? agent.id, answer: data.answer, stories: data.stories } : x)));
+      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: data.agent ?? agent.id, action: data.action, answer: data.answer, stories: data.stories } : x)));
     } catch {
       const answer: GroundedAnswer = {
         mode: 'extractive',
@@ -75,7 +96,7 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
         citations: [],
         asOf: new Date().toISOString(),
       };
-      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: agent.id, answer, stories: [] } : x)));
+      setMsgs((m) => m.map((x) => (x.id === pid ? { id: pid, role: 'ai', agent: agent.id, action: 'abstain', answer, stories: [] } : x)));
     } finally {
       setBusy(false);
     }
@@ -153,6 +174,28 @@ export function ChatHome({ lead }: { lead: StoryCard | null }) {
                       )}
                       <p className="mt-2 text-[12px] text-gray-400">서울경제 기사에서 그대로 추린 답 · AI 생성 없음</p>
                       <div className="mt-3 space-y-3">{m.stories.map((s) => <StoryLayers key={`${m.id}-${s.id}`} story={s} startLayer={agentOf(m.agent).firstLayer} />)}</div>
+                      {m.stories[0] && (
+                        <div className="mt-3 flex flex-wrap gap-2" aria-label="이어 묻기">
+                          <button type="button" onClick={() => ask(`"${m.stories[0].headline}" 왜 중요한지 알려줘`)} className="rounded-full border border-gray-300 px-3 py-1.5 text-[13px] text-gray-700">왜 중요한가</button>
+                          <button type="button" onClick={() => ask(`"${m.stories[0].headline}" 이전 흐름도 보여줘`)} className="rounded-full border border-gray-300 px-3 py-1.5 text-[13px] text-gray-700">이전 흐름</button>
+                          <button type="button" onClick={() => ask(`"${m.stories[0].headline}" 관련 회사를 계속 지켜봐 줘`)} className="rounded-full border border-gray-300 px-3 py-1.5 text-[13px] text-gray-700">계속 지켜보기</button>
+                        </div>
+                      )}
+                      <div className="mt-4 border-t border-gray-100 pt-3">
+                        <p className="text-[12px] text-gray-500">이 답변이 도움이 됐나요?</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button type="button" aria-pressed={feedback[m.id]?.value === 'helpful'} onClick={() => recordFeedback(m, 'helpful')} className={`rounded-full border px-3 py-1.5 text-[13px] ${feedback[m.id]?.value === 'helpful' ? 'border-[#2f5fcf] bg-[#f3f6fd] text-[#2f5fcf]' : 'border-gray-300 text-gray-700'}`}>도움됐어요</button>
+                          <button type="button" aria-pressed={feedback[m.id]?.value === 'unhelpful'} onClick={() => recordFeedback(m, 'unhelpful')} className={`rounded-full border px-3 py-1.5 text-[13px] ${feedback[m.id]?.value === 'unhelpful' ? 'border-[#2f5fcf] bg-[#f3f6fd] text-[#2f5fcf]' : 'border-gray-300 text-gray-700'}`}>아쉬워요</button>
+                        </div>
+                        {feedback[m.id]?.value === 'unhelpful' && (
+                          <div className="mt-2 flex flex-wrap gap-2" aria-label="아쉬운 이유">
+                            {FEEDBACK_REASONS.map(([reason, label]) => (
+                              <button key={reason} type="button" aria-pressed={feedback[m.id]?.reason === reason} onClick={() => recordFeedback(m, 'unhelpful', reason)} className={`rounded-full px-3 py-1 text-[12px] ${feedback[m.id]?.reason === reason ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-600'}`}>{label}</button>
+                            ))}
+                          </div>
+                        )}
+                        {feedback[m.id] && <p className="mt-2 text-[12px] text-gray-500">의견을 이 기기에 저장했어요.</p>}
+                      </div>
                     </div>
                   </div>
                 )}
