@@ -23,7 +23,7 @@ sys.modules["json_extract"].extract_json_object = lambda x: {}  # type: ignore[a
 sys.modules["json_extract"].extract_json_with_key = lambda x, k: {}  # type: ignore[attr-defined]
 sys.modules["ddb_prompt"].load_prompt = lambda c: ""  # type: ignore[attr-defined]
 
-from generate_script import date_issues, number_issues  # noqa: E402
+from generate_script import _script_text_for_claims, date_issues, number_issues  # noqa: E402
 
 
 def _script(*narrations: str) -> dict:
@@ -34,6 +34,18 @@ def _kinds(issues: list[str]) -> tuple[int, int]:
     """(오류 수, 확인 수) — '방송 날짜'·'요일 불일치'는 오류, 나머지는 확인."""
     err = sum(1 for x in issues if "방송 날짜" in x or "요일 불일치" in x)
     return err, len(issues) - err
+
+
+def test_script_text_for_claims_includes_stat_value_and_caption():
+    script = {
+        "cuts": [
+            {"type": "stat", "narration": "수요가 늘었습니다.", "caption": "최대 수요", "data": {"value": 165, "unit": "GW"}}
+        ]
+    }
+    text = _script_text_for_claims(script)
+    assert "수요가 늘었습니다." in text
+    assert "최대 수요" in text
+    assert "165GW" in text
 
 
 # ── [오류] 코드가 진실을 아는 것 ────────────────────────────────────

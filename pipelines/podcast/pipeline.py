@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 import podcast_voice
 from bedrock_client import call_text
+from claim_guard import build_numeric_guardrail, podcast_script_issues, unsupported_numeric_claims
 from text_utils import fix_hangul_typos, strip_code_fence
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -39,12 +40,23 @@ def run_article(
         print(f"{tag} 대본 생성 중...")
         # 결과물 종류는 코드가 아니라 저장된 podcast 지침(system)이 정한다.
         script = call_text(
-            guide, f"[입력 기사]\n{article}", model=_SCRIPT_MODEL
+            guide,
+            f"[입력 기사]\n{article}{build_numeric_guardrail(article, allow_explanatory_conversion=True)}",
+            model=_SCRIPT_MODEL,
         )
+        unsupported = unsupported_numeric_claims(script, article)
+        if unsupported:
+            raise ValueError(
+                f"{tag} 팟캐스트 대본에 취재 원문에 없는 고위험 수치가 있습니다: "
+                + ", ".join(unsupported)
+            )
         # 음성 합성 전에 고쳐야 mp3와 접근성 텍스트(transcript)가 같이 맞는다
         script, rare = fix_hangul_typos(script)
         if rare:
             print(f"{tag} 대본 오타 후보 음절(사람 확인 필요): {''.join(rare)}")
+        script_issues = podcast_script_issues(script)
+        if script_issues:
+            raise ValueError(f"{tag} 팟캐스트 대본 품질 검사 실패: " + " / ".join(script_issues))
         script_path.write_text(script, encoding="utf-8")
 
     mp3_path = out / "팟캐스트.mp3"

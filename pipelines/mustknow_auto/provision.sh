@@ -23,9 +23,9 @@ FAMILY="sedaily-lens-mustknow-auto"
 # 미래전략부 Atlas 크레딧 집계는 활성 비용할당 태그인 Service 키를 읽고, atlas* 접두어를
 # Atlas 작업으로 집계한다(mustknow 체인은 lane 4). WorkItem은 payer 비용할당 태그로
 # 활성화돼 있지 않아 청구 데이터에 나타나지 않으며 담당자 내부 마커일 뿐이다.
-# 주의: 크레딧 지원 종료일(2026-09-30) 이후 SERVICE_TAG를 "lens"로 되돌리고
-# tags-ecs.json의 Service 값도 함께 바꾼다.
-SERVICE_TAG="atlas4"  # 9/30 이후 "lens"
+# Atlas 크레딧 지원 종료(2026-09-30) 후 현재 값은 "lens"다.
+# tags-ecs.json의 Service 값과 항상 같게 유지한다.
+SERVICE_TAG="lens"
 
 TAGS_KV="Key=Project,Value=Sedaily-LENS Key=CostCenter,Value=sedaily-ai Key=ServiceName,Value=Sedaily-LENS Key=Environment,Value=dev Key=Service,Value=${SERVICE_TAG} Key=Workload,Value=mustknow-auto Key=WorkItem,Value=atlas-4444"  # iam (대문자 Key/Value)
 TAGS_EQ="Project=Sedaily-LENS,CostCenter=sedaily-ai,ServiceName=Sedaily-LENS,Environment=dev,Service=${SERVICE_TAG},Workload=mustknow-auto,WorkItem=atlas-4444"  # logs
@@ -37,7 +37,7 @@ aws iam create-role --role-name sedaily-lens-mustknow-auto-task-role \
   --assume-role-policy-document file://trust-policy-ecs-tasks.json \
   --tags $TAGS_KV
 aws iam put-role-policy --role-name sedaily-lens-mustknow-auto-task-role \
-  --policy-name MustknowAutoAccess --policy-document file://task-policy.json
+  --policy-name mustknow-auto-access --policy-document file://task-policy.json
 
 aws iam create-role --role-name sedaily-lens-mustknow-auto-eventbridge-role \
   --assume-role-policy-document file://trust-policy-events.json \
