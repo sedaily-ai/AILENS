@@ -14,9 +14,9 @@ REPO="sedaily-lens-frontpage-auto"
 
 # 비용 태그는 docs/architecture/비용태깅_규칙.md 스키마를 따른다(mustknow_auto와 같은 패턴,
 # WorkItem 태그는 mustknow 계열에만 붙이므로 여기서는 생략).
-# 주의: 크레딧 지원 종료일(2026-09-30) 이후 SERVICE_TAG를 "lens"로 되돌려야 하며,
-# tags-ecs.json의 Service 값도 함께 바꾼다.
-SERVICE_TAG="atlas4"  # 9/30 이후 "lens"
+# Atlas 크레딧 지원 종료(2026-09-30) 후 현재 값은 "lens"다.
+# tags-ecs.json의 Service 값과 항상 같게 유지한다.
+SERVICE_TAG="lens"
 
 TAGS_KV="Key=Project,Value=Sedaily-LENS Key=CostCenter,Value=sedaily-ai Key=ServiceName,Value=Sedaily-LENS Key=Environment,Value=dev Key=Service,Value=${SERVICE_TAG} Key=Workload,Value=frontpage-auto"  # iam (대문자 Key/Value)
 TAGS_EQ="Project=Sedaily-LENS,CostCenter=sedaily-ai,ServiceName=Sedaily-LENS,Environment=dev,Service=${SERVICE_TAG},Workload=frontpage-auto"  # logs
@@ -32,7 +32,7 @@ aws iam create-role --role-name sedaily-lens-frontpage-auto-task-role \
   --assume-role-policy-document file://trust-policy-ecs-tasks.json \
   --tags $TAGS_KV
 aws iam put-role-policy --role-name sedaily-lens-frontpage-auto-task-role \
-  --policy-name FrontpageAutoAccess --policy-document file://task-policy.json
+  --policy-name frontpage-auto-access --policy-document file://task-policy.json
 
 aws iam create-role --role-name sedaily-lens-frontpage-auto-execution-role \
   --assume-role-policy-document file://trust-policy-ecs-tasks.json \

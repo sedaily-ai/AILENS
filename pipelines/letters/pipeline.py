@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 from bedrock_client import call_text
+from claim_guard import build_numeric_guardrail, unsupported_numeric_claims
 from text_utils import fix_hangul_typos
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -28,10 +29,19 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
     guide = ddb_prompt.load_prompt("letters")
 
     print(f"{tag} 레터 생성 중...")
-    # Opus 5는 reasoning만으로 기본 max_tokens를 소진해 text 블록 없이 응답한
-    # 사례가 있어, 목표 분량(2000~2800자) 답변까지 담도록 max_tokens를 크게 둔다.
-    # 결과물 종류는 코드가 아니라 저장된 letters 지침(system)이 정한다.
-    output = call_text(guide, f"[입력 기사]\n{article}", model=MODEL, max_tokens=12000)
+    # 목표 분량(2000~2800자)과 요약·용어 블록을 충분히 담되, 비정상적으로 긴
+    # 응답의 토큰 비용을 제한한다. 공용 call_text는 thinking을 끄므로 Sonnet 5에서 6000이면 여유가 있다.
+    output = call_text(
+        guide,
+        f"[입력 기사]\n{article}{build_numeric_guardrail(article)}",
+        model=MODEL,
+        max_tokens=6000,
+    )
+    unsupported = unsupported_numeric_claims(output, article)
+    if unsupported:
+        raise ValueError(
+            f"{tag} 레터에 취재 원문에 없는 고위험 수치가 있습니다: {', '.join(unsupported)}"
+        )
     output, rare = fix_hangul_typos(output)  # 남은 후보는 publishing._make_letter가 재생성으로 처리
     if rare:
         print(f"{tag} 오타 후보 음절: {''.join(rare)}")
