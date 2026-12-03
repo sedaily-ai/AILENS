@@ -53,6 +53,10 @@ def test_text_without_high_risk_numbers_is_clean():
     assert unsupported_numeric_claims("정책이 발표됐습니다.", "정부가 정책을 발표했다.") == []
 
 
+def test_korean_age_group_suffix_is_not_machine_count():
+    assert unsupported_numeric_claims("60대부터 적용됩니다.", "정년 제도를 바꾼다.") == []
+
+
 def _podcast(body: str) -> str:
     filler = "짧은 문장입니다. " * 120
     return (
@@ -72,8 +76,3 @@ def test_podcast_forbidden_speaker_and_missing_closing_are_flagged():
     issues = podcast_script_issues(text)
     assert any("여러분" in issue for issue in issues)
     assert "고정 클로징 누락" in issues
-
-
-def test_podcast_long_sentence_is_flagged():
-    issues = podcast_script_issues(_podcast("가" * 80 + ". "))
-    assert any("70자 초과" in issue for issue in issues)

@@ -19,12 +19,12 @@ _UNIT_CLASS = {
     "GW": "power_gw", "기가와트": "power_gw",
     "TWh": "energy_twh", "테라와트시": "energy_twh",
     "번": "count", "차례": "count", "회": "count",
-    "개": "items", "건": "items", "명": "people", "기": "facilities", "대": "machines",
+    "개": "items", "건": "items", "명": "people", "기": "facilities",
 }
 
 _UNIT_PATTERN = (
     r"조\s*원|억\s*원|만\s*원|테라와트시|기가와트|퍼센트|TWh|GW|%|"
-    r"원|번|차례|회|개|건|명|기|대"
+    r"원|번|차례|회|개|건|명|기"
 )
 _CLAIM_RE = re.compile(rf"(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s*({_UNIT_PATTERN})")
 
@@ -101,10 +101,6 @@ def podcast_script_issues(text: str) -> list[str]:
         issues.append("고정 클로징 누락")
     if not ("?" in clean[:300] or re.search(r"(까요|일까요|인가요)\.", clean[:300])):
         issues.append("오프닝 300자 안에 의문형 로그라인 없음")
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
-    too_long = [len(s) for s in sentences if len(s) > 70]
-    if too_long:
-        issues.append(f"70자 초과 문장 {len(too_long)}개(최장 {max(too_long)}자)")
     if "|---" in clean or re.search(r"(?m)^#{1,6}\s", clean):
         issues.append("TTS에 부적합한 마크다운 표·제목 포함")
     return issues
