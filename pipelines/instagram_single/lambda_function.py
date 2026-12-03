@@ -21,6 +21,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -256,11 +257,59 @@ def hanja_undrawable(t: str) -> list:
 
 
 def fit_hanja(t: str) -> str:
-    """카드 제목 한 줄 — 한자를 뜻대로 풀어 한글로. 표에 없는 한자는 대체 글꼴로 그리고, 그것도 없으면 실패."""
-    t = _map_undrawable(t)
+    """카드 제목 한 줄 — 단위 기호는 보통 글자로(12/3), 한자는 뜻대로 풀어 한글로. 표에 없는 한자는 대체 글꼴로 그리고,
+    그것도 없거나 제목 글꼴에 없는 글자가 남으면 실패(네모로 깨진 카드를 올리지 않는다 — 실패 기사는 다음 시간대에 건너뜀)."""
+    t = _map_undrawable(fix_symbols(t))
     if hanja_undrawable(t):
         raise RuntimeError(f"제목에 그릴 수 없는 한자가 남음: {t}")
+    bad = missing_glyphs(t)
+    if bad:
+        raise RuntimeError(f"제목에 카드 글꼴에 없는 글자({''.join(bad)})가 남음: {t}")
     return t
+
+
+# ── 글꼴에 없는 글자(12/3) ──────────────────────────────────────────
+# 12/3 서울경제 어썸머니 카드 "4㎿급 CDU" — ㎿(U+33BF, MW를 한 칸에 담은 기호)가 Pretendard에 없어 네모로 깨졌다(같은 카드 코드).
+# 한자 검사만 있어 통과됐다. ① 단위 기호는 보통 글자로 풀고 ② 그리기 전에 제목 글자가 모두 글꼴에 있는지 확인한다.
+_SYMBOL_MAP = {"㎡": "m²", "㎥": "m³", "㎠": "cm²", "㎢": "km²", "㎤": "cm³", "℃": "°C", "℉": "°F"}
+
+
+def fix_symbols(t: str) -> str:
+    """한 칸짜리 단위 기호(㎿·㎾·㎞·㎏·㎡ 등, U+3371~33DF)와 ℃를 보통 글자로(㎿→MW, ㎡→m²)."""
+    out = []
+    for c in t:
+        if c in _SYMBOL_MAP:
+            out.append(_SYMBOL_MAP[c])
+        elif "㍱" <= c <= "㏟":
+            out.append(unicodedata.normalize("NFKC", c))
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+_GLYPH_CACHE: dict = {}
+
+
+def _has_glyph(c: str) -> bool:
+    """제목 글꼴(Pretendard)에 이 글자가 있나 — 없는 글자는 '없는 글자 모양(.notdef 네모)'으로 그려지므로 그 모양과 비교한다."""
+    if c not in _GLYPH_CACHE:
+        if not Path(FONT).exists():                 # 글꼴 없는 단위 테스트 환경 — 확인 생략(배포 zip엔 늘 있음)
+            return True
+        f = ImageFont.truetype(str(FONT), 40)
+
+        def shape(ch: str) -> bytes:
+            im = Image.new("L", (100, 100))
+            ImageDraw.Draw(im).text((20, 10), ch, font=f, fill=255)
+            return im.tobytes()
+        if "notdef" not in _GLYPH_CACHE:
+            _GLYPH_CACHE["notdef"] = shape("􏿽")                    # 사용자 정의 영역 끝 — 어느 글꼴에도 없음
+        _GLYPH_CACHE[c] = c.isspace() or shape(c) != _GLYPH_CACHE["notdef"]
+    return _GLYPH_CACHE[c]
+
+
+def missing_glyphs(t: str) -> list[str]:
+    """카드에 그리면 네모로 깨질 글자 — 한자는 대체 글꼴 몫이라 빼고(hanja_undrawable이 따로 본다), 제목 글꼴에 없는 글자만."""
+    return sorted({c for c in t if not _HANJA_CHARS_RE.match(c) and not _has_glyph(c)})
 
 
 def _title_runs(t: str) -> list:
@@ -355,6 +404,9 @@ def write_copy(post: dict, photo: Image.Image, caption_src: str) -> dict:
 # ── 3. 이미지 ───────────────────────────────────────────────────────
 
 def make_image(photo: Image.Image, t1: str, t2: str, focus_x: float, date: str) -> Image.Image:
+    bad = missing_glyphs(t1 + t2) + hanja_undrawable(t1 + t2)
+    if bad:                                    # 12/3 마지막 확인: 네모로 깨질 글자가 있으면 카드를 만들지 않는다(게시 안 됨)
+        raise RuntimeError(f"카드 제목에 그릴 수 없는 글자({''.join(bad)}): {t1} / {t2}")
     s = max(W / photo.width, H / photo.height)
     if photo.width / photo.height > 2:         # 여러 명이 나란히 선 긴 사진 → 조금 더 당겨 옆 사람·경계선 제외
         s *= 1.15
