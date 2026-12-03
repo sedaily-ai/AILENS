@@ -67,6 +67,17 @@ def test_no_rewrite_without_flags(monkeypatch, tmp_path):
     assert len(calls) == 1 and "amount_rewrite" not in st
 
 
+def test_scene_title_and_subtitle_target_about_twenty_characters():
+    clean = {"cuts": [{"caption": [{"text": "Around twenty chars", "emphasis": True}], "style": {"sub": "Short article subtitle"}}]}
+    assert prism_batch._scene_text_issues(clean) == []
+
+    long = {"cuts": [{"caption": [{"text": "This headline is much too long for one scene", "emphasis": True}],
+                      "style": {"sub": "This subtitle is also much too long for the article card"}}]}
+    issues = prism_batch._scene_text_issues(long)
+    assert any("큰 제목" in issue for issue in issues)
+    assert any("소제목" in issue for issue in issues)
+
+
 def test_paper_note_only_for_paper_types(monkeypatch, tmp_path):
     calls = _setup(monkeypatch, {"script-1": [], "script-2": []})
     _run(FakeS3(), tmp_path, "PG3")

@@ -62,10 +62,11 @@ _PRISM_RE = re.compile(r"프리즘\s*\[([^\]]+)\]")
 # 링크 글자("1. 제목")의 번호 모양에는 기대지 않는다 — 편집자가 손으로 써서 "1 제목"(10/29), ". 제목"(9/28),
 # "<b>3</b>. 제목"(8/26)처럼 제각각이다. 대신 홍보 구역 전까지의 서울경제 기사 링크 중 글자가 있는 것을 차례로 받는다
 # (글자 없는 빈 링크가 섞여 있다). 주소도 signal.sedaily.com(마켓시그널, 10/26), "undefined: https://…"(10/25)가 있어
-# href 안에 sedaily.com/article/번호 가 있기만 하면 받는다.
+# href 안에 sedaily.com/article/번호 또는 예전 newsview/번호가 있기만 하면 받는다.
+# 결과 txt에는 아래 _article_block()이 항상 /article/ 정규 URL을 쓴다.
 _TOKEN_RE = re.compile(
     r"<b>\s*\[(?P<section>[^\]]+)\]\s*</b>"
-    r"|<a\s[^>]*href=\"[^\"]*sedaily\.com/article/(?P<key>\d+)[^\"]*\"[^>]*>(?P<anchor>.*?)</a>",
+    r"|<a\s[^>]*href=\"[^\"]*sedaily\.com/(?:article|newsview)/(?P<key>\d+)[^\"]*\"[^>]*>(?P<anchor>.*?)</a>",
     re.S,
 )
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -82,10 +83,30 @@ def _text(item: ET.Element, tag: str) -> str:
     return (item.findtext(tag) or "").strip()
 
 
-def find_prism_items(items: list[ET.Element]) -> list[dict]:
-    """그날 XML의 프리즘 기사 → [{xml_group, label, type, key, date, links:[{key, num, section}]}]."""
+def _registered_parts(item: ET.Element) -> tuple[str, str]:
+    """XML regDate(최초 작성 시각)를 ISO 날짜·시각으로 바꾼다.
+
+    date/modDate는 수정 후 대상 날짜로 바뀔 수 있어 기사 선정 기준으로 쓰지 않는다.
+    regDate가 없는 옛 XML만 기존 date/time으로 폴백한다.
+    """
+    raw = _text(item, "regDate")
+    if re.fullmatch(r"\d{14}", raw):
+        return f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}", f"{raw[8:10]}:{raw[10:12]}:{raw[12:14]}"
+    return _text(item, "date"), _text(item, "time")
+
+
+def _canonical_article_url(article: dict) -> str:
+    host = "signal.sedaily.com" if "signal.sedaily.com" in (article.get("url") or "") else "www.sedaily.com"
+    return f"https://{host}/article/{article['key']}"
+
+
+def find_prism_items(items: list[ET.Element], target_date: str | None = None) -> list[dict]:
+    """그날 XML의 프리즘 기사. target_date가 있으면 최초 작성일이 그날인 기사만 남긴다."""
     found = []
     for item in items:
+        registered_date, registered_time = _registered_parts(item)
+        if target_date and registered_date != target_date:
+            continue
         m = _PRISM_RE.search(_text(item, "subTitle"))
         if not m:
             continue
@@ -103,7 +124,7 @@ def find_prism_items(items: list[ET.Element]) -> list[dict]:
                 links.append({"key": t.group("key"), "num": len(links) + 1, "section": section})
         found.append({
             "xml_group": xml_group, "label": label, "type": type_code,
-            "key": _text(item, "key"), "date": _text(item, "date"), "time": _text(item, "time"),
+            "key": _text(item, "key"), "date": registered_date, "time": registered_time,
             "links": links,
         })
     return found
@@ -117,13 +138,14 @@ def _paper(article: dict) -> str:
 def _article_block(raw: ET.Element) -> str:
     a = discovery._parse_item(raw)
     categories = ", ".join(c.split(",")[0] for c in a["categories"] if c)
+    registered_date, registered_time = _registered_parts(raw)
     return (
         f"제목: {html.unescape(a['title'])}\n"
         f"기자: {_text(raw, 'author')}\n"
-        f"날짜: {a['date']} {a['time']}\n"
+        f"날짜: {registered_date} {registered_time}\n"
         f"지면: {_paper(a)}\n"
         f"카테고리: {categories}\n"
-        f"URL: {a['url'] or ''}\n\n"
+        f"URL: {_canonical_article_url(a)}\n\n"
         f"{a['content']}\n"
     )
 
@@ -131,8 +153,8 @@ def _article_block(raw: ET.Element) -> str:
 _SEPARATOR = "═" * 60
 
 
-def build_txt(prism: dict, pool: dict[str, ET.Element]) -> tuple[str, list[str]]:
-    """프리즘 기사 1개 → (txt 내용, 못 찾은 원문 번호들). 기사 순서는 프리즘 기사 그대로.
+def build_txt(prism: dict, pool: dict[str, ET.Element], allowed_dates: set[str] | None = None) -> tuple[str, list[str]]:
+    """프리즘 기사 1개 → (txt 내용, 못 찾았거나 작성일 범위를 벗어난 원문 번호들). 기사 순서는 프리즘 기사 그대로.
 
     모양은 마케팅팀이 손으로 만들던 txt와 똑같이 한다 — 머리글·소제목·번호표 없이 기사만, 사이에 ═ 선.
     2026-11-05 시험에서 "[OO 관심 뉴스]/[OO 참고 뉴스]" 소제목을 붙였더니 대본이 "참고 뉴스"(4~6번)를 자주 빼
@@ -141,6 +163,10 @@ def build_txt(prism: dict, pool: dict[str, ET.Element]) -> tuple[str, list[str]]
     for link in prism["links"]:
         raw = pool.get(link["key"])
         if raw is None:
+            missing.append(link["key"])
+            continue
+        registered_date, _ = _registered_parts(raw)
+        if allowed_dates is not None and registered_date not in allowed_dates:
             missing.append(link["key"])
             continue
         blocks.append(_article_block(raw).rstrip("\n"))
@@ -164,9 +190,10 @@ def collect(day: dt.date, profile: str | None = None) -> list[dict]:
     for i in today_items:
         pool[_text(i, "key")] = i
 
+    allowed_dates = {(day - dt.timedelta(days=back)).isoformat() for back in range(LOOKBACK_DAYS + 1)}
     results = []
-    for prism in find_prism_items(today_items):
-        text, missing = build_txt(prism, pool)
+    for prism in find_prism_items(today_items, target_date=day.isoformat()):
+        text, missing = build_txt(prism, pool, allowed_dates=allowed_dates)
         results.append({
             **prism,
             "file_name": f"{day:%m%d}_{prism['label']}.txt" if prism["label"] else None,
@@ -174,8 +201,8 @@ def collect(day: dt.date, profile: str | None = None) -> list[dict]:
             "text": text,
             "missing": missing,
             "newest_source": max(
-                (f"{_text(pool[x['key']], 'date')} {_text(pool[x['key']], 'time')}"
-                 for x in prism["links"] if x["key"] in pool),
+                (" ".join(_registered_parts(pool[x["key"]]))
+                 for x in prism["links"] if x["key"] in pool and _registered_parts(pool[x["key"]])[0] in allowed_dates),
                 default="",
             ),
         })
