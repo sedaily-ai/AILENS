@@ -82,7 +82,11 @@
 코드의 `AWM_START`(기본 2026-12-01) 전엔 게시하지 않는다(dry_run은 됨).
 
 - **시각:** 12/1 첫 운영은 평일 09·11·13·15·17시(규칙 `sedaily-instagram-seoul-economic-awm` cron(0 0,2,4,6,8 ? * MON-FRI *)).
-  **평일 09~18시 매시(12/1 변경)** — cron(0 0-9 ? * MON-FRI *), 12/1 10:55 배포와 함께 규칙 수정(입력 `{"kind":"awm"}` 그대로).
+  평일 09~18시 매시(12/1 변경) — cron(0 0-9 ? * MON-FRI *), 12/1 10:55 배포와 함께 규칙 수정(입력 `{"kind":"awm"}` 그대로).
+  **평일 06~15시 매시, 10건(12/3 변경, 운영 담당 요청)** — 규칙 2개로 나눔(둘 다 입력 `{"kind":"awm"}`, 코드 변경 없음):
+  - `sedaily-instagram-seoul-economic-awm` cron(0 0-6 ? * MON-FRI *) = 09~15시 KST (7건)
+  - `sedaily-instagram-seoul-economic-awm-early` cron(0 21-23 ? * SUN-THU *) = 06·07·08시 KST (3건) + Lambda 리소스 정책 `events-awm-early`
+  - 나눈 이유: cron은 UTC라 KST 06~08시는 UTC로 **전날** 21~23시다. 요일이 하루 앞당겨져(KST 월요일 06시 = UTC 일요일 21시) 한 규칙에 같이 못 적는다.
 - **후보(12/1 결정 — 차장님 요청 "Biz&Company 외 Tech&biz·Bio&biz·Life&biz 면도"):** 그날 지면 **산업 섹션** 기사.
   - XML엔 면 이름이 없고 면 번호는 날마다 바뀐다(11/30·12/1자 11·12·14·16면, 10/27자 13·14·15·16면, 11/20자 14·16·18·19면).
     순서는 늘 Biz → Tech → Bio → Life라서 `awm_section_pages()`가 **Biz&Company 기사가 과반인 첫 면(6면 이상, 2건 이상)부터 산업 섹션 기사가
@@ -164,7 +168,7 @@ AI가 지시를 어기고 기사에 없는 숫자를 만든 적이 있어(700조
 |---|---|
 | Lambda | `sedaily-instagram-seoul-economic` (python3.12, x86_64, 300초, 1024MB, 비동기 재시도 0) |
 | IAM 역할 | `sedaily-instagram-seoul-economic-role` — `iam-policy.json` + 관리형 AWSLambdaBasicExecutionRole |
-| EventBridge | `sedaily-instagram-seoul-economic-front` cron(0 21,22,23,3,5 * * ? *) 입력 {"kind":"front"} = 06·07·08·12·14시 KST / `sedaily-instagram-seoul-economic-ent` cron(0 1,7,10,12 * * ? *) 입력 {"kind":"ent"} = 10·16·19·21시 KST / `sedaily-instagram-seoul-economic-cojuboo` cron(0 0,2,4,6,8 ? * MON-FRI *) 입력 {"kind":"cojuboo"} = 평일 09·11·13·15·17시 KST (+ Lambda 리소스 정책 `events-front`·`events-ent`·`events-cojuboo`). 1면 11/26·연예 11/27 켬, 코주부는 11/27 켬(11/30부터 게시). 어썸머니 `sedaily-instagram-seoul-economic-awm` cron(0 0-9 ? * MON-FRI *) 입력 {"kind":"awm"} 평일 09~18시 매시(12/1 변경, 전엔 09·11·13·15·17시)(+ `events-awm`, 11/30 생성, 첫 게시 12/1). 코주부는 11/30부터 규칙 3개(주식 새벽·부동산·코인, 위 코주부 표) + `events-cojuboo-realestate`·`events-cojuboo-coin` |
+| EventBridge | `sedaily-instagram-seoul-economic-front` cron(0 21,22,23,3,5 * * ? *) 입력 {"kind":"front"} = 06·07·08·12·14시 KST / `sedaily-instagram-seoul-economic-ent` cron(0 1,7,10,12 * * ? *) 입력 {"kind":"ent"} = 10·16·19·21시 KST / `sedaily-instagram-seoul-economic-cojuboo` cron(0 0,2,4,6,8 ? * MON-FRI *) 입력 {"kind":"cojuboo"} = 평일 09·11·13·15·17시 KST (+ Lambda 리소스 정책 `events-front`·`events-ent`·`events-cojuboo`). 1면 11/26·연예 11/27 켬, 코주부는 11/27 켬(11/30부터 게시). 어썸머니 `sedaily-instagram-seoul-economic-awm` cron(0 0-6 ? * MON-FRI *) + `sedaily-instagram-seoul-economic-awm-early` cron(0 21-23 ? * SUN-THU *) 입력 {"kind":"awm"} 평일 06~15시 매시(12/3 변경, 전엔 09~18시 매시)(+ `events-awm`·`events-awm-early`, 11/30 생성, 첫 게시 12/1). 코주부는 11/30부터 규칙 3개(주식 새벽·부동산·코인, 위 코주부 표) + `events-cojuboo-realestate`·`events-cojuboo-coin` |
 | Bedrock 앱 프로필 | `seoul-economic-instagram-sonnet-5` (02pyphvnvieh) — `us.anthropic.claude-sonnet-5` 복사, 비용 태그용 |
 | 토큰 | SSM SecureString `/sedaily-lens/instagram/token-seoul-economic` — "서울경제 LENS" 시스템 사용자 `seoul-economic-publisher`(ID 61596631964956, Employee, 만료 없음, instagram_basic·instagram_content_publish) |
 | 게시 기록 | `s3://sedaily-mbti-cms-media-dev/instagram/seoul_economic_posted.json` |
