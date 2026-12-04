@@ -60,14 +60,16 @@ class DailyChannel(unittest.TestCase):
             se._check_dup({"2026-12-04_awm": [{"id": "B1"}]}, "B1", "seoul_economic_daily", False)
 
     def test_prompts(self):
-        for p in (se.DAILY_PROMPT, se.DAILY_PICK_PROMPT):
+        for p in (se.DAILY_PROMPT, se.DAILY_PICK_TITLE_PROMPT + se.DAILY_PICK_CAPTION_PROMPT):
             self.assertIn(se.DAILY_TITLE_RULES, p)
             self.assertIn(se.DAILY_CAPTION_RULES, p)
             self.assertNotIn(se._TITLE_RULES, p)                    # 서울경제 제목 규칙(ㄷㄷ 금지 등)은 빠짐
             self.assertIn("@seoul_economic_daily", p)
         self.assertEqual(se.DAILY_PROMPT.count("%s"), se.PROMPT.count("%s"))
-        self.assertTrue(se.DAILY_PICK_PROMPT % ("a", "b", "c", "d", "e"))
-        self.assertNotIn("@seoul_economic_daily", se.PICK_PROMPT)   # 다른 채널 프롬프트는 그대로
+        self.assertTrue(se.DAILY_PICK_TITLE_PROMPT % ("a", "b", "c", "d", "e"))
+        self.assertTrue(se.DAILY_PICK_CAPTION_PROMPT % ("a", "b", "c", "d"))
+        for p in (se.PICK_TITLE_PROMPT, se.PICK_CAPTION_PROMPT):
+            self.assertNotIn("@seoul_economic_daily", p)            # 다른 채널 프롬프트는 그대로
 
     def test_caption_daily(self):
         cap = se.assemble_caption("본문입니다.", "사진=연합뉴스", "daily", ["코스피", "#증시"], "📰 출처 줄")

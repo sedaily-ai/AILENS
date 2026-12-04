@@ -1443,8 +1443,8 @@ def assemble_caption(body: str, credit: str, kind: str, hashtags: list, cite: st
 # ── 직접 올리기: 카드 후보 3개(11/30) ────────────────────────────────
 # 사람이 후보 3개 중 하나를 고른 뒤 올린다. 후보 = 제목 2줄이 서로 다른 카드. 기사에 쓸 만한 사진이 여러 장이면
 # 후보마다 다른 사진(최대 3장, 모자라면 앞에서부터 돌려 씀), 1장뿐이면 같은 사진에 제목만 다르다. 캡션은 하나.
-# CloudFront 응답 대기 60초 안에 끝나도록 AI 호출은 1번(후보 4개+캡션 한꺼번에, 1개는 예비) + 다시 쓰기는 첫 답이
-# 빨리 왔을 때만. 11/30 실측: 첫 답 약 25초, 다시 쓰기까지 하면 59초.
+# AI 호출은 제목 후보 4개(1개는 예비, 사진 첨부)와 캡션(사진 설명 글만)을 따로 '동시에' 2번(12/4 — 한꺼번에 쓰던
+# 때는 28~95초). 다시 쓰기는 첫 답이 빨리 왔을 때만, 검사에 걸린 쪽(제목 또는 캡션)만.
 
 N_CANDIDATES = 3               # 화면에 보여 줄 후보 수
 N_ASK = 4                      # AI에게는 1개 더(예비) 받아, 검사에 1개 걸려도 다시 쓰기 없이 3개를 채운다
@@ -1454,21 +1454,27 @@ PREVIEW_PREFIX = "instagram/preview"   # 비공개(media/ 밖) — 고르기 전
 _TITLE_RULES = PROMPT[PROMPT.find("[이미지 제목]"):PROMPT.find("[사진 자르기]")]
 _CROP_RULES = PROMPT[PROMPT.find("[사진 자르기]"):PROMPT.find("[캡션]")]
 _CAPTION_RULES = PROMPT[PROMPT.find("[캡션]"):PROMPT.find("반드시 JSON")]
-PICK_PROMPT = (
-    "아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸 기사 사진(첨부, 첨부 순서대로 사진 1·2·3)·사진 설명이다.\n"
-    "서울경제 공식 인스타그램에 올릴 '사진 1장 + 본문형 캡션' 게시물의 [이미지 제목] 후보 4개와 캡션 1개를 만들어라."
-    " 사람이 후보 중 하나를 골라 올린다.\n"
+_PICK_HEAD = ("아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸 기사 사진(첨부, 첨부 순서대로 사진 1·2·3)·사진 설명이다.\n"
+              "서울경제 공식 인스타그램에 올릴 '사진 1장 + 본문형 캡션' 게시물의 ")
+PICK_TITLE_PROMPT = (
+    _PICK_HEAD + "[이미지 제목] 후보 4개를 만들어라. 사람이 후보 중 하나를 골라 올린다. 캡션은 따로 쓰니 쓰지 말 것.\n"
     "- 네 후보는 서로 다른 각도로 쓴다(예: 주체·상황 중심 / 핵심 숫자 중심 / 발언·결과 중심 / 배경·의미 중심)."
     " 같은 문장을 조금만 바꾼 후보는 금지. 네 후보 모두 아래 규칙을 똑같이 지킨다.\n"
     "- 후보 k는 [사진 배정]에 적힌 사진 위에 올라간다. 각 후보의 focus_x는 그 후보 사진 기준으로 답한다.\n\n"
-    + _TITLE_RULES + _CROP_RULES + _CAPTION_RULES
+    + _TITLE_RULES + _CROP_RULES
     + '반드시 JSON 한 개만 출력: {"candidates": [{"title1": "...", "title2": "...", "focus_x": 0.5},'
       ' {"title1": "...", "title2": "...", "focus_x": 0.5}, {"title1": "...", "title2": "...", "focus_x": 0.5},'
-      ' {"title1": "...", "title2": "...", "focus_x": 0.5}],'
-      ' "caption": "...", "hashtags": ["..."]}\n\n'
+      ' {"title1": "...", "title2": "...", "focus_x": 0.5}]}\n\n'
     "[사진 설명]\n%s\n[사진 배정] %s\n[기사 제목] %s\n[부제] %s\n[본문]\n%s\n")
-DAILY_PICK_PROMPT = (PICK_PROMPT.replace(_TITLE_RULES, DAILY_TITLE_RULES).replace(_CAPTION_RULES, DAILY_CAPTION_RULES)
-                     .replace(_INTRO, _DAILY_INTRO))
+PICK_CAPTION_PROMPT = (
+    "아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸 기사 사진의 설명이다.\n"
+    "서울경제 공식 인스타그램에 올릴 '사진 1장 + 본문형 캡션' 게시물의 캡션 1개를 만들어라."
+    " 이미지 제목은 따로 쓰니 쓰지 말 것.\n\n"
+    + _CAPTION_RULES
+    + '반드시 JSON 한 개만 출력: {"caption": "...", "hashtags": ["..."]}\n\n'
+    "[사진 설명]\n%s\n[기사 제목] %s\n[부제] %s\n[본문]\n%s\n")
+DAILY_PICK_TITLE_PROMPT = PICK_TITLE_PROMPT.replace(_TITLE_RULES, DAILY_TITLE_RULES).replace(_INTRO, _DAILY_INTRO)
+DAILY_PICK_CAPTION_PROMPT = PICK_CAPTION_PROMPT.replace(_CAPTION_RULES, DAILY_CAPTION_RULES).replace(_INTRO, _DAILY_INTRO)
 
 
 def usable_photos(art: dict, limit: int = N_CANDIDATES) -> list[dict]:
@@ -1485,16 +1491,37 @@ def photo_for(k: int, n_photos: int) -> int:
     return k % n_photos
 
 
-def _write_candidates(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
+def _ask_json(content: list) -> dict:
+    resp = bedrock.converse(modelId=MODEL_ID, messages=[{"role": "user", "content": content}],
+                            inferenceConfig={"maxTokens": 12000})      # Sonnet 5는 답 전에 생각 토큰을 써서 넉넉히
+    text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
+    if "{" not in text:
+        raise RuntimeError(f"AI 응답에 JSON 없음 (stop={resp.get('stopReason')})")
+    return json.loads(text[text.find("{"): text.rfind("}") + 1])
+
+
+def _pick_prompt(art: dict, kind: str, title: bool) -> str:
     label = art.get("prompt_label") or PROMPT_LABEL.get(kind, PROMPT_LABEL["front"])   # 직접 입력은 "○○일보 기사"(12/4)
-    base = (DAILY_PICK_PROMPT if kind == "daily" else PICK_PROMPT).replace("서울경제신문 지면 1면 기사", label)
-    caps = "\n".join(f"사진 {i}: {p.get('caption') or '(없음)'}" for i, p in enumerate(photos, 1))
+    if title:
+        base = DAILY_PICK_TITLE_PROMPT if kind == "daily" else PICK_TITLE_PROMPT
+    else:
+        base = DAILY_PICK_CAPTION_PROMPT if kind == "daily" else PICK_CAPTION_PROMPT
+    return base.replace("서울경제신문 지면 1면 기사", label)
+
+
+def _photo_caps(photos: list[dict]) -> str:
+    return "\n".join(f"사진 {i}: {p.get('caption') or '(없음)'}" for i, p in enumerate(photos, 1))
+
+
+def _write_titles(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
+    """제목 후보 4개(+focus_x) — 후보마다 사진이 정해져 있어 사진을 첨부한다."""
     assign = ", ".join(f"후보 {k + 1}=사진 {photo_for(k, len(photos)) + 1}" for k in range(N_ASK))
-    prompt = base % (caps, assign, art["title"], art["sub_title"] or "(없음)", art["content"][:6000])
+    prompt = _pick_prompt(art, kind, True) % (_photo_caps(photos), assign, art["title"], art["sub_title"] or "(없음)",
+                                              art["content"][:6000])
     if kind == "cojuboo":
         prompt += COJUBOO_RULE
     if note:
-        prompt += ("\n[다시 쓰기] 이전 답의 일부 후보·캡션에 문제가 있었다. 아래 문제를 피해서 후보 4개와 캡션을 처음부터 다시 써라.\n"
+        prompt += ("\n[다시 쓰기] 이전 답의 일부 후보에 문제가 있었다. 아래 문제를 피해서 후보 4개를 처음부터 다시 써라.\n"
                    + note + "\n숫자는 기사 본문에 있는 그대로(단위 포함)만 쓰고, 기사에서 찾을 수 없는 숫자는 빼라.\n")
     content = []
     for p in photos:
@@ -1504,23 +1531,46 @@ def _write_candidates(art: dict, photos: list[dict], kind: str, note: str = "") 
         small.save(buf, "JPEG", quality=82)
         content.append({"image": {"format": "jpeg", "source": {"bytes": buf.getvalue()}}})
     content.append({"text": prompt})
-    resp = bedrock.converse(modelId=MODEL_ID, messages=[{"role": "user", "content": content}],
-                            inferenceConfig={"maxTokens": 12000})
-    text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
-    if "{" not in text:
-        raise RuntimeError(f"AI 응답에 JSON 없음 (stop={resp.get('stopReason')})")
-    g = json.loads(text[text.find("{"): text.rfind("}") + 1])
-    if not isinstance(g.get("candidates"), list) or not g["candidates"] or not str(g.get("caption", "")).strip():
-        raise RuntimeError("AI 응답에 후보나 캡션 없음")
-    return g
+    g = _ask_json(content)
+    if not isinstance(g.get("candidates"), list) or not g["candidates"]:
+        raise RuntimeError("AI 응답에 후보 없음")
+    return {"candidates": g["candidates"]}
 
 
-def write_candidates(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
+def _write_caption(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
+    """캡션 본문+해시태그 — 기사·사진 설명 글만 보면 되므로 사진은 첨부하지 않는다(더 빠름)."""
+    prompt = _pick_prompt(art, kind, False) % (_photo_caps(photos), art["title"], art["sub_title"] or "(없음)",
+                                               art["content"][:6000])
+    if kind == "cojuboo":
+        prompt += COJUBOO_RULE
+    if note:
+        prompt += ("\n[다시 쓰기] 이전 캡션에 문제가 있었다. 아래 문제를 피해서 캡션을 처음부터 다시 써라.\n"
+                   + note + "\n숫자는 기사 본문에 있는 그대로(단위 포함)만 쓰고, 기사에서 찾을 수 없는 숫자는 빼라.\n")
+    g = _ask_json([{"text": prompt}])
+    if not str(g.get("caption", "")).strip():
+        raise RuntimeError("AI 응답에 캡션 없음")
+    return {"caption": g["caption"], "hashtags": g.get("hashtags", [])}
+
+
+def _once_more(fn, *args):
     try:
-        return _write_candidates(art, photos, kind, note)
+        return fn(*args)
     except (RuntimeError, ValueError) as e:                 # 항목 빠뜨림·JSON 깨짐 — 한 번 더
         print(f"AI 후보 응답 문제 → 한 번 더: {e}")
-        return _write_candidates(art, photos, kind, note)
+        return fn(*args)
+
+
+def write_candidates(art: dict, photos: list[dict], kind: str, title_note: str = "", caption_note: str = "",
+                     titles: bool = True, caption: bool = True) -> dict:
+    """제목 후보·캡션을 따로 동시에 묻고 합친다 → {"candidates", "caption", "hashtags"}(요청한 쪽만)."""
+    jobs = ([(_write_titles, title_note)] if titles else []) + ([(_write_caption, caption_note)] if caption else [])
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as ex:
+        futs = [ex.submit(_once_more, fn, art, photos, kind, note) for fn, note in jobs]
+        g: dict = {}
+        for f in futs:
+            g.update(f.result())
+    return g
 
 
 def screen_candidates(g: dict, art: dict, kind: str, n_photos: int,
@@ -1597,14 +1647,18 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
     cap_probs = copy_problems({"caption": g["caption"]}, src, kind)
     body, tags = g["caption"], g.get("hashtags", [])
     retried = False
-    if (len(good) < N_CANDIDATES or cap_probs) and t_first < PICK_RETRY_BUDGET:
-        retried = True
-        note = "\n".join("- " + p for p in probs + [f"캡션: {x}" for x in cap_probs])
-        print(f"후보 검사 걸림 → 다시 쓰기: {note}")
-        g2 = write_candidates(art, photos, kind, note=note or "- 후보 4개를 모두 채워라.")
-        good2, probs2 = screen_candidates(g2, src, kind, len(photos), flagged)
-        good = _merge(good, good2)
-        if cap_probs:
+    need_titles, need_caption = len(good) < N_CANDIDATES, bool(cap_probs)
+    if (need_titles or need_caption) and t_first < PICK_RETRY_BUDGET:
+        retried = True                                      # 걸린 쪽(제목 후보 / 캡션)만 다시 쓴다
+        t_note = "\n".join("- " + p for p in probs) or "- 후보 4개를 모두 채워라."
+        c_note = "\n".join("- " + x for x in cap_probs)
+        print(f"후보 검사 걸림 → 다시 쓰기(제목 {need_titles}, 캡션 {need_caption}): {probs + cap_probs}")
+        g2 = write_candidates(art, photos, kind, title_note=t_note, caption_note=c_note,
+                              titles=need_titles, caption=need_caption)
+        if need_titles and g2.get("candidates"):
+            good2, probs2 = screen_candidates(g2, src, kind, len(photos), flagged)
+            good = _merge(good, good2)
+        if need_caption and str(g2.get("caption", "")).strip():
             cap2 = copy_problems({"caption": g2["caption"]}, src, kind)
             if not cap2:
                 body, tags, cap_probs = g2["caption"], g2.get("hashtags", []), []
