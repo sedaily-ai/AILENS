@@ -44,16 +44,21 @@ jobs:
             -r mustknow_auto/requirements.txt \
             pytest
 
-      # 폴더마다 sys.path 에 자기 경로를 얹는 테스트라, 한 번에 모으면 같은 이름 모듈(bedrock_client 등)이 꼬인다.
-      # 폴더별로 따로 돌리고, 하나라도 실패하면 빨간불.
+      # 폴더마다 sys.path 에 자기 경로를 얹는 테스트라, pipelines/ 에서 모아 돌리면 같은 이름 모듈
+      # (bedrock_client·json_extract 등)이 빈 폴더로 잡혀 꼬인다. 각 폴더 안에 들어가서 따로 돌린다.
+      # 하나라도 실패하면 빨간불, 앞 폴더가 실패해도 결과는 다 본다.
       - name: Test common
-        run: python -m pytest common -q
+        working-directory: pipelines/common
+        run: python -m pytest -q
       - name: Test video
-        if: success() || failure()   # 앞 폴더가 실패해도 결과를 다 본다
-        run: python -m pytest video -q
+        if: success() || failure()
+        working-directory: pipelines/video
+        run: python -m pytest -q
       - name: Test webtoon
         if: success() || failure()
-        run: python -m pytest webtoon -q
+        working-directory: pipelines/webtoon
+        run: python -m pytest -q
       - name: Test mustknow_auto
         if: success() || failure()
-        run: python -m pytest mustknow_auto -q
+        working-directory: pipelines/mustknow_auto
+        run: python -m pytest -q
