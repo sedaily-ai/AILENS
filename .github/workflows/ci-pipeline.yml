@@ -1,0 +1,48 @@
+# 매일 발행 파이프라인(frontpage_auto·mustknow_auto·PRISM 영상 공용 이미지) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다.
+# 이미지는 pipelines/ 를 통째로 담지만 instagram_*·issueletter_auto 는 따로 배포되는 프로그램이라 뺀다.
+name: CI pipeline
+
+on:
+  pull_request:
+    paths:
+      - "pipelines/**"
+      - "!pipelines/instagram_*/**"
+      - "!pipelines/issueletter_auto/**"
+      - ".github/workflows/ci-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pipelines
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # 이미지와 같게(python3.11)
+
+      - name: Install (Dockerfile 과 같은 requirements)
+        run: |
+          pip install \
+            -r letters/requirements.txt \
+            -r podcast/requirements.txt \
+            -r webtoon/requirements.txt \
+            -r discovery/requirements.txt \
+            -r frontpage_auto/requirements.txt \
+            -r mustknow_auto/requirements.txt \
+            pytest
+
+      - name: Test (이미지에 들어가는 폴더)
+        run: python -m pytest common video webtoon mustknow_auto -q
