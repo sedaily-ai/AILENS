@@ -205,7 +205,8 @@ def test_both_attempts_fail_is_502_and_not_remembered(env):
     _, post = env
     post.side_effect = [_resp(result=-1, reason='secret-detail'), _resp(result=-1, reason='secret-detail')]
     status, body = _call(**BASE)
-    assert status == 502 and body['code'] == 'BIGKINDS_ERROR'
+    # result != 0 은 빅카인즈의 요청 거부라 BIGKINDS_REJECTED 로 따로 구분한다(#226, 2026-11-09).
+    assert status == 502 and body['code'] == 'BIGKINDS_REJECTED'
     assert 'secret-detail' not in json.dumps(body)
     assert bs._relevance_supported is None
     assert env[0].puts == []

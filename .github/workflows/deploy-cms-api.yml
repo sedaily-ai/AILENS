@@ -5,10 +5,23 @@
 # 실패하면 서버 /tmp/lens-cms-before-*.tar.gz 백업으로 되돌린다(스크립트 안내 참고).
 # AWS 로그인은 IAM 역할 lens-cms-api-deploy-gha (OIDC, AILENS main 브랜치만 허용).
 #   원격 명령은 이 서버 1대 + AWS-RunShellScript 문서로만 제한돼 있다.
-# 처음에는 버튼(workflow_dispatch)으로만 실행한다.
+#
+# 언제 도나
+# - main 에 사이트 API 관련 파일이 바뀐 커밋이 들어오면(PR 병합) 자동 배포
+# - Actions 화면의 Run workflow 버튼으로 수동 배포(다시 배포할 때)
+#
+# 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
+# 그래서 배포 직전에 ci-cms-api.yml 과 같은 검사(test 잡)를 다시 돌리고, 통과해야만 배포한다.
 name: Deploy CMS API
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "service/lens-cms-api/**"
+      - "docs/architecture/lens-erd-src/**"
+      - "docs/product/모아쓰기레터/seed/**"
+      - ".github/workflows/deploy-cms-api.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +33,32 @@ concurrency:
   cancel-in-progress: false   # 서버 안에서 코드를 바꾸는 중이라 절대 끊지 않는다
 
 jobs:
+  # ── 1. 검사: ci-cms-api.yml 과 같은 단계. 실패하면 deploy 는 시작하지 않는다 ──
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: service/lens-cms-api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: service/lens-cms-api/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt pytest httpx PyJWT cryptography
+
+      - name: Test
+        run: python -m pytest tests -q
+
+  # ── 2. 배포: 검사가 통과해야만 ──
   deploy:
+    needs: test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20

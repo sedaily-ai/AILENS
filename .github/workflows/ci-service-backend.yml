@@ -1,0 +1,40 @@
+# 옛 API(service/backend, Lambda sedaily-mbti-*-dev) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다.
+# 단위 테스트만 돌린다(-m "not integration") — 실제 DB·AWS 가 필요한 통합 테스트는 제외(service/backend/CLAUDE.md).
+name: CI service backend
+
+on:
+  pull_request:
+    paths:
+      - "service/backend/**"
+      - ".github/workflows/ci-service-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-service-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: service/backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # Lambda 런타임과 같게
+          cache: pip
+          cache-dependency-path: service/backend/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt pytest "moto[dynamodb,s3]>=5"
+
+      - name: Test
+        run: python -m pytest tests common/tests -m "not integration" -q

@@ -1,12 +1,23 @@
 # 옛 API(Lambda sedaily-mbti-*-dev 10개) 배포.
 # 사람이 PC에서 돌리던 service/backend/deploy.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
 # 하는 일: Lambda(py3.11, x86_64)용 zip 만들기 → S3 업로드 → 함수마다 코드 교체·완료 대기 → handler 설정 맞추기.
-# 버튼을 누를 때 대상을 고른다: all(10개 전부) | time-machine(타임머신 1개만).
 # account 대상(대시보드·보관함, API Gateway 변경 포함)은 이 워크플로에서 다루지 않는다 — 사람이 따로 배포한다.
 # AWS 로그인은 IAM 역할 lens-service-backend-deploy-gha (OIDC, AILENS main 브랜치만 허용).
+#
+# 언제 도나
+# - main 에 service/backend 가 바뀐 커밋이 들어오면(PR 병합) 자동 배포 — 대상 all(10개)
+# - Actions 화면의 Run workflow 버튼으로 수동 배포 — 대상 선택: all | time-machine
+#
+# 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
+# 그래서 배포 직전에 ci-service-backend.yml 과 같은 검사(test 잡)를 다시 돌리고, 통과해야만 배포한다.
 name: Deploy service backend
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "service/backend/**"
+      - ".github/workflows/deploy-service-backend.yml"
   workflow_dispatch:
     inputs:
       target:
@@ -24,7 +35,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # ── 1. 검사: ci-service-backend.yml 과 같은 단계. 실패하면 deploy 는 시작하지 않는다 ──
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: service/backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: service/backend/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt pytest "moto[dynamodb,s3]>=5"
+
+      - name: Test
+        run: python -m pytest tests common/tests -m "not integration" -q
+
+  # ── 2. 배포: 검사가 통과해야만 ──
   deploy:
+    needs: test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest   # Lambda 가 x86_64 라 일반 리눅스에서 만든다
     timeout-minutes: 30
@@ -41,5 +77,5 @@ jobs:
           role-to-assume: arn:aws:iam::887078546492:role/lens-service-backend-deploy-gha
           aws-region: us-east-1
 
-      - name: Deploy (service/backend/deploy.sh ${{ inputs.target }})
-        run: bash service/backend/deploy.sh "${{ inputs.target }}"
+      - name: Deploy (service/backend/deploy.sh ${{ inputs.target || 'all' }})
+        run: bash service/backend/deploy.sh "${{ inputs.target || 'all' }}"
