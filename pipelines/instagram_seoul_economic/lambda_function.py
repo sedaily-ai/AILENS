@@ -1792,6 +1792,12 @@ def article_from_page(key: str) -> dict:
 # 캡션 끝: "사진=○○"(입력한 사진 출처) + "📰 출처: 언론사 「제목」 링크" — 네 계정 모두(경제용 포함).
 EXT_BODY_MAX = 20000          # 붙여 넣은 본문 최대 글자
 EXT_BODY_MIN = 50
+# 12/4 2차: 휴대폰에선 칸 7개가 번거로워 "기사 페이지 전체 붙여넣기" 1칸 + 사진만 받는다. 제목·본문·언론사·기자·사진 출처·링크는
+# 비동기 작업 안에서 AI가 조각 번호로 고르고(요청 안에서 하면 시간 초과), 제목·본문은 원래 글을 잘라 쓰며(글자 그대로),
+# 답이 이상하면 AI가 옮겨 쓴 글 중 붙여 넣은 글에 있는 것만 쓴다(느린 길). 짧은 값도 글에 있을 때만 남긴다.
+# 붙여 넣은 글은 접수 때 비공개 폴더에 보관하고 비동기 이벤트엔 pid만 넘긴다(256KB 한도와 무관). 요청 크기: 3만 자 ≈ 90KB.
+EXT_PASTE_MAX = 30000         # 붙여 넣은 기사 페이지 최대 글자(광고·메뉴 포함)
+EXT_PASTE_MIN = 80
 EXT_PHOTO_MAX_B64 = 5_500_000  # base64 글자 수(디코딩 약 4MB) — 6MB 요청 한도 안
 EXT_SRC_SUFFIX = ".src.json"
 
@@ -1830,6 +1836,210 @@ def ext_fields(m: dict) -> dict:
     return f
 
 
+def ext_paste(m: dict) -> str:
+    """화면의 "기사 페이지 전체 붙여넣기" 값 검사 → 정리한 글(줄바꿈 유지)."""
+    s = _ext_text(m.get("paste"), "기사 페이지 내용", EXT_PASTE_MAX)
+    s = re.sub(r"\n[ \n]*\n", "\n\n", s)
+    if len(s) < EXT_PASTE_MIN:
+        raise UserError("붙여 넣은 글이 너무 짧아요. 기사 페이지를 제목부터 본문 끝까지 통째로 복사해 주세요.")
+    return s
+
+
+_FIELD_RULES = """- outlet: 언론사 이름(예: "ⓒ 테스트일보" 저작권 줄, 제호·로고 글자에서) — 글에 적힌 글자 그대로. 없으면 "".
+- reporter: 기사를 쓴 기자(예: "홍길동 기자") — 글자 그대로. 없으면 "".
+- photo_credit: 사진 설명(캡션)에 적힌 사진 출처 — 글자 그대로. 예: 캡션이 "… 홍길동 기자"로 끝나면 "홍길동 기자", "사진=연합뉴스"면 "연합뉴스". 없으면 "".
+- link: 글에 기사 주소(http로 시작)가 그대로 있으면 그 주소, 없으면 "".
+모르는 값은 반드시 ""로 둔다. 추측하지 마라.
+"""
+_JUNK_RULE = ("광고 문구, 구독·좋아요·공유 버튼, 관련 기사·많이 본 뉴스 목록, 배너, 저작권 줄(ⓒ…무단 전재…), 사진 설명(캡션),\n"
+              "  기자 이름·이메일 줄, 입력·수정 시각, 메뉴·로그인 안내")
+# 빠른 길: 조각 번호로만 답한다(본문을 다시 쓰지 않아 빠르고, 서버가 원래 글을 잘라 쓰므로 지어낼 수 없다).
+EXTRACT_PROMPT = """아래는 사람이 다른 매체의 기사 웹페이지를 통째로 복사해 붙여 넣은 글이다. 글을 조각으로 나눠 앞에 번호(S1, S2, …)를 붙였다.
+광고·메뉴·버튼·관련 기사 목록이 섞여 있다. 기사 정보를 골라 JSON으로 답하라. 본문은 다시 쓰지 말고 조각 번호로만 답한다.
+- title_seg: 기사 제목 조각 번호(정수). 실제로 붙여 넣은 글은 보통 첫 조각(S1)이 기사 제목이다 — S1이 메뉴·사이트 이름 같은 게 분명하지 않으면 1로 답한다.
+- title: 기사 제목 글자 그대로(조각에 제목과 다른 문장이 붙어 있으면 제목 부분만).
+- sub_title_segs: 부제(제목 아래 요약 문장) 조각 번호 목록. 없으면 [].
+- body_segs: 기사 본문 조각 번호 — 원문 순서대로, 정수 또는 [시작, 끝] 구간(끝 포함)의 목록. 예: [[20, 35], 38, [40, 52]].
+  %s 조각은 넣지 마라(구간을 나눠서라도 뺀다).
+""" + _FIELD_RULES + """
+반드시 JSON 한 개만 출력: {"title_seg": 0, "title": "...", "sub_title_segs": [], "body_segs": [[0, 0]], "outlet": "", "reporter": "", "photo_credit": "", "link": ""}
+
+[붙여 넣은 글]
+%s
+"""
+EXTRACT_PROMPT = EXTRACT_PROMPT.replace("%s 조각은", _JUNK_RULE.replace("%", "%%") + " 조각은", 1)
+# 느린 길(빠른 길 답이 이상할 때만): 제목·본문을 글자 그대로 옮겨 쓰게 하고, 붙여 넣은 글에 있는 것만 남긴다.
+EXTRACT_TEXT_PROMPT = """아래는 사람이 다른 매체의 기사 웹페이지를 통째로 복사해 붙여 넣은 글이다. 광고·메뉴·버튼·관련 기사 목록이 섞여 있다.
+여기서 기사 정보만 골라 JSON으로 답하라. 모든 값은 붙여 넣은 글에 있는 글자를 그대로 복사한다(고치기·요약·번역·지어내기 금지).
+- title: 기사 제목 한 줄(보통 글의 첫 줄).
+- sub_title: 부제(제목 아래 요약 문장). 없으면 "".
+- content: 기사 본문 문단 목록(문자열 배열, 원문 순서). %s은 빼라.
+""" + _FIELD_RULES + """
+반드시 JSON 한 개만 출력: {"title": "...", "sub_title": "...", "content": ["문단1", "문단2"], "outlet": "", "reporter": "", "photo_credit": "", "link": ""}
+
+[붙여 넣은 글]
+%s
+"""
+EXTRACT_TEXT_PROMPT = EXTRACT_TEXT_PROMPT.replace("%s은 빼라", _JUNK_RULE.replace("%", "%%") + "은 빼라", 1)
+EXTRACT_MAX_TOKENS = 4000       # 빠른 길 — 번호·짧은 값만
+EXTRACT_TEXT_MAX_TOKENS = 16000  # 느린 길 — 본문을 옮겨 쓰므로 넉넉히(수십 초 더 걸림)
+SEG_LONG = 300                  # 이보다 긴 줄(휴대폰 복사로 줄바꿈이 사라진 글)은 문장 끝에서 나눈다
+FAST_BODY_MIN = 200             # 빠른 길 본문 최소 글자 — 모자라면 느린 길로
+FAST_BODY_RATIO = 0.2           # 빠른 길 본문이 기사다운 글(40자 이상 조각) 합계의 이 비율 이상이어야
+_COPYRIGHT_LINE = re.compile(r"ⓒ|©|무단\s*(전재|복제)|재배포\s*금지")
+_SENT_END = re.compile(r"(?:[다요까]\.|[?!])[\"”’']?")
+
+_QUOTES = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", " ": " "})
+
+
+def _norm_in(s: str) -> str:
+    """대조용 — 공백·줄바꿈을 모두 빼고 따옴표 모양만 맞춘다."""
+    return re.sub(r"\s+", "", (s or "").translate(_QUOTES))
+
+
+def paste_segments(paste: str) -> list[tuple[int, str]]:
+    """붙여 넣은 글 → 조각 [(원래 줄 번호, 글)] — 빈 줄은 빼고, SEG_LONG자보다 긴 줄은 문장 끝(…다. …요. …?" 등)에서 나눈다.
+    프롬프트 번호 S1…은 이 목록 순서(1부터)."""
+    segs = []
+    for li, line in enumerate(x.strip() for x in paste.split("\n")):
+        if not line:
+            continue
+        if len(line) <= SEG_LONG:
+            segs.append((li, line))
+            continue
+        start = 0
+        for m in _SENT_END.finditer(line):
+            piece = line[start:m.end()].strip()
+            if piece:
+                segs.append((li, piece))
+            start = m.end()
+        if line[start:].strip():
+            segs.append((li, line[start:].strip()))
+    return segs
+
+
+def _ask_json(prompt: str, max_tokens: int) -> dict:
+    resp = bedrock.converse(modelId=MODEL_ID, messages=[{"role": "user", "content": [{"text": prompt}]}],
+                            inferenceConfig={"maxTokens": max_tokens})
+    text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
+    if "{" not in text:
+        raise RuntimeError(f"AI 응답에 JSON 없음 (stop={resp.get('stopReason')})")
+    g = json.loads(text[text.find("{"): text.rfind("}") + 1])
+    if not isinstance(g, dict):
+        raise ValueError("AI 응답이 JSON 객체가 아님")
+    return g
+
+
+def _seg_nos(v, n: int) -> list[int]:
+    """조각 번호 답(정수·"S12"·[시작, 끝] 구간 섞임) → 1..n 안의 번호(순서 유지, 중복 제거). 범위 밖 번호는 버린다."""
+    def num(x):
+        try:
+            return int(str(x).strip().lstrip("SsLl"))
+        except (TypeError, ValueError):
+            return None
+    out = []
+    for item in v if isinstance(v, list) else [v]:
+        if isinstance(item, (list, tuple)) and len(item) == 2:
+            a, b = num(item[0]), num(item[1])
+            rng = range(a, b + 1) if a is not None and b is not None and 0 <= b - a < 2000 else []
+        else:
+            rng = [num(item)]
+        out += [i for i in rng if i is not None and 1 <= i <= n and i not in out]
+    return out
+
+
+def _join_segs(segs: list[tuple[int, str]], nos: list[int]) -> str:
+    """고른 조각 → 글. 같은 원래 줄에서 나온 조각은 한 문단(띄어 쓰기), 줄이 바뀌면 문단을 나눈다."""
+    out, last = [], None
+    for i in nos:
+        li, text = segs[i - 1]
+        if out and li == last:
+            out[-1] += " " + text
+        else:
+            out.append(text)
+        last = li
+    return "\n\n".join(out)
+
+
+def _extract_fast(segs: list[tuple[int, str]]) -> dict | None:
+    """빠른 길 — 조각 번호로 제목·부제·본문을 원래 글에서 잘라 온다. 답이 이상하면 None(→ 느린 길)."""
+    g = _ask_json(EXTRACT_PROMPT % "\n".join(f"S{i}: {t}" for i, (_li, t) in enumerate(segs, 1)), EXTRACT_MAX_TOKENS)
+    n = len(segs)
+    t = _seg_nos(g.get("title_seg"), n)[:1] or [1]           # 번호가 없거나 틀리면 첫 조각(보통 제목 — 사용자 확인)
+    title = segs[t[0] - 1][1]
+    if sum(1 for li, _x in segs if li == segs[t[0] - 1][0]) > 1:   # 긴 줄을 나눈 조각 — 제목에 본문이 붙어 있을 수 있음
+        typed = re.sub(r"\s+", " ", str(g.get("title") or "")).strip()
+        title = typed if typed and _norm_in(typed) in _norm_in(title) else ""   # AI가 적은 제목이 그 조각 안에 있을 때만
+    if not title or len(title) > 200:
+        print(f"기사 뽑기 빠른 길 실패: 제목을 못 정함({len(title)}자)")
+        return None
+    subs = [i for i in _seg_nos(g.get("sub_title_segs"), n) if i != t[0]]
+    sub_title = " ".join(segs[i - 1][1] for i in subs)
+    body = [i for i in _seg_nos(g.get("body_segs"), n)
+            if i != t[0] and i not in subs and not _COPYRIGHT_LINE.search(segs[i - 1][1])]   # 저작권 줄이 섞여 와도 뺀다
+    content = _join_segs(segs, body)
+    texty = len(re.sub(r"\s+", "", "".join(x for _li, x in segs if len(x) >= 40)))   # 기사다운 글(메뉴·버튼보다 긴 조각)
+    size = len(re.sub(r"\s+", "", content))
+    if size < FAST_BODY_MIN or size < FAST_BODY_RATIO * texty:
+        print(f"기사 뽑기 빠른 길 실패: 본문이 너무 짧음({size}자, 기사다운 글 {texty}자, 고른 조각 {len(body)}개)")
+        return None
+    return {**g, "title": title, "sub_title": sub_title if len(sub_title) <= 300 else "", "content": content}
+
+
+def _extract_text(paste: str) -> dict:
+    """느린 길 — AI가 제목·본문을 옮겨 쓰고, 붙여 넣은 글에 실제로 있는 것만 남긴다."""
+    try:
+        g = _ask_json(EXTRACT_TEXT_PROMPT % paste, EXTRACT_TEXT_MAX_TOKENS)
+    except (RuntimeError, ValueError) as e:
+        raise UserError("붙여 넣은 글에서 기사를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.") from e
+    hay = _norm_in(paste)
+    found = lambda v: bool(v) and _norm_in(v) in hay          # noqa: E731
+    title = re.sub(r"\s+", " ", str(g.get("title") or "")).strip()
+    if not found(title) or len(title) > 200:
+        raise UserError("붙여 넣은 글에서 기사 제목을 찾지 못했어요. 복사할 때 기사 제목부터 포함해 주세요.")
+    paras = g.get("content")
+    paras = paras.split("\n") if isinstance(paras, str) else paras if isinstance(paras, list) else []
+    paras = [str(x).strip() for x in paras if str(x).strip()]
+    kept = [x for x in paras if found(x) and not _COPYRIGHT_LINE.search(x)]
+    if len(kept) < len(paras):
+        print(f"기사 뽑기 느린 길: 글에 없는 문단 등 {len(paras) - len(kept)}개 버림")
+    sub = re.sub(r"\s+", " ", str(g.get("sub_title") or "")).strip()
+    return {**g, "title": title, "sub_title": sub if found(sub) and len(sub) <= 300 else "", "content": "\n\n".join(kept)}
+
+
+def ext_extract(paste: str) -> dict:
+    """붙여 넣은 기사 페이지 → 보관용 dict(ext_fields와 같은 모양).
+    ① 빠른 길: 조각 번호만 받아 원래 글을 잘라 씀(글자 그대로). 답이 이상하거나(본문이 너무 짧음 등) 호출이 실패하면
+    ② 느린 길: AI가 옮겨 쓴 제목·본문 중 붙여 넣은 글에 있는 것만. 제목을 못 찾거나 본문이 없으면 실패(UserError).
+    짧은 값(언론사·기자·사진 출처·링크)은 어느 길이든 붙여 넣은 글에 실제로 있을 때만 남긴다."""
+    t0 = time.time()
+    segs = paste_segments(paste)
+    try:
+        g, path = _extract_fast(segs), "조각 번호"
+    except Exception as e:  # noqa: BLE001
+        print(f"기사 뽑기 빠른 길 오류: {type(e).__name__}: {e}")
+        g, path = None, "조각 번호"
+    if g is None:
+        g, path = _extract_text(paste), "옮겨 쓰기(느린 길)"
+    content = g["content"][:EXT_BODY_MAX]
+    if len(content) < EXT_BODY_MIN:
+        raise UserError("붙여 넣은 글에서 기사 본문을 찾지 못했어요. 기사 본문이 모두 들어가게 다시 복사해 주세요.")
+    hay = _norm_in(paste)
+
+    def opt(k: str, limit: int) -> str:                       # 짧은 값 — 붙여 넣은 글에 실제로 있을 때만
+        v = re.sub(r"\s+", " ", str(g.get(k) or "")).strip()
+        return v if v and _norm_in(v) in hay and len(v) <= limit else ""
+
+    link = opt("link", 500)
+    if link and not re.fullmatch(r"https?://\S+", link):
+        link = ""
+    f = {"title": g["title"], "sub_title": g["sub_title"], "content": content, "outlet": opt("outlet", 40),
+         "photo_credit": opt("photo_credit", 60), "reporter": opt("reporter", 60), "link": link}
+    print(f"기사 뽑기 {time.time() - t0:.1f}초({path}): 조각 {len(segs)}개, 본문 {len(content)}자, 제목 {f['title']!r}, "
+          f"언론사 {f['outlet']!r}, 사진 출처 {f['photo_credit']!r}, 링크 {'있음' if link else '없음'}")
+    return f
+
+
 def ext_photo(data_url) -> tuple[bytes, int]:
     """올린 사진(data:image/...;base64,…) 검사 → (JPEG 바이트, 가로 px). 그림 파일이 아니거나 열 수 없을 때만 거절.
     작은 사진도 받는다(12/4 요청 — 카드 크기에 맞게 키워 자른다). 가로 MIN_PHOTO_W 미만이면 화면에 경고만(ext_photo_warning)."""
@@ -1856,12 +2066,14 @@ def ext_photo_warning(w: int) -> str:
 
 def ext_citation(art: dict) -> str:
     """다른 매체 출처 줄 — "📰 출처: 한국경제 「기사 제목」 https://…"(링크 없으면 링크 빼고)."""
-    return f"📰 출처: {art['outlet']} 「{art['title']}」" + (f" {art['link']}" if art.get("link") else "")
+    outlet = f"{art['outlet']} " if art.get("outlet") else ""   # 언론사를 못 찾으면 "📰 출처: 「제목」"(12/4 2차)
+    return f"📰 출처: {outlet}「{art['title']}」" + (f" {art['link']}" if art.get("link") else "")
 
 
 def external_article(f: dict, photo_url: str, photo_w: int) -> dict:
     """직접 입력값 → 기사 dict(XML 기사와 같은 모양). 사진 설명은 없고, 사진 출처는 입력값으로 캡션에 붙인다."""
-    credit = f["photo_credit"] if re.match(r"사진\s*[=:]", f["photo_credit"]) else "사진=" + f["photo_credit"]
+    pc = f.get("photo_credit") or ""                         # 붙여넣기에서 못 찾으면 "" → 캡션에 "사진=" 줄 없음
+    credit = "" if not pc else pc if re.match(r"사진\s*[=:]", pc) else "사진=" + pc
     return {"id": ext_id(f["title"], f["outlet"]), "key": "", "title": f["title"], "sub_title": f.get("sub_title", ""),
             "content": f["content"], "categories": [], "url": f.get("link", ""),
             "photo_url": photo_url, "photo_w": photo_w, "photo_caption": "",
@@ -1870,15 +2082,23 @@ def external_article(f: dict, photo_url: str, photo_w: int) -> dict:
             "authors": [f["reporter"]] if f.get("reporter") else [], "pub_date": "",
             "external": True, "outlet": f["outlet"], "link": f.get("link", ""), "credit_line": credit,
             "photo_warning": ext_photo_warning(photo_w),
-            "prompt_label": f"{f['outlet']} 기사(사람이 본문을 붙여 넣음)"}
+            "prompt_label": f"{f['outlet'] or '다른 매체'} 기사(사람이 본문을 붙여 넣음)"}
 
 
 def _ext_photo_key(pid: str) -> str:
     return f"{PREVIEW_PREFIX}/{pid}/upload.jpg"
 
 
-def ext_store(pid: str, manual: dict, photo) -> dict:
-    """[카드 만들기] 접수 때: 입력 검사 → 사진·입력값을 비공개 미리보기 폴더에 보관 → 기사 dict."""
+def ext_store(pid: str, manual: dict, photo) -> dict | None:
+    """[카드 만들기] 접수 때: 입력 검사 → 사진·입력값을 비공개 미리보기 폴더에 보관 → 기사 dict.
+    붙여넣기 1칸(paste, 12/4 2차)이면 글·사진만 보관하고 None — 기사 뽑기는 비동기 작업(ext_load)에서."""
+    if isinstance(manual, dict) and "paste" in manual:
+        text = ext_paste(manual)
+        jpeg, w = ext_photo(photo)
+        s3.put_object(Bucket=S3_BUCKET, Key=_ext_photo_key(pid), Body=jpeg, ContentType="image/jpeg")
+        s3.put_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}{EXT_SRC_SUFFIX}", ContentType="application/json",
+                      Body=json.dumps({"paste": text, "photo_w": w}, ensure_ascii=False).encode("utf-8"))
+        return None
     f = ext_fields(manual)
     jpeg, w = ext_photo(photo)
     s3.put_object(Bucket=S3_BUCKET, Key=_ext_photo_key(pid), Body=jpeg, ContentType="image/jpeg")
@@ -1893,6 +2113,8 @@ def ext_load(pid: str) -> dict:
         f = json.loads(s3.get_object(Bucket=S3_BUCKET, Key=f"{PREVIEW_PREFIX}/{pid}{EXT_SRC_SUFFIX}")["Body"].read())
     except ClientError as e:
         raise UserError("입력한 기사를 찾지 못했어요. 다시 만들어 주세요.") from e
+    if "paste" in f:                                         # 붙여넣기 1칸 — 여기(비동기 작업)서 AI로 기사 뽑기
+        f = {**ext_extract(f["paste"]), "photo_w": f.get("photo_w")}
     return external_article(f, f"s3://{S3_BUCKET}/{_ext_photo_key(pid)}", int(f.get("photo_w") or 0))
 
 
@@ -2027,7 +2249,8 @@ def prepare_start(url: str, channel: str, force: bool, pid: str | None = None,
         if channel not in CHANNELS:
             raise UserError("아직 연결되지 않은 채널이에요.")
         ext = ext_store(pid, manual, photo)
-        _manual_article("", channel, force, ext)              # 이미 올린 기사면 여기서 UserError
+        if ext is not None:                                    # 칸별 입력(예전 화면) — 붙여넣기는 제목을 뽑은 뒤 작업에서 확인
+            _manual_article("", channel, force, ext)          # 이미 올린 기사면 여기서 UserError
     else:
         _manual_article(url, channel, force)                   # 잘못된 링크·채널·이미 올린 기사면 여기서 UserError
     _write_status(pid, {"status": "working", "started": time.time()})
@@ -2339,7 +2562,8 @@ def http_router(event: dict) -> dict:
             body = json.loads(raw)
             force = bool(body.get("force"))
             if path == "/prepare":                         # 카드 후보 3개 만들기 접수(게시 안 함) — 바로 202
-                manual = body.get("manual")                # 다른 매체 직접 입력(12/4): 제목·본문·출처 + 사진(data URL)
+                manual = body.get("manual")                # 다른 매체 직접 입력(12/4): {"paste": 기사 페이지 전체} + 사진(data URL)
+                #                                            (예전 칸별 입력 {"title", "content", …}도 받음)
                 r = prepare_start("" if manual is not None else body.get("url", ""),
                                   body.get("channel", "seoul_economic"), force, str(body.get("prepare_id") or ""),
                                   manual=manual, photo=body.get("photo"))

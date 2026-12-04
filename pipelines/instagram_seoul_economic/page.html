@@ -141,7 +141,19 @@
   .photo-box .pnote { font-size:13px; color:var(--sub); }
   .photo-box .pnote.warn { color:#9a5b00; font-weight:700; }
   .mf .go { padding:14px 22px; justify-self:start; }
-  @media (max-width:640px) { .mf { grid-template-columns:1fr; } }
+  .mf #m-paste { min-height:300px; font-size:16px; }            /* 16px — 아이폰에서 누를 때 화면이 확대되지 않게 */
+  .mf .mhint { font-size:13px; color:var(--sub); margin-top:6px; line-height:1.5; }
+  .photo-box .pcol { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .photo-box input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+  .photo-box .pick { display:inline-block; font-weight:700; font-size:15px; color:var(--ink); background:#fff; border:1px solid var(--line);
+                     border-radius:12px; padding:12px 18px; cursor:pointer; align-self:flex-start; }
+  .photo-box .pick:hover { border-color:var(--blue); }
+  @media (max-width:640px) {
+    .mf { grid-template-columns:1fr; }
+    .mf .go { justify-self:stretch; }
+    .photo-box .pick { align-self:stretch; text-align:center; padding:14px; }
+    .modes button { flex:1; padding:10px 8px; }
+  }
   @media (max-width:640px) {
     .edit.show { grid-template-columns:1fr; }
     .edit .pv { max-width:280px; margin:0 auto; }
@@ -186,16 +198,11 @@
       <button class="go" id="go" type="submit">카드 만들기</button>
     </form>
     <form id="mf" class="mf hidden" novalidate>
-      <div class="full"><label for="m-title">기사 제목 <b>*</b></label><input id="m-title" maxlength="200" autocomplete="off"></div>
-      <div class="full"><label for="m-sub">부제 (있으면)</label><input id="m-sub" maxlength="300" autocomplete="off"></div>
-      <div class="full"><label for="m-body">기사 본문 <b>*</b> <span class="count" id="m-count">0 / 20,000자</span></label>
-        <textarea id="m-body" maxlength="20000" placeholder="기사 본문을 복사(Ctrl+C)해서 붙여 넣어 주세요(Ctrl+V)."></textarea></div>
-      <div><label for="m-outlet">언론사 이름 <b>*</b></label><input id="m-outlet" maxlength="40" placeholder="예: 한국경제" autocomplete="off"></div>
-      <div><label for="m-reporter">기자 이름 (있으면)</label><input id="m-reporter" maxlength="60" autocomplete="off"></div>
-      <div class="full"><label for="m-link-url">원문 링크 (권장)</label><input id="m-link-url" type="url" maxlength="500" placeholder="https://…" autocomplete="off"></div>
-      <div><label for="m-photo">사진 <b>*</b></label>
-        <div class="photo-box"><img id="m-thumb" alt="올린 사진"><div><input id="m-photo" type="file" accept="image/*"><div class="pnote" id="m-pnote">쓸 수 있는 사진을 직접 올려 주세요. 큰 사진은 자동으로 줄여서 보내요.</div></div></div></div>
-      <div><label for="m-credit">사진 출처 <b>*</b></label><input id="m-credit" maxlength="60" placeholder="예: 연합뉴스, 게티이미지뱅크" autocomplete="off"></div>
+      <div class="full"><label for="m-paste">기사 페이지 전체 붙여넣기 <b>*</b> <span class="count" id="m-count">0 / 30,000자</span></label>
+        <textarea id="m-paste" maxlength="30000" placeholder="기사 페이지를 통째로 복사해 붙여넣으세요 — 광고·메뉴가 섞여도 괜찮아요.&#10;(휴대폰: 기사 화면 길게 누르기 → 전체 선택 → 복사)"></textarea>
+        <div class="mhint">제목·본문·언론사·기자·사진 출처는 AI가 붙여 넣은 글에서 찾아요. 글에 없는 값은 지어내지 않고 빼요.</div></div>
+      <div class="full"><label for="m-photo">사진 <b>*</b></label>
+        <div class="photo-box"><img id="m-thumb" alt="올린 사진"><div class="pcol"><label class="pick" for="m-photo">📷 사진 고르기</label><input id="m-photo" type="file" accept="image/*"><div class="pnote" id="m-pnote">쓸 수 있는 사진을 직접 올려 주세요. 큰 사진은 자동으로 줄여서 보내요.</div></div></div></div>
       <button class="go" id="m-go" type="submit">카드 만들기</button>
     </form>
     <div class="hint" id="hint">후보 3개를 만드는 데 20~30초쯤 걸려요. 고른 뒤 제목·캡션을 고칠 수 있고, [인스타에 업로드]를 눌러야 올라갑니다.</div>
@@ -432,12 +439,12 @@ function setMode(m) {
   $("f").classList.toggle("hidden", m !== "link"); $("mf").classList.toggle("hidden", m !== "manual");
   $("hint").textContent = m === "link"
     ? "후보 3개를 만드는 데 20~30초쯤 걸려요. 고른 뒤 제목·캡션을 고칠 수 있고, [인스타에 업로드]를 눌러야 올라갑니다."
-    : "붙여 넣은 본문과 올린 사진으로 카드 후보 3개를 만들어요. 캡션 끝에 '사진=출처'와 '📰 출처: 언론사 「제목」 링크'가 붙고, 올리기 전에 고칠 수 있어요.";
+    : "붙여 넣은 글에서 기사를 찾아 카드 후보 3개를 만들어요(40~80초). 캡션 끝에 '사진=출처'와 '📰 출처: 언론사 「제목」'이 붙고(찾은 것만), 올리기 전에 고칠 수 있어요.";
   hideStatus(); $("picks").classList.remove("show"); $("result").classList.remove("show"); closeEdit(); PREP = null;
 }
 $("m-link").addEventListener("click", () => setMode("link"));
 $("m-manual").addEventListener("click", () => setMode("manual"));
-$("m-body").addEventListener("input", () => { $("m-count").textContent = `${[...$("m-body").value].length.toLocaleString()} / 20,000자`; });
+$("m-paste").addEventListener("input", () => { $("m-count").textContent = `${[...$("m-paste").value].length.toLocaleString()} / 30,000자`; });
 
 // 사진을 긴 변 2048px 이하 JPEG로 줄여서 보낸다(서버 요청 한도 6MB). 작은 사진은 그대로(경고만, 막지 않음).
 function shrinkPhoto(file) {
@@ -468,12 +475,10 @@ $("m-photo").addEventListener("change", async () => {
     $("m-pnote").className = "pnote" + (small ? " warn" : "");
   } catch { $("m-pnote").textContent = "사진 파일을 열 수 없어요. 다른 사진을 올려 주세요."; $("m-pnote").className = "pnote warn"; }
 });
-function manualInput() {
-  const v = (id) => $(id).value.trim();
-  const m = { title: v("m-title"), sub_title: v("m-sub"), content: v("m-body"), outlet: v("m-outlet"),
-              reporter: v("m-reporter"), link: v("m-link-url"), photo_credit: v("m-credit") };
-  const miss = [["title", "기사 제목"], ["content", "기사 본문"], ["outlet", "언론사 이름"], ["photo_credit", "사진 출처"]]
-    .filter(([k]) => !m[k]).map(([, n]) => n);
+function manualInput() {                          // 붙여넣기 1칸 + 사진 — 기사 정보는 서버(AI)가 찾는다
+  const m = { paste: $("m-paste").value.trim() };
+  const miss = [];
+  if (!m.paste) miss.push("기사 페이지 내용");
   if (!PHOTO) miss.push("사진");
   return { m, miss };
 }
@@ -558,7 +563,7 @@ if (window.__DEMO__) {                       // 예시 화면(로컬 캡처용)
   if (D.mode === "manual") {
     setMode("manual");
     Object.entries(D.manual || {}).forEach(([id, val]) => { if ($(id)) $(id).value = val; });
-    $("m-body").dispatchEvent(new Event("input"));
+    $("m-paste").dispatchEvent(new Event("input"));
     if (D.photo) { $("m-thumb").src = D.photo; $("m-thumb").classList.add("show"); $("m-pnote").textContent = D.photoNote || ""; }
   }
   if (D.channel) { $("ch").value = D.channel; $("ch-name").textContent = "@" + D.channel; }
