@@ -1,0 +1,44 @@
+# 사이트 프론트(service/frontend) 운영 배포.
+# 사람이 PC에서 돌리던 service/frontend/deploy.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
+# 배포 방법은 deploy.sh 한 곳에만 둔다(사전 확인·태그 확인·롤링·CloudFront 무효화·스모크 테스트 포함).
+# AWS 로그인은 IAM 역할 lens-frontend-deploy-gha (OIDC, AILENS main 브랜치만 허용).
+# 처음에는 버튼(workflow_dispatch)으로만 실행한다. 몇 번 성공한 뒤 main push 자동 배포를 검토한다.
+name: Deploy frontend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDC 토큰 발급(AWS 역할 로그인에 필요)
+  contents: read
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false   # 배포는 중간에 끊지 않고 앞 배포가 끝나길 기다린다
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'   # main 이 아닌 브랜치에서 버튼을 눌러도 배포하지 않는다
+    runs-on: ubuntu-24.04-arm             # 운영 태스크가 ARM64 라 같은 구조에서 빌드한다
+    timeout-minutes: 60
+    env:
+      # deploy.sh 가 요구하는 공개 주소(비밀값 아님). 사람이 배포할 때 넣던 값과 같다.
+      NEXT_PUBLIC_API_URL: https://chzwwtjtgk.execute-api.us-east-1.amazonaws.com/dev
+      NEXT_PUBLIC_CMS_API_URL: https://ailens.sedaily.ai
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: AWS login (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::887078546492:role/lens-frontend-deploy-gha
+          aws-region: us-east-1
+
+      - name: Tool versions
+        run: |
+          aws --version
+          docker version --format '{{.Server.Arch}}'
+          python3 --version
+
+      - name: Deploy (service/frontend/deploy.sh)
+        run: bash service/frontend/deploy.sh
