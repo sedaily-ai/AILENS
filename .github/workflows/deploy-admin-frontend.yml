@@ -1,0 +1,50 @@
+# CMS 화면(admin/frontend, lensdb.sedaily.ai) 배포.
+# 사람이 PC에서 돌리던 admin/frontend/deploy-admin.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
+# 하는 일: next build(정적 파일) → S3 sedaily-mbti-admin-frontend-dev 업로드·정리 → CloudFront 무효화·전파 대기 → 헬스체크.
+# 빌드에 들어가는 공개 주소는 admin/frontend/.env.production(레포에 있음)에서 읽는다.
+# AWS 로그인은 IAM 역할 lens-admin-frontend-deploy-gha (OIDC, AILENS main 브랜치만 허용).
+# 처음에는 버튼(workflow_dispatch)으로만 실행한다.
+name: Deploy admin frontend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDC 토큰 발급(AWS 역할 로그인에 필요)
+  contents: read
+
+concurrency:
+  group: deploy-admin-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest   # 정적 파일이라 arm64 가 필요 없다
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: admin/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint (실패하면 배포하지 않음)
+        run: npm run lint
+
+      - name: AWS login (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::887078546492:role/lens-admin-frontend-deploy-gha
+          aws-region: us-east-1
+
+      - name: Deploy (admin/frontend/deploy-admin.sh)
+        run: bash deploy-admin.sh
