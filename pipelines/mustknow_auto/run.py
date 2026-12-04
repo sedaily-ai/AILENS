@@ -64,6 +64,11 @@ _BRACKET_RE = re.compile(r"\[[^\]]*\]")
 # (실측: 증권·산업·시그널 후보 재채점 시 최고점 7.0), 절대 임계값을 두면 탭이 비게 된다.
 # 그래서 임계값 미달이어도 그날의 최선 후보로 정원을 채운다.
 _TAB_NAMES = ("증권", "산업", "시그널")
+
+
+def _fills_tab_slot(status: str) -> bool:
+    """실제 게시물 또는 기존 중복만 지면 슬롯을 채운다. 생성 실패는 다음 후보로 보충한다."""
+    return status != "failed"
 _TAB_THRESHOLD = 6.5
 
 
@@ -305,9 +310,9 @@ def main():
                 break
             selected_keys.add(a["key"])
             status = _try_publish(a, "전체", tab_counts["전체"])
-            if status != "failed":
+            if _fills_tab_slot(status):
                 _mark_seen(seen_table, a["key"], tab="전체")
-            tab_counts["전체"] += 1
+                tab_counts["전체"] += 1
 
     # 2) Sonnet 5 배치 채점 — 증권/산업/시그널 탭 후보만 채점한다. 일반은 점수를 쓰지 않고
     # (select_general_articles 참고) 점수는 탭 폴백 정렬에만 필요하다.
@@ -329,12 +334,12 @@ def main():
                 row = scores.get(a["key"])
                 selected_keys.add(a["key"])
                 status = _try_publish(a, tab, tab_counts[tab])
-                if status != "failed":
+                if _fills_tab_slot(status):
                     meta = {"rank_method": "paper" if a.get("paper_number") else "score"}
                     if row:
                         meta.update(score=row.get("total"), reasoning=row.get("reasoning", "")[:200])
                     _mark_seen(seen_table, a["key"], **meta)
-                tab_counts[tab] += 1
+                    tab_counts[tab] += 1
 
     # 4) 일반 — 앞선 4탭에서 이미 뽑힌 기사만 제외한다(탭 정원을 못 채운 증권/산업/시그널
     #    기사는 일반 후보 풀에 남는다). 연예·스포츠·피플·오피니언은 소거하고,
