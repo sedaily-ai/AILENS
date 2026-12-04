@@ -1,0 +1,68 @@
+# 매일 발행 파이프라인(frontpage_auto·mustknow_auto·PRISM 영상 공용 이미지) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다.
+# 이미지는 pipelines/ 를 통째로 담지만 instagram_*·issueletter_auto 는 따로 배포되는 프로그램이라 뺀다.
+name: CI pipeline
+
+on:
+  pull_request:
+    paths:
+      - "pipelines/**"
+      - "!pipelines/instagram_*/**"
+      - "!pipelines/issueletter_auto/**"
+      - ".github/workflows/ci-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pipelines
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # 이미지와 같게(python3.11)
+
+      - name: Install (Dockerfile 과 같은 requirements)
+        run: |
+          pip install \
+            -r letters/requirements.txt \
+            -r podcast/requirements.txt \
+            -r webtoon/requirements.txt \
+            -r discovery/requirements.txt \
+            -r frontpage_auto/requirements.txt \
+            -r mustknow_auto/requirements.txt \
+            pytest
+
+      # 폴더마다 sys.path 에 자기 경로를 얹는 테스트라, pipelines/ 에서 모아 돌리면 같은 이름 모듈
+      # (bedrock_client·json_extract 등)이 빈 폴더로 잡혀 꼬인다. 각 폴더 안에 들어가서 따로 돌린다.
+      # 하나라도 실패하면 빨간불, 앞 폴더가 실패해도 결과는 다 본다.
+      - name: Test common
+        working-directory: pipelines/common
+        run: python -m pytest -q
+      - name: Test video
+        if: success() || failure()
+        working-directory: pipelines/video
+        # test_date_issues.py 는 가져올 때 bedrock_client·json_extract 등을 sys.modules 에 빈 가짜로 심고
+        # 치우지 않아, 같은 실행 안의 다른 테스트(prism_batch 등)를 깨뜨린다 → 따로 떼어 돌린다.
+        run: |
+          python -m pytest -q --ignore=test_date_issues.py
+          python -m pytest -q test_date_issues.py
+      - name: Test webtoon
+        if: success() || failure()
+        working-directory: pipelines/webtoon
+        run: python -m pytest -q
+      - name: Test mustknow_auto
+        if: success() || failure()
+        working-directory: pipelines/mustknow_auto
+        run: python -m pytest -q

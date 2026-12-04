@@ -1,13 +1,27 @@
-# 매일 발행 파이프라인(frontpage_auto·mustknow_auto 공용 이미지) 배포.
+# 매일 발행 파이프라인(frontpage_auto·mustknow_auto·PRISM 영상 공용 이미지) 배포.
 # 사람이 PC에서 돌리던 pipelines/frontpage_auto/deploy.sh 를 GitHub 리눅스(arm64) 컴퓨터에서 그대로 실행한다.
 # 하는 일: 이미지 빌드 → ECR sedaily-lens-frontpage-auto:latest push → 태스크 정의 새 리비전 등록.
-# 서버 교체는 없다. 다음 EventBridge 실행(매일 07:00 KST 등)부터 새 이미지가 쓰인다.
-# mustknow_auto 태스크 정의도 같은 :latest 이미지를 쓰므로 함께 바뀐다.
+# 서버 교체는 없다. 다음 EventBridge 실행(매일 07:00 KST 발행, 12:00 PRISM 등)부터 새 이미지가 쓰인다.
+# mustknow_auto·video-lab(PRISM) 태스크 정의도 같은 :latest 이미지를 쓰므로 함께 바뀐다.
 # AWS 로그인은 IAM 역할 lens-pipeline-deploy-gha (OIDC, AILENS main 브랜치만 허용).
-# 처음에는 버튼(workflow_dispatch)으로만 실행한다.
+#
+# 언제 도나
+# - main 에 pipelines/ 가 바뀐 커밋이 들어오면(PR 병합) 자동 배포
+#   (instagram_*·issueletter_auto 는 따로 배포되는 프로그램이라 제외)
+# - Actions 화면의 Run workflow 버튼으로 수동 배포(다시 배포할 때)
+#
+# 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
+# 그래서 배포 직전에 ci-pipeline.yml 과 같은 검사(test 잡)를 다시 돌리고, 통과해야만 배포한다.
 name: Deploy pipeline
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "pipelines/**"
+      - "!pipelines/instagram_*/**"
+      - "!pipelines/issueletter_auto/**"
+      - ".github/workflows/deploy-pipeline.yml"
   workflow_dispatch:
 
 permissions:
@@ -19,7 +33,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # ── 1. 검사: ci-pipeline.yml 과 같은 단계. 실패하면 deploy 는 시작하지 않는다 ──
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install (Dockerfile 과 같은 requirements)
+        working-directory: pipelines
+        run: |
+          pip install \
+            -r letters/requirements.txt \
+            -r podcast/requirements.txt \
+            -r webtoon/requirements.txt \
+            -r discovery/requirements.txt \
+            -r frontpage_auto/requirements.txt \
+            -r mustknow_auto/requirements.txt \
+            pytest
+
+      - name: Test common
+        working-directory: pipelines/common
+        run: python -m pytest -q
+      - name: Test video
+        if: success() || failure()
+        working-directory: pipelines/video
+        run: |
+          python -m pytest -q --ignore=test_date_issues.py
+          python -m pytest -q test_date_issues.py
+      - name: Test webtoon
+        if: success() || failure()
+        working-directory: pipelines/webtoon
+        run: python -m pytest -q
+      - name: Test mustknow_auto
+        if: success() || failure()
+        working-directory: pipelines/mustknow_auto
+        run: python -m pytest -q
+
+  # ── 2. 배포: 검사가 통과해야만 ──
   deploy:
+    needs: test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm   # Fargate 태스크가 ARM64
     timeout-minutes: 60
