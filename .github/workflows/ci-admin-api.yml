@@ -37,7 +37,8 @@ jobs:
           cache-dependency-path: admin/backend/requirements.txt
 
       - name: Install
-        run: pip install -r admin/backend/requirements.txt pytest
+        # moto: 테스트용 가짜 AWS(test_letters_repo.py 의 mock_aws). 운영 zip 에는 넣지 않는다.
+        run: pip install -r admin/backend/requirements.txt pytest "moto[dynamodb,s3]>=5"
 
       - name: Test
         run: python -m pytest admin/backend/tests -q
