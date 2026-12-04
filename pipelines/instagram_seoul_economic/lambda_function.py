@@ -1491,7 +1491,7 @@ def photo_for(k: int, n_photos: int) -> int:
     return k % n_photos
 
 
-def _ask_json(content: list) -> dict:
+def _ask_card_json(content: list) -> dict:
     resp = bedrock.converse(modelId=MODEL_ID, messages=[{"role": "user", "content": content}],
                             inferenceConfig={"maxTokens": 12000})      # Sonnet 5는 답 전에 생각 토큰을 써서 넉넉히
     text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
@@ -1534,7 +1534,7 @@ def _write_titles(art: dict, photos: list[dict], kind: str, note: str = "") -> d
     if note:
         prompt += ("\n[다시 쓰기] 이전 답의 일부 후보에 문제가 있었다. 아래 문제를 피해서 후보 4개를 처음부터 다시 써라.\n"
                    + note + "\n숫자는 기사 본문에 있는 그대로(단위 포함)만 쓰고, 기사에서 찾을 수 없는 숫자는 빼라.\n")
-    g = _ask_json(_photo_blocks(photos) + [{"text": prompt}])
+    g = _ask_card_json(_photo_blocks(photos) + [{"text": prompt}])
     if not isinstance(g.get("candidates"), list) or not g["candidates"]:
         raise RuntimeError("AI 응답에 후보 없음")
     return {"candidates": g["candidates"]}
@@ -1550,7 +1550,7 @@ def _write_caption(art: dict, photos: list[dict], kind: str, note: str = "") -> 
     if note:
         prompt += ("\n[다시 쓰기] 이전 캡션에 문제가 있었다. 아래 문제를 피해서 캡션을 처음부터 다시 써라.\n"
                    + note + "\n숫자는 기사 본문에 있는 그대로(단위 포함)만 쓰고, 기사에서 찾을 수 없는 숫자는 빼라.\n")
-    g = _ask_json(_photo_blocks(photos) + [{"text": prompt}])
+    g = _ask_card_json(_photo_blocks(photos) + [{"text": prompt}])
     if not str(g.get("caption", "")).strip():
         raise RuntimeError("AI 응답에 캡션 없음")
     return {"caption": g["caption"], "hashtags": g.get("hashtags", [])}
