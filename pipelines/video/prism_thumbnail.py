@@ -337,8 +337,9 @@ def check(hook: dict, script: str, used_names: tuple[str, ...] = ()) -> list[str
 
 
 def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes], prev: list[str],
-           used_names: tuple[str, ...] = ()) -> dict | None:
-    """AI가 사진 번호·문구를 고른다. 검사를 3번 안에 통과하지 못하면 None."""
+           used_names: tuple[str, ...] = (), rejected: set[int] | None = None) -> dict | None:
+    """AI가 사진 번호·문구를 고른다. 검사를 3번 안에 통과하지 못하면 None.
+    rejected를 주면 '영상에 없는 인물'로 걸린 사진 번호를 담아 준다(make가 그 사진을 빼고 다시 고른다)."""
     body = (PROMPT.replace("{prev}", "\n".join(prev) or "(none)").replace("{title}", title or "")
             .replace("{cands}", "\n".join(f"{n}. article: {c['title']} | caption: {c['caption'][:120]}"
                                           for n, c in enumerate(cands, 1)))
@@ -364,6 +365,8 @@ def choose(script_text: str, title: str, cands: list[dict], thumbs: list[bytes],
             problems = check(hook, script_text, used_names)
             if not 1 <= idx <= len(cands):
                 problems.append(f"photo must be a number from 1 to {len(cands)}")
+            elif rejected is not None and any("who is not in this episode" in p for p in problems):
+                rejected.add(idx)
             if not problems:
                 hook["photo"] = idx
                 return hook
@@ -657,7 +660,15 @@ def make(s3, work_dir: Path, *, article: str, script_text: str, title: str, day:
         if not pool:
             print("[prism-thumb] 후보 사진 없음 — 썸네일 건너뜀")
             return None
-        hook = choose(script_text, title, pool, [_small_jpeg(c["raw"]) for c in pool], prev, used_names)
+        rejected: set[int] = set()
+        hook = choose(script_text, title, pool, [_small_jpeg(c["raw"]) for c in pool], prev, used_names, rejected)
+        if hook is None and rejected:
+            # 영상에 안 나오는 인물 사진만 계속 골라 실패하면 그 사진을 빼고 한 번 더(2026-12-03 SG2·PG1)
+            rest = [c for n, c in enumerate(pool, 1) if n not in rejected]
+            print(f"[prism-thumb] 영상에 없는 인물 사진 {len(rejected)}장 빼고 다시 고름 — 남은 사진 {len(rest)}장")
+            if rest:
+                pool = rest
+                hook = choose(script_text, title, pool, [_small_jpeg(c["raw"]) for c in pool], prev, used_names)
         if hook is None:
             print("[prism-thumb] 문구 검사를 통과하지 못함 — 썸네일 건너뜀")
             return None
