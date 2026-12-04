@@ -48,7 +48,7 @@ class Split(unittest.TestCase):
             content = kw["messages"][0]["content"]
             prompts.append(content)
             gate.wait()
-            return _resp(TITLES if any("image" in c for c in content) else CAPTION)
+            return _resp(TITLES if "후보 4개" in content[-1]["text"] else CAPTION)
 
         photos = [{**ART["photos"][0], "img": Image.new("RGB", (1200, 900))}]
         with mock.patch.object(se.bedrock, "converse", side_effect=converse):
@@ -63,7 +63,7 @@ class Split(unittest.TestCase):
         self.assertNotIn("[캡션]", title_p)
         self.assertIn("[캡션]", cap_p)
         self.assertNotIn("[이미지 제목] 사진 아래", cap_p)
-        self.assertEqual(sum(1 for c in prompts if any("image" in x for x in c)), 1)   # 사진은 제목 호출에만
+        self.assertTrue(all("image" in c[0] for c in prompts))      # 두 호출 모두 사진 첨부(캡션 인물 이름 오기 방지)
 
     def _prepare(self, first, second):
         with mock.patch.object(se, "usable_photos", return_value=ART["photos"]), \

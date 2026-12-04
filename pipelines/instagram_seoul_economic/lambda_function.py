@@ -1443,7 +1443,7 @@ def assemble_caption(body: str, credit: str, kind: str, hashtags: list, cite: st
 # ── 직접 올리기: 카드 후보 3개(11/30) ────────────────────────────────
 # 사람이 후보 3개 중 하나를 고른 뒤 올린다. 후보 = 제목 2줄이 서로 다른 카드. 기사에 쓸 만한 사진이 여러 장이면
 # 후보마다 다른 사진(최대 3장, 모자라면 앞에서부터 돌려 씀), 1장뿐이면 같은 사진에 제목만 다르다. 캡션은 하나.
-# AI 호출은 제목 후보 4개(1개는 예비, 사진 첨부)와 캡션(사진 설명 글만)을 따로 '동시에' 2번(12/4 — 한꺼번에 쓰던
+# AI 호출은 제목 후보 4개(1개는 예비)와 캡션을 따로 '동시에' 2번(둘 다 사진 첨부)(12/4 — 한꺼번에 쓰던
 # 때는 28~95초). 다시 쓰기는 첫 답이 빨리 왔을 때만, 검사에 걸린 쪽(제목 또는 캡션)만.
 
 N_CANDIDATES = 3               # 화면에 보여 줄 후보 수
@@ -1467,7 +1467,7 @@ PICK_TITLE_PROMPT = (
       ' {"title1": "...", "title2": "...", "focus_x": 0.5}]}\n\n'
     "[사진 설명]\n%s\n[사진 배정] %s\n[기사 제목] %s\n[부제] %s\n[본문]\n%s\n")
 PICK_CAPTION_PROMPT = (
-    "아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸 기사 사진의 설명이다.\n"
+    "아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸 기사 사진(첨부)·사진 설명이다.\n"
     "서울경제 공식 인스타그램에 올릴 '사진 1장 + 본문형 캡션' 게시물의 캡션 1개를 만들어라."
     " 이미지 제목은 따로 쓰니 쓰지 말 것.\n\n"
     + _CAPTION_RULES
@@ -1513,6 +1513,17 @@ def _photo_caps(photos: list[dict]) -> str:
     return "\n".join(f"사진 {i}: {p.get('caption') or '(없음)'}" for i, p in enumerate(photos, 1))
 
 
+def _photo_blocks(photos: list[dict]) -> list[dict]:
+    out = []
+    for p in photos:
+        small = p["img"].copy()
+        small.thumbnail((1000, 1000))
+        buf = io.BytesIO()
+        small.save(buf, "JPEG", quality=82)
+        out.append({"image": {"format": "jpeg", "source": {"bytes": buf.getvalue()}}})
+    return out
+
+
 def _write_titles(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
     """제목 후보 4개(+focus_x) — 후보마다 사진이 정해져 있어 사진을 첨부한다."""
     assign = ", ".join(f"후보 {k + 1}=사진 {photo_for(k, len(photos)) + 1}" for k in range(N_ASK))
@@ -1523,22 +1534,15 @@ def _write_titles(art: dict, photos: list[dict], kind: str, note: str = "") -> d
     if note:
         prompt += ("\n[다시 쓰기] 이전 답의 일부 후보에 문제가 있었다. 아래 문제를 피해서 후보 4개를 처음부터 다시 써라.\n"
                    + note + "\n숫자는 기사 본문에 있는 그대로(단위 포함)만 쓰고, 기사에서 찾을 수 없는 숫자는 빼라.\n")
-    content = []
-    for p in photos:
-        small = p["img"].copy()
-        small.thumbnail((1000, 1000))
-        buf = io.BytesIO()
-        small.save(buf, "JPEG", quality=82)
-        content.append({"image": {"format": "jpeg", "source": {"bytes": buf.getvalue()}}})
-    content.append({"text": prompt})
-    g = _ask_json(content)
+    g = _ask_json(_photo_blocks(photos) + [{"text": prompt}])
     if not isinstance(g.get("candidates"), list) or not g["candidates"]:
         raise RuntimeError("AI 응답에 후보 없음")
     return {"candidates": g["candidates"]}
 
 
 def _write_caption(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
-    """캡션 본문+해시태그 — 기사·사진 설명 글만 보면 되므로 사진은 첨부하지 않는다(더 빠름)."""
+    """캡션 본문+해시태그. 사진도 첨부한다 — 글만 주면 기사 속 인물 이름을 AI가 아는 다른 이름으로 바꿔 쓰는 일이
+    있었다(12/4 실측: 사진 없이 4번 중 4번 틀림, 사진 첨부 3번 모두 맞음. 속도 차이 거의 없음)."""
     prompt = _pick_prompt(art, kind, False) % (_photo_caps(photos), art["title"], art["sub_title"] or "(없음)",
                                                art["content"][:6000])
     if kind == "cojuboo":
@@ -1546,7 +1550,7 @@ def _write_caption(art: dict, photos: list[dict], kind: str, note: str = "") -> 
     if note:
         prompt += ("\n[다시 쓰기] 이전 캡션에 문제가 있었다. 아래 문제를 피해서 캡션을 처음부터 다시 써라.\n"
                    + note + "\n숫자는 기사 본문에 있는 그대로(단위 포함)만 쓰고, 기사에서 찾을 수 없는 숫자는 빼라.\n")
-    g = _ask_json([{"text": prompt}])
+    g = _ask_json(_photo_blocks(photos) + [{"text": prompt}])
     if not str(g.get("caption", "")).strip():
         raise RuntimeError("AI 응답에 캡션 없음")
     return {"caption": g["caption"], "hashtags": g.get("hashtags", [])}
