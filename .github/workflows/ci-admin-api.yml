@@ -1,0 +1,44 @@
+# CMS API(admin/backend) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다.
+# CMS API 는 배포 때 service/backend/common 과 pipelines/{common,discovery,video,webtoon} 의 파일을
+# zip 에 같이 넣으므로(deploy-admin-api.sh), 그 폴더가 바뀌어도 검사한다.
+name: CI admin API
+
+on:
+  pull_request:
+    paths:
+      - "admin/backend/**"
+      - "service/backend/common/**"
+      - "pipelines/common/**"
+      - "pipelines/discovery/**"
+      - "pipelines/video/**"
+      - "pipelines/webtoon/**"
+      - ".github/workflows/ci-admin-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-admin-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # Lambda 런타임과 같게
+          cache: pip
+          cache-dependency-path: admin/backend/requirements.txt
+
+      - name: Install
+        # moto: 테스트용 가짜 AWS(test_letters_repo.py 의 mock_aws). 운영 zip 에는 넣지 않는다.
+        run: pip install -r admin/backend/requirements.txt pytest "moto[dynamodb,s3]>=5"
+
+      - name: Test
+        run: python -m pytest admin/backend/tests -q
