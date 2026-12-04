@@ -1,0 +1,38 @@
+# CMS API(Lambda sedaily-mbti-admin-api-dev) 배포.
+# 사람이 PC에서 돌리던 admin/backend/deploy-admin-api.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
+# 하는 일: 파이썬 파일 모으기 → Lambda(py3.11, x86_64)용 라이브러리 설치 → zip → S3 업로드 → Lambda 코드 교체 → 5xx 확인.
+# AWS 로그인은 IAM 역할 lens-admin-api-deploy-gha (OIDC, AILENS main 브랜치만 허용).
+# 처음에는 버튼(workflow_dispatch)으로만 실행한다.
+name: Deploy admin API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDC 토큰 발급(AWS 역할 로그인에 필요)
+  contents: read
+
+concurrency:
+  group: deploy-admin-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest   # Lambda 가 x86_64 라 일반 리눅스에서 만든다
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # Lambda 런타임과 같게
+
+      - name: AWS login (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::887078546492:role/lens-admin-api-deploy-gha
+          aws-region: us-east-1
+
+      - name: Deploy (admin/backend/deploy-admin-api.sh)
+        run: bash admin/backend/deploy-admin-api.sh
