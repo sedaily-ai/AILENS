@@ -1858,11 +1858,13 @@ EXTRACT_PROMPT = """아래는 사람이 다른 매체의 기사 웹페이지를 
 광고·메뉴·버튼·관련 기사 목록이 섞여 있다. 기사 정보를 골라 JSON으로 답하라. 본문은 다시 쓰지 말고 조각 번호로만 답한다.
 - title_seg: 기사 제목 조각 번호(정수). 실제로 붙여 넣은 글은 보통 첫 조각(S1)이 기사 제목이다 — S1이 메뉴·사이트 이름 같은 게 분명하지 않으면 1로 답한다.
 - title: 기사 제목 글자 그대로(조각에 제목과 다른 문장이 붙어 있으면 제목 부분만).
+- body_start: 기사 본문 첫 문장의 앞 20자 정도, 글자 그대로(본문 첫 조각 앞에 광고·캡션이 붙어 있을 때 잘라 내는 데 쓴다).
+- body_end: 기사 본문 마지막 문장의 끝 20자 정도, 글자 그대로.
 - sub_title_segs: 부제(제목 아래 요약 문장) 조각 번호 목록. 없으면 [].
 - body_segs: 기사 본문 조각 번호 — 원문 순서대로, 정수 또는 [시작, 끝] 구간(끝 포함)의 목록. 예: [[20, 35], 38, [40, 52]].
   %s 조각은 넣지 마라(구간을 나눠서라도 뺀다).
 """ + _FIELD_RULES + """
-반드시 JSON 한 개만 출력: {"title_seg": 0, "title": "...", "sub_title_segs": [], "body_segs": [[0, 0]], "outlet": "", "reporter": "", "photo_credit": "", "link": ""}
+반드시 JSON 한 개만 출력: {"title_seg": 0, "title": "...", "sub_title_segs": [], "body_segs": [[0, 0]], "body_start": "", "body_end": "", "outlet": "", "reporter": "", "photo_credit": "", "link": ""}
 
 [붙여 넣은 글]
 %s
@@ -1930,6 +1932,20 @@ def _ask_json(prompt: str, max_tokens: int) -> dict:
     return g
 
 
+def _find_orig(text: str, typed: str) -> tuple[int, int] | None:
+    """AI가 적은 글(typed)이 원래 글(text)의 어디인지 — 공백·따옴표 모양은 무시하고 찾아 원래 글의 (시작, 끝) 위치를 준다.
+    12/4: 휴대폰 한 줄 붙여넣기에서 제목에 둥근 따옴표가 곧은 따옴표로 바뀌던 것 — 원래 글을 잘라 쓰려고."""
+    want = _norm_in(typed)
+    if not want:
+        return None
+    idx = [i for i, ch in enumerate(text) if not ch.isspace()]
+    flat = "".join(text[i] for i in idx).translate(_QUOTES)
+    k = flat.find(want)
+    if k < 0:
+        return None
+    return idx[k], idx[k + len(want) - 1] + 1
+
+
 def _seg_nos(v, n: int) -> list[int]:
     """조각 번호 답(정수·"S12"·[시작, 끝] 구간 섞임) → 1..n 안의 번호(순서 유지, 중복 제거). 범위 밖 번호는 버린다."""
     def num(x):
@@ -1969,7 +1985,8 @@ def _extract_fast(segs: list[tuple[int, str]]) -> dict | None:
     title = segs[t[0] - 1][1]
     if sum(1 for li, _x in segs if li == segs[t[0] - 1][0]) > 1:   # 긴 줄을 나눈 조각 — 제목에 본문이 붙어 있을 수 있음
         typed = re.sub(r"\s+", " ", str(g.get("title") or "")).strip()
-        title = typed if typed and _norm_in(typed) in _norm_in(title) else ""   # AI가 적은 제목이 그 조각 안에 있을 때만
+        pos = _find_orig(title, typed)                        # AI가 적은 제목이 그 조각 안에 있을 때만 — 원래 글자로 잘라 쓴다
+        title = title[pos[0]:pos[1]].strip() if pos else ""
     if not title or len(title) > 200:
         print(f"기사 뽑기 빠른 길 실패: 제목을 못 정함({len(title)}자)")
         return None
@@ -1978,6 +1995,20 @@ def _extract_fast(segs: list[tuple[int, str]]) -> dict | None:
     body = [i for i in _seg_nos(g.get("body_segs"), n)
             if i != t[0] and i not in subs and not _COPYRIGHT_LINE.search(segs[i - 1][1])]   # 저작권 줄이 섞여 와도 뺀다
     content = _join_segs(segs, body)
+    # 12/4: 휴대폰 한 줄 붙여넣기는 마침표 없는 광고 문장("…투자 비법")이 본문 첫 조각에 붙어 온다 → AI가 적은 본문 첫·끝 문장으로 다듬는다.
+    # 첫·마지막 조각 안에서만 자르므로 본문 중간이 잘려 나갈 일은 없다.
+    if body:                                                   # 첫·마지막 두 조각 안에서만 찾는다
+        head = sum(len(segs[i - 1][1]) + 2 for i in body[:2])
+        st = _find_orig(content[:head], str(g.get("body_start") or ""))
+        if st and st[0] > 0:
+            print(f"기사 뽑기: 본문 앞 {st[0]}자 잘라 냄({content[:st[0]][:40]!r})")
+            content = content[st[0]:]
+        tail = max(len(content) - sum(len(segs[i - 1][1]) + 2 for i in body[-2:]), 0)
+        en = _find_orig(content[tail:], str(g.get("body_end") or ""))
+        if en and tail + en[1] < len(content):
+            cut = tail + en[1]
+            print(f"기사 뽑기: 본문 뒤 {len(content) - cut}자 잘라 냄({content[cut:][:40]!r})")
+            content = content[:cut].rstrip()
     texty = len(re.sub(r"\s+", "", "".join(x for _li, x in segs if len(x) >= 40)))   # 기사다운 글(메뉴·버튼보다 긴 조각)
     size = len(re.sub(r"\s+", "", content))
     if size < FAST_BODY_MIN or size < FAST_BODY_RATIO * texty:
@@ -2033,7 +2064,8 @@ def ext_extract(paste: str) -> dict:
     link = opt("link", 500)
     if link and not re.fullmatch(r"https?://\S+", link):
         link = ""
-    f = {"title": g["title"], "sub_title": g["sub_title"], "content": content, "outlet": opt("outlet", 40),
+    outlet = re.sub(r"^[ⓒ©]\s*|\s*[,·].*$", "", opt("outlet", 60)).strip()[:40]   # "ⓒ 서울경제신문, 무단…" → "서울경제신문"
+    f = {"title": g["title"], "sub_title": g["sub_title"], "content": content, "outlet": outlet,
          "photo_credit": opt("photo_credit", 60), "reporter": opt("reporter", 60), "link": link}
     print(f"기사 뽑기 {time.time() - t0:.1f}초({path}): 조각 {len(segs)}개, 본문 {len(content)}자, 제목 {f['title']!r}, "
           f"언론사 {f['outlet']!r}, 사진 출처 {f['photo_credit']!r}, 링크 {'있음' if link else '없음'}")
