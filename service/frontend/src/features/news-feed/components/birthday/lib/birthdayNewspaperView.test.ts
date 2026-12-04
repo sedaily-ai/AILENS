@@ -70,10 +70,10 @@ test('빅카인즈 면 번호 시기는 1면 기사다', () => {
 
 test('일요일 — 월요일자를 보여 준다', () => {
   const v = view(ok({ date: '2024-10-13', shown_date: '2024-10-14', reason: 'sunday' }, naver), '2024-10-13', 'ok');
-  expect(v.substitute?.title).toBe('생일에는 신문이 나오지 않았어요');
+  expect(v.substitute?.title).toBe('선택한 날은 일요일이라 서울경제가 발행되지 않았어요');
   expect(v.substitute?.lines.map(plain)).toEqual([
-    '일요일이라 서울경제가 나오지 않았어요.',
-    '대신 다음 날인 10월 14일 월요일자 서울경제 1면을 보여 줘요.',
+    '2024년 10월 13일은 일요일이라 서울경제가 발행되지 않았어요.',
+    '대신 2024년 10월 14일자 서울경제를 보여드려요.',
   ]);
   expect(v.kicker).toBe('내 생일 무렵 서울경제 1면');
   expect(v.shown).toBe('2024-10-14');
@@ -82,33 +82,34 @@ test('일요일 — 월요일자를 보여 준다', () => {
 test('일요일, 월요일자도 없으면 하루 전 토요일자를 보여 준다', () => {
   const v = view(ok({ date: '2024-10-13', shown_date: '2024-10-12', reason: 'sunday' }, naver), '2024-10-13', 'ok');
   expect(v.substitute?.lines.map(plain)).toEqual([
-    '일요일이라 서울경제가 나오지 않았어요.',
-    '월요일에도 신문이 없어서 하루 전인 10월 12일 토요일자 서울경제 1면을 보여 줘요.',
+    '2024년 10월 13일은 일요일이라 서울경제가 발행되지 않았어요.',
+    '대신 2024년 10월 12일자 서울경제를 보여드려요.',
   ]);
-  // 토요일자도 없어 더 거슬러 올라간 경우에는 '하루 전'이라고 하지 않는다.
+  // 토요일자도 없어 더 거슬러 올라간 경우에도 실제로 보여 주는 날짜를 그대로 쓴다.
   const further = view(ok({ date: '2024-10-13', shown_date: '2024-10-11', reason: 'sunday' }, naver), '2024-10-13', 'ok');
-  expect(further.substitute?.lines.map(plain)[1]).toBe('월요일에도 신문이 없어서 가장 가까운 지난 신문인 10월 11일 금요일자 서울경제 1면을 보여 줘요.');
+  expect(further.substitute?.lines.map(plain)[1]).toBe('대신 2024년 10월 11일자 서울경제를 보여드려요.');
 });
 
 test('해를 넘기는 대체는 연도까지 쓴다', () => {
   const v = view(ok({ date: '2023-12-31', shown_date: '2024-01-01', reason: 'sunday' }, naver), '2023-12-31', 'ok');
-  expect(v.substitute?.lines.map(plain)[1]).toBe('대신 다음 날인 2024년 1월 1일 월요일자 서울경제 1면을 보여 줘요.');
+  expect(v.substitute?.lines.map(plain)[1]).toBe('대신 2024년 1월 1일자 서울경제를 보여드려요.');
 });
 
 test('명절·보관본 결측 — 가장 가까운 지난 신문을 보여 준다', () => {
   const v = view(ok({ date: '2025-10-09', shown_date: '2025-10-03', reason: 'no_paper' }, naver), '2025-10-09', 'ok');
-  expect(v.substitute?.title).toBe('그날 1면을 찾지 못했어요');
+  expect(v.substitute?.title).toBe('선택한 날짜의 신문 자료를 찾지 못했어요');
   expect(v.substitute?.lines.map(plain)).toEqual([
-    '명절 등으로 쉬었거나 보관본에서 빠진 날이에요.',
-    '대신 가장 가까운 지난 신문인 10월 3일 금요일자 서울경제 1면을 보여 줘요.',
+    '2025년 10월 9일자 서울경제 자료를 찾지 못했어요.',
+    '휴간했거나 보관본에서 빠졌을 수 있어요.',
+    '대신 2025년 10월 3일자 서울경제를 보여드려요.',
   ]);
 });
 
-test('대체한 신문에 사진도 1면 기사도 없으면 "서울경제 1면" 대신 "서울경제"라고 쓴다', () => {
+test('대체 안내는 사진·1면 기사 여부와 관계없이 "서울경제"라고 쓴다', () => {
   const day = ok({ date: '2010-05-12', shown_date: '2010-05-10', date_kind: 'day', kind: 'day', basis: 'issue', reason: 'no_paper' });
   const loading = view(day, '2010-05-12', 'loading');
-  expect(loading.substitute?.lines.map(plain)[1]).toBe('대신 가장 가까운 지난 신문인 5월 10일 월요일자 서울경제를 보여 줘요.');
-  expect(view(day, '2010-05-12', 'ok').substitute?.lines.map(plain)[1]).toBe('대신 가장 가까운 지난 신문인 5월 10일 월요일자 서울경제 1면을 보여 줘요.');
+  expect(loading.substitute?.lines.map(plain)[2]).toBe('대신 2010년 5월 10일자 서울경제를 보여드려요.');
+  expect(view(day, '2010-05-12', 'ok').substitute?.lines.map(plain)[2]).toBe('대신 2010년 5월 10일자 서울경제를 보여드려요.');
 });
 
 test('오늘 신문이 아직 없으면 어제 신문을 대신 보여 주지 않는다', () => {
@@ -252,8 +253,12 @@ test('생일 사진이 없으면 지금처럼 직전 발행일 신문과 안내�
   expect(v.shown).toBe('2009-07-03');
   expect(v.ownPhotoDay).toBe(false);
   expect(v.articles).toHaveLength(2);
-  expect(v.substitute?.title).toBe('그날 1면을 찾지 못했어요');
-  expect(v.substitute?.lines.map(plain)).toEqual(['명절 등으로 쉬었거나 보관본에서 빠진 날이에요.', '대신 가장 가까운 지난 신문인 7월 3일 금요일자 서울경제 1면을 보여 줘요.']);
+  expect(v.substitute?.title).toBe('선택한 날짜의 신문 자료를 찾지 못했어요');
+  expect(v.substitute?.lines.map(plain)).toEqual([
+    '2009년 7월 4일자 서울경제 자료를 찾지 못했어요.',
+    '휴간했거나 보관본에서 빠졌을 수 있어요.',
+    '대신 2009년 7월 3일자 서울경제를 보여드려요.',
+  ]);
 });
 
 test('생일 사진이 떠도 서버가 고른 날의 네이버 목록은 붙이지 않는다', () => {
