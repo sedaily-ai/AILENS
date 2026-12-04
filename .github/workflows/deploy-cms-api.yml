@@ -1,0 +1,41 @@
+# 사이트 API(service/lens-cms-api, EC2 i-0e3d04bdb01584833 의 PM2 상시 서버) 배포.
+# 사람이 PC에서 돌리던 service/lens-cms-api/deploy.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
+# 하는 일: 코드 묶기 → S3 ailens-ssr-releases 업로드 → SSM 원격 명령으로 서버가 받아서
+#   DB 사전 검사 → 현재 코드 백업 → 교체 → (필요 시) pip install → pm2 restart → /health → 외부 /health 확인.
+# 실패하면 서버 /tmp/lens-cms-before-*.tar.gz 백업으로 되돌린다(스크립트 안내 참고).
+# AWS 로그인은 IAM 역할 lens-cms-api-deploy-gha (OIDC, AILENS main 브랜치만 허용).
+#   원격 명령은 이 서버 1대 + AWS-RunShellScript 문서로만 제한돼 있다.
+# 처음에는 버튼(workflow_dispatch)으로만 실행한다.
+name: Deploy CMS API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDC 토큰 발급(AWS 역할 로그인에 필요)
+  contents: read
+
+concurrency:
+  group: deploy-cms-api
+  cancel-in-progress: false   # 서버 안에서 코드를 바꾸는 중이라 절대 끊지 않는다
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # scripts/package_release.py 실행용
+
+      - name: AWS login (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::887078546492:role/lens-cms-api-deploy-gha
+          aws-region: us-east-1
+
+      - name: Deploy (service/lens-cms-api/deploy.sh)
+        run: bash service/lens-cms-api/deploy.sh
