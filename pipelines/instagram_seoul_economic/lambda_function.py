@@ -1183,11 +1183,50 @@ PROMPT = """아래는 서울경제신문 지면 1면 기사와, 게시물에 쓸
 
 PROMPT_LABEL = {"front": "서울경제신문 지면 1면 기사", "ent": "서울경제 홈페이지 많이 본 뉴스 기사",
                 "cojuboo": "서울경제신문 지면 증권·부동산·코인 기사",
-                "awm": "서울경제신문 지면 산업 섹션(Biz&Company·Tech&biz·Bio&biz·Life&biz) 기사"}
+                "awm": "서울경제신문 지면 산업 섹션(Biz&Company·Tech&biz·Bio&biz·Life&biz) 기사",
+                "daily": "서울경제신문 기사"}
 COJUBOO_RULE = """
 [코주부 추가 규칙] 코인·주식·부동산 정보 계정이다. 투자 권유로 읽힐 표현 금지: 매수·매도 권유, "지금 사야", "급등 예상", "추천 종목", "투자 기회" 같은 말.
 기사 사실만 전하고, 특정 종목을 사라·팔라는 뉘앙스를 피한다.
 """
+
+# ── @seoul_economic_daily(서울경제_경제용) — 12/4 연결, 사이트 직접 올리기만(자동 게시 없음) ─────────────
+# 이 계정에 원래 올라가던 게시물(사람이 만든 것)에 맞춘 제목·캡션 규칙. 사실·숫자 규칙은 서울경제와 같다(검사도 같음).
+# 카드: 1줄 흰색 = 눈길 끄는 말(구어체·물음표 가능), 2줄 파란색(더 큼) = 핵심 사실. "ㄷㄷ"는 가끔.
+# 캡션: 이야기체 도입("~했습니다." "~는데요.") → "📌 소제목" 2~3개 → 물음·전망으로 마무리.
+DAILY_TITLE_RULES = """[이미지 제목] 사진 아래 크게 들어가는 2줄. 1줄 공백 포함 14자 이내, 2줄 공백 포함 12자 이내(2줄이 더 크게 들어간다).
+- 이 계정은 경제 소식을 쉽고 재미있게 전하는 서울경제 인스타그램이다. 딱딱한 신문 제목체가 아니라 눈길을 끄는 말투로 쓴다.
+- 1줄(흰색)은 눈길을 끄는 한마디: 상황·반응·궁금증. 구어체·물음표 가능. 예: "현차 이대로는 안 된다?", "한미반도체 미친 자신감", "이제는 'SSG 구자욱'", "211조 재산의 99%%"
+- 2줄(파란색)은 핵심 사실: 누가 무엇을 했는지, 또는 핵심 숫자. 예: "칼 빼든 정의선", "회장 또 100억 추매", "8년에 308억 ㄷㄷ", "버핏의 마지막 투자", "14개월 연속 판매 감소"
+- 두 줄을 이어 읽으면 기사를 안 본 사람도 무슨 일인지 알 수 있어야 한다. 1줄만 재미있고 2줄에 핵심이 빠지면 안 된다.
+- "ㄷㄷ"는 놀라운 숫자·사실일 때 2줄 끝에만 가끔 쓴다(후보 중 많아야 1개). ㅋㅋ·이모지·욕설·비하 금지.
+- 이미지 제목은 [기사 제목]·[부제]의 핵심을 다듬은 것이어야 한다. 제목·부제에 없는 본문 소재를 주제로 삼지 말 것.
+- 따옴표 안에는 기사에 나온 발언을 그대로 쓴다. 줄일 수는 있어도 단어를 바꿔 쓰지 말 것.
+- 한자 쓰지 말 것. 기사 제목의 한자 약칭은 뜻대로 풀어 한글로: 中→중국, 美→미국, 日→일본, 北→북한, 習→시진핑, 李 대통령→이 대통령.
+- 사실을 과장·왜곡하지 말 것. 말투는 가볍게 해도 내용은 기사 그대로다. 사건·사고·사망·재판 기사는 조롱·가벼운 말투 금지.
+- 숫자는 기사에 쓰인 그대로만. 기사 숫자로 배수·비율·합계를 직접 계산해 새 숫자를 만들지 말 것. 숫자는 무엇의 숫자인지 드러나게.
+- 숫자를 반올림·줄이면 "약"을 붙인다. 전망·목표·계획을 확정된 일처럼 쓰지 말 것.
+- 기사 속 서로 다른 대상·조치를 한 문장으로 합치지 말 것.
+
+"""
+DAILY_CAPTION_RULES = """[캡션] 이 계정의 기존 게시물 형식을 따른다. 기사에 있는 사실·숫자만 쓴다. 추측 금지. ~입니다/~했는데요 체.
+1) 도입: 첫 문장은 무슨 일인지 한눈에("~했습니다."), 이어서 궁금증을 잇는 1~2문장("그런데 ~는데요." 같은 말투)
+2) 빈 줄
+3) "📌 소제목" 줄, 빈 줄, 짧은 문단 1~3개(한 문단 1~2문장, 문단 사이 빈 줄). 숫자가 많으면 "- 항목: 숫자" 목록 2~4줄로.
+4) 같은 형식의 "📌 소제목" 섹션을 2~3개
+5) 빈 줄
+6) 마무리 1~2문장: 앞으로 볼 점이나 물음("~될까요?", "~주목됩니다.")
+소제목은 내용을 요약한 짧은 말(예: "📌 2023년부터 총 802억 원 매수", "📌 회장이 계속 사들이는 이유는?").
+투자 권유(사라·팔라) 표현 금지. 사진 출처·기사 출처·해시태그는 캡션에 쓰지 말 것(따로 붙인다).
+해시태그는 hashtags 배열로 따로 5~8개 (#없이). 기사 속 회사·인물·주제 단어로.
+
+"""
+_INTRO = "서울경제 공식 인스타그램에 올릴"
+_DAILY_INTRO = "서울경제 경제 정보 인스타그램(@seoul_economic_daily)에 올릴"
+DAILY_PROMPT = (PROMPT[:PROMPT.find("[이미지 제목]")].replace(_INTRO, _DAILY_INTRO) + DAILY_TITLE_RULES
+                + PROMPT[PROMPT.find("[사진 자르기]"):PROMPT.find("[캡션]")] + DAILY_CAPTION_RULES
+                + PROMPT[PROMPT.find("반드시 JSON"):])
+DAILY_CITATION = os.environ.get("DAILY_CITATION", "") == "1"   # 기존 경제용 게시물엔 "📰 기자…" 출처 줄이 없다 → 기본 끔
 
 
 def write_copy(art: dict, photo: Image.Image, kind: str = "front", note: str = "") -> dict:
@@ -1201,7 +1240,8 @@ def write_copy(art: dict, photo: Image.Image, kind: str = "front", note: str = "
 
 def _write_copy(art: dict, photo: Image.Image, kind: str, note: str = "") -> dict:
     # 11/27 고침: 전엔 front가 아니면 모두 '연예·영화 기사'로 바뀌어 코주부도 연예 기사라고 소개됐다
-    base = PROMPT.replace("서울경제신문 지면 1면 기사", PROMPT_LABEL.get(kind, PROMPT_LABEL["front"]))
+    base = (DAILY_PROMPT if kind == "daily" else PROMPT).replace("서울경제신문 지면 1면 기사",
+                                                                PROMPT_LABEL.get(kind, PROMPT_LABEL["front"]))
     prompt = base % (art["photo_caption"] or "(없음)", art["title"], art["sub_title"] or "(없음)", art["content"][:6000])
     if kind == "cojuboo":
         prompt += COJUBOO_RULE
@@ -1230,10 +1270,17 @@ def _write_copy(art: dict, photo: Image.Image, kind: str, note: str = "") -> dic
 
 # ── 3. 이미지 ───────────────────────────────────────────────────────
 
-def make_image(photo: Image.Image, t1: str, t2: str, focus_x: float, date: str) -> Image.Image:
+def card_style(kind: str) -> str:
+    """카드 모양 — 경제용(@seoul_economic_daily)만 따로, 나머지 채널은 서울경제 카드."""
+    return "daily" if kind == "daily" else "seoul"
+
+
+def make_image(photo: Image.Image, t1: str, t2: str, focus_x: float, date: str, style: str = "seoul") -> Image.Image:
     bad = missing_glyphs(t1 + t2) + hanja_undrawable(t1 + t2)
     if bad:                                    # 12/3 마지막 확인: 네모로 깨질 글자가 있으면 카드를 만들지 않는다(게시 안 됨)
         raise RuntimeError(f"카드 제목에 그릴 수 없는 글자({''.join(bad)}): {t1} / {t2}")
+    if style == "daily":
+        return _make_daily_image(photo, t1, t2, focus_x)
     s = max(W / photo.width, H / photo.height)
     if photo.width / photo.height > 2:         # 여러 명이 나란히 선 긴 사진 → 조금 더 당겨 옆 사람·경계선 제외
         s *= 1.15
@@ -1261,6 +1308,67 @@ def make_image(photo: Image.Image, t1: str, t2: str, focus_x: float, date: str) 
     logo = Image.open(LOGO).convert("RGBA")
     logo = logo.resize((round(logo.width * LOGO_H / logo.height), LOGO_H), Image.LANCZOS)
     im.paste(logo, ((W - logo.width) // 2, H - 46 - LOGO_H), logo)    # 아래 가운데(기존 서울경제 게시물과 같은 자리)
+    return im
+
+
+# 경제용 카드(12/4) — 기존 경제용 게시물(1080×1350)을 재서 맞춤: 오른쪽 위 S 아이콘(흰 테두리, 약 66×118, x 959·y 28),
+# 아래 로고 없음, 제목 1줄 흰색 약 90px·2줄 파란색 약 128px(더 큼), 2줄 글자 아래끝 y≈1226, 두 줄 글자 사이 약 37px.
+DAILY_BLUE = (86, 122, 182)
+DAILY_T1, DAILY_T2 = 90, 128                 # 기본 글자 크기(넓으면 줄마다 줄임)
+DAILY_SAFE_W = 960
+DAILY_T2_BOTTOM = 1226
+DAILY_ICON_H, DAILY_ICON_XY = 112, (962, 31)
+_daily_icon_cache: dict = {}
+
+
+def _daily_icon() -> Image.Image:
+    """서울경제 로고 PNG 왼쪽의 S 아이콘만 잘라 흰 테두리를 두른다(기존 경제용 게시물의 S 아이콘 모양)."""
+    if "v" not in _daily_icon_cache:
+        from PIL import ImageFilter
+        logo = Image.open(LOGO).convert("RGBA")
+        icon = logo.crop((0, 0, 90, logo.height))
+        icon = icon.crop(icon.getchannel("A").getbbox())
+        icon = icon.resize((round(icon.width * DAILY_ICON_H / icon.height), DAILY_ICON_H), Image.LANCZOS)
+        pad = 4
+        canvas = Image.new("RGBA", (icon.width + pad * 2, icon.height + pad * 2), (0, 0, 0, 0))
+        canvas.paste(icon, (pad, pad), icon)
+        ring = canvas.getchannel("A").filter(ImageFilter.MaxFilter(2 * pad - 1))
+        out = Image.new("RGBA", canvas.size, (255, 255, 255, 0))
+        out.putalpha(ring)
+        out.alpha_composite(canvas)
+        _daily_icon_cache["v"] = out
+    return _daily_icon_cache["v"]
+
+
+def _make_daily_image(photo: Image.Image, t1: str, t2: str, focus_x: float) -> Image.Image:
+    s = max(W / photo.width, H / photo.height)
+    if photo.width / photo.height > 2:
+        s *= 1.15
+    im = photo.resize((round(photo.width * s), round(photo.height * s)), Image.LANCZOS)
+    x = min(max(0, round(im.width * focus_x - W / 2)), im.width - W)
+    y = min(max(0, (im.height - H) // 4), im.height - H)
+    im = im.crop((x, y, x + W, y + H))
+    grad = Image.new("L", (1, H))                # 아래쪽은 거의 검정(기존 게시물: 제목 뒤 배경이 검정)
+    for yy in range(H):
+        t = max(0.0, (yy - H * 0.42) / (H * 0.30))
+        grad.putpixel((0, yy), int(255 * min(1, t) ** 1.3))
+    im = Image.composite(Image.new("RGB", (W, H), "black"), im, grad.resize((W, H)))
+    d = ImageDraw.Draw(im)
+
+    def fit(t: str, size: int) -> int:
+        while size > 56 and title_width(d, t, ImageFont.truetype(str(FONT), size),
+                                        ImageFont.truetype(str(HANJA_FONT), size)) > DAILY_SAFE_W:
+            size -= 2
+        return size
+    s1, s2 = fit(t1, DAILY_T1), fit(t2, DAILY_T2)
+    f1, f2 = ImageFont.truetype(str(FONT), s1), ImageFont.truetype(str(FONT), s2)
+    h1, h2 = ImageFont.truetype(str(HANJA_FONT), s1), ImageFont.truetype(str(HANJA_FONT), s2)
+    base2 = DAILY_T2_BOTTOM - round(s2 * 0.10)            # 글자 아래끝 → 기준선
+    base1 = base2 - round(s2 * 0.81) - 37 - round(s1 * 0.10)
+    draw_title(d, W // 2, base1 - f1.getmetrics()[0], t1, f1, h1, "white")
+    draw_title(d, W // 2, base2 - f2.getmetrics()[0], t2, f2, h2, DAILY_BLUE)
+    icon = _daily_icon()
+    im.paste(icon, DAILY_ICON_XY, icon)
     return im
 
 
@@ -1310,7 +1418,7 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
     g["title1"], g["title2"] = (check_quotes(g["title1"] + "\n" + g["title2"], art).split("\n", 1) + [""])[:2]
     fx =min(1.0, max(0.0, float(g.get("focus_x", 0.5))))
     buf = io.BytesIO()
-    make_image(photo, g["title1"].strip(), g["title2"].strip(), fx, date).save(buf, "JPEG", quality=92)
+    make_image(photo, g["title1"].strip(), g["title2"].strip(), fx, date, card_style(kind)).save(buf, "JPEG", quality=92)
     caption = assemble_caption(g["caption"], photo_credit(art["photo_caption"]), kind, g.get("hashtags", []),
                                citation(art))
     g["focus_x"] = fx
@@ -1319,9 +1427,14 @@ def build_post(art: dict, date: str, kind: str = "front") -> tuple[bytes, str, d
 
 def assemble_caption(body: str, credit: str, kind: str, hashtags: list, cite: str = "") -> str:
     """캡션 본문 + 사진 출처 + 기사 출처(인용 형식 citation(), 없으면 "원문: 서울경제신문") + 해시태그.
-    코주부 면책 문구("※ 본 게시물은 투자 권유가 아닙니다.")는 12/1 요청으로 뺐다(자동·수동 모두). kind는 호환용."""
+    코주부 면책 문구("※ 본 게시물은 투자 권유가 아닙니다.")는 12/1 요청으로 뺐다(자동·수동 모두).
+    경제용(kind "daily", 12/4)은 기존 게시물처럼 "사진=…" 다음 바로 해시태그 — 기사 출처 줄은 DAILY_CITATION=1일 때만."""
+    tags = " ".join("#" + str(h).lstrip("#").replace(" ", "") for h in hashtags or [])
+    if kind == "daily":
+        tail = "\n".join(x for x in (credit, cite if DAILY_CITATION else "") if x)
+        return (body.strip() + ("\n\n" + tail if tail else "") + "\n\n" + tags)[:2200]
     return (body.strip() + "\n\n" + (credit + "\n" if credit else "") + (cite or "원문: 서울경제신문") + "\n\n"
-            + " ".join("#" + str(h).lstrip("#").replace(" ", "") for h in hashtags or []))[:2200]
+            + tags)[:2200]
 
 
 # ── 직접 올리기: 카드 후보 3개(11/30) ────────────────────────────────
@@ -1351,6 +1464,8 @@ PICK_PROMPT = (
       ' {"title1": "...", "title2": "...", "focus_x": 0.5}],'
       ' "caption": "...", "hashtags": ["..."]}\n\n'
     "[사진 설명]\n%s\n[사진 배정] %s\n[기사 제목] %s\n[부제] %s\n[본문]\n%s\n")
+DAILY_PICK_PROMPT = (PICK_PROMPT.replace(_TITLE_RULES, DAILY_TITLE_RULES).replace(_CAPTION_RULES, DAILY_CAPTION_RULES)
+                     .replace(_INTRO, _DAILY_INTRO))
 
 
 def usable_photos(art: dict, limit: int = N_CANDIDATES) -> list[dict]:
@@ -1368,7 +1483,8 @@ def photo_for(k: int, n_photos: int) -> int:
 
 
 def _write_candidates(art: dict, photos: list[dict], kind: str, note: str = "") -> dict:
-    base = PICK_PROMPT.replace("서울경제신문 지면 1면 기사", PROMPT_LABEL.get(kind, PROMPT_LABEL["front"]))
+    base = (DAILY_PICK_PROMPT if kind == "daily" else PICK_PROMPT).replace("서울경제신문 지면 1면 기사",
+                                                                          PROMPT_LABEL.get(kind, PROMPT_LABEL["front"]))
     caps = "\n".join(f"사진 {i}: {p.get('caption') or '(없음)'}" for i, p in enumerate(photos, 1))
     assign = ", ".join(f"후보 {k + 1}=사진 {photo_for(k, len(photos)) + 1}" for k in range(N_ASK))
     prompt = base % (caps, assign, art["title"], art["sub_title"] or "(없음)", art["content"][:6000])
@@ -1498,7 +1614,7 @@ def prepare_cards(art: dict, kind: str, date: str) -> dict:
     cands = []
     for n, c in enumerate(good, 1):
         p = photos[c["photo"] % len(photos)]
-        im = make_image(p["img"], c["title1"], c["title2"], c["focus_x"], date)
+        im = make_image(p["img"], c["title1"], c["title2"], c["focus_x"], date, card_style(kind))
         cands.append({**c, "n": n, "photo": c["photo"] + 1, "photo_url": p["url"], "jpeg": _jpeg(im, 92),
                       "preview": _jpeg(im, 80, (540, 675)),
                       "caption": assemble_caption(body, photo_credit(p.get("caption") or ""), kind, tags,
@@ -1660,18 +1776,22 @@ def is_ent(art: dict) -> bool:
 
 # @awsomemoney_official(어썸머니) — 11/30 연결. 사이트 직접 올리기 + 평일 자동 게시(kind "awm"), 같은 시스템 사용자 토큰.
 AWESOME_IG_ID = os.environ.get("AWESOME_IG_ID", "17841457699213582")
+# @seoul_economic_daily(서울경제_경제용) — 12/4 연결. 사이트 직접 올리기만(자동 게시·EventBridge 없음), 같은 시스템 사용자 토큰.
+DAILY_IG_ID = os.environ.get("DAILY_IG_ID", "17841465105603989")
 
 # 직접 올리기 채널 — 화면 드롭다운 값 → (게시 계정, 기록 키 접미사, 이미지 하위 폴더)
 CHANNELS = {
     "seoul_economic": {"ig": IG_USER_ID, "manual": "_manual", "sub": ""},
     "co.ju.boo": {"ig": COJUBOO_IG_ID, "manual": "_cojuboo_manual", "sub": "cojuboo"},
     "awsomemoney_official": {"ig": AWESOME_IG_ID, "manual": "_awm_manual", "sub": "awm"},
+    "seoul_economic_daily": {"ig": DAILY_IG_ID, "manual": "_daily_manual", "sub": "daily"},
 }
 # 기록 키 접미사 → (채널, 화면 표시 종류)
 STATE_KINDS = {"": ("seoul_economic", "1면"), "_ent": ("seoul_economic", "연예"),
                "_manual": ("seoul_economic", "직접"),
                "_cojuboo": ("co.ju.boo", "자동"), "_cojuboo_manual": ("co.ju.boo", "직접"),
-               "_awm": ("awsomemoney_official", "자동"), "_awm_manual": ("awsomemoney_official", "직접")}
+               "_awm": ("awsomemoney_official", "자동"), "_awm_manual": ("awsomemoney_official", "직접"),
+               "_daily_manual": ("seoul_economic_daily", "직접")}
 
 
 def account_of_key(k: str) -> str:
@@ -1680,6 +1800,8 @@ def account_of_key(k: str) -> str:
         return "co.ju.boo"
     if "_awm" in k:
         return "awsomemoney_official"
+    if "_daily" in k:
+        return "seoul_economic_daily"
     return "seoul_economic"
 
 
@@ -1718,7 +1840,8 @@ def _manual_article(url: str, channel: str, force: bool) -> tuple[dict, dict, di
     state = load_state()
     is_coj = channel == "co.ju.boo"
     _check_dup(state, art["id"], channel, force)
-    kind = "cojuboo" if is_coj else ("ent" if is_ent(art) else "front")     # 어썸머니는 서울경제와 같은 규칙
+    kind = ("cojuboo" if is_coj else "daily" if channel == "seoul_economic_daily"    # 경제용은 자기 말투·카드(12/4)
+            else ("ent" if is_ent(art) else "front"))       # 어썸머니는 서울경제와 같은 규칙
     return CHANNELS[channel], art, state, is_coj, kind
 
 
@@ -1919,7 +2042,8 @@ def _draw_edit(meta: dict, cand: dict, t1: str, t2: str) -> bytes:
         raise UserError("기사 사진을 내려받지 못했어요. 잠시 뒤 다시 시도해 주세요.") from e
     fx = cand.get("focus_x")
     fx = min(1.0, max(0.0, float(0.5 if fx is None else fx)))
-    return _jpeg(make_image(photo, t1, t2, fx, meta.get("date") or datetime.now(KST).strftime("%Y-%m-%d")), 92)
+    return _jpeg(make_image(photo, t1, t2, fx, meta.get("date") or datetime.now(KST).strftime("%Y-%m-%d"),
+                            card_style(meta.get("kind", ""))), 92)
 
 
 def render(prepare_id: str, choice: int, title1, title2) -> dict:
