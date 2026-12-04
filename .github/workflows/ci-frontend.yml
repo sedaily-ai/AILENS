@@ -1,0 +1,52 @@
+# 사이트 프론트(service/frontend) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다. 배포는 service/frontend/deploy.sh(사람 실행) 그대로.
+# 단계는 Dockerfile 빌드 순서와 같다: 루트 npm ci → 공용 패키지 빌드 → 타입·린트·테스트.
+name: CI frontend
+
+on:
+  pull_request:
+    paths:
+      - "service/frontend/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ci-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (workspace)
+        run: npm ci
+
+      - name: Build shared packages
+        run: |
+          npm run build --workspace @ailens/domain
+          npm run build --workspace @ailens/api-client
+          npm run build --workspace @ailens/auth
+
+      - name: Type check
+        working-directory: service/frontend
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint --workspace service/frontend
+
+      - name: Test
+        run: npm test --workspace service/frontend
