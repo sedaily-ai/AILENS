@@ -277,3 +277,21 @@ aws lambda invoke --function-name sedaily-instagram-seoul-economic --payload '{"
      ("모두 선택"을 누르면 이미 할당된 계정까지 잡혀 권한이 바뀔 수 있으니 어썸머니만 체크.)
   5. 확인: 토큰으로 계정 조회, 컨테이너 생성 FINISHED(게시 안 함), 게시 한도 0/100.
 
+## 경제용(@seoul_economic_daily, "서울경제_경제용") — 사이트 직접 올리기만 (2026-12-04)
+
+- **자동 게시 없음.** EventBridge 규칙을 만들지 않는다. 사이트 채널 목록에서 고르고 기사 링크 → 카드 3개 중 고르기 → (수정) → 게시.
+- IG 사용자 ID `17841465105603989`(환경변수 `DAILY_IG_ID`). 토큰은 다른 채널과 같다(`/sedaily-lens/instagram/token-seoul-economic`).
+- 기록 키 `{날짜}_daily_manual`, 이미지 `media/instagram/seoul_economic/daily/{날짜}/`. 세 계정과 마찬가지로 어느 계정이든 이미 올린 기사는 막는다.
+- 연결 순서(12/4):
+  1. 계정 소유 포트폴리오 **"경제용"**(인스타 로그인으로 들어감) → 계정 → Instagram 계정 → seoul_economic_daily → **파트너 할당**
+     → 비즈니스 ID `1277934024536624`("서울경제 LENS"), **콘텐츠** 권한만.
+  2. "서울경제 LENS" → 시스템 사용자 → seoul-economic-publisher → 자산 할당 → seoul_economic_daily만 체크 → 콘텐츠 권한.
+  3. 확인: `me/assigned_instagram_accounts`에 ID가 보이고, 계정 조회·게시 한도(0/100) 조회 됨.
+- **카드(kind `daily`, `card_style()`)** — 이 계정에 원래 올라가던 게시물을 재서 맞춤(`_make_daily_image`):
+  오른쪽 위 S 아이콘(로고 PNG에서 잘라 흰 테두리), 아래 로고 없음, 아래쪽은 거의 검정,
+  1줄 흰색(기본 90px) + 2줄 파란색 `(86,122,182)`(기본 128px, 더 큼), 2줄 글자 아래끝 y≈1226. 다른 채널 카드는 바뀌지 않는다(같은 바이트, `test_daily`).
+- **제목·캡션 규칙(`DAILY_TITLE_RULES`·`DAILY_CAPTION_RULES`)** — 1줄은 눈길 끄는 말(구어체·물음표 가능), 2줄은 핵심 사실, "ㄷㄷ"는 가끔.
+  사실·숫자 규칙과 검사(숫자 대조·따옴표·한자·글꼴)는 서울경제와 같다. 캡션은 이야기체 도입 → "📌 소제목" 2~3개 → 물음·전망 마무리.
+- **캡션 끝** — 기존 경제용 게시물처럼 "사진=…" 다음 바로 해시태그. 기사 출처 줄("📰 기자 (날짜). 제목. 서울경제, 링크")은 **기본 끔**,
+  Lambda 환경변수 `DAILY_CITATION=1`이면 붙는다.
+

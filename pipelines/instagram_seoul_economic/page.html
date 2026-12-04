@@ -154,6 +154,7 @@
         <option value="seoul_economic" selected>서울경제 (@seoul_economic)</option>
         <option value="co.ju.boo">코주부 (@co.ju.boo)</option>
         <option value="awsomemoney_official">어썸머니 (@awsomemoney_official)</option>
+        <option value="seoul_economic_daily">서울경제 경제용 (@seoul_economic_daily)</option>
       </select>
     </div>
     <form id="f" class="input-row">
@@ -249,7 +250,7 @@ function splitCaption(caption) {
 let PREP = null, CHOICE = 0;
 function renderPrepare(p) {
   PREP = p; CHOICE = 0;
-  const kind = p.kind === "ent" ? "연예" : p.kind === "cojuboo" ? "코주부" : "뉴스";
+  const kind = p.kind === "ent" ? "연예" : p.kind === "cojuboo" ? "코주부" : p.kind === "daily" ? "경제용" : "뉴스";
   $("p-meta").textContent = `${kind} · 기사 사진 ${p.n_photos}장 사용 · ${p.article.title}`;
   $("cards").innerHTML = p.candidates.map((c) => `
     <div class="cand" data-n="${c.n}">
@@ -355,7 +356,7 @@ function renderResult(r) {
   const { text, tags } = splitCaption(r.caption);
   $("r-img").src = r.image_url || r.image_data || "";
   $("r-done").textContent = r.permalink ? "✅ 인스타에 올렸어요" : "🧪 예시 — 실제로 올리지 않았어요";
-  $("r-kind").textContent = r.kind === "ent" ? "연예" : r.kind === "cojuboo" ? "코주부 · 증권·부동산·코인" : "뉴스";
+  $("r-kind").textContent = r.kind === "ent" ? "연예" : r.kind === "cojuboo" ? "코주부 · 증권·부동산·코인" : r.kind === "daily" ? "경제용" : "뉴스";
   $("r-kind").className = "badge" + (r.kind === "ent" ? " ent" : "");
   $("r-card").textContent = (r.card_title || []).join(" / ");
   $("r-title").textContent = "기사: " + (r.title || "");
