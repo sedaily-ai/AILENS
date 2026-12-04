@@ -102,22 +102,16 @@ fi
 API_FUNCTIONS=(
   "sedaily-mbti-article-collector-dev"
   "sedaily-mbti-search-dev"
-  "sedaily-mbti-article-dev"
-  "sedaily-mbti-chatbot-dev"
   "sedaily-mbti-time-machine-dev"
   # S3 XML 기반 타임라인. 함수가 없으면 배포 루프가 [SKIP] 처리한다.
   "sedaily-mbti-timeline-dev"
   "sedaily-mbti-s3-articles-dev"
   "sedaily-mbti-user-dev"
   "sedaily-mbti-archive-dev"
-  "sedaily-mbti-question-dev"
-  "sedaily-mbti-briefing-dev"
-  "sedaily-mbti-ws-connect-dev"
-  "sedaily-mbti-ws-disconnect-dev"
-  "sedaily-mbti-ws-message-dev"
 )
 # 2026-11-04: post·voice-tts·voice-stt-presign 은 삭제해 목록에서 뺐다(없는 함수는 [SKIP]→실패로 집계돼 배포가 실패로 끝난다).
-# article·chatbot·question·briefing·ws 3개·v2-posts·v2-quiz 는 차단(동시성 0) 중이고 2026-11-11 이후 삭제하면서 뺀다.
+# 2026-12-04: article·chatbot·question·briefing·ws 3개·v2-posts 는 AWS 에서 삭제된 것을 확인해 목록에서 뺐다
+#   (남아 있으면 배포가 항상 실패로 끝난다).
 # 경위와 복원 방법: infrastructure/decommission-2026-11-04/README.md
 # newsletter-subscribe Lambda 는 handlers/content/subscribe.py 로 통합되어 배포 대상에서 제외했다.
 # 배포된 Lambda 함수와 API Gateway 라우트(/api/newsletter/subscribe)는 별도 확인 후 삭제한다.
@@ -127,7 +121,6 @@ API_V2_FUNCTIONS=(
   "sedaily-mbti-v2-health-dev"
   "sedaily-mbti-v2-today-letters-dev"  # 오늘의 한 통 GET API (handlers/content/today_letters.py)
   "sedaily-mbti-v2-subscribe-dev"      # 구독/수신거부 (handlers/content/subscribe.py)
-  "sedaily-mbti-v2-posts-dev"          # CMS 글 공개 조회 (handlers/content/cms_posts_public.py)
   # front-page·quiz Lambda 는 소스가 삭제되어 배포 대상에서 제외했다. 남은 함수와 라우트는 수동 정리한다.
 )
 
