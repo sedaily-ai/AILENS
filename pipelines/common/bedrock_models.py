@@ -14,6 +14,7 @@ ACCOUNT_ID = "887078546492"
 PROFILES = {
     "letters_sonnet5": ("us-east-1", "dt2qj8drli0n", "lens-letters-sonnet-5"),
     "letters_sonnet46": ("us-east-1", "nrr81xvevv5k", "lens-letters-sonnet-46"),
+    "facts_haiku55": ("us-east-1", "kvsp4nsrz8gh", "lens-facts-haiku-5-5"),
     "podcast_sonnet5": ("us-east-1", "3qaaegkca5yz", "lens-podcast-sonnet-5"),
     "video_sonnet5": ("us-east-1", "044jm6k57jgh", "lens-video-sonnet-5"),
     "webtoon_script_sonnet5": ("us-east-1", "dy1fhtb04pon", "lens-webtoon-script-sonnet-5"),

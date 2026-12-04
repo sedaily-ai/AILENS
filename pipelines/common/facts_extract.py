@@ -4,8 +4,9 @@
 letters/webtoon/podcast/video 4포맷이 같은 사실을 공유하게 한다. 호출부는
 frontpage_auto/mustknow_auto의 run.py이며, article_path 파일에 결과를 같이 써넣으면
 각 포맷 pipeline.py는 수정 없이 그 파일을 읽는다.
-전용 inference profile 없이 letters와 같은 profile(`lens-letters-sonnet-46`)의
-ARN을 재사용한다(비용 태깅 규칙상 베어 모델 ID는 쓰지 않는다).
+전용 application inference profile `lens-facts-haiku-5-5`를 사용해 다른 워크로드와
+비용을 분리한다. 복잡한 수치 기사 A/B 시험에서 기존 Sonnet 4.6보다 출력이 짧고
+원문 밖 수치가 없음을 확인한 뒤 전환했다(2026-12-02).
 """
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ import ddb_prompt
 from bedrock_client import call_text
 
 from bedrock_models import profile_arn  # noqa: E402
-MODEL = profile_arn("letters_sonnet46")
+MODEL = profile_arn("facts_haiku55")
 
 
 def extract_facts(article_content: str, today_kst: str) -> str:
@@ -32,10 +33,18 @@ def extract_facts(article_content: str, today_kst: str) -> str:
         f"오늘 날짜(=이 기사의 발행 기준일)는 {today_iso}입니다. "
         f"기사 본문의 \"이번 주\"·\"오늘\"·\"15일\" 같은 상대적 시간 표현은 "
         f"반드시 이 기준일로 환산해 절대 날짜(연-월-일)로 적으세요. "
-        f"기사에 명시되지 않은 날짜나 숫자는 추측해서 지어내지 마세요.\n\n"
+        f"기사에 명시되지 않은 날짜나 숫자는 추측해서 지어내지 마세요. "
+        f"핵심 용어의 정의도 기사 본문에서 설명한 범위만 쓰고, 외부 상식으로 "
+        f"단위 환산·법적 성격·일반 정의를 보충하지 마세요. 원문에 설명이 없으면 "
+        f"[핵심 용어] 섹션 자체를 빼고 '없음'이나 '생략'이라는 문구도 출력하지 마세요.\n\n"
     )
     try:
-        return call_text(guide, f"{prefix}다음 기사 원문에서 공통 팩트시트를 뽑아주세요.\n\n{article_content}", model=MODEL)
+        return call_text(
+            guide,
+            f"{prefix}다음 기사 원문에서 공통 팩트시트를 뽑아주세요.\n\n{article_content}",
+            model=MODEL,
+            max_tokens=1800,
+        )
     except Exception as e:
         print(f"[facts_extract] 사실 추출 실패, 원문만 사용: {e}")
         return ""

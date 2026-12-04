@@ -219,3 +219,32 @@ def test_spelled_numbers_in_script_count_as_digits():
     assert pt.check({"kicker": "SEOUL'S 20% CAP", "headline": "35 EXCHANGES"}, script) == []
     assert pt.check({"kicker": "", "headline": "40% CAP"}, script) == ['number "40" does not appear in the script']
     assert pt.check({"kicker": "", "headline": "₩1 TRILLION", "tag": "SK On"}, script) == []
+
+
+class FakeBedrock:
+    """정해 둔 답을 차례로 돌려주는 가짜 AI."""
+    def __init__(self, answers):
+        self.answers = list(answers)
+
+    def converse(self, **_):
+        return {"output": {"message": {"content": [{"text": json.dumps(self.answers.pop(0))}]}}}
+
+
+def test_choose_records_photos_of_people_not_in_script(monkeypatch):
+    # 2026-12-03 SG2·PG1: 영상에 없는 인물 사진만 세 번 골라 썸네일이 빠졌다 — 걸린 사진 번호를 알려 줘야 빼고 다시 고른다
+    bad = {"kicker": "", "headline": "11 DAYS", "tag": ""}
+    fake = FakeBedrock([{**bad, "photo": 9}, {**bad, "photo": 1, "person": "So Byung-hoon"},
+                        {**bad, "photo": 2, "person": "Kang Kyung-hoon"}])
+    monkeypatch.setattr(pt, "_get_client", lambda: fake)
+    cands = [{"title": "t", "caption": "c"}] * 3
+    rejected = set()
+    assert pt.choose(SCRIPT, "title", cands, [b""] * 3, [], (), rejected) is None
+    assert rejected == {1, 2}  # 없는 번호(9)는 담지 않는다
+
+
+def test_choose_passes_with_photo_of_person_in_script(monkeypatch):
+    fake = FakeBedrock([{"kicker": "", "headline": "11 DAYS", "tag": "", "photo": 1, "person": "Jensen Huang"}])
+    monkeypatch.setattr(pt, "_get_client", lambda: fake)
+    rejected = set()
+    assert pt.choose(SCRIPT, "title", [{"title": "t", "caption": "c"}], [b""], [], (), rejected)["photo"] == 1
+    assert rejected == set()

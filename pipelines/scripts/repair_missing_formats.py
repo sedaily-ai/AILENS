@@ -49,12 +49,24 @@ def _admin(method: str, path: str, body=None):
 
 
 def _load_article(source_url: str, date_yyyymmdd: str) -> dict:
+    """게재일과 직전 3일 XML에서 기사 번호를 찾는다.
+
+    지면 발행일은 기사 게재일 다음 날인 경우가 많아 post.publish_date 하루만 보면
+    오전 지면 기사 원문을 놓친다(frontpage_auto·prism_auto와 같은 범위로 조회).
+    """
+    from datetime import datetime, timedelta
+
     discovery = pu.load_module("repair_discovery", ROOT / "discovery" / "pipeline.py")
     key = re.search(r"/article/(\d+)", source_url).group(1)
-    for a in discovery.fetch_articles(date_yyyymmdd):
-        if str(a.get("key")) == key:
-            return a
-    raise RuntimeError(f"원문 후보에서 {key}를 못 찾음({date_yyyymmdd})")
+    base = datetime.strptime(date_yyyymmdd, "%Y%m%d")
+    checked = []
+    for back in range(0, 4):
+        day = (base - timedelta(days=back)).strftime("%Y%m%d")
+        checked.append(day)
+        for a in discovery.fetch_articles(day):
+            if str(a.get("key")) == key:
+                return a
+    raise RuntimeError(f"원문 후보에서 {key}를 못 찾음({', '.join(checked)})")
 
 
 def _article_file(article: dict, out_dir: Path) -> Path:

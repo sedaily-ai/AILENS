@@ -138,6 +138,18 @@
       ]
     },
     {
+      "Sid": "FactsHaikuBedrockInvoke",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel"],
+      "Resource": [
+        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/kvsp4nsrz8gh",
+        "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5"
+      ]
+    },
+    {
       "Sid": "WebtoonBackgroundImageBedrockInvoke",
       "Effect": "Allow",
       "Action": ["bedrock:InvokeModel"],

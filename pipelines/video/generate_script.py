@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 from bedrock_client import call_text
+from claim_guard import unsupported_numeric_claims
 from json_extract import extract_json_object, extract_json_with_key
 
 # src/components/Icon.tsx의 ICON_MAP과 반드시 같이 갱신할 것 — 여기 없는
@@ -302,6 +303,18 @@ def _caption_text(caption) -> str:
     if isinstance(caption, list):
         return "".join(seg.get("text", "") for seg in caption if isinstance(seg, dict))
     return caption or ""
+
+
+def _script_text_for_claims(script: dict) -> str:
+    """한국어 수치 가드가 검사할 나레이션·자막·단일 통계값을 평문으로 모은다."""
+    parts: list[str] = []
+    for cut in script.get("cuts", []):
+        parts.extend(((cut.get("narration") or ""), _caption_text(cut.get("caption"))))
+        if cut.get("type") == "stat":
+            data = cut.get("data") or {}
+            if data.get("value") is not None and data.get("unit"):
+                parts.append(f"{data['value']}{data['unit']}")
+    return "\n".join(part for part in parts if part)
 
 
 def style_issues(script: dict, article: str = "") -> list[str]:
@@ -666,6 +679,18 @@ def generate_script(
                         print(f"{tag} 재요청해도 개선 없음({len(left)}건) — 원래 결과 유지")
             except Exception as e:  # noqa: BLE001 — 형식 다듬기 실패가 영상 생성을 막으면 안 된다
                 print(f"{tag} 스타일 재요청 실패({e}) — 원래 결과 유지")
+
+    # 렌더 비용을 쓰기 전에 원문에 없는 고위험 수치·금액을 마지막으로 차단한다.
+    # 날짜 검사는 원문 해석이 필요한 항목이 있어 경고로 남기고, 코드가 확정할 수 있는 수치만 막는다.
+    if not errors:
+        unsupported = unsupported_numeric_claims(_script_text_for_claims(script), article_input)
+        money_flags = number_issues(script, article_input)
+        if unsupported:
+            errors.extend(f"원문에 없는 고위험 수치: {claim}" for claim in unsupported)
+        if money_flags:
+            errors.extend(money_flags)
+        for warning in date_issues(script, article_input):
+            print(f"{tag} [날짜 확인] {warning}")
 
     json_path.write_text(json.dumps(script, ensure_ascii=False, indent=2), encoding="utf-8")
 

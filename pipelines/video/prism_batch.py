@@ -171,6 +171,23 @@ def _write_script(script_guide: str, user_message: str, display_name: str) -> st
     return None
 
 
+def _scene_text_issues(script: dict) -> list[str]:
+    """PRISM 화면 제목·소제목이 실제 기사 카드처럼 짧은지 검사한다."""
+    issues: list[str] = []
+    for index, cut in enumerate(script.get("cuts", []), 1):
+        caption = cut.get("caption")
+        if isinstance(caption, list):
+            caption_text = "".join(str(seg.get("text") or "") for seg in caption if isinstance(seg, dict)).strip()
+        else:
+            caption_text = str(caption or "").strip()
+        if len(caption_text) > 28:
+            issues.append(f"[컷{index}] 큰 제목 {len(caption_text)}자 — 띄어쓰기 포함 20자 내외, 최대 28자")
+        sub = str((cut.get("style") or {}).get("sub") or "").strip()
+        if len(sub) > 28:
+            issues.append(f"[컷{index}] 소제목 {len(sub)}자 — 띄어쓰기 포함 20자 내외, 최대 28자")
+    return issues
+
+
 def _make_scene(scene_guide: str, script_text: str) -> tuple[dict | None, str]:
     """대본 → 검증을 통과한 장면 JSON(못 만들면 None)과 마지막 문제 설명."""
     scene_message = f"[입력 기사]\n{script_text}"
@@ -189,7 +206,7 @@ def _make_scene(scene_guide: str, script_text: str) -> tuple[dict | None, str]:
         candidate, applied = fix_script(candidate)
         for line in applied:
             print(f"[자동수정] {line}")
-        errors = validate_script(candidate)
+        errors = validate_script(candidate) + _scene_text_issues(candidate)
         if not errors:
             return candidate, ""
         last_candidate = candidate
@@ -199,7 +216,7 @@ def _make_scene(scene_guide: str, script_text: str) -> tuple[dict | None, str]:
     # 자동 제작은 실패하면 사람이 [다시 시도]를 눌러야 한다). 다른 문제가 남으면 실패.
     if last_candidate is not None:
         demoted = demote_incomplete_stats(last_candidate)
-        if demoted and not validate_script(last_candidate):
+        if demoted and not validate_script(last_candidate) and not _scene_text_issues(last_candidate):
             for line in demoted:
                 print(f"[자동수정] {line}")
             return last_candidate, ""

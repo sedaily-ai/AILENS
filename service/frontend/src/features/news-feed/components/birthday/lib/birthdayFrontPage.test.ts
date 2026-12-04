@@ -26,41 +26,44 @@ test('생일 당일 신문이면 면 번호가 있든 없든 안내가 없다', 
 
 test('일요일·보관본에 없는 날은 까닭과 대신 보여 주는 신문을 함께 적는다', () => {
   const sunday = frontNotice(data({ shown_date: '2024-10-12', reason: 'sunday' }));
-  expect(sunday?.title).toBe('생일에는 신문이 나오지 않았어요');
+  expect(sunday?.title).toBe('선택한 날은 일요일이라 서울경제가 발행되지 않았어요');
   expect(plain(sunday?.lines)).toEqual([
-    '2024년 10월 13일은 일요일이라 서울경제가 나오지 않았어요.',
-    '대신 가장 가까운 지난 신문인 2024년 10월 12일 토요일자 서울경제를 보여 줘요.',
+    '2024년 10월 13일은 일요일이라 서울경제가 발행되지 않았어요.',
+    '대신 2024년 10월 12일자 서울경제를 보여드려요.',
   ]);
   const missing = frontNotice(data({ date: '2025-10-09', shown_date: '2025-10-03', reason: 'no_paper' }));
-  expect(missing?.title).toBe('생일 당일 신문을 찾지 못했어요');
+  expect(missing?.title).toBe('선택한 날짜의 신문 자료를 찾지 못했어요');
   expect(plain(missing?.lines)).toEqual([
-    '2025년 10월 9일자 서울경제가 빅카인즈 보관본에 없어요. 명절 등으로 휴간했거나 보관본에서 빠진 날이에요.',
-    '대신 가장 가까운 지난 신문인 2025년 10월 3일 금요일자 서울경제를 보여 줘요.',
+    '2025년 10월 9일자 서울경제 자료를 찾지 못했어요.',
+    '휴간했거나 보관본에서 빠졌을 수 있어요.',
+    '대신 2025년 10월 3일자 서울경제를 보여드려요.',
   ]);
 });
 
 test('대신 보여 주는 날짜의 안내는 면 번호 시기와 관계없이 같은 말을 쓴다', () => {
   // 1994-01-01은 면 번호 시기, 보여 주는 1993-12-31은 면 번호가 없는 시기(그날 기사)다. 고른 기준은 출처 줄에 둔다.
   const fallback = frontNotice(data({ date: '1994-01-01', shown_date: '1993-12-31', kind: 'day', reason: 'no_paper', basis: 'issue', articles: [article, article] }));
-  expect(fallback?.title).toBe('생일 당일 신문을 찾지 못했어요');
+  expect(fallback?.title).toBe('선택한 날짜의 신문 자료를 찾지 못했어요');
   expect(plain(fallback?.lines)).toEqual([
-    '1994년 1월 1일자 서울경제가 빅카인즈 보관본에 없어요. 명절 등으로 휴간했거나 보관본에서 빠진 날이에요.',
-    '대신 가장 가까운 지난 신문인 1993년 12월 31일 금요일자 서울경제를 보여 줘요.',
+    '1994년 1월 1일자 서울경제 자료를 찾지 못했어요.',
+    '휴간했거나 보관본에서 빠졌을 수 있어요.',
+    '대신 1993년 12월 31일자 서울경제를 보여드려요.',
   ]);
   // 1996-08-01은 면 번호가 없는 시기, 보여 주는 1996-07-31은 면 번호 시기다.
   const toFront = frontNotice(data({ date: '1996-08-01', date_kind: 'day', shown_date: '1996-07-31', reason: 'no_paper' }));
   expect(plain(toFront?.lines)).toEqual([
-    '1996년 8월 1일자 서울경제가 빅카인즈 보관본에 없어요. 명절 등으로 휴간했거나 보관본에서 빠진 날이에요.',
-    '대신 가장 가까운 지난 신문인 1996년 7월 31일 수요일자 서울경제를 보여 줘요.',
+    '1996년 8월 1일자 서울경제 자료를 찾지 못했어요.',
+    '휴간했거나 보관본에서 빠졌을 수 있어요.',
+    '대신 1996년 7월 31일자 서울경제를 보여드려요.',
   ]);
 });
 
 test('생일이 오늘이고 아직 보관본에 없으면 휴간이라고 하지 않는다', () => {
   const today = frontNotice(data({ date: '2026-10-19', shown_date: '2026-10-17', reason: 'not_yet' }));
-  expect(today?.title).toBe('오늘 신문은 아직 보관본에 없어요');
+  expect(today?.title).toBe('오늘자 서울경제는 아직 보관본에 없어요');
   expect(plain(today?.lines)).toEqual([
-    '오늘(2026년 10월 19일)자 서울경제가 빅카인즈 보관본에 아직 들어오지 않았어요.',
-    '대신 가장 가까운 지난 신문인 2026년 10월 17일 토요일자 서울경제를 보여 줘요.',
+    '2026년 10월 19일자 서울경제는 아직 보관본에 올라오지 않았어요.',
+    '대신 2026년 10월 17일자 서울경제를 보여드려요.',
   ]);
 });
 
@@ -122,14 +125,21 @@ test('실패한 요청은 기억하지 않아 다시 불러오기가 새로 묻�
 });
 
 test('미리 요청은 서버에 묻는 날짜만 보내고, 결과 화면 요청과 하나로 묶인다', async () => {
-  const fetcher = vi.fn(async (date: string) => data({ date, shown_date: date }));
-  prefetchFrontPage('1985-03-02', fetcher);  // 보관본 시작 전 — 안내만 하고 서버에 보내지 않는다
-  prefetchFrontPage('1975-06-15', fetcher);
-  expect(fetcher).not.toHaveBeenCalled();
-  prefetchFrontPage('2003-05-12', fetcher);
-  expect(fetcher).toHaveBeenCalledTimes(1);
-  expect((await loadFrontPage('2003-05-12', fetcher))?.date).toBe('2003-05-12');
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  // 미리 요청은 서울경제 원본 월 파일을 먼저 확인하고, 원본에 그날이 없을 때만 서버에 묻는다(비동기).
+  // 여기서는 월 파일이 없다고(404) 두어 서버 요청까지 가는 길을 본다.
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+  try {
+    const fetcher = vi.fn(async (date: string) => data({ date, shown_date: date }));
+    prefetchFrontPage('1985-03-02', fetcher);  // 보관본 시작 전 — 안내만 하고 서버에 보내지 않는다
+    prefetchFrontPage('1975-06-15', fetcher);
+    expect(fetcher).not.toHaveBeenCalled();
+    prefetchFrontPage('2003-05-12', fetcher);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect((await loadFrontPage('2003-05-12', fetcher))?.date).toBe('2003-05-12');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test('요일과 기사 링크 규칙', () => {
