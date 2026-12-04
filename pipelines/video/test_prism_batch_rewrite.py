@@ -78,6 +78,37 @@ def test_scene_title_and_subtitle_target_about_twenty_characters():
     assert any("소제목" in issue for issue in issues)
 
 
+def _long_title_scene():
+    return {"cuts": [{"caption": [{"text": "This headline is much too long for one scene", "emphasis": True}],
+                      "style": {"sub": "Short article subtitle"}}]}
+
+
+def _patch_scene_steps(monkeypatch, structure_errors):
+    """장면 AI 응답은 늘 긴 제목, 구조 검사 결과만 바꿔 _make_scene 의 마지막 판단을 본다."""
+    asks = []
+    monkeypatch.setattr(prism_batch, "call_text", lambda guide, message, **kw: asks.append(message) or "{}")
+    monkeypatch.setattr(prism_batch, "_extract_render_script", lambda raw: _long_title_scene())
+    monkeypatch.setattr(prism_batch, "_fill_missing_top_level", lambda c: None)
+    monkeypatch.setattr(prism_batch, "fix_script", lambda c: (c, []))
+    monkeypatch.setattr(prism_batch, "validate_script", lambda c: list(structure_errors))
+    monkeypatch.setattr(prism_batch, "demote_incomplete_stats", lambda c: [])
+    return asks
+
+
+def test_long_titles_after_two_asks_still_make_the_video(monkeypatch):
+    # 2026-12-04: 영문 11편이 제목 길이 검사만으로 전부 실패했다. 두 번 줄여 달라고 한 뒤에도 길면 그대로 만든다.
+    asks = _patch_scene_steps(monkeypatch, [])
+    scene, problem = prism_batch._make_scene("guide", "script")
+    assert scene is not None and problem == ""
+    assert len(asks) == 2 and "큰 제목" in asks[1]   # 두 번째 요청에 줄여 달라는 말이 들어간다
+
+
+def test_structure_errors_still_fail_the_scene(monkeypatch):
+    _patch_scene_steps(monkeypatch, ["[컷1] 필수 값 없음"])
+    scene, problem = prism_batch._make_scene("guide", "script")
+    assert scene is None and "필수 값 없음" in problem
+
+
 def test_paper_note_only_for_paper_types(monkeypatch, tmp_path):
     calls = _setup(monkeypatch, {"script-1": [], "script-2": []})
     _run(FakeS3(), tmp_path, "PG3")

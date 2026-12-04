@@ -213,12 +213,18 @@ def _make_scene(scene_guide: str, script_text: str) -> tuple[dict | None, str]:
         print(f"[prism-batch] 장면 검증 실패 {len(errors)}건(시도 {attempt})")
         problem = "\n\n(직전 JSON의 문제 — 고쳐서 JSON 하나만 다시 출력하세요:\n" + "\n".join(f"- {x}" for x in errors) + ")"
     # 재요청까지 실패했고 남은 문제가 "수치 빈 stat 컷"뿐이면 그 컷만 글자 컷으로 바꿔 계속 만든다(2026-11-05,
-    # 자동 제작은 실패하면 사람이 [다시 시도]를 눌러야 한다). 다른 문제가 남으면 실패.
+    # 자동 제작은 실패하면 사람이 [다시 시도]를 눌러야 한다).
+    # 제목·소제목 길이(_scene_text_issues)는 두 번 다 줄여 달라고 요청하되, 그래도 남으면 영상을 실패시키지 않는다
+    # (2026-12-04 — 12/4 영문 11편이 전부 이 검사로 실패. 화면은 fitDisplay 로 글자 크기를 줄여 칸에 맞춘다).
+    # 구조 문제(validate_script)가 남으면 실패.
     if last_candidate is not None:
         demoted = demote_incomplete_stats(last_candidate)
-        if demoted and not validate_script(last_candidate) and not _scene_text_issues(last_candidate):
+        if not validate_script(last_candidate):
             for line in demoted:
                 print(f"[자동수정] {line}")
+            long_text = _scene_text_issues(last_candidate)
+            if long_text:
+                print(f"[prism-batch] 제목 길이 {len(long_text)}건이 남았지만 화면이 글자 크기를 맞추므로 그대로 만든다")
             return last_candidate, ""
     return None, problem
 
