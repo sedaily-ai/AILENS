@@ -36,8 +36,9 @@ jobs:
           cache-dependency-path: service/lens-cms-api/requirements.txt
 
       - name: Install
-        # httpx: FastAPI TestClient, PyJWT: 인증 테스트. 운영 서버 venv 에는 requirements.txt 만 들어간다.
-        run: pip install -r requirements.txt pytest httpx PyJWT
+        # httpx: FastAPI TestClient, PyJWT·cryptography: 인증·계정 릴리스 테스트.
+        # 운영 서버 venv 에는 requirements.txt 만 들어간다.
+        run: pip install -r requirements.txt pytest httpx PyJWT cryptography
 
       - name: Test
         run: python -m pytest tests -q
