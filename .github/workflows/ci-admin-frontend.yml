@@ -1,0 +1,42 @@
+# CMS 화면(admin/frontend) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다. 테스트 파일이 없어 린트와 빌드(정적 파일 생성)로 확인한다.
+name: CI admin frontend
+
+on:
+  pull_request:
+    paths:
+      - "admin/frontend/**"
+      - ".github/workflows/ci-admin-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-admin-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: admin/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

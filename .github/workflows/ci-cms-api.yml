@@ -1,0 +1,43 @@
+# 사이트 API(service/lens-cms-api) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다.
+# 배포 묶음(scripts/package_release.py)에 DB 변경 파일·샘플 데이터가 같이 들어가므로 그 폴더도 본다.
+name: CI CMS API
+
+on:
+  pull_request:
+    paths:
+      - "service/lens-cms-api/**"
+      - "docs/architecture/lens-erd-src/**"
+      - "docs/product/모아쓰기레터/seed/**"
+      - ".github/workflows/ci-cms-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cms-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: service/lens-cms-api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: service/lens-cms-api/requirements.txt
+
+      - name: Install
+        # httpx: FastAPI TestClient, PyJWT: 인증 테스트. 운영 서버 venv 에는 requirements.txt 만 들어간다.
+        run: pip install -r requirements.txt pytest httpx PyJWT
+
+      - name: Test
+        run: python -m pytest tests -q
