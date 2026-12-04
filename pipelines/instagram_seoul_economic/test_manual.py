@@ -320,6 +320,26 @@ class PasteExtractTest(unittest.TestCase):
         self.assertNotIn("\n", f["content"])                                # 같은 줄 조각은 한 문단으로
         self.assertNotIn("ⓒ", f["content"])
 
+    def test_one_long_line_trims_ad_glued_to_body(self):
+        # 12/4 실측: 마침표 없는 광고 문장이 본문 첫 조각에 붙어 옴 → AI가 적은 본문 첫·끝 문장으로 다듬는다
+        ad = "삼십억 버는 투자 비법"
+        paste = " ".join([TITLE, SUB, ad] + PARAS + ["관련뉴스 가상의 회사 B 신공장 착공"])
+        texts = [t for _li, t in se.paste_segments(paste)]
+        i0 = next(i for i, t in enumerate(texts, 1) if "작년보다" in t)
+        i1 = next(i for i, t in enumerate(texts, 1) if "부담으로" in t)
+        f = self.ext(paste, title_seg=1, title=TITLE.replace("“", '"'), sub_title_segs=[],
+                     body_segs=[[i0, len(texts)]], body_start="작년보다 30% 늘어난", body_end="부담으로 꼽힌다.",
+                     reporter="", photo_credit="")
+        self.assertEqual(f["title"], TITLE)                                 # 원래 글자(따옴표 모양 포함)로 잘라 씀
+        self.assertTrue(f["content"].startswith("작년보다 30% 늘어난 수치다."), f["content"][:40])
+        self.assertTrue(f["content"].endswith("부담으로 꼽힌다."))
+        self.assertNotIn("비법", f["content"])
+        self.assertNotIn("관련뉴스", f["content"])
+
+    def test_outlet_copyright_mark_stripped(self):
+        f = self.ext(outlet="ⓒ 테스트일보, 무단 전재-재배포 금지")
+        self.assertEqual(f["outlet"], "테스트일보")
+
     def test_one_long_line_bad_title_goes_slow(self):
         paste = " ".join([TITLE, SUB] + PARAS)
         f = self.ext(paste, title_seg=1, title="지어낸 제목", body_segs=[[2, 9]], slow={**SLOW, "sub_title": ""})
