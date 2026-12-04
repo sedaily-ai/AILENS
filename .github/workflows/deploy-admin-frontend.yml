@@ -3,10 +3,21 @@
 # 하는 일: next build(정적 파일) → S3 sedaily-mbti-admin-frontend-dev 업로드·정리 → CloudFront 무효화·전파 대기 → 헬스체크.
 # 빌드에 들어가는 공개 주소는 admin/frontend/.env.production(레포에 있음)에서 읽는다.
 # AWS 로그인은 IAM 역할 lens-admin-frontend-deploy-gha (OIDC, AILENS main 브랜치만 허용).
-# 처음에는 버튼(workflow_dispatch)으로만 실행한다.
+#
+# 언제 도나
+# - main 에 admin/frontend 가 바뀐 커밋이 들어오면(PR 병합) 자동 배포
+# - Actions 화면의 Run workflow 버튼으로 수동 배포(다시 배포할 때)
+#
+# 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
+# 그래서 배포 전에 lint 를 돌리고 통과해야만 배포한다(빌드 실패도 배포 스크립트가 멈춘다).
 name: Deploy admin frontend
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "admin/frontend/**"
+      - ".github/workflows/deploy-admin-frontend.yml"
   workflow_dispatch:
 
 permissions:
