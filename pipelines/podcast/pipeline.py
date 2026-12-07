@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 import podcast_voice
 from bedrock_client import call_text
-from claim_guard import build_numeric_guardrail, podcast_script_issues, unsupported_numeric_claims
+from claim_guard import build_numeric_guardrail, build_party_guardrail, podcast_script_issues, unsupported_numeric_claims, unsupported_party_terms
 from text_utils import fix_hangul_typos, strip_code_fence
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -41,7 +41,7 @@ def run_article(
         # 결과물 종류는 코드가 아니라 저장된 podcast 지침(system)이 정한다.
         script = call_text(
             guide,
-            f"[입력 기사]\n{article}{build_numeric_guardrail(article, allow_explanatory_conversion=True)}",
+            f"[입력 기사]\n{article}{build_numeric_guardrail(article, allow_explanatory_conversion=True)}{build_party_guardrail(article)}",
             model=_SCRIPT_MODEL,
         )
         unsupported = unsupported_numeric_claims(script, article)
@@ -50,6 +50,9 @@ def run_article(
                 f"{tag} 팟캐스트 대본에 취재 원문에 없는 고위험 수치가 있습니다: "
                 + ", ".join(unsupported)
             )
+        party_terms = unsupported_party_terms(script, article)
+        if party_terms:
+            raise ValueError(f"{tag} 팟캐스트 대본에 취재 원문에 없는 여야 표현이 있습니다: " + ", ".join(party_terms))
         # 음성 합성 전에 고쳐야 mp3와 접근성 텍스트(transcript)가 같이 맞는다
         script, rare = fix_hangul_typos(script)
         if rare:

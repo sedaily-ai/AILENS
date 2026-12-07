@@ -83,6 +83,35 @@ def unsupported_numeric_claims(output: str, article: str) -> list[str]:
     return [f"{number}:{unit}" for number, unit in unsupported]
 
 
+# ── 정당 여야 표기 ─────────────────────────────────────────────
+# 모델은 학습 시점의 정치 구도로 어느 정당이 여당인지 추정한다. 2026-12-07 '장동혁 국민의힘 대표'가
+# 레터·웹툰·영상에서 "여당 대표"로 쓰였다(원문에는 '여당'이 한 번도 없었다). 집권 구도는 바뀌므로
+# 정당 이름과 여야를 코드에 박아 두지 않고, "원문에 쓰인 여야 표현만 쓴다"는 규칙으로 막는다.
+_PARTY_ROLE_TERMS = ("여당", "야당", "여권", "야권")
+_PARTY_NAMES = ("국민의힘", "민주당", "개혁신당", "조국혁신당", "진보당", "새로운미래", "기본소득당", "사회민주당", "정의당")
+
+
+def build_party_guardrail(article: str) -> str:
+    """정당이 나오는 기사에만 붙이는 짧은 표기 규칙. 정당이 없으면 빈 문자열."""
+    source = original_article(article)
+    if not any(name in source for name in _PARTY_NAMES):
+        return ""
+    used = [term for term in _PARTY_ROLE_TERMS if term in source]
+    shown = ", ".join(used) if used else "없음"
+    return (
+        "\n\n---\n[정당 표기 가드레일]\n"
+        f"취재 원문에 쓰인 여야 표현: {shown}\n"
+        "정당이 여당인지 야당인지는 원문에 그 표현이 있을 때만 쓴다. 원문에 없는 여당·야당·여권·야권은 쓰지 말고 "
+        "정당 이름(예: 국민의힘, 개혁신당)으로 쓴다. 학습한 지식으로 어느 정당이 여당인지 판단하지 않는다. 집권 구도는 바뀐다."
+    )
+
+
+def unsupported_party_terms(output: str, article: str) -> list[str]:
+    """출력에는 있고 취재 원문에는 없는 여야 표현(여당·야당·여권·야권)."""
+    source = original_article(article)
+    return [term for term in _PARTY_ROLE_TERMS if term in output and term not in source]
+
+
 def podcast_script_issues(text: str) -> list[str]:
     """TTS 비용을 쓰기 전에 잡을 수 있는 명확한 대본 품질 문제."""
     clean = re.sub(r"^```[^\n]*\n?|\n?```$", "", text.strip())

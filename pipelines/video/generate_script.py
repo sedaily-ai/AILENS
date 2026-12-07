@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 from bedrock_client import call_text
-from claim_guard import unsupported_numeric_claims
+from claim_guard import build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
 from json_extract import extract_json_object, extract_json_with_key
 
 # src/components/Icon.tsx의 ICON_MAP과 반드시 같이 갱신할 것 — 여기 없는
@@ -589,7 +589,7 @@ def generate_script(
     print(f"{tag} 각본 생성 중...")
     # 결과물 종류를 못박는 문구는 넣지 않는다(admin/backend/routes/prompts.py::_CATEGORY_BEDROCK 주석 참고).
     # 무엇을 만들지는 저장된 video 지침(guide, system 메시지)에 전적으로 맡긴다.
-    raw = call_text(guide, f"[입력 기사]\n{article_input}", max_tokens=8000)  # Sonnet 5 는 "0단계 사실 추출" 블록을 먼저 내 본 각본이 4000 토큰에서 잘렸다(2026-10-11 시험)
+    raw = call_text(guide, f"[입력 기사]\n{article_input}{build_party_guardrail(article_input)}", max_tokens=8000)  # Sonnet 5 는 "0단계 사실 추출" 블록을 먼저 내 본 각본이 4000 토큰에서 잘렸다(2026-10-11 시험)
     (out / "raw_response.txt").write_text(raw, encoding="utf-8")
 
     # Claude는 문자열 값 안에 따옴표를 이스케이프 없이 써서(` vs 정부 "법적 근거에 따라 집행"" `)
@@ -687,6 +687,10 @@ def generate_script(
         money_flags = number_issues(script, article_input)
         if unsupported:
             errors.extend(f"원문에 없는 고위험 수치: {claim}" for claim in unsupported)
+        errors.extend(
+            f"원문에 없는 여야 표현: {term}"
+            for term in unsupported_party_terms(_script_text_for_claims(script), article_input)
+        )
         if money_flags:
             errors.extend(money_flags)
         for warning in date_issues(script, article_input):

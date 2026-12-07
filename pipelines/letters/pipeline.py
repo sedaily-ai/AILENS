@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 from bedrock_client import call_text
-from claim_guard import build_numeric_guardrail, unsupported_numeric_claims
+from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
 from text_utils import fix_hangul_typos
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -33,7 +33,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
     # 응답의 토큰 비용을 제한한다. 공용 call_text는 thinking을 끄므로 Sonnet 5에서 6000이면 여유가 있다.
     output = call_text(
         guide,
-        f"[입력 기사]\n{article}{build_numeric_guardrail(article)}",
+        f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}",
         model=MODEL,
         max_tokens=6000,
     )
@@ -41,6 +41,11 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
     if unsupported:
         raise ValueError(
             f"{tag} 레터에 취재 원문에 없는 고위험 수치가 있습니다: {', '.join(unsupported)}"
+        )
+    party_terms = unsupported_party_terms(output, article)
+    if party_terms:
+        raise ValueError(
+            f"{tag} 레터에 취재 원문에 없는 여야 표현이 있습니다: {', '.join(party_terms)}"
         )
     output, rare = fix_hangul_typos(output)  # 남은 후보는 publishing._make_letter가 재생성으로 처리
     if rare:

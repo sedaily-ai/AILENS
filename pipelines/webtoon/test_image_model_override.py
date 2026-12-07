@@ -1,4 +1,4 @@
-"""WEBTOON_IMAGE_MODEL 환경변수(frontpage_auto만 gpt_image)와 GPT Image 디스패치를 검사한다.
+"""발행 파이프라인의 이미지 모델 고정(gpt_image)과 GPT Image 디스패치를 검사한다.
 OpenAI·Bedrock 실제 호출 없음."""
 import base64
 import io
@@ -24,20 +24,19 @@ def _load_pipeline(monkeypatch, override: str | None):
         monkeypatch.delenv("WEBTOON_IMAGE_MODEL", raising=False)
     else:
         monkeypatch.setenv("WEBTOON_IMAGE_MODEL", override)
-    mod = publishing.load_module(f"test_override_pipeline_{override}", HERE / "pipeline.py")
-    monkeypatch.setattr(mod, "get_active_image_model", lambda: "sd_ultra")
-    return mod
+    return publishing.load_module(f"test_override_pipeline_{override}", HERE / "pipeline.py")
 
 
-@pytest.mark.parametrize("override, expected", [
-    (None, "sd_ultra"),          # mustknow·로컬 — 발행 문서 그대로
-    ("", "sd_ultra"),
-    ("gpt_image", "gpt_image"),  # frontpage_auto
-    ("unknown", "sd_ultra"),     # 오타는 무시하고 발행 문서를 따른다
-])
-def test_resolve_image_model(monkeypatch, override, expected):
+@pytest.mark.parametrize("override", [None, "", "gpt_image", "sd_ultra", "unknown"])
+def test_publish_pipeline_always_uses_gpt_image(monkeypatch, override):
+    """발행 파이프라인은 환경변수·발행 문서와 무관하게 GPT Image만 쓴다(스테이블 디퓨전은 폴백으로도 쓰지 않는다)."""
     mod = _load_pipeline(monkeypatch, override)
-    assert mod._resolve_image_model() == expected
+    assert mod._resolve_image_model() == "gpt_image"
+
+
+def test_provider_config_has_no_stable_diffusion(monkeypatch):
+    mod = _load_pipeline(monkeypatch, None)
+    assert set(mod._PROVIDER_CONFIG) == {"gpt_image"}
 
 
 class _FakeResponse(io.BytesIO):

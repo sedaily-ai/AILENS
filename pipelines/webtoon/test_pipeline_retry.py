@@ -33,7 +33,6 @@ def webtoon(monkeypatch):
         return True, None
 
     monkeypatch.setattr(mod.ddb_prompt, "load_prompt", lambda name: "## 0. 지침\n내용")
-    monkeypatch.setattr(mod, "get_active_image_model", lambda: "sd_ultra")
     monkeypatch.setattr(mod, "generate_cut_image_to_file", fake_image)
     monkeypatch.setattr(mod.compose_text, "compose", lambda *args, **kwargs: [])
     monkeypatch.setattr(mod, "stitch", lambda out, n: None)
