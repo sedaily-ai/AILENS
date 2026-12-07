@@ -119,6 +119,16 @@ PODCAST_MIN_CHARS = 600  # 새 지침 시험 2건이 950·776자 — 목표 하�
 PODCAST_MAX_CHARS = 1700
 
 
+# 금지 화자 표현은 낱말로만 본다. 앞 글자가 한글로 붙은 "문제가·규제가·세제가·최저는"은 1인칭이 아니다.
+# 예전 검사는 부분 문자열로 찾아서, 2026-12-03~07 발행 보류 259건 중 54건이 '제가' 하나만으로 걸렸다
+# (시험 대본 확인: "규제가", "세제가"). 뒤쪽은 조사가 붙을 수 있어("여러분께") 앞쪽만 막는다.
+_FORBIDDEN_SPEAKER = {w: re.compile(rf"(?<![가-힣]){w}") for w in ("여러분", "저는", "제가", "저도")}
+
+# 오프닝 의문형 — 물음표가 없어도 "~까요./~가요./~나요."로 끝나면 질문이다.
+# 예전 검사는 "까요·일까요·인가요"만 봐서 "있으신가요."(시험 대본 2건)를 질문이 아니라고 반려했다.
+_QUESTION_END = re.compile(r"(까요|가요|나요)[.?]")
+
+
 def podcast_script_issues(text: str) -> list[str]:
     """TTS 비용을 쓰기 전에 잡을 수 있는 명확한 대본 품질 문제."""
     clean = re.sub(r"^```[^\n]*\n?|\n?```$", "", text.strip())
@@ -128,14 +138,14 @@ def podcast_script_issues(text: str) -> list[str]:
         issues.append(f"대본이 너무 짧음({len(clean)}자, 최소 {PODCAST_MIN_CHARS}자)")
     elif len(clean) > PODCAST_MAX_CHARS:
         issues.append(f"대본이 너무 김({len(clean)}자, 최대 {PODCAST_MAX_CHARS}자)")
-    for forbidden in ("여러분", "저는", "제가", "저도"):
-        if forbidden in clean:
+    for forbidden, pattern in _FORBIDDEN_SPEAKER.items():
+        if pattern.search(clean):
             issues.append(f"금지 화자 표현: {forbidden}")
     if "같은 뉴스, 네 가지 시선. AILENS입니다." not in clean:
         issues.append("고정 오프닝 누락")
     if "같은 뉴스, 네 가지 시선. AILENS였습니다." not in clean:
         issues.append("고정 클로징 누락")
-    if not ("?" in clean[:300] or re.search(r"(까요|일까요|인가요)\.", clean[:300])):
+    if not ("?" in clean[:300] or _QUESTION_END.search(clean[:300])):
         issues.append("오프닝 300자 안에 의문형 로그라인 없음")
     if "|---" in clean or re.search(r"(?m)^#{1,6}\s", clean):
         issues.append("TTS에 부적합한 마크다운 표·제목 포함")

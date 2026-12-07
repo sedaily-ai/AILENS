@@ -17,6 +17,31 @@ from text_utils import fix_hangul_typos
 from bedrock_models import profile_arn  # noqa: E402
 MODEL = profile_arn("letters_sonnet5")  # lens-letters-sonnet-5 (2026-10-11 Opus 5 → Sonnet 5, 기사 5건 시험: 파싱·수치 동일, 분량 소폭 짧음)
 
+# 레터 시도 횟수(첫 시도 포함). 원문 밖 수치·여야 표현으로 떨어지면 반려 이유를 붙여 한 번 더 쓴다.
+# 2026-12-03~07 발행 보류 259건 중 67건이 레터의 원문 밖 수치였다. 예전에는 한 번 떨어지면 기사 전체가 보류됐다.
+LETTER_ATTEMPTS = 2
+
+
+def letter_problems(output: str, article: str) -> list[str]:
+    """발행을 막는 레터 문제 목록(예전과 같은 문구). 비어 있으면 통과."""
+    problems: list[str] = []
+    unsupported = unsupported_numeric_claims(output, article)
+    if unsupported:
+        problems.append(f"레터에 취재 원문에 없는 고위험 수치가 있습니다: {', '.join(unsupported)}")
+    party_terms = unsupported_party_terms(output, article)
+    if party_terms:
+        problems.append(f"레터에 취재 원문에 없는 여야 표현이 있습니다: {', '.join(party_terms)}")
+    return problems
+
+
+def retry_note(feedback: str) -> str:
+    return (
+        "\n\n---\n[직전 레터가 반려된 이유 — 아래만 고쳐 처음부터 다시 쓴다]\n" + feedback[:1000] + "\n"
+        "- 원문에 없는 수치로 걸린 숫자는 원문 표기 그대로 되돌리거나 문장에서 뺀다"
+        "(조·억·만 단위를 소수로 합치기, 반올림, 원문에 없는 비율·합계·배수 계산 금지).\n"
+        "- 여야 표현은 원문에 쓰인 표현만 쓴다."
+    )
+
 
 def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> Path:
     out = output_root / name
@@ -28,25 +53,20 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
     print(f"{tag} letters 프롬프트 로드")
     guide = ddb_prompt.load_prompt("letters")
 
-    print(f"{tag} 레터 생성 중...")
-    # 목표 분량(2000~2800자)과 요약·용어 블록을 충분히 담되, 비정상적으로 긴
-    # 응답의 토큰 비용을 제한한다. 공용 call_text는 thinking을 끄므로 Sonnet 5에서 6000이면 여유가 있다.
-    output = call_text(
-        guide,
-        f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}",
-        model=MODEL,
-        max_tokens=6000,
-    )
-    unsupported = unsupported_numeric_claims(output, article)
-    if unsupported:
-        raise ValueError(
-            f"{tag} 레터에 취재 원문에 없는 고위험 수치가 있습니다: {', '.join(unsupported)}"
-        )
-    party_terms = unsupported_party_terms(output, article)
-    if party_terms:
-        raise ValueError(
-            f"{tag} 레터에 취재 원문에 없는 여야 표현이 있습니다: {', '.join(party_terms)}"
-        )
+    base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}"
+    feedback: str | None = None
+    for attempt in range(1, LETTER_ATTEMPTS + 1):
+        print(f"{tag} 레터 생성 중..." + (f" (재작성 {attempt - 1}/{LETTER_ATTEMPTS - 1})" if feedback else ""))
+        # 목표 분량(2000~2800자)과 요약·용어 블록을 충분히 담되, 비정상적으로 긴
+        # 응답의 토큰 비용을 제한한다. 공용 call_text는 thinking을 끄므로 Sonnet 5에서 6000이면 여유가 있다.
+        output = call_text(guide, base_message + (retry_note(feedback) if feedback else ""), model=MODEL, max_tokens=6000)
+        problems = letter_problems(output, article)
+        if not problems:
+            break
+        if attempt == LETTER_ATTEMPTS:
+            raise ValueError(f"{tag} " + problems[0])  # 예전과 같은 문구(로그 집계가 이 문구를 쓴다)
+        print(f"{tag} 레터 반려 — {' / '.join(problems)}")
+        feedback = "\n".join(problems)
     output, rare = fix_hangul_typos(output)  # 남은 후보는 publishing._make_letter가 재생성으로 처리
     if rare:
         print(f"{tag} 오타 후보 음절: {''.join(rare)}")
