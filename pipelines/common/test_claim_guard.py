@@ -79,13 +79,14 @@ def _podcast_of_length(n: int) -> str:
     return head + "가" * max(0, n - len(head) - len(tail)) + tail
 
 
-def test_podcast_length_bounds_follow_halved_target():
+def test_podcast_length_accepts_1min_and_transition_v9():
     from claim_guard import PODCAST_MAX_CHARS, PODCAST_MIN_CHARS
 
-    assert podcast_script_issues(_podcast_of_length(1000)) == []  # 목표 900~1,250자 안
+    assert podcast_script_issues(_podcast_of_length(450)) == []  # 1분 지침 목표 380~520자
+    assert podcast_script_issues(_podcast_of_length(1000)) == []  # 2~3분 지침(v9) — 전환 기간에도 통과
     assert any("너무 짧음" in i for i in podcast_script_issues(_podcast_of_length(PODCAST_MIN_CHARS - 50)))
     assert any("너무 김" in i for i in podcast_script_issues(_podcast_of_length(PODCAST_MAX_CHARS + 50)))
-    # 예전 목표(1,800~2,500자)로 쓴 대본은 이제 길다고 반려된다
+    # 처음 지침(1,800~2,500자, 약 4분)으로 쓴 대본은 길다고 반려된다
     assert any("너무 김" in i for i in podcast_script_issues(_podcast_of_length(2200)))
 
 
