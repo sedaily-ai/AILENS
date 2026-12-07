@@ -112,15 +112,22 @@ def unsupported_party_terms(output: str, article: str) -> list[str]:
     return [term for term in _PARTY_ROLE_TERMS if term in output and term not in source]
 
 
+# 팟캐스트 대본 길이 허용 범위(코드펜스·FACT_IDS 줄 제외 글자 수). 운영 podcast 지침의 목표는 900~1,250자(2~3분)다.
+# 2026-12-07 비용 절감으로 목표를 1,800~2,500자에서 절반으로 줄이며 범위도 1,200~3,200자에서 같이 낮췄다.
+# 목표보다 넓게 잡아, 모델이 목표를 조금 넘기거나 모자라도 대본 전체를 버리지 않게 한다.
+PODCAST_MIN_CHARS = 600  # 새 지침 시험 2건이 950·776자 — 목표 하한을 밑도는 대본도 잘림이 아니면 통과시킨다
+PODCAST_MAX_CHARS = 1700
+
+
 def podcast_script_issues(text: str) -> list[str]:
     """TTS 비용을 쓰기 전에 잡을 수 있는 명확한 대본 품질 문제."""
     clean = re.sub(r"^```[^\n]*\n?|\n?```$", "", text.strip())
     clean = re.sub(r"(?m)^\s*FACT_IDS\s*:\s*\[[^\]]*\]\s*$", "", clean).strip()
     issues: list[str] = []
-    if len(clean) < 1200:
-        issues.append(f"대본이 너무 짧음({len(clean)}자, 최소 1200자)")
-    elif len(clean) > 3200:
-        issues.append(f"대본이 너무 김({len(clean)}자, 최대 3200자)")
+    if len(clean) < PODCAST_MIN_CHARS:
+        issues.append(f"대본이 너무 짧음({len(clean)}자, 최소 {PODCAST_MIN_CHARS}자)")
+    elif len(clean) > PODCAST_MAX_CHARS:
+        issues.append(f"대본이 너무 김({len(clean)}자, 최대 {PODCAST_MAX_CHARS}자)")
     for forbidden in ("여러분", "저는", "제가", "저도"):
         if forbidden in clean:
             issues.append(f"금지 화자 표현: {forbidden}")

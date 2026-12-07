@@ -1,0 +1,100 @@
+"""publish_article 생성 순서 — 레터·팟캐스트(1단계)가 통과해야 웹툰·영상(2단계)을 만든다(2026-12-07).
+
+1단계가 실패한 기사에 웹툰 각본·이미지·영상 비용을 쓰지 않는 것이 목적이다. 외부 호출(Bedrock·S3·CMS)은 모두 가짜로 바꾼다.
+"""
+import sys
+import threading
+import types
+from pathlib import Path
+
+import pytest
+
+import publishing as pu
+
+
+class _Recorder:
+    def __init__(self):
+        self.events: list[str] = []
+        self._lock = threading.Lock()
+
+    def add(self, name: str) -> None:
+        with self._lock:
+            self.events.append(name)
+
+
+def _fake_modules(monkeypatch, rec: _Recorder):
+    mods = {
+        "facts_extract": {"extract_facts": lambda content, today: ""},
+        "s3_utils": {"upload_media": lambda s3, path, key, bucket: f"https://media/{key}"},
+        "config": {"CMS_MEDIA_BUCKET": "bucket"},
+        "lens_cms_client": {
+            "create_post": lambda data, created_by: rec.add("create_post") or {"id": 1, "slug": "slug"},
+            "set_status": lambda pid, status: None,
+        },
+        "headline": {"generate": lambda *a, **k: None},
+        "taxonomy": {"classify_article": lambda *a, **k: (None, None)},
+    }
+    for name, attrs in mods.items():
+        monkeypatch.setitem(sys.modules, name, types.SimpleNamespace(**attrs))
+    monkeypatch.setattr(pu, "_warm_up_clients", lambda: None)
+    monkeypatch.setattr(pu, "parse_letters", lambda raw: ["문단"] * pu.MIN_LETTER_PARAGRAPHS)
+    monkeypatch.setattr(pu, "measured_duration", lambda path: 1)
+
+
+def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False):
+    rec = _Recorder()
+    _fake_modules(monkeypatch, rec)
+
+    def letter_run(name, article_path, out_dir):
+        if letter_fails:
+            raise ValueError("레터 검사 실패")
+        p = Path(out_dir) / "레터.md"
+        p.write_text("[제목] 제목\n\n[리드] 리드", encoding="utf-8")
+        rec.add("letter_done")
+        return p
+
+    def podcast_run(name, article_path, out_dir):
+        if podcast_fails:
+            raise ValueError("팟캐스트 대본 품질 검사 실패: 금지 화자 표현: 제가")
+        p = Path(out_dir) / "팟캐스트.mp3"
+        p.write_bytes(b"mp3")
+        rec.add("podcast_done")
+        return p
+
+    def webtoon(*a, **k):
+        rec.add("webtoon_start")
+        raise RuntimeError("웹툰 생략(테스트)")  # 웹툰 실패는 흡수되어 웹툰 없이 발행된다
+
+    def video(*a, **k):
+        rec.add("video_start")
+        return None  # 영상 없이 발행
+
+    monkeypatch.setattr(pu, "run_webtoon_with_retry", webtoon)
+    monkeypatch.setattr(pu, "generate_video", video)
+
+    article = {"content": "원문", "title": "제목", "sub_title": "부제", "photo_url": None}
+    kwargs = dict(
+        name="n1", source_url="https://www.sedaily.com/article/1", paper_section="전체", display_order=1,
+        log_prefix="test", letters_mod=types.SimpleNamespace(run_article=letter_run),
+        podcast_mod=types.SimpleNamespace(run_article=podcast_run),
+        webtoon_mod=types.SimpleNamespace(N_CUTS=8), results={},
+    )
+    return rec, lambda: pu.publish_article(article, tmp_path, None, "20261207", **kwargs)
+
+
+@pytest.mark.parametrize("letter_fails,podcast_fails", [(True, False), (False, True)])
+def test_failed_text_stage_skips_webtoon_and_video(tmp_path, monkeypatch, letter_fails, podcast_fails):
+    rec, run = _run(tmp_path, monkeypatch, letter_fails=letter_fails, podcast_fails=podcast_fails)
+    with pytest.raises(ValueError):
+        run()
+    assert "webtoon_start" not in rec.events and "video_start" not in rec.events
+    assert "create_post" not in rec.events
+
+
+def test_media_stage_starts_after_both_text_formats(tmp_path, monkeypatch):
+    rec, run = _run(tmp_path, monkeypatch)
+    assert run() == "published_no_video"
+    ev = rec.events
+    first_media = min(ev.index("webtoon_start"), ev.index("video_start"))
+    assert ev.index("letter_done") < first_media and ev.index("podcast_done") < first_media
+    assert ev[-1] == "create_post"
