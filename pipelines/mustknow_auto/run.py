@@ -5,7 +5,7 @@ Fargate 태스크의 진입점.
 (`sedaily-lens-mustknow-seen-dev`)에 있는 기사를 제외해 델타만 남기고, 사전필터(중복
 게재 탐지, 최소 길이, 다이제스트 기사 제외)를 거친 뒤 (1) 지면특별코너 4탭(전체·증권·
 산업·시그널, 탭당 최대 4건), (2) 일반 필수뉴스(연예·스포츠·피플·오피니언 소거 후
-select_general_articles()가 최대 20건 선정) 순서로 발행한다. 채점·선정한 기사는
+select_general_articles()가 _GENERAL_DAILY_CAP건까지 선정, 2026-12-07부터 기본 0=중단) 순서로 발행한다. 채점·선정한 기사는
 발행 여부와 무관하게 seen에 기록해 재채점을 막되, 발행이 "failed"인 기사와 파싱 실패
 배치의 기사는 seen에 남기지 않아 다음 회차에 재시도한다.
 
@@ -117,7 +117,10 @@ def _rank_tab_candidates(cat_pool: list[dict], scores: dict) -> list[dict]:
 _SELECTION_PROMPT_PATH = Path(__file__).parent / "selection_prompt.md"
 
 _GENERAL_EXCLUDE_CATEGORIES = {"연예", "스포츠", "피플", "오피니언"}
-_GENERAL_DAILY_CAP = 20
+# 일반 필수뉴스 하루 발행 상한. 2026-12-07 발행량 축소(지면 16건만 유지)로 기본값을 0으로 낮췄다.
+# 0이면 일반 선정(Bedrock 호출)과 발행을 모두 건너뛴다. 되돌리려면 태스크 정의 환경변수
+# MUSTKNOW_GENERAL_DAILY_CAP 에 이전 값(20)을 넣는다 — 코드 배포 없이 바뀐다.
+_GENERAL_DAILY_CAP = int(os.environ.get("MUSTKNOW_GENERAL_DAILY_CAP", "0") or 0)
 _TAB_CAP = 4
 _MIN_CONTENT_LEN = 300
 _DUP_TITLE_RATIO = 0.72
@@ -176,7 +179,7 @@ def _mark_seen(seen_table, article_key: str, **meta):
 def _today_published_counts(today_kst: str) -> dict[str, int]:
     """오늘 이미 발행된 글을 탭별(paper_section)/일반으로 센다.
 
-    "탭당 4건·일반 20건"을 회차가 아닌 하루 누적 상한으로 적용하기 위한 시작값이다.
+    "탭당 4건·일반 _GENERAL_DAILY_CAP건"을 회차가 아닌 하루 누적 상한으로 적용하기 위한 시작값이다.
     lens-cms-api의 GET /admin/posts?date=...&status=published를 재사용하며
     admin_publish_date는 publish_date_iso와 같은 YYYY-MM-DD 포맷이다."""
     date_iso = f"{today_kst[:4]}-{today_kst[4:6]}-{today_kst[6:8]}"
@@ -351,8 +354,8 @@ def main():
     general_remaining = _GENERAL_DAILY_CAP - tab_counts["일반"]
     if general_remaining <= 0:
         print(
-            f"[mustknow-auto] 일반 하루 누적 캡 도달({tab_counts['일반']}/{_GENERAL_DAILY_CAP}) "
-            f"— 이번 회차 스킵(Bedrock 호출 안 함)"
+            f"[mustknow-auto] 일반 하루 상한 {_GENERAL_DAILY_CAP}건 — 오늘 {tab_counts['일반']}건 발행, "
+            f"이번 회차 스킵(Bedrock 호출 안 함)"
         )
     elif general_pool:
         selection_guide = _SELECTION_PROMPT_PATH.read_text(encoding="utf-8")
