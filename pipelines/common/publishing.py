@@ -55,9 +55,10 @@ def slugify(publish_date: str, headline: str) -> str:
     return base[:80].rstrip("-")
 
 
-# 4포맷(레터/팟캐스트/웹툰/영상)을 동시에 생성할지. 네 포맷은 같은 원문 파일만 읽고 서로의
-# 결과를 쓰지 않아 순서를 바꿔도 결과가 같다. 문제가 생기면 태스크 환경변수 PUBLISH_PARALLEL=0으로
-# 재배포 없이 예전 순차 실행으로 되돌린다(webtoon/pipeline.py의 컷 동시 생성도 같은 값을 따른다).
+# 포맷을 동시에 생성할지. 네 포맷은 같은 원문 파일만 읽고 서로의 결과를 쓰지 않아 순서를 바꿔도 결과가 같다.
+# 동시 생성은 두 단계로 나눈다(2026-12-07, publish_article 참조): 1단계 레터·팟캐스트 → 통과하면 2단계 웹툰·영상.
+# 문제가 생기면 태스크 환경변수 PUBLISH_PARALLEL=0으로 재배포 없이 순차 실행으로 되돌린다
+# (webtoon/pipeline.py의 컷 동시 생성도 같은 값을 따른다).
 PUBLISH_PARALLEL = os.environ.get("PUBLISH_PARALLEL", "1") != "0"
 
 
@@ -509,16 +510,20 @@ def publish_article(
 
         if PUBLISH_PARALLEL:
             _warm_up_clients()
-            with ThreadPoolExecutor(max_workers=4, thread_name_prefix=f"{log_prefix}-format") as pool:
+            # 1단계 — 레터·팟캐스트를 먼저 만든다. 둘은 품질·사실 검사가 있고, 하나라도 떨어지면 기사 발행이 보류된다.
+            # 예전에는 네 포맷을 한꺼번에 돌려서, 팟캐스트가 검사에서 떨어져도 이미 돌던 웹툰(각본 + 이미지 8장)과
+            # 영상(대본 + 렌더)이 끝까지 만들어진 뒤 버려졌다. 2026-12-07 기준 대본 생성 출력 토큰의 69%가 웹툰 각본·영상
+            # 대본이었고, 시도의 절반 넘게가 1단계 검사에서 탈락했다(docs/worklog/2026-12/2026-12-07-발행-생성순서-변경과-팟캐스트-단축.md).
+            # 레터가 실패해도 팟캐스트는 이미 돌고 있어 끝까지 만든 뒤 버린다(둘 다 텍스트라 비용이 작다).
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix=f"{log_prefix}-text") as pool:
                 f_letter = pool.submit(_timed, "레터", _make_letter)
                 f_podcast = pool.submit(_timed, "팟캐스트", _make_podcast)
+            letters_raw, paragraphs = f_letter.result()  # 실패하면 여기서 예외 — 2단계를 시작하지 않는다
+            podcast_mp3 = f_podcast.result()
+            # 2단계 — 통과한 기사만 웹툰·영상을 만든다. 둘은 각자 실패를 흡수한다(웹툰 없이·영상 없이 발행).
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix=f"{log_prefix}-media") as pool:
                 f_webtoon = pool.submit(_timed, "웹툰", _make_webtoon)
                 f_video = pool.submit(_timed, "영상", _make_video)
-            # with 블록을 빠져나오면 네 작업이 모두 끝난 상태다. 레터·팟캐스트 실패는 순차 실행과 같이
-            # 예외로 올려 기사 발행을 보류한다(웹툰·영상은 각자 실패를 흡수한다). 순차 실행과 달리
-            # 레터가 실패해도 나머지 포맷은 이미 돌고 있어 끝까지 생성된 뒤 버려진다.
-            letters_raw, paragraphs = f_letter.result()
-            podcast_mp3 = f_podcast.result()
             webtoon_script, webtoon_bullets, webtoon_images = f_webtoon.result()
             video = f_video.result()
         else:
@@ -533,5 +538,5 @@ def publish_article(
         # 병렬 실행이면 timings에 끝난 순서대로 쌓이므로, 회차 간 비교가 쉽게 고정 순서로 찍는다.
         order = ["팩트시트", "레터", "팟캐스트", "웹툰", "영상", "업로드·발행"]
         parts = " / ".join(f"{k} {timings[k]:.0f}초" for k in order if k in timings)
-        mode = "병렬" if PUBLISH_PARALLEL else "순차"
+        mode = "2단계 병렬" if PUBLISH_PARALLEL else "순차"
         print(f"[{log_prefix}] {name} ⏱ {parts} / 합계 {time.monotonic() - started:.0f}초 ({mode})")
