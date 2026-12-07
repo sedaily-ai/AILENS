@@ -1,9 +1,11 @@
 from claim_guard import (
     build_numeric_guardrail,
+    build_party_guardrail,
     numeric_claims,
     original_article,
     podcast_script_issues,
     unsupported_numeric_claims,
+    unsupported_party_terms,
 )
 
 
@@ -76,3 +78,28 @@ def test_podcast_forbidden_speaker_and_missing_closing_are_flagged():
     issues = podcast_script_issues(text)
     assert any("여러분" in issue for issue in issues)
     assert "고정 클로징 누락" in issues
+
+
+# ── 정당 여야 표기 ──
+
+def test_party_term_not_in_article_is_unsupported():
+    article = "장동혁 국민의힘 대표가 이기인 개혁신당 위원장을 찾는다. 여권의 탄핵 추진에 반대한다."
+    assert unsupported_party_terms("여당 대표가 단식장을 찾는다.", article) == ["여당"]
+    assert unsupported_party_terms("국민의힘 대표가 단식장을 찾는다.", article) == []
+
+
+def test_party_term_used_in_article_is_allowed_including_compound_words():
+    article = "야권 정당과 시민사회가 참여하는 범야권 공동투쟁위원회를 제안했다. 여권의 추진에 반대한다."
+    assert unsupported_party_terms("범야권 공동투쟁위가 여권의 추진에 반대한다.", article) == []
+
+
+def test_fact_sheet_cannot_legalize_party_term():
+    article = "국민의힘 대표가 방문한다.\n\n---\n[공용 팩트시트]\n여당 대표가 방문한다."
+    assert unsupported_party_terms("여당 대표가 방문한다.", article) == ["여당"]
+
+
+def test_party_guardrail_only_for_party_articles():
+    assert build_party_guardrail("삼성전자가 신제품을 공개했다.") == ""
+    text = build_party_guardrail("국민의힘 대표가 야권 공조를 말했다.")
+    assert "취재 원문에 쓰인 여야 표현: 야권\n" in text
+    assert "원문에 없는 여당" in text

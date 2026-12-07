@@ -14,6 +14,7 @@ import ddb_prompt  # pipelines/common/ — letters/podcast와 공용
 from openai_client import get_client  # pipelines/common/ — 이미지 생성 전용
 from bedrock_client import call_text  # 스크립트·장면 연출용
 from webtoon_contract import SCRIPT_OUTPUT_ADDENDUM as _SCRIPT_OUTPUT_ADDENDUM, cut_metadata, external_caption, validate_storyboard
+from claim_guard import build_party_guardrail, unsupported_party_terms  # pipelines/common/ — 정당 여야 표기 규칙
 from json_extract import extract_json_object  # pipelines/common/ — 공용
 
 import compose_text
@@ -35,41 +36,28 @@ N_CUTS = 8
 # 한도를 고려해 4로 둔다. PUBLISH_PARALLEL=0(common/publishing.py)이면 예전처럼 한 장씩 만든다.
 _CUT_WORKERS = 1 if os.environ.get("PUBLISH_PARALLEL", "1") == "0" else 4
 
-# 이미지 모델은 코드 상수가 아니라 admin이 발행한 DDB 문서(webtoon-image/published)의 IMAGE_MODEL
-# 섹션에서 기사 처리 시작 때 읽는다(webtoon_image.get_active_image_model()). 저장하면 재배포 없이
-# 다음 기사부터 반영된다.
-#
 # 모델 id → webtoon_image.generate_cut_image_to_file() 호출 인자 매핑(run_article()의 컷 루프가 사용).
-# retries=3은 generate_bedrock_* 함수 기본값과 같다. 키는 admin webtoonImageModels.ts의
-# IMAGE_MODELS[].id·webtoon_image._VALID_IMAGE_MODELS와 같은 어휘다(sd35_large/stable_image_core는
-# UI 드롭다운에는 없고 코드에만 남아 있다).
-# 이 목록에 없는 id는 휴면 GPT 경로(build_image_prompt+generate_image)로 처리되지만,
-# _VALID_IMAGE_MODELS가 이 키들만 허용하므로 현재는 도달하지 않는다.
+# 발행 파이프라인이 쓰는 이미지 모델은 아래 _PUBLISH_IMAGE_MODEL 하나다.
 _PROVIDER_CONFIG = {
-    "sd_ultra": dict(retries=3),
-    "stable_image_core": dict(retries=3),
-    "sd35_large": dict(retries=3),
     "gpt_image": dict(retries=3),
 }
 
-# 실행 환경별 이미지 모델 고정(2026-11-30). frontpage_auto 태스크만 WEBTOON_IMAGE_MODEL=gpt_image로
-# 지면 1면 웹툰을 GPT Image로 만든다. 비어 있거나 _PROVIDER_CONFIG에 없는 값이면 admin 발행 문서를 따른다.
-_IMAGE_MODEL_OVERRIDE = os.environ.get("WEBTOON_IMAGE_MODEL", "").strip()
+# 발행 파이프라인(frontpage_auto·mustknow_auto)은 OpenAI GPT Image만 쓴다(2026-12-07, 비용 절감).
+# 스테이블 디퓨전(sd_ultra·sd35_large·stable_image_core)은 폴백으로도 쓰지 않는다. 예전에는 mustknow_auto가
+# admin 발행 문서의 IMAGE_MODEL을 따랐는데, 문서의 gpt_image 값을 _VALID_IMAGE_MODELS가 모르는 값으로 보고
+# 기본값 sd_ultra로 되돌려 SD Ultra로 그려졌다. 문서 값·환경변수·조회 실패와 무관하게 여기서 고정한다.
+# 이미지 생성이 3번 실패하면 SD로 바꿔 만들지 않고 웹툰 없이 발행(degraded_no_webtoon)한다.
+_PUBLISH_IMAGE_MODEL = "gpt_image"
 
 
 def _resolve_image_model() -> str:
-    if _IMAGE_MODEL_OVERRIDE in _PROVIDER_CONFIG:
-        return _IMAGE_MODEL_OVERRIDE
-    return get_active_image_model()
+    return _PUBLISH_IMAGE_MODEL
 
 # 이미지 프롬프트 조립(characters_block, SCENE/CHARACTER_REINFORCEMENT)과 컷 생성·디스패치
 # (generate_cut_image_to_file)는 common/webtoon_image.py에 있다. admin 이미지 실험 패널과 같은 로직을
 # 공유하기 위해서다. 아래 characters_block·SCENE/CHARACTER_REINFORCEMENT는 휴면 GPT 경로
 # (build_image_prompt)가 사용한다.
-from webtoon_image import (
-    generate_cut_image_to_file,
-    get_active_image_model,
-)
+from webtoon_image import generate_cut_image_to_file
 
 _JSON_INSTRUCTION = (
     "\n\n[응답 형식]\n다른 설명 없이 ```json 코드블록 하나 안에 JSON 객체만 담아 응답한다."
@@ -259,6 +247,26 @@ def generate_image(prompt: str, out_path: Path, retries: int = 3) -> bool:
     return False
 
 
+def _reject_unsupported_party_terms(script: dict, article: str) -> None:
+    """화면에 나가는 글(제목·내레이션·대사)에 기사 원문에 없는 여야 표현이 있으면 각본을 반려한다.
+
+    2026-12-07 '국민의힘 대표'가 모든 컷에서 '여당 대표'로 쓰인 사고의 재발 방지다. 반려 사유는 다음 시도의
+    retry_feedback으로 전달된다. 검사는 발행 파이프라인에서만 한다 — webtoon_contract는 admin Lambda 번들에도
+    복사돼 claim_guard를 함께 싣지 않기 때문이다."""
+    cuts = script.get("cuts") or []
+    screen_text = "\n".join(
+        [str(script.get(k) or "") for k in ("page_title", "closing_title")]
+        + [str(c.get("narration") or "") for c in cuts if isinstance(c, dict)]
+        + [str(d.get("line") or "") for c in cuts if isinstance(c, dict) for d in (c.get("dialogue") or []) if isinstance(d, dict)]
+    )
+    terms = unsupported_party_terms(screen_text, article)
+    if terms:
+        raise ValueError(
+            f"화면 글에 기사 원문에 없는 여야 표현({', '.join(terms)})이 있습니다. "
+            "정당이 여당·야당인지는 원문에 쓰인 경우에만 쓰고, 아니면 정당 이름(예: 국민의힘)으로 적어 주세요."
+        )
+
+
 def run_article(name: str, article_path: str, output_root: Path = Path("."), resume: bool = True,
                  manage_gpu: bool = True, retry_feedback: str | None = None):
     """기사 1건 → 8컷 웹툰 전체 파이프라인. name은 출력 폴더명.
@@ -290,6 +298,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
             "\n\n---\n[지금 할 일]\n위 지침을 참고해서 스크립트와 장면 연출을"
             " 한 번에 만든다.\n\n[입력 기사]\n"
             + article
+            + build_party_guardrail(article)
             + _SCRIPT_OUTPUT_ADDENDUM
         )
         if retry_feedback:
@@ -313,6 +322,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
 
     try:
         notes = validate_storyboard(script, article)
+        _reject_unsupported_party_terms(script, article)
         cuts = _normalize_cuts(script)
     except ValueError as e:
         raise StoryboardRejected(str(e)) from e
