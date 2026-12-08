@@ -101,6 +101,8 @@
       ],
       "Resource": [
         "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/nrr81xvevv5k",
+        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/a6q4x7fvnf8z",
+        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/q8r74v4e0uvi",
         "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/iqye2pzreccq",
         "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.anthropic.claude-opus-5",
         "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-opus-5",

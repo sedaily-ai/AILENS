@@ -14,6 +14,11 @@ ACCOUNT_ID = "887078546492"
 PROFILES = {
     "letters_sonnet5": ("us-east-1", "dt2qj8drli0n", "lens-letters-sonnet-5"),
     "letters_sonnet46": ("us-east-1", "nrr81xvevv5k", "lens-letters-sonnet-46"),
+    # 용도별 비용 분리(2026-12-09) — 제목 생성(headline.py)과 분류(taxonomy.py)가 레터 프로필(letters_sonnet46)을
+    # 같이 써서 레터 비용이 부풀려 보였다. 모델은 그대로 Sonnet 4.6이고 프로필만 나눈다.
+    # 되돌리기: 작업 정의 환경변수 BEDROCK_MODEL_HEADLINE_SONNET46 / BEDROCK_MODEL_CATEGORY_SONNET46 에 nrr81xvevv5k ARN.
+    "headline_sonnet46": ("us-east-1", "a6q4x7fvnf8z", "lens-headline-sonnet-46"),
+    "category_sonnet46": ("us-east-1", "q8r74v4e0uvi", "lens-category-sonnet-46"),
     "facts_haiku55": ("us-east-1", "kvsp4nsrz8gh", "lens-facts-haiku-5-5"),
     "podcast_sonnet5": ("us-east-1", "3qaaegkca5yz", "lens-podcast-sonnet-5"),
     "video_sonnet5": ("us-east-1", "044jm6k57jgh", "lens-video-sonnet-5"),
