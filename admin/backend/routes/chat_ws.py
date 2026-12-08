@@ -43,14 +43,14 @@ from routes.webtoon import script as webtoon_script
 from routes import video_remake
 from shared import time_utils
 from routes.prompts import (
-    _CATEGORY_BEDROCK, _get_bedrock_client, get_thinking_config, model_supports_prompt_cache, resolve_text_model,
+    _CATEGORY_BEDROCK, _get_bedrock_client, get_thinking_config, resolve_text_model,
     text_model_supports_temperature,
 )
 from json_extract import extract_json_object  # pipelines/common/ — deploy 시 zip 루트에 복사됨(routes/prompts.py와 동일 패턴)
 import podcast_voice  # pipelines/common/ — 배포 시 zip 루트에 복사됨(webtoon_image.py와 동일 패턴)
 import video_settings  # pipelines/common/ — 위와 동일 패턴, "성우 미리듣기"(2026-09-24)
 import elevenlabs_tts  # pipelines/common/ — 위와 동일 패턴, CMS 실험 전용(2026-09-24)
-import google_tts  # pipelines/common/ — 위와 동일 패턴, 영상·PRISM 탭 Google 성우(2026-10-22)
+import google_tts  # pipelines/common/ — 위와 동일 패턴, 영상 탭 Google 성우(2026-10-22)
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +85,7 @@ _CHAT_SYSTEM = (
     " 대화하듯 짧게 답하세요."
 )
 
-_CATEGORY_LABEL = {"letters": "레터", "webtoon": "웹툰", "podcast": "팟캐스트", "video": "영상", "prism": "PRISM"}
+_CATEGORY_LABEL = {"letters": "레터", "webtoon": "웹툰", "podcast": "팟캐스트", "video": "영상"}
 
 _CHAT_SYSTEM_GENERIC = (
     "당신은 AI LENS {label} 프롬프트 실험 챗봇입니다. 사용자와 자연스러운"
@@ -232,7 +232,7 @@ def run_async_job(payload: dict) -> None:
     elif kind == "article":
         _run_article_flow(push, data.get("article") or "", saved_draft, data.get("model"), data.get("version"), category)
     elif kind == "cut_image":
-        _run_cut_image_flow(push, data.get("cut") or {}, data.get("model") or "sd_ultra")
+        _run_cut_image_flow(push, data.get("cut") or {}, data.get("model") or "gpt_image")
     elif kind == "synthesize_audio":
         _run_synthesize_audio_flow(
             push, data.get("text") or "", data.get("slot_id") or "",
@@ -253,8 +253,6 @@ def run_async_job(payload: dict) -> None:
             polly_settings=data.get("polly_settings"),
             photo_url=data.get("photo_url"),
             photo_credit=data.get("photo_credit"),
-            script_format=data.get("script_format"),
-            scene_version=data.get("scene_version"),
         )
     elif kind == "remake_load":
         video_remake.run_load(push, data.get("post_id") or "")
@@ -268,7 +266,7 @@ def run_async_job(payload: dict) -> None:
 
 def _stream_completion(
     push: Push, system: str, messages: list[dict], max_tokens: int = 400, model: str | None = None,
-    additional_fields: dict | None = None, use_cache: bool = True,
+    additional_fields: dict | None = None,
 ) -> None:
     """converse_stream으로 텍스트를 토큰 단위로 밀어넣는다 — 기사 반응 문구·
     자유 대화 공용(2026-09-15, 자유 대화 추가하며 일반화). 완료되면
@@ -304,19 +302,14 @@ def _stream_completion(
     resolve_text_model() 이전의 원래 model_id(키)로 미리 계산해서 넘긴다
     — 여기서 model(ARN)만 보고는 역산이 안 된다.
 
-    use_cache(2026-09-24 추가) — 프롬프트 캐싱(사용자 질문: "프롬프트 캐싱은
-    적용이 된건가요?"). system이 카테고리 프롬프트(수천 자)일 때 Bedrock의
-    cachePoint로 반복 호출 비용·지연을 줄인다. gpt-6-astra/gpt-6-sol은
-    캐싱 자체를 서버에서 거부해(직접 호출로 AccessDeniedException 재현,
-    routes/prompts.py::model_supports_prompt_cache 주석 참고) 호출부가
-    False로 넘긴다."""
+    system 끝에 cachePoint를 붙여 카테고리 프롬프트(수천 자)의 반복 호출 비용·지연을 줄인다(2026-09-24).
+    """
     client = _get_bedrock_client()
     logger.info(f"stream_completion system(앞 200자)={system[:200]!r} messages={len(messages)}개")
     failure: Exception | None = None
     try:
         system_blocks: list[dict] = [{"text": system}]
-        if use_cache:
-            system_blocks.append({"cachePoint": {"type": "default"}})
+        system_blocks.append({"cachePoint": {"type": "default"}})
         kwargs: dict = {
             "modelId": model or _REACTION_MODEL,
             "system": system_blocks,
@@ -342,7 +335,7 @@ def _stream_completion(
 
 def _stream_json_completion(
     push: Push, event_type: str, system: str, user_message: str, model: str, max_tokens: int, use_temperature: bool = True,
-    additional_fields: dict | None = None, use_cache: bool = True,
+    additional_fields: dict | None = None,
 ) -> str:
     """스크립트+장면 연출 JSON 생성을 converse_stream으로 돌려 실시간 원문
     청크를 `{event_type}_chunk`로 중계하고, 다 받으면
@@ -372,9 +365,8 @@ def _stream_json_completion(
     "JSON을 찾지 못했습니다"로 실패한다 — 애초에 reasoning을 꺼서 그 경로
     자체를 안 타게 한다.
 
-    use_cache(2026-09-24 추가) — _stream_completion과 같은 이유(그쪽
-    docstring 참고). 웹툰 스크립트 프롬프트(4만5천자)가 이 함수를 거치므로
-    캐싱 효과가 가장 크다 — gpt-6 계열만 호출부가 False로 넘긴다.
+    system 끝에 cachePoint를 붙인다(_stream_completion과 같은 이유). 웹툰 스크립트 프롬프트(4만5천자)가
+    이 함수를 거치므로 캐싱 효과가 가장 크다.
 
     미리보기 전송 실패는 생성 실패와 별개다. 전송에 실패하면 미리보기만
     멈추고 같은 응답을 끝까지 받은 뒤, 정상 종료된 결과만 파싱하게 한다."""
@@ -388,8 +380,7 @@ def _stream_json_completion(
         if use_temperature:
             inference_config["temperature"] = 0.7
         system_blocks: list[dict] = [{"text": system}]
-        if use_cache:
-            system_blocks.append({"cachePoint": {"type": "default"}})
+        system_blocks.append({"cachePoint": {"type": "default"}})
         kwargs: dict = {
             "modelId": model,
             "system": system_blocks,
@@ -485,7 +476,7 @@ def _run_chat_flow(
     # 여유가 늘수록 0글자 위험이 줄어드는 방향이라 올려도 안전하다.
     _stream_completion(
         push, system, messages, max_tokens=8000, model=resolve_text_model(model_id),
-        additional_fields=get_thinking_config(model_id), use_cache=model_supports_prompt_cache(model_id),
+        additional_fields=get_thinking_config(model_id),
     )
 
 
@@ -550,14 +541,11 @@ def _run_article_text_flow(
     # 건너뛰고 있었다 — get_thinking_config가 이제 model_id 없을 때도
     # "opus-5" 설정으로 폴백하므로(routes/prompts.py 참고) 그냥 항상 불러도
     # 된다.
-    # PRISM(2026-10-21)은 기사 3~6건 묶음을 한 번에 넣는다 — 실제 부동산 6건 묶음이 12,854자라 12,000자에서
-    # 마지막 기사 뒷부분이 잘렸다. PRISM만 20,000자까지 넘긴다(화면 쪽 WS 프레임 30KB 제한이 그보다 먼저 걸린다).
-    char_limit = 20000 if category == "prism" else 12000
+    char_limit = 12000
     _stream_completion(
         push, content, [{"role": "user", "content": [{"text": user_message[:char_limit]}]}],
         max_tokens=cfg["max_tokens"], model=model,
         additional_fields=get_thinking_config(model_id),
-        use_cache=model_supports_prompt_cache(model_id) if model_id else True,
     )
 
 
@@ -604,7 +592,6 @@ def _run_article_flow(
             push, "script", system, user_message, model, max_tokens,
             use_temperature=text_model_supports_temperature(model_id),
             additional_fields=get_thinking_config(model_id),
-            use_cache=model_supports_prompt_cache(model_id),
         )
         try:
             script = extract_json_object(raw)
@@ -651,7 +638,7 @@ def _run_article_flow(
         push({"type": "error", "scope": "script", "message": str(e)[:500]})
 
 
-def _run_cut_image_flow(push: Push, cut: dict, model: str = "sd_ultra") -> None:
+def _run_cut_image_flow(push: Push, cut: dict, model: str = "gpt_image") -> None:
     if not cut.get("cut"):
         push({"type": "error", "message": "컷 정보가 없습니다."})
         return
@@ -688,7 +675,7 @@ def _run_synthesize_audio_flow(
     돌려줘서 PodcastAudioGenerator.tsx가 동시에 여러 슬롯을 돌려도 어느
     응답이 어느 슬롯 것인지 구분한다.
 
-    format(2026-09-24 추가) — "podcast"|"video"|"prism"(2026-10-21, PRISM 탭 영어 성우). provider="polly"일 때
+    format(2026-09-24 추가) — "podcast"|"video". provider="polly"일 때
     어느 모듈을 부를지 이걸로 고른다: podcast_voice.synthesize() 또는
     video_settings.synthesize() — 2026-09-25부터 둘 다 SSML <prosody>로
     속도/음량을 반영한다(video는 tts.ts에 prosody 지원을 새로 추가하면서
@@ -719,7 +706,7 @@ def _run_synthesize_audio_flow(
     2026-09-22 사용자 승인 후 추가 완료(AdminPodcastVoicePolly),
     secretsmanager:GetSecretValue(ai-labs/elevenlabs)는 2026-09-24 추가.
 
-    provider="google"(2026-10-22) — 영상·PRISM 탭의 Google 성우. voice_id가 Google 성우 이름이다.
+    provider="google"(2026-10-22) — 영상 탭의 Google 성우. voice_id가 Google 성우 이름이다.
     Google은 WAV를 돌려주므로 .wav·audio/wav로 올린다(브라우저가 그대로 재생). 권한은
     secretsmanager:GetSecretValue(ai-labs/google-tts)."""
     if not text.strip():
@@ -737,12 +724,9 @@ def _run_synthesize_audio_flow(
             audio = elevenlabs_tts.synthesize(text, voice_id, model_id, voice_settings)
         elif provider == "google":
             audio = google_tts.synthesize(text, voice_id)
-        elif format in ("video", "prism"):
-            # PRISM 탭(format="prism")은 PRISM 음성 설정(prism-settings, 영어 성우)으로 합성한다.
-            category = video_settings.PRISM_SETTINGS_CATEGORY if format == "prism" else video_settings.SETTINGS_CATEGORY
+        elif format == "video":
             audio = video_settings.synthesize(
                 text, voice=ps.get("voice"), engine=ps.get("engine"), rate=ps.get("rate"), volume=ps.get("volume"),
-                category=category,
             )
         else:
             audio = podcast_voice.synthesize(
@@ -782,11 +766,6 @@ _VIDEO_LAB_CONTAINER = "video-lab"
 _VIDEO_LAB_SUBNETS = ["subnet-0b5a146ca8ed1ddfe"]
 _VIDEO_LAB_SECURITY_GROUPS = ["sg-05cb5f7bc29891cf8"]
 _MAX_RENDER_TEXT_BYTES = 20000  # _MAX_SYNTHESIZE_TEXT_BYTES와 같은 이유 — 과금 폭주 방지
-# PRISM 장면 변환(2026-10-21) — 사용자 요청: "원문기사를 붙여넣으면 영문 대본이 나오고, 그 대본 붙여넣으면
-# 영상 만들어지고". PRISM 카드에 렌더용 JSON이 아닌 영어 대본이 오면, 이 카테고리에 발행된 "장면 변환"
-# 프롬프트로 먼저 JSON을 만든 뒤 렌더한다(채팅의 "prism" 프롬프트는 대본 작성용으로 분리).
-_PRISM_SCENE_CATEGORY = "prism-scene"
-
 _ecs_client = None
 
 
@@ -820,66 +799,7 @@ def _run_remake_script_flow(push: Push, post_id: str, article_override: str | No
         push, prompt, [{"role": "user", "content": [{"text": user_message[:12000]}]}],
         max_tokens=cfg["max_tokens"], model=model,
         additional_fields=get_thinking_config(model_id),
-        use_cache=model_supports_prompt_cache(model_id) if model_id else True,
     )
-
-
-def _has_render_json(text: str) -> bool:
-    """렌더 태스크(render_from_script.py)가 그대로 쓸 수 있는 JSON(cuts가 채워진 객체)이 있는가."""
-    try:
-        obj = extract_json_object(text)
-    except Exception:  # noqa: BLE001 — JSON이 없거나 깨졌으면 "없음"
-        return False
-    return isinstance(obj, dict) and isinstance(obj.get("cuts"), list) and len(obj["cuts"]) > 0
-
-
-def _prism_script_to_render_json(push: Push, slot_id: str, script: str, scene_version: int | None = None) -> str | None:
-    """PRISM 영어 대본 → 렌더용 JSON 텍스트. 발행된 prism-scene 프롬프트를 system으로, 대본을 영상 탭과 같은
-    "[입력 기사]" 템플릿으로 넘긴다(모델·출력 상한도 PRISM 채팅과 같다). 실패하면 render_error를 보내고 None.
-
-    scene_version(2026-10-30) — 사용자 요청: 장면 변환 프롬프트를 운영에 적용하기 전에 시험 영상으로 확인할 수
-    있게. 시험 카드가 고른 버전 번호가 오면 그 버전 본문으로 나누고, 없으면 지금처럼 적용된 버전을 쓴다."""
-    if scene_version is not None:
-        v = prompts_repo.get_prompt_version(_PRISM_SCENE_CATEGORY, "published", int(scene_version))
-        if not v:
-            push({"type": "render_error", "slot_id": slot_id, "message": f"장면 변환 프롬프트 v{scene_version}을 찾을 수 없습니다."})
-            return None
-        content = v.get("content") or ""
-    else:
-        prompt = prompts_repo.get_prompt(_PRISM_SCENE_CATEGORY, "published")
-        content = (prompt or {}).get("active_content") or ""
-    if not content.strip():
-        push({
-            "type": "render_error", "slot_id": slot_id,
-            "message": "장면 변환 프롬프트가 없습니다 — PRISM 탭 \"장면 변환 프롬프트\"에서 저장 후 적용해 주세요.",
-        })
-        return None
-    push({"type": "render_stage", "slot_id": slot_id, "stage": "scene"})
-    cfg = _CATEGORY_BEDROCK["prism"]
-    kwargs: dict = {
-        "modelId": cfg["model"],
-        "system": [{"text": content}],
-        "messages": [{"role": "user", "content": [{"text": cfg["user_template"].format(article=script)}]}],
-        "inferenceConfig": {"maxTokens": cfg["max_tokens"]},
-    }
-    thinking = get_thinking_config(None)
-    if thinking:
-        kwargs["additionalModelRequestFields"] = thinking
-    try:
-        resp = _get_bedrock_client().converse(**kwargs)
-    except Exception as e:  # noqa: BLE001 — 사용자에게 실패를 알려야 함
-        logger.exception("PRISM 장면 변환 Bedrock 호출 실패")
-        push({"type": "render_error", "slot_id": slot_id, "message": f"장면 변환 실패: {e}"[:300]})
-        return None
-    raw = "".join(b.get("text", "") for b in resp.get("output", {}).get("message", {}).get("content", []))
-    if resp.get("stopReason") == "max_tokens":
-        push({"type": "render_error", "slot_id": slot_id, "message": "장면 변환 결과가 너무 길어 잘렸습니다 — 대본을 줄이거나 다시 시도해 주세요."})
-        return None
-    if not _has_render_json(raw):
-        logger.warning(f"PRISM 장면 변환 결과에 렌더용 JSON 없음(앞부분): {raw[:300]!r}")
-        push({"type": "render_error", "slot_id": slot_id, "message": "장면 변환 결과에서 영상용 JSON을 찾지 못했습니다 — 다시 시도해 주세요."})
-        return None
-    return raw
 
 
 def _run_render_video_flow(
@@ -887,8 +807,6 @@ def _run_render_video_flow(
     voice_id: str | None = None, model_id: str | None = None,
     voice_settings: dict | None = None, polly_settings: dict | None = None,
     photo_url: str | None = None, photo_credit: str | None = None,
-    script_format: str | None = None,
-    scene_version: int | None = None,
 ) -> None:
     """영상 탭 우측 "영상 생성" 패널(VideoRenderGenerator.tsx, 팟캐스트의
     PodcastAudioGenerator.tsx와 같은 슬롯-리스트 구조) 전용. 여기서는 ECS
@@ -910,10 +828,7 @@ def _run_render_video_flow(
     항상 CMS에 발행된 설정(대개 Polly)으로 나갔다 — 사용자 확인 후
     "카드 선택대로 실제 영상도 렌더"하도록 바꾼다. video_settings.
     get_render_settings()의 override 인자와 같은 모양으로 조립해
-    render_from_script.py에 --settings-override로 전달한다.
-
-    script_format="prism"(2026-10-21) — PRISM 카드는 영어 대본을 그대로 넣는다. 렌더용 JSON이 없으면
-    _prism_script_to_render_json으로 먼저 장면 JSON을 만든다(이미 JSON이면 예전처럼 그대로 렌더)."""
+    render_from_script.py에 --settings-override로 전달한다."""
     if not text.strip():
         push({"type": "render_error", "slot_id": slot_id, "message": "렌더할 각본이 없습니다."})
         return
@@ -923,11 +838,6 @@ def _run_render_video_flow(
             "message": f"각본이 너무 깁니다 (최대 {_MAX_RENDER_TEXT_BYTES // 1000}KB)",
         })
         return
-    if script_format == "prism" and not _has_render_json(text):
-        converted = _prism_script_to_render_json(push, slot_id, text, scene_version)
-        if converted is None:
-            return
-        text = converted
     job_id = uuid.uuid4().hex[:16]
     input_key = f"media/video-lab/input/{job_id}.txt"
     try:

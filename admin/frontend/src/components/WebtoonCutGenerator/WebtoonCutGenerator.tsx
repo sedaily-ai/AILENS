@@ -52,7 +52,7 @@ import { StepTabs } from "../PromptChatLab/StepTabs";
    맞는 말이었다. 이 두 토글은 모델이 "pipeline"(GPU IP-Adapter + Style
    Transfer)일 때만 의미가 있었는데, IMAGE_MODELS에서 pipeline 자체를
    뺐다(webtoonImageModels.ts 참고 — 발행 문서에 IMAGE_MODEL이 없어 실제
-   자동발행이 이미 sd_ultra로 떨어지고 있었고, pipeline이 실제로 발행된
+   자동발행이 이미 기본 모델로 떨어지고 있었고, pipeline이 실제로 발행된
    적이 없어 "지원 가능"과 "지금 쓰임"을 착각했던 판단이었다). 이 화면이
    pipeline을 고를 방법 자체가 없어지니 GPU 기동 요청(gpu_start/gpu_stop)·
    대기열(pendingAfterGpuRef)도 전부 죽은 코드였다.

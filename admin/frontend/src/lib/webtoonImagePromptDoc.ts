@@ -10,7 +10,7 @@
  *  있음) 그대로 각자 둔다.
  *
  *  imageModel(2026-09-20 추가) — 실제 발행 파이프라인(pipeline.py)이 다음
- *  기사부터 쓸 이미지 모델 id("sd_ultra" 등, webtoonImageModels.ts의
+ *  기사부터 쓸 이미지 모델 id("gpt_image" 등, webtoonImageModels.ts의
  *  IMAGE_MODELS[].id와 같은 값). 빈 문자열이면 IMAGE_MODEL 섹션 자체를
  *  안 쓴다 — 아직 이 필드를 모르는 화면이 fetch 없이 발행해도 다른
  *  관리자가 고른 모델을 조용히 지우지 않는다(webtoon_image.py의

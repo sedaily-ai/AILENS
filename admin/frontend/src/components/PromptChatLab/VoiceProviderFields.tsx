@@ -44,12 +44,12 @@ const PROVIDER_LABEL: Record<VoiceProvider, string> = { polly: "Polly", elevenla
    대상은 "워딩"과 "컨트롤 종류"였지, 카드/패널 밀도까지 맞추라는 지적은
    아니었다. */
 
-// P — 호출부가 쓰는 제공자 타입. 팟캐스트는 "polly" | "elevenlabs" 그대로, 영상·PRISM은 Google까지.
+// P — 호출부가 쓰는 제공자 타입. 팟캐스트는 "polly" | "elevenlabs" 그대로, 영상은 Google까지.
 export interface VoiceProviderFieldsProps<P extends VoiceProvider = VoiceProvider> {
   compact?: boolean;
   provider: P;
   onProviderChange: (provider: P) => void;
-  /** 보여 줄 제공자 버튼(2026-10-22). 기본은 팟캐스트처럼 Polly/ElevenLabs, 영상·PRISM 탭은 VIDEO_PROVIDERS(Polly/Google). */
+  /** 보여 줄 제공자 버튼(2026-10-22). 기본은 팟캐스트처럼 Polly/ElevenLabs, 영상 탭은 VIDEO_PROVIDERS(Polly/Google). */
   providers?: readonly P[];
   /** Google 성우 — provider가 "google"일 때만 쓰인다. */
   googleVoice?: string;
@@ -69,7 +69,7 @@ export interface VoiceProviderFieldsProps<P extends VoiceProvider = VoiceProvide
   };
   /** Polly 엔진 아래에 붙는 안내 문구(예: 영상 탭의 속도·음량 미지원 고지). */
   pollyNote?: ReactNode;
-  /** Polly 성우 목록 — 기본은 LENS(한국어). PRISM 탭은 PRISM_POLLY_PROFILE(영어). */
+  /** Polly 성우 목록 — 기본은 LENS(한국어). */
   pollyProfile?: PollyVoiceProfile;
 
   elevenVoiceId: string;

@@ -1,13 +1,15 @@
 """필수뉴스 자동 발행 — EventBridge(하루 6회, 08/12/15/18/21/23시 KST)가 깨우는
 Fargate 태스크의 진입점.
 
-흐름: discovery.fetch_articles(오늘)의 누적 후보에서 seen 테이블
-(`sedaily-lens-mustknow-seen-dev`)에 있는 기사를 제외해 델타만 남기고, 사전필터(중복
-게재 탐지, 최소 길이, 다이제스트 기사 제외)를 거친 뒤 (1) 지면특별코너 4탭(전체·증권·
-산업·시그널, 탭당 최대 4건), (2) 일반 필수뉴스(연예·스포츠·피플·오피니언 소거 후
-select_general_articles()가 _GENERAL_DAILY_CAP건까지 선정, 2026-12-07부터 기본 0=중단) 순서로 발행한다. 채점·선정한 기사는
-발행 여부와 무관하게 seen에 기록해 재채점을 막되, 발행이 "failed"인 기사와 파싱 실패
-배치의 기사는 seen에 남기지 않아 다음 회차에 재시도한다.
+흐름: (1) 지면특별코너 4탭을 오늘 인쇄판(지면)만으로 채운다. 전체는 discovery.fetch_front_page(오늘)
+(1면), 증권·산업·시그널은 discovery.fetch_paper_candidates(오늘)(D-1·D 파일에서 지면 발행일이
+오늘인 기사)를 면 번호 오름차순·같은 면이면 TOP 우선으로 탭당 최대 4건 발행한다. LLM 채점도,
+지면 밖 폴백도 없다. 지면 후보가 4건보다 적으면 적은 대로 발행한다(2026-12-09 변경).
+후보는 seen 테이블(`sedaily-lens-mustknow-seen-dev`)에 있는 기사를 제외하고 사전필터(중복 게재
+탐지, 최소 길이, 다이제스트 기사 제외)를 거친다. (2) 일반 필수뉴스는 연예·스포츠·피플·오피니언
+소거 후 select_general_articles()가 _GENERAL_DAILY_CAP건까지 선정한다(2026-12-07부터 기본 0=중단,
+0이면 오늘 웹 게재분 XML도 읽지 않는다). 발행 시도가 끝난 기사는 seen에 기록하되, 발행이
+"failed"인 기사는 남기지 않아 다음 회차에 재시도한다.
 
 frontpage_auto(지면 1면, 1일 1회)와는 독립이며, 발행 직전
 `publishing.already_published()`로 이미 발행된 기사를 확인해 중복을 막는다.
@@ -35,7 +37,6 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import boto3
 
-import ddb_prompt
 import classify
 # frontpage_auto/run.py와 공유하는 발행 헬퍼(4포맷 생성·업로드·발행 본체 포함).
 import publishing
@@ -55,21 +56,19 @@ SEEN_TABLE = "sedaily-lens-mustknow-seen-dev"
 _BRACKET_RE = re.compile(r"\[[^\]]*\]")
 
 
-# 지면특별코너 4탭. "전체"(지면 1면)는 점수 없이 discovery가 편집 데이터로 정렬한 순서를
-# 따르고, 증권/산업/시그널은 `_rank_tab_candidates` 기준으로 탭당 4건을 채운다.
-# 같은 회차 안에서만 순위를 정하며 이미 발행된 글을 나중에 더 좋은 기사로 대체하지 않는다.
+# 지면특별코너 4탭. "전체"(지면 1면)는 discovery가 편집 데이터로 정렬한 순서를 따르고,
+# 증권/산업/시그널은 `_rank_tab_candidates` 순서(지면 면 번호 오름차순, 같은 면이면 TOP 먼저)로
+# 탭당 4건을 채운다. 같은 회차 안에서만 순위를 정하며 이미 발행된 글을 나중에 더 좋은 기사로
+# 대체하지 않는다.
 #
-# _TAB_THRESHOLD는 발행 게이트가 아니라 정렬 우선순위 참고값이다. 채점 프롬프트의 8점대
-# 앵커가 "전국민급 파급력" 수준이라 개별 기업·증시 뉴스는 구조적으로 8.0 평균에 못 미쳐
-# (실측: 증권·산업·시그널 후보 재채점 시 최고점 7.0), 절대 임계값을 두면 탭이 비게 된다.
-# 그래서 임계값 미달이어도 그날의 최선 후보로 정원을 채운다.
+# 2026-12-09부터 LLM 채점과 지면 밖 폴백을 없앴다. 지면 후보가 모자란 탭은 모자란 대로 둔다
+# (실측 12/3~12/8 인쇄일 기준 시그널 3~8건, 증권 0~10건 — 일요일은 지면 자체가 없다).
 _TAB_NAMES = ("증권", "산업", "시그널")
 
 
 def _fills_tab_slot(status: str) -> bool:
     """실제 게시물 또는 기존 중복만 지면 슬롯을 채운다. 생성 실패는 다음 후보로 보충한다."""
     return status != "failed"
-_TAB_THRESHOLD = 6.5
 
 
 def _tab_of(article: dict) -> str | None:
@@ -87,25 +86,18 @@ def _tab_of(article: dict) -> str | None:
     return None
 
 
-def _rank_tab_candidates(cat_pool: list[dict], scores: dict) -> list[dict]:
-    """지면특별코너 후보를 정렬한다. 편집국이 정한 지면 배치를 AI 채점보다 우선한다.
+def _rank_tab_candidates(cat_pool: list[dict]) -> list[dict]:
+    """지면특별코너 후보를 편집국의 지면 배치 순서로 정렬한다. 지면 정보가 없는 후보는 버린다.
 
     paperNumber는 날마다 제각각이라 "N면=증권" 같은 고정 매핑이 불가능하다. 면 번호 자체가
-    아니라 페이지 내 순서만 신호로 쓴다.
-    1차: paperNumber 오름차순, 같은 면이면 TOP 우선(점수 유무와 무관). 같은 면에 TOP이
-    둘이면 정렬 키가 같아 둘 다 앞쪽에 온다.
-    2차: 지면 정보가 없는 후보를 AI 점수 높은 순으로 붙인다(1차만으로 정원을 못 채우는
-    날의 폴백)."""
-    paper_pool = sorted(
-        (a for a in cat_pool if a.get("paper_number")),
+    아니라 페이지 내 순서만 신호로 쓴다: paperNumber 오름차순, 같은 면이면 TOP 우선.
+    같은 면에 TOP이 둘이면 정렬 키가 같아 입력 순서를 유지한다."""
+    return sorted(
+        (a for a in cat_pool if str(a.get("paper_number") or "").isdigit()),
         key=lambda a: (int(a["paper_number"]), a.get("paper_paragraph") != "TOP"),
     )
-    fallback_pool = sorted(
-        (a for a in cat_pool if not a.get("paper_number") and scores.get(a["key"])),
-        key=lambda a: scores[a["key"]].get("total") or 0,
-        reverse=True,
-    )
-    return paper_pool + fallback_pool
+
+
 # 일반 선정은 점수 임계값이 아니라 select_general_articles()(classify.py)가 후보 전체를
 # 보고 직접 고른다(점수가 7.0~7.4에 쏠려 사실상 이진 신호였다). 연예·스포츠·피플·오피니언은
 # 개인 신상·명예훼손 리스크와 서비스 컨셉 불일치로 후보에서 소거한다.
@@ -211,6 +203,21 @@ def _dedupe_near_identical(articles: list[dict]) -> list[dict]:
     return kept
 
 
+def _prefilter(articles: list[dict], seen_table) -> list[dict]:
+    """발행 후보 사전필터: seen 제외 → 유사 제목 중복 제거 → 최소 길이 → 다이제스트 기사 제외."""
+    fresh = [a for a in articles if a["key"] and not _is_seen(seen_table, a["key"])]
+    fresh = _dedupe_near_identical(fresh)
+    fresh = [a for a in fresh if a["content_len"] >= _MIN_CONTENT_LEN]
+    # "AI 프리즘"은 관련 기사 여러 건을 요약한 자체 AI 다이제스트 칼럼(subTitle이
+    # "■AI 프리즘 [카테고리]"로 시작)이다. AI 산출물을 다시 4포맷으로 변환하는 것이 맞지
+    # 않고 "하나의 이슈"라는 컨셉과도 달라 후보에서 뺀다.
+    fresh = [a for a in fresh if "AI 프리즘" not in a["sub_title"]]
+    # "기업 공시 [9월 11일]" 같은 공시 요약 기사도 같은 이유로 뺀다. 무관한 상장사 공시를
+    # 날짜 하나로 묶은 다이제스트이며, 원문에 없는 연도를 레터가 지어낸 사고가 있었다.
+    # 제목이 "기업 공시 ["로 시작하는 마켓시그널>증권일반 정기 코너로 식별한다.
+    return [a for a in fresh if not (a["title"] or "").startswith("기업 공시 [")]
+
+
 def _publish(
     article: dict,
     out_dir: Path,
@@ -220,12 +227,10 @@ def _publish(
     paper_section: str | None,
     display_order: int | None,
     results: dict | None = None,
-    manage_gpu: bool = True,
 ) -> str:
     """반환값: "published" | "published_no_video" | "failed"
 
-    발행 여부 판단(중복 확인·선정)은 호출부 책임이며 여기서는 하지 않는다.
-    manage_gpu는 publishing.publish_article()에 그대로 전달된다."""
+    발행 여부 판단(중복 확인·선정)은 호출부 책임이며 여기서는 하지 않는다."""
     return publishing.publish_article(
         article, out_dir, s3, today_kst,
         name=article["key"], source_url=article["url"],
@@ -233,7 +238,6 @@ def _publish(
         log_prefix="mustknow-auto",
         letters_mod=_letters_mod, podcast_mod=_podcast_mod, webtoon_mod=_webtoon_mod,
         results=results,
-        manage_gpu=manage_gpu,
     )
 
 
@@ -247,25 +251,21 @@ def main():
     # 일요일은 지면(인쇄판)이 나오지 않는다. 4탭은 "오늘의 지면"을 옮기는 기능이므로
     # 일요일에는 4탭을 전부 건너뛰고 일반 카테고리만 처리한다.
     is_sunday = datetime.now(KST).weekday() == 6
-    all_articles = discovery.fetch_articles(today)
     front_page = [] if is_sunday else discovery.fetch_front_page(today)
+    paper_all = [] if is_sunday else discovery.fetch_paper_candidates(today)
+    # 오늘 웹 게재분 전체는 일반 선정에만 쓴다. 일반이 꺼져 있으면(상한 0) XML을 읽지 않는다.
+    all_articles = discovery.fetch_articles(today) if _GENERAL_DAILY_CAP > 0 else []
     sunday_note = " (일요일 — 지면특별코너 4탭 전부 스킵, 일반만 처리)" if is_sunday else ""
-    print(f"[mustknow-auto] 오늘({today}) 전체 후보 {len(all_articles)}건, 지면1면 후보 {len(front_page)}건{sunday_note}")
+    print(
+        f"[mustknow-auto] 오늘({today}) 지면 후보 {len(paper_all)}건(1면 {len(front_page)}건), "
+        f"웹 게재분 {len(all_articles)}건{sunday_note}"
+    )
 
     if hasattr(seen_table, "prefetch"):
-        seen_table.prefetch([a["key"] for a in all_articles + front_page if a["key"]])
-    fresh = [a for a in all_articles if a["key"] and not _is_seen(seen_table, a["key"])]
-    fresh = _dedupe_near_identical(fresh)
-    fresh = [a for a in fresh if a["content_len"] >= _MIN_CONTENT_LEN]
-    # "AI 프리즘"은 관련 기사 여러 건을 요약한 자체 AI 다이제스트 칼럼(subTitle이
-    # "■AI 프리즘 [카테고리]"로 시작)이다. AI 산출물을 다시 4포맷으로 변환하는 것이 맞지
-    # 않고 "하나의 이슈"라는 컨셉과도 달라 후보에서 뺀다.
-    fresh = [a for a in fresh if "AI 프리즘" not in a["sub_title"]]
-    # "기업 공시 [9월 11일]" 같은 공시 요약 기사도 같은 이유로 뺀다. 무관한 상장사 공시를
-    # 날짜 하나로 묶은 다이제스트이며, 원문에 없는 연도를 레터가 지어낸 사고가 있었다.
-    # 제목이 "기업 공시 ["로 시작하는 마켓시그널>증권일반 정기 코너로 식별한다.
-    fresh = [a for a in fresh if not (a["title"] or "").startswith("기업 공시 [")]
-    print(f"[mustknow-auto] seen 제외 + 사전필터 후 {len(fresh)}건 남음")
+        seen_table.prefetch([a["key"] for a in all_articles + paper_all + front_page if a["key"]])
+    fresh = _prefilter(all_articles, seen_table)
+    paper_fresh = _prefilter(paper_all, seen_table)
+    print(f"[mustknow-auto] seen 제외 + 사전필터 후 지면 {len(paper_fresh)}건, 일반 후보 {len(fresh)}건 남음")
 
     out_dir = Path("/tmp/mustknow_auto_out")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -317,36 +317,28 @@ def main():
                 _mark_seen(seen_table, a["key"], tab="전체")
                 tab_counts["전체"] += 1
 
-    # 2) Sonnet 5 배치 채점 — 증권/산업/시그널 탭 후보만 채점한다. 일반은 점수를 쓰지 않고
-    # (select_general_articles 참고) 점수는 탭 폴백 정렬에만 필요하다.
-    scorable = [a for a in fresh if a["key"] not in selected_keys]
-    tab_pool_all = [a for a in scorable if _tab_of(a) is not None]
-    guide = ddb_prompt.load_prompt("mustknow")
-    scores = classify.score_articles(guide, tab_pool_all) if tab_pool_all else {}
-    print(f"[mustknow-auto] 탭 후보 채점 완료 {len(scores)}/{len(tab_pool_all)}건")
-
-    # 3) 증권/산업/시그널 — _rank_tab_candidates 순서로 탭당 4건을 채운다(일요일 스킵).
-    #    절대 임계값 미달이어도 그날의 최선 후보로 정원을 채운다(_TAB_THRESHOLD 주석 참고).
+    # 2) 증권/산업/시그널 — 지면 후보를 _rank_tab_candidates 순서로 탭당 4건까지 채운다(일요일 스킵).
+    #    지면 후보가 모자라면 모자란 채로 둔다. 점수·지면 밖 후보로 채우지 않는다.
+    paper_pool = [a for a in paper_fresh if a["key"] not in selected_keys]
     if not is_sunday:
         for tab in _TAB_NAMES:
-            cat_pool = [a for a in scorable if _tab_of(a) == tab]
-            ordered = _rank_tab_candidates(cat_pool, scores)
+            ordered = _rank_tab_candidates([a for a in paper_pool if _tab_of(a) == tab])
+            need = max(_TAB_CAP - tab_counts[tab], 0)
+            print(f"[mustknow-auto] {tab} 지면 후보 {len(ordered)}건, 오늘 기발행 {tab_counts[tab]}건, 필요 {need}건")
             for a in ordered:
                 if tab_counts[tab] >= _TAB_CAP:
                     break
-                row = scores.get(a["key"])
                 selected_keys.add(a["key"])
                 status = _try_publish(a, tab, tab_counts[tab])
                 if _fills_tab_slot(status):
-                    meta = {"rank_method": "paper" if a.get("paper_number") else "score"}
-                    if row:
-                        meta.update(score=row.get("total"), reasoning=row.get("reasoning", "")[:200])
-                    _mark_seen(seen_table, a["key"], **meta)
+                    _mark_seen(seen_table, a["key"], rank_method="paper", paper_number=a["paper_number"])
                     tab_counts[tab] += 1
+            if tab_counts[tab] < _TAB_CAP:
+                print(f"[mustknow-auto] {tab} 탭 {tab_counts[tab]}/{_TAB_CAP}건 — 지면 후보 부족, 채우지 않음")
 
-    # 4) 일반 — 앞선 4탭에서 이미 뽑힌 기사만 제외한다(탭 정원을 못 채운 증권/산업/시그널
-    #    기사는 일반 후보 풀에 남는다). 연예·스포츠·피플·오피니언은 소거하고,
+    # 3) 일반 — 앞선 4탭에서 이미 뽑힌 기사만 제외한다. 연예·스포츠·피플·오피니언은 소거하고,
     #    select_general_articles()가 후보 전체를 보고 남은 자리만큼 직접 선정한다.
+    scorable = [a for a in fresh if a["key"] not in selected_keys]
     general_pool = [
         a for a in scorable
         if a["key"] not in selected_keys and a["top_category"] not in _GENERAL_EXCLUDE_CATEGORIES
@@ -414,52 +406,12 @@ def main():
 
     print(f"[mustknow-auto] 완료 — {json.dumps(results, ensure_ascii=False)} / 탭별 {json.dumps(tab_counts, ensure_ascii=False)}")
 
-    # 후보가 있는데 발행·중복스킵이 0건이면(예: discovery/API 장애) 실패 코드로 종료해
-    # CloudWatch 알람이 걸리게 한다.
-    if fresh and results["published"] == 0 and results["published_no_video"] == 0 and results["skipped_duplicate"] == 0:
+    # 발행을 시도했는데 성공·중복스킵이 0건이면(예: API 장애) 실패 코드로 종료해 CloudWatch
+    # 알람이 걸리게 한다. 시도가 없던 회차(탭이 이미 찼거나 지면 후보 없음)는 정상 종료한다.
+    # failed는 _try_publish가 시도 후 실패했을 때만 올라간다.
+    if results["failed"] > 0 and results["published"] == 0 and results["published_no_video"] == 0 and results["skipped_duplicate"] == 0:
         sys.exit(1)
 
 
-def manual_backfill(source_ymd: str, target_ymd: str, tab: str, keys: list[str]):
-    """자정을 넘겨 discovery의 "오늘" 후보 풀에서 빠진 전날(source_ymd) 기사를, 다음날
-    (target_ymd) 아침 지면으로 나가는 신문 발행 관행에 맞춰 지정한 순서 그대로 발행하는
-    일회성 수동 경로이다. 재채점·재정렬 없이 main()의 seen 필터·선정 로직을 거치지 않는다."""
-    session = boto3.Session(region_name=REGION)
-    s3 = session.client("s3")
-    seen_table = _open_seen_table(session)
-    revalidate_secret = publishing.get_revalidate_secret(session, log_prefix="mustknow-auto")
-    out_dir = Path("/tmp/mustknow_auto_out")
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    all_articles = discovery.fetch_articles(source_ymd)
-    by_key = {a["key"]: a for a in all_articles}
-    published = 0
-    for i, key in enumerate(keys):
-        article = by_key.get(key)
-        if not article:
-            print(f"[mustknow-auto][manual] {key} — {source_ymd} 후보에서 못 찾음, 스킵")
-            continue
-        try:
-            status = _publish(article, out_dir, s3, target_ymd, paper_section=tab, display_order=i)
-        except Exception:
-            print(f"[mustknow-auto][manual] {key} 처리 중 예외\n{traceback.format_exc()}")
-            continue
-        if status != "failed":
-            _mark_seen(seen_table, key, tab=tab, manual=True)
-            published += 1
-            # _try_publish()와 같은 이유로 기사 단위로 즉시 무효화한다.
-            if revalidate_secret:
-                publishing.notify_revalidate(revalidate_secret, log_prefix="mustknow-auto")
-
-    print(f"[mustknow-auto][manual] 완료 — {published}/{len(keys)}건 {tab} 탭에 발행")
-
-
 if __name__ == "__main__":
-    if "--manual-signal-backfill" in sys.argv:
-        # 뒤에 오는 인자를 발행 대상 key 목록으로 쓴다(순서=display_order). 없으면 기본 4건 전체.
-        # 정체 재현 시 1건씩 격리해 재시도하기 위한 용도이다.
-        idx = sys.argv.index("--manual-signal-backfill")
-        keys = sys.argv[idx + 1:] or ["20082684", "20083221", "20083196", "20083080"]
-        manual_backfill(source_ymd="20260825", target_ymd="20260826", tab="시그널", keys=keys)
-    else:
-        main()
+    main()

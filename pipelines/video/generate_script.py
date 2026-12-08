@@ -65,27 +65,6 @@ def _fallback_icon(name: str) -> str:
     return "info"
 
 
-# AI PRISM 테마(design.theme "prism") 아이콘 — src/prism/icons.tsx의 ICONS 키와 반드시 같이 갱신할 것.
-# PRISM 그림은 따로 그리므로 rocket·chip·flask 같은 이름을 기본 테마 목록으로 바꾸지 않는다.
-PRISM_ICON_WHITELIST = {
-    "rocket", "building", "office", "flask", "science", "chip", "cpu", "moneybag", "money-bag",
-    "store", "shop", "flag", "quote", "users", "people", "bank", "landmark", "calendar",
-    "trending-up", "chart", "trending-down", "robot", "bot", "briefcase", "factory", "shield",
-    "shield-alert", "smartphone", "phone", "phone-call", "coins", "coin", "credit-card",
-    "alert-triangle", "alert", "file-warning", "megaphone", "map-pin", "pin", "scale", "car", "info",
-}
-# PRISM 3D 스티커(2026-10-29) — src/prism/icons.tsx의 STICKER_NAMES·public/3d 파일 이름과 반드시 같이 갱신할 것.
-# 대본이 그림(icon) 자리에 스티커 이름을 써도 렌더러가 3D 스티커로 그리므로 화이트리스트 밖으로 보지 않는다.
-PRISM_STICKER_NAMES = {
-    "airplane", "bank", "bar-chart", "battery", "bell", "brain", "briefcase", "bulb", "calendar", "car", "card", "cart",
-    "chart-down", "chart-up", "check", "clock", "coin", "computer", "cross", "developer", "dollar", "factory", "fire", "flag",
-    "gear", "government", "graduation", "handshake", "hourglass", "house", "key", "laptop", "lock", "megaphone", "microscope",
-    "money-wings", "money", "newspaper", "office", "package", "party", "people", "person", "phone", "pill", "pin", "puzzle",
-    "robot", "rocket", "satellite", "scale", "search", "seedling", "shield", "ship", "sparkles", "star", "student", "thinking",
-    "thumbs-up", "tools", "trophy", "voltage", "warning", "yen",
-}
-
-
 def _fix_icon(name: str, allowed: set[str] = ICON_WHITELIST) -> str:
     if name in allowed:
         return name
@@ -108,8 +87,7 @@ def fix_script(
     """안전한 결함(장식성 필드)만 자동 수정. 반환: (수정된 script, 적용된 수정 로그)"""
     applied: list[str] = []
     fixed_cuts = []
-    is_prism = (script.get("design") or {}).get("theme") == "prism"
-    allowed_icons = (PRISM_ICON_WHITELIST | PRISM_STICKER_NAMES) if is_prism else ICON_WHITELIST
+    allowed_icons = ICON_WHITELIST
     for i, cut in enumerate(script.get("cuts", [])):
         cut_type = cut.get("type")
         tag = f"cut[{i}]({cut_type})"
@@ -202,32 +180,6 @@ def fix_script(
 
     script["cuts"] = fixed_cuts
     return script, applied
-
-
-def _stat_incomplete(data) -> bool:
-    """validate_script()의 stat 검사와 같은 기준 — 값·단위·설명이 빠졌거나 값이 범위/비수치 문자열이면 True."""
-    if not data or data.get("value") is None or not data.get("unit") or not data.get("label"):
-        return True
-    if isinstance(data.get("value"), str):
-        cleaned = re.sub(r"[,\s]", "", data["value"])
-        m = re.match(r"^-?\d+(?:\.\d+)?", cleaned)
-        return not (m and not re.search(r"\d", cleaned[m.end():]))
-    return False
-
-
-def demote_incomplete_stats(script: dict) -> list[str]:
-    """수치가 빈 stat 컷을 highlight(글자 컷)로 바꾼다 → 적용 로그. narration·caption은 그대로, 수치는 채우지 않는다.
-
-    PRISM 일괄 제작(prism_batch.py)이 장면 변환 재요청까지 실패했고 남은 문제가 이것뿐일 때만 쓰는 마지막 단계다
-    (2026-11-05 — 기사 1건만 다룬 대본에서 모델이 수치 없는 stat 컷을 두 번 연속 만들어 편 전체가 실패했다).
-    LENS 자동 발행은 쓰지 않는다 — 거기는 실패하면 영상만 빼고 needs_video로 사후 보충하는 흐름이다."""
-    applied = []
-    for i, cut in enumerate(script.get("cuts", [])):
-        if cut.get("type") == "stat" and _stat_incomplete(cut.get("data")):
-            cut["type"] = "highlight"
-            cut["data"] = {}
-            applied.append(f"cut[{i}](stat): 수치 없음 → highlight로 바꿈(수치를 지어내지 않음)")
-    return applied
 
 
 def validate_script(script: dict) -> list[str]:

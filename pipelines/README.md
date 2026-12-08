@@ -23,10 +23,7 @@ Bedrock 이미지 모델(배경) + PIL(텍스트 합성) 조합으로 기본값�
 | `video/` | Node(렌더)+Python(각본) | mp4 | `generate_script.py`(1단계, Bedrock Claude 각본 JSON) → `npm run render`(2·3단계, AWS Polly TTS + Remotion 렌더) |
 | `discovery/` | Python | 분류 JSON | 포맷 생성 이전 단계 — 그날 기사 XML을 후보로 분류만(아래 참고) |
 | `frontpage_auto/` | Python(엔트리) | DDB write + S3 미디어 | **실가동 중** — 지면 1면 기사를 매일 07:00 KST 1회 자동으로 4포맷 발행(EventBridge). letters/podcast/webtoon/video의 `run_article()`을 그대로 호출 |
-| `mustknow_auto/` | Python(엔트리) | DDB write + S3 미디어 | **실가동 중** — 지면특별코너 4탭(전체/증권/산업/시그널, 탭당 하루 최대 4건=16건)을 하루 6회(08/12/15/18/21/23시 KST) 자동 채점·발행. 일반 필수뉴스는 2026-12-07부터 중단(`MUSTKNOW_GENERAL_DAILY_CAP` 기본 0). `classify.py`가 Bedrock Sonnet 5로 배치 채점(20건씩), 임계값(일반 7.0/특별탭 8.0) 넘는 기사만 발행 |
-| `instagram_auto/` | Python(Lambda) | 인스타 게시물 + S3 JPEG | **실가동 중**(2026-11-21~) — 그날 1면 기사 웹툰을 매일 08:00 KST 인스타 `@lens.sedaily`에 10장 캐러셀(표지+8컷+마무리)로 게시, Slack `#03_lens-alarm` 알림. 발행 파이프라인과 독립(공개 API만 읽음) |
-| `instagram_single/` | Python(Lambda) | 인스타 게시물 + S3 JPEG | **실가동 중**(2026-11-24~) — 그날 1면 기사 1건씩 09·12·15·18시 KST 인스타 `@lens.sedaily`에 사진 1장 + 본문형 캡션(국문 채널 형식)으로 게시, 제목·캡션은 Bedrock Sonnet 5. 국문 채널 확장 전 시험 운영. Slack `#03_lens-alarm` 알림 |
-| `instagram_seoul_economic/` | Python(Lambda) | 인스타 게시물 + S3 JPEG | **설치됨, 예약 꺼짐**(2026-11-26) — 서울경제 공식 `@seoul_economic`에 지면 1면(S3 daily-xml, 06·07·08·12·14시)·연예(10·16·19·21시, 많이 본 뉴스 우선+AI 선정) 사진 카드 게시. LENS 카드와 같은 형식, 뉴스 제목체, 아래 서울경제 로고. Slack 없음 |
+| `mustknow_auto/` | Python(엔트리) | DDB write + S3 미디어 | **실가동 중** — 지면특별코너 4탭(전체/증권/산업/시그널, 탭당 하루 최대 4건=16건)을 하루 6회(08/12/15/18/21/23시 KST) 자동 발행. 증권·산업·시그널은 2026-12-09부터 오늘 지면 기사만 면 번호 순(같은 면이면 TOP 먼저)으로 채우며 LLM 채점·폴백이 없어 지면 후보가 모자라면 적게 발행. 일반 필수뉴스는 2026-12-07부터 중단(`MUSTKNOW_GENERAL_DAILY_CAP` 기본 0, 켜면 `classify.py`가 Bedrock Sonnet 5로 선정) |
 | `common/` | Python | — | `ddb_prompt.py`(프롬프트 로드), `bedrock_client.py`(Bedrock Claude 호출, 2026-08-22 신설), `openai_client.py`(웹툰 이미지 생성 전용으로 축소), `text_utils.py`(코드블록 벗기기) |
 
 ## discovery/ — 지면 특별 코너 후보 분류

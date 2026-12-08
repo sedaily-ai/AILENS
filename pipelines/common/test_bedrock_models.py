@@ -10,8 +10,10 @@ ROOT = Path(__file__).parent.parent
 ARN_RE = re.compile(r"arn:aws:bedrock:[a-z0-9-]+:%s:application-inference-profile/([a-z0-9]+)" % M.ACCOUNT_ID)
 # 정책에 반드시 있어야 하는 별칭(해당 태스크가 코드에서 쓰는 것)
 NEEDED = {
-    "frontpage_auto": ["facts_haiku55", "letters_sonnet5", "letters_sonnet46", "podcast_sonnet5", "video_sonnet5", "webtoon_script_sonnet5", "prism_scene"],
-    "mustknow_auto": ["facts_haiku55"],
+    "frontpage_auto": ["facts_haiku55", "letters_sonnet5", "letters_sonnet46", "headline_sonnet46", "category_sonnet46",
+                       "podcast_sonnet5", "video_sonnet5", "webtoon_script_sonnet5"],
+    # 발행(publishing.py)이 제목·분류를 부르므로 두 태스크 모두 필요하다.
+    "mustknow_auto": ["facts_haiku55", "headline_sonnet46", "category_sonnet46"],
     "issueletter_auto": ["letters_sonnet5"],
 }
 
@@ -19,7 +21,6 @@ NEEDED = {
 def test_arn_format_and_snapshot():
     assert M.profile_arn("letters_sonnet46") == "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/nrr81xvevv5k"
     assert M.profile_arn("facts_haiku55") == "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/kvsp4nsrz8gh"
-    assert M.profile_arn("image_sd_ultra").startswith("arn:aws:bedrock:us-west-2:")
 
 
 def test_env_override(monkeypatch):

@@ -24,7 +24,6 @@ from routes import (
     media,
     newsletter,
     posts,
-    prism_batch,
     prompt_lab,
     prompts,
     quiz,
@@ -138,10 +137,6 @@ HANDLERS: dict[str, tuple] = {
     # 등록 시 겪은 것과 같은 함정, 2026-09-21 프롬프트 버전 히스토리
     # 라우트에서도 반복됨).
     "GET /admin/video-lab/{job_id}": (video_lab.handle_poll, True),
-    # PRISM 일괄 제작(2026-10-22) — routes/prism_batch.py. 위 영상 랩과 같이 API Gateway create-route 3개 필요.
-    "POST /admin/prism-batch": (prism_batch.handle_post, True),
-    "GET /admin/prism-batch": (prism_batch.handle_list, True),
-    "GET /admin/prism-batch/{batch_id}": (prism_batch.handle_get, True),
 }
 
 
@@ -231,16 +226,6 @@ def lambda_handler(event: dict, context) -> dict:
     # 2026-09-14 — 프롬프트 실험 채팅(PromptChatLab.tsx) 실시간 스트리밍용
     # self-invoke 마커. 위 둘과 같은 이유(routes/chat_ws.py 모듈 docstring
     # 참고) — 마커 키만 다르다.
-    # 2026-11-05 — PRISM 매일 자동 제작. EventBridge 규칙이 9:00~12:55(KST) 5분마다 {"_prism_auto": {}}로 부른다
-    # (routes/prism_schedule.py docstring). 위 둘과 같이 HTTP 모양이 아니라 라우팅보다 먼저 걸러낸다.
-    # 예외를 삼켜 Lambda 비동기 재시도(같은 편 두 번 시작)를 막는다 — 다음 5분 호출이 다시 본다.
-    if "_prism_auto" in event:
-        from routes import prism_schedule
-        try:
-            return prism_schedule.handle_event(event.get("_prism_auto") or {})
-        except Exception as e:  # noqa: BLE001
-            logger.exception(f"prism auto error: {type(e).__name__}: {e}")
-            return {"result": "error", "error": f"{type(e).__name__}: {e}"[:300]}
     if event.get("_async_ws_job"):
         from routes import chat_ws
         try:

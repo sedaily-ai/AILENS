@@ -1,6 +1,6 @@
 """Google Gemini 텍스트 음성 변환 모듈(2026-10-22).
 
-CMS 영상 탭·PRISM 탭의 제공자 "Google"이 쓴다. 영상 렌더의 실제 TTS는 Node(pipelines/video/src/lib/tts.ts)가
+CMS 영상 탭의 제공자 "Google"이 쓴다. 영상 렌더의 실제 TTS는 Node(pipelines/video/src/lib/tts.ts)가
 하며, video_settings.get_render_env()가 이 모듈의 get_api_key()로 읽은 키를 GOOGLE_TTS_API_KEY 환경변수로
 넘긴다(elevenlabs_tts.py와 같은 구조). 이 모듈의 synthesize()는 CMS "성우 미리듣기" 전용이다.
 

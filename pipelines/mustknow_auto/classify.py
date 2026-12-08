@@ -1,9 +1,8 @@
-"""필수뉴스 분류(Step1) — 후보 기사의 제목+부제+리드 200자를 Sonnet 5로 배치 채점한다.
-임계값(특별 4탭 8.0, 일반 7.0) 적용은 호출부(run.py)가 맡고 여기서는 채점만 한다.
+"""필수뉴스 일반 선정 — 소거를 거친 후보 전체를 Sonnet 5가 한 번에 보고 고른다.
 
-본문 전체 대신 리드만 쓰는 이유는 비용 대비 정확도 손실이 작아서이다(한국 기사는
-역피라미드 구조이고, 선정된 기사는 Step2가 본문을 다시 읽는다). 환각 방지 규칙과 감점
-기준(홍보성/인사/부고/중복)은 프롬프트(`mustknow/published.md`)에 명시돼 있다.
+지면특별코너 4탭(증권/산업/시그널)은 2026-12-09부터 지면 배치 순서만 쓰므로 여기서 다루지
+않는다(배치 채점 `score_articles`는 삭제). 이 모듈은 일반 필수뉴스(`_GENERAL_DAILY_CAP`>0일
+때만 호출) 전용이다.
 """
 import json
 import re
@@ -12,96 +11,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 from bedrock_client import call_text
-from json_extract import extract_fenced_json_text, loads_lenient, extract_json_object
+from json_extract import extract_json_object
 
 from bedrock_models import profile_arn  # noqa: E402
 MODEL = profile_arn("mustknow_sonnet5")
-
-# 한 호출에 넣는 후보 수 상한. 30건 배치에서 max_tokens 안에 응답이 마지막 항목 reasoning
-# 도중 끊겨 JSON이 완성되지 않았다(실측). Sonnet 5는 항목별 reasoning이 길고 토큰 소모가
-# 많아 20건으로 낮추고 max_tokens를 넉넉히 둔다.
-_CHUNK = 20
-_MAX_TOKENS = 16000
-_LEAD_CHARS = 200
-
-
-def _lead(article: dict) -> str:
-    return (article.get("content") or "")[:_LEAD_CHARS]
-
-
-def _build_batch_prompt(batch: list[dict]) -> str:
-    lines = ["다음 후보 기사들을 채점하세요.\n"]
-    for i, a in enumerate(batch, 1):
-        lines.append(
-            f"[{i}] key={a['key']}\n"
-            f"제목: {a['title']}\n"
-            f"부제: {a.get('sub_title') or '(없음)'}\n"
-            f"리드: {_lead(a)}\n"
-        )
-    return "\n".join(lines)
-
-
-def _salvage_truncated_array(text: str) -> list[dict]:
-    """응답이 마지막 항목 도중 끊겨도 완성된 객체까지만 건져 쓴다. 마지막으로 완전히 닫힌
-    `}` 뒤를 잘라 배열을 닫고 재파싱하며, 실패하면 포기한다(호출부가 해당 배치를 다음
-    회차로 이월하고 없는 값을 지어내지 않는다)."""
-    last_close = text.rfind("}")
-    if last_close == -1:
-        raise ValueError("완성된 JSON 객체가 하나도 없습니다")
-    candidate = text[: last_close + 1].rstrip()
-    if candidate.endswith(","):
-        candidate = candidate[:-1]
-    return loads_lenient(candidate + "\n]")
-
-
-def _extract_json_array(text: str) -> list[dict]:
-    """JSON 배열 추출. 단일 객체용 extract_json_object와 반환 형태가 달라 분리돼 있으며,
-    코드블록 추출 단계만 common/json_extract.py를 공용으로 쓴다. 닫는 fence가 없으면
-    잘린 응답으로 보고 _salvage_truncated_array로 복구한다."""
-    fenced = extract_fenced_json_text(text, opener="[")
-    if fenced is not None:
-        # 펜스 안이 깨져 있을 수 있다(JSON에 없는 \' 이스케이프 등). 예외로 끝내지 않고 아래 폴백으로 넘긴다.
-        try:
-            return loads_lenient(fenced)
-        except json.JSONDecodeError:
-            pass
-
-    # 닫는 fence 자체가 없음(응답이 잘렸을 가능성) — 여는 fence 뒤부터라도 건진다.
-    open_match = re.search(r"```json\s*\n", text)
-    if open_match is None:
-        open_match = re.search(r"\[\s*\n\s*\{", text)
-        start = open_match.start() if open_match else None
-    else:
-        start = open_match.end()
-    if start is None:
-        raise ValueError("Bedrock 응답에서 JSON 배열 시작점을 찾지 못했습니다")
-    return _salvage_truncated_array(text[start:])
-
-
-def score_articles(guide: str, articles: list[dict]) -> dict[str, dict]:
-    """key -> {impact, timeliness, fact_density, policy_change, novelty, total, reasoning}
-    Bedrock 응답 파싱에 실패한 배치는 건너뛴다(그 배치의 기사들은 이번 회차엔
-    채점 없이 스킵되고, seen 마킹도 안 되어 다음 회차에 다시 시도됨)."""
-    results: dict[str, dict] = {}
-    for i in range(0, len(articles), _CHUNK):
-        batch = articles[i : i + _CHUNK]
-        prompt = _build_batch_prompt(batch)
-        try:
-            raw = call_text(guide, prompt, model=MODEL, max_tokens=_MAX_TOKENS)
-            rows = _extract_json_array(raw)
-        except Exception as e:
-            print(f"[mustknow] 배치({i}~{i+len(batch)}) 채점 실패, 다음 회차로 이월 — {e}")
-            continue
-        valid_keys = {a["key"] for a in batch}
-        for row in rows:
-            key = row.get("key")
-            if key in valid_keys:
-                results[key] = row
-        missing = valid_keys - {row.get("key") for row in rows}
-        if missing:
-            print(f"[mustknow] 배치 응답에서 {len(missing)}건 누락(다음 회차로 이월): {missing}")
-    return results
-
 
 _GENERAL_LEAD_CHARS = 200
 _GENERAL_MAX_TOKENS = 12000
@@ -197,20 +110,3 @@ def select_general_articles(
 
     print("[mustknow] select_general_articles JSON 파싱 실패(치환 후에도) — 이번 회차 스킵")
     return None
-
-
-if __name__ == "__main__":
-    import argparse
-
-    sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
-    import ddb_prompt
-
-    parser = argparse.ArgumentParser(description="discovery 결과 JSON 파일을 받아 채점만 해보는 단독 테스트")
-    parser.add_argument("articles_json", help="discovery.fetch_articles() 결과를 json.dump한 파일")
-    args = parser.parse_args()
-
-    arts = json.loads(Path(args.articles_json).read_text(encoding="utf-8"))
-    guide = ddb_prompt.load_prompt("mustknow")
-    scores = score_articles(guide, arts)
-    for key, row in scores.items():
-        print(f"{row.get('total')}\t{key}\t{row.get('reasoning', '')[:60]}")

@@ -36,12 +36,8 @@ def webtoon(monkeypatch):
     monkeypatch.setattr(mod, "generate_cut_image_to_file", fake_image)
     monkeypatch.setattr(mod.compose_text, "compose", lambda *args, **kwargs: [])
     monkeypatch.setattr(mod, "stitch", lambda out, n: None)
-    monkeypatch.setattr(webtoon_image, "_get_bedrock_image_client", lambda: object())
     monkeypatch.setattr(webtoon_image, "get_bubble_detect", lambda: False)
     monkeypatch.setattr(webtoon_image, "get_bubble_style", lambda: False)
-    # run_article이 바꾸는 기사 단위 전역값을 테스트 뒤 되돌린다.
-    monkeypatch.setattr(webtoon_image, "_run_seed", webtoon_image._run_seed)
-    monkeypatch.setattr(webtoon_image, "_run_negative", webtoon_image._run_negative)
     mod.image_calls = image_calls
     return mod
 
@@ -68,8 +64,7 @@ def _article(tmp_path):
 
 def test_rejected_storyboard_is_regenerated_then_webtoon_built(webtoon, monkeypatch, tmp_path):
     calls = _script_responses(webtoon, monkeypatch, [{"cuts": []}, _valid_script()])
-    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                               manage_gpu=False, log_prefix="test")
+    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(calls) == 2
     assert "[직전 시도가 반려된 이유]" not in calls[0]
     assert "[직전 시도가 반려된 이유]" in calls[1] and "8개" in calls[1]
@@ -82,16 +77,14 @@ def test_storyboard_rejected_on_every_attempt_fails_before_images(webtoon, monke
     bad = {"cuts": [{"cut": 1, "image_prompt": "x"}]}
     calls = _script_responses(webtoon, monkeypatch, [{"cuts": []}, bad, bad])
     with pytest.raises(webtoon.StoryboardRejected, match="8개"):
-        publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                          manage_gpu=False, log_prefix="test")
+        publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(calls) == publishing.WEBTOON_SCRIPT_ATTEMPTS == 3
     assert webtoon.image_calls == []
 
 
 def test_unreadable_json_is_retried_with_reason(webtoon, monkeypatch, tmp_path):
     calls = _script_responses(webtoon, monkeypatch, [ValueError("JSON 없음"), _valid_script()])
-    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                               manage_gpu=False, log_prefix="test")
+    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(calls) == 2
     assert "JSON으로 읽지 못했다" in calls[1]
     assert len(script["cuts"]) == 8
@@ -106,8 +99,7 @@ def test_long_external_captions_keep_all_cuts(webtoon, monkeypatch, tmp_path):
         raise webtoon.compose_text.NarrationOverflowError("자막이 너무 깁니다")
     monkeypatch.setattr(webtoon.compose_text, "compose", fail_band)
     _script_responses(webtoon, monkeypatch, [script_input])
-    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                               manage_gpu=False, log_prefix="test")
+    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(script["cuts"]) == 8
     assert all((tmp_path / "a" / f"컷{n}.png").exists() for n in range(1, 9))
     assert all((tmp_path / "a" / f"컷{n}.textcaption").exists() for n in range(1, 9))

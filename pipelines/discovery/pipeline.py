@@ -14,6 +14,9 @@ service/backend에 의존하지 않도록 파싱 로직을 별도로 둔다.
     `<paper><publishInfo><date>`가 지면 날짜와 일치하는 기사. 신문은 전날
     저녁 마감이라 웹 게재일과 지면 발행일이 다르므로, 지면 날짜 D와 D-1
     두 파일을 함께 탐색한다.
+  - 지면 후보(`fetch_paper_candidates`): 위와 같은 D-1·D 탐색에서 면 번호와 무관하게
+    "그 날 지면에 실린 기사 전부"를 돌려준다. 증권/산업/시그널 탭은 이 목록으로만 채운다
+    (웹 게재일 기준 `fetch_articles(오늘)`은 지면 후보 대부분이 전날 파일에 있어 쓰지 않는다).
 """
 import argparse
 import html
@@ -173,6 +176,35 @@ def fetch_front_page(print_date: str, profile: str | None = None) -> list[dict]:
     # 편집 데이터 그대로라 순서 자체가 의미 있다(추정 랭킹이 아님).
     front_page.sort(key=lambda a: 0 if a["paper_paragraph"] == "TOP" else 1)
     return front_page
+
+
+def fetch_paper_candidates(print_date: str, profile: str | None = None) -> list[dict]:
+    """print_date(YYYYMMDD) 지면에 실린 기사 전부(면 번호 무관)를 돌려준다.
+
+    `fetch_front_page`와 같은 범위(print_date-1, print_date 두 daily-xml)를 훑고
+    `paper/publishInfo/date == print_date`이면서 `paperNumber`가 있는 기사만 남긴다.
+    같은 nsid는 먼저 찾은 것 하나만 둔다. 탭 분류(증권/산업/시그널)와 정렬은 호출부가 한다.
+    지면 배치 정보가 없는 기사는 후보가 아니다 — 점수 등으로 채워 넣지 않는다."""
+    s3 = _s3_client(profile)
+    prev_date = (datetime.strptime(print_date, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
+
+    candidates: list[dict] = []
+    seen_nsid: set[str] = set()
+    for d in (prev_date, print_date):
+        print(f"[discovery] s3://{BUCKET}/{PREFIX}/{d}.xml 다운로드 중... (지면 {print_date} 전체 후보 탐색)")
+        root = _download_root(s3, d)
+        if root is None:
+            print(f"[discovery] {d}.xml 없음")
+            continue
+        for item in root:
+            a = _parse_item(item)
+            if a is None or a["nsid"] in seen_nsid:
+                continue
+            if a["paper_publish_date"] == print_date and a["paper_number"]:
+                candidates.append(a)
+                seen_nsid.add(a["nsid"])
+    print(f"[discovery] 지면 {print_date} 후보 {len(candidates)}건")
+    return candidates
 
 
 def classify(date: str, profile: str | None = None) -> dict[str, list[dict]]:

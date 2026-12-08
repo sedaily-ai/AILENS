@@ -4,6 +4,6 @@
   {"key": "ServiceName", "value": "Sedaily-LENS"},
   {"key": "Environment", "value": "dev"},
   {"key": "Service", "value": "lens"},
-  {"key": "Workload", "value": "mustknow-auto"},
+  {"key": "Workload", "value": "run-mustknow"},
   {"key": "WorkItem", "value": "atlas-4444"}
 ]

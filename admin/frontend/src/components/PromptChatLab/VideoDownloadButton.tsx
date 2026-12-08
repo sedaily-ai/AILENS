@@ -15,7 +15,7 @@ function stamp(): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
-/** fileName을 주면 그 이름 그대로(PRISM 제작 — "1106_부동산.mp4", 2026-11-05), 없으면 filePrefix_시각.mp4. */
+/** fileName을 주면 그 이름 그대로("1106_부동산.mp4", 2026-11-05), 없으면 filePrefix_시각.mp4. */
 export function VideoDownloadButton({ jobId, filePrefix, fileName }: { jobId: string; filePrefix: string; fileName?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

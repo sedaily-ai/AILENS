@@ -21,7 +21,7 @@ export type TtsVoiceConfig = {
   rate?: string;
   volume?: string;
   // Polly LanguageCode. video_settings.py::get_render_env()가 성우에 맞춰 TTS_LANGUAGE로 넘긴다
-  // (Seoyeon·Jihye ko-KR, PRISM 영어 성우 en-US·en-GB). 없으면 예전처럼 ko-KR.
+  // (Seoyeon·Jihye ko-KR). 없으면 예전처럼 ko-KR.
   languageCode?: LanguageCode;
   // ElevenLabs(provider === 'elevenlabs'일 때만 의미 있음)
   elevenLabsVoiceId?: string;

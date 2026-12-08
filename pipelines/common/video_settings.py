@@ -28,7 +28,7 @@ _DOC_HEADING_RE = re.compile(
     r"ELEVENLABS_STABILITY|ELEVENLABS_SIMILARITY_BOOST|ELEVENLABS_STYLE|ELEVENLABS_SPEED|ELEVENLABS_SPEAKER_BOOST|GOOGLE_VOICE)\s*$"
 )
 
-# google(2026-10-22) — CMS 영상·PRISM 탭은 Polly/Google만 보여 준다(ElevenLabs는 화면에서 숨김, 코드는 유지).
+# google(2026-10-22) — CMS 영상 탭은 Polly/Google만 보여 준다(ElevenLabs는 화면에서 숨김, 코드는 유지).
 _VALID_PROVIDERS = ("polly", "elevenlabs", "google")
 _DEFAULT_PROVIDER = "polly"  # 설정이 없으면 Polly
 
@@ -40,43 +40,18 @@ _VOICE_ENGINE_OPTIONS = {
 _DEFAULT_VOICE = "Seoyeon"  # tts.ts::DEFAULT_VOICE와 동일
 _DEFAULT_ENGINE = "generative"
 
-# AI PRISM(영문 영상) 성우 — 2026-10-21 `aws polly describe-voices`로 확인한 영어 보이스 중
-# generative 엔진을 지원하는 것만 둔다. 엔진 튜플 순서가 곧 기본 우선순위다.
-_PRISM_VOICE_ENGINE_OPTIONS = {
-    "Joanna": ("generative", "neural", "standard"),
-    "Matthew": ("generative", "neural", "standard"),
-    "Ruth": ("generative", "neural"),
-    "Stephen": ("generative", "neural"),
-    "Danielle": ("generative", "neural"),
-    "Amy": ("generative", "neural", "standard"),
-    "Brian": ("generative", "neural", "standard"),
-}
-_PRISM_DEFAULT_VOICE = "Joanna"
-
 # Polly LanguageCode — 예전엔 "ko-KR" 고정이었다. 영어 보이스에 ko-KR을 넘기면 안 되므로 보이스로 정한다.
-_VOICE_LANGUAGE = {
-    "Seoyeon": "ko-KR", "Jihye": "ko-KR",
-    "Joanna": "en-US", "Matthew": "en-US", "Ruth": "en-US", "Stephen": "en-US", "Danielle": "en-US",
-    "Amy": "en-GB", "Brian": "en-GB",
-}
+_VOICE_LANGUAGE = {"Seoyeon": "ko-KR", "Jihye": "ko-KR"}
 
-# 설정 문서(카테고리)별 성우 목록·기본 성우. LENS 영상은 video-settings, PRISM 영상은 prism-settings —
-# 렌더는 각본 design.theme으로 고른다(settings_category_for). 인자를 안 넘기면 지금처럼 LENS 설정이다.
+# 설정 문서(카테고리)별 성우 목록·기본 성우. PRISM(prism-settings)은 2026-12-09 콘텐츠 허브로 옮겨 지웠다.
 SETTINGS_CATEGORY = "video-settings"
-PRISM_SETTINGS_CATEGORY = "prism-settings"
 _PROFILES = {
     SETTINGS_CATEGORY: (_VOICE_ENGINE_OPTIONS, _DEFAULT_VOICE),
-    PRISM_SETTINGS_CATEGORY: (_PRISM_VOICE_ENGINE_OPTIONS, _PRISM_DEFAULT_VOICE),
 }
 
 
 def _profile(category: str) -> tuple[dict, str]:
     return _PROFILES.get(category, _PROFILES[SETTINGS_CATEGORY])
-
-
-def settings_category_for(script: dict) -> str:
-    """각본이 PRISM 디자인(design.theme "prism")이면 prism-settings, 아니면 video-settings."""
-    return PRISM_SETTINGS_CATEGORY if (script.get("design") or {}).get("theme") == "prism" else SETTINGS_CATEGORY
 
 
 def language_for(voice: str) -> str:
@@ -129,7 +104,7 @@ def parse_prompt_doc(content: str, category: str = SETTINGS_CATEGORY) -> dict:
     """content → {"provider","voice","engine","format",
     "elevenlabs_voice","elevenlabs_model","elevenlabs_voice_settings","google_voice"}.
     값이 없어도 예외 없이 빈 값으로 채우며 기본값은 호출부가 적용한다.
-    VOICE는 그 카테고리의 성우 목록에 있을 때만 받는다(PRISM 문서에 Seoyeon이 있으면 빈 값)."""
+    VOICE는 그 카테고리의 성우 목록에 있을 때만 받는다."""
     import google_tts  # pipelines/common/ 내 sibling — flat import(admin)/같은 디렉터리(ECS)
 
     voices, _ = _profile(category)
@@ -180,8 +155,7 @@ def parse_prompt_doc(content: str, category: str = SETTINGS_CATEGORY) -> dict:
 
 def _load_prompt_doc(category: str = SETTINGS_CATEGORY) -> dict:
     """DDB(PROMPT#{category}/published)를 캐시 없이 매번 읽는다. 문서가 없거나
-    조회가 실패해도 영상 생성을 막으면 안 되므로 빈 값으로 폴백한다(PRISM 설정을 아직
-    한 번도 저장하지 않았으면 여기로 와서 PRISM 기본 성우를 쓴다)."""
+    조회가 실패해도 영상 생성을 막으면 안 되므로 빈 값으로 폴백한다."""
     try:
         import ddb_prompt  # pipelines/common/ 내 sibling — flat import
 
@@ -210,7 +184,7 @@ def get_render_settings(override: dict | None = None, category: str = SETTINGS_C
     고른 provider/voice를 실제 렌더에도 반영할 때 chat_ws.py가 --settings-override로 넘기며,
     매일 자동 발행(generate_video)은 override 없이 발행 설정만 쓴다.
 
-    category는 읽을 설정 문서(video-settings / prism-settings). "language"(Polly LanguageCode)는
+    category는 읽을 설정 문서(video-settings). "language"(Polly LanguageCode)는
     override까지 반영한 최종 성우로 정한다."""
     voices, default_voice = _profile(category)
     doc = _load_prompt_doc(category)
@@ -324,7 +298,7 @@ def synthesize(
     provider와 무관하게 그 값으로 Polly 합성하고, 잘못된 조합이면 발행 설정으로 폴백한다.
     rate/volume이 없거나 유효하지 않으면 기본값을 쓴다. 오버라이드가 없고 발행 provider가
     "elevenlabs"면 elevenlabs_tts로 위임한다(실제 렌더의 ElevenLabs 경로는 tts.ts가 별도 수행).
-    category는 성우 목록·발행 설정을 고를 문서(CMS PRISM 탭은 prism-settings).
+    category는 성우 목록·발행 설정을 고를 문서.
     """
     voices, _ = _profile(category)
     if voice and voice in voices and engine in voices[voice]:

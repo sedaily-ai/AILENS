@@ -69,11 +69,9 @@ def _warm_up_clients() -> None:
     try:
         import bedrock_client  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
         import podcast_voice  # noqa: lazy
-        import webtoon_image  # noqa: lazy
 
         bedrock_client._get_client()
         podcast_voice._polly()
-        webtoon_image._get_bedrock_image_client()
     except Exception as e:  # noqa: BLE001
         print(f"[publish] boto3 클라이언트 사전 생성 실패(무시하고 진행): {type(e).__name__}: {e}")
 
@@ -89,7 +87,7 @@ WEBTOON_SCRIPT_ATTEMPTS = 3
 
 
 def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: Path, *,
-                           manage_gpu: bool = True, log_prefix: str = "publish") -> dict:
+                           log_prefix: str = "publish") -> dict:
     """웹툰 run_article()을 부르고 저장된 각본(1_script.json)을 돌려준다.
 
     각본이 반려되면(webtoon_mod.StoryboardRejected — 검증 실패·JSON으로 못 읽은 응답) 또는 cuts가 비면
@@ -103,7 +101,7 @@ def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: 
     retries = WEBTOON_SCRIPT_ATTEMPTS - 1
     for attempt in range(1, WEBTOON_SCRIPT_ATTEMPTS + 1):
         try:
-            webtoon_mod.run_article(name, str(article_path), out_dir, resume=(attempt == 1), manage_gpu=manage_gpu,
+            webtoon_mod.run_article(name, str(article_path), out_dir, resume=(attempt == 1),
                                     retry_feedback=feedback)
         except webtoon_mod.StoryboardRejected as e:
             if attempt == WEBTOON_SCRIPT_ATTEMPTS:
@@ -262,7 +260,6 @@ def publish_article(
     podcast_mod,
     webtoon_mod,
     results: dict | None = None,
-    manage_gpu: bool = True,
 ) -> str:
     """4포맷(레터/웹툰/팟캐스트/영상) 생성 + S3 업로드 + lens-cms-api(Postgres) 발행.
     발행 여부 판단(중복확인·임계값·source_url 유효성)은 호출부 책임이다.
@@ -344,8 +341,7 @@ def publish_article(
         MIN_WEBTOON_CUTS = max(1, webtoon_mod.N_CUTS - 2)
         webtoon_bullets, webtoon_images = [], []
         try:
-            webtoon_script = run_webtoon_with_retry(webtoon_mod, name, article_path, out_dir,
-                                                    manage_gpu=manage_gpu, log_prefix=log_prefix)
+            webtoon_script = run_webtoon_with_retry(webtoon_mod, name, article_path, out_dir, log_prefix=log_prefix)
             for cut in webtoon_script["cuts"]:
                 n = cut["cut"]
                 cut_path = out_dir / name / f"컷{n}.png"

@@ -14,20 +14,17 @@ ACCOUNT_ID = "887078546492"
 PROFILES = {
     "letters_sonnet5": ("us-east-1", "dt2qj8drli0n", "lens-letters-sonnet-5"),
     "letters_sonnet46": ("us-east-1", "nrr81xvevv5k", "lens-letters-sonnet-46"),
+    # 용도별 비용 분리(2026-12-09) — 제목 생성(headline.py)과 분류(taxonomy.py)가 레터 프로필(letters_sonnet46)을
+    # 같이 써서 레터 비용이 부풀려 보였다. 모델은 그대로 Sonnet 4.6이고 프로필만 나눈다.
+    # 되돌리기: 작업 정의 환경변수 BEDROCK_MODEL_HEADLINE_SONNET46 / BEDROCK_MODEL_CATEGORY_SONNET46 에 nrr81xvevv5k ARN.
+    "headline_sonnet46": ("us-east-1", "a6q4x7fvnf8z", "lens-headline-sonnet-46"),
+    "category_sonnet46": ("us-east-1", "q8r74v4e0uvi", "lens-category-sonnet-46"),
     "facts_haiku55": ("us-east-1", "kvsp4nsrz8gh", "lens-facts-haiku-5-5"),
     "podcast_sonnet5": ("us-east-1", "3qaaegkca5yz", "lens-podcast-sonnet-5"),
     "video_sonnet5": ("us-east-1", "044jm6k57jgh", "lens-video-sonnet-5"),
     "webtoon_script_sonnet5": ("us-east-1", "dy1fhtb04pon", "lens-webtoon-script-sonnet-5"),
     "webtoon_script_sonnet46": ("us-east-1", "yirjajon82n7", "lens-webtoon-script-sonnet-46"),
     "mustknow_sonnet5": ("us-east-1", "zmdham3vkj89", "lens-mustknow-sonnet-5"),
-    # PRISM 일괄 제작(2026-10-22) — 대본은 영상 프로파일(Sonnet 5), 장면 나누기는 Haiku 5.5(A/B 시험 결과, 비용 1/20).
-    # 대본 모델을 바꿀 때는 이미지 재빌드 없이 작업 정의 환경변수 BEDROCK_MODEL_PRISM_SCRIPT 로 덮어쓴다.
-    "prism_script": ("us-east-1", "044jm6k57jgh", "lens-video-sonnet-5"),
-    "prism_scene": ("us-east-1", "njzeyj54dn12", "lens-prism-haiku-5-5"),
-    "image_stable_core": ("us-west-2", "5jauvzgplsjx", "lens-webtoon-image-stable-core"),
-    "image_sd35_large": ("us-west-2", "52u16muojn2u", "lens-webtoon-image-sd35-large"),
-    "image_sd_ultra": ("us-west-2", "htvjnctxyvs1", "lens-webtoon-image-sd-ultra"),
-    "image_nova_canvas": ("us-east-1", "jbnsv603bm7x", "lens-webtoon-image-nova-canvas"),
 }
 
 

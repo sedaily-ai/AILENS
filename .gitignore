@@ -57,3 +57,6 @@ packages/*/dist/
 
 # KiroCrew 로컬 세션 설정(에이전트 런타임이 만든 것) — 커밋하지 않는다
 .kiro/settings/
+# 웹툰 실험 산출물은 로컬에만 둔다(라운드기록.md 원칙 "로컬, git 미포함", 2026-12-09 저장소에서 357MB 제거).
+pipelines/webtoon/테스트_*/
+pipelines/webtoon/삼성미스트랄AI_*/
