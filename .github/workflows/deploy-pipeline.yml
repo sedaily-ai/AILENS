@@ -7,7 +7,7 @@
 #
 # 언제 도나
 # - main 에 pipelines/ 가 바뀐 커밋이 들어오면(PR 병합) 자동 배포
-#   (instagram_*·issueletter_auto 는 따로 배포되는 프로그램이라 제외)
+#   (issueletter_auto 는 따로 배포되는 프로그램이라 제외)
 # - Actions 화면의 Run workflow 버튼으로 수동 배포(다시 배포할 때)
 #
 # 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
@@ -19,7 +19,6 @@ on:
     branches: [main]
     paths:
       - "pipelines/**"
-      - "!pipelines/instagram_*/**"
       - "!pipelines/issueletter_auto/**"
       - ".github/workflows/deploy-pipeline.yml"
   workflow_dispatch:

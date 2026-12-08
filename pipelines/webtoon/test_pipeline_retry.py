@@ -64,8 +64,7 @@ def _article(tmp_path):
 
 def test_rejected_storyboard_is_regenerated_then_webtoon_built(webtoon, monkeypatch, tmp_path):
     calls = _script_responses(webtoon, monkeypatch, [{"cuts": []}, _valid_script()])
-    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                               manage_gpu=False, log_prefix="test")
+    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(calls) == 2
     assert "[직전 시도가 반려된 이유]" not in calls[0]
     assert "[직전 시도가 반려된 이유]" in calls[1] and "8개" in calls[1]
@@ -78,16 +77,14 @@ def test_storyboard_rejected_on_every_attempt_fails_before_images(webtoon, monke
     bad = {"cuts": [{"cut": 1, "image_prompt": "x"}]}
     calls = _script_responses(webtoon, monkeypatch, [{"cuts": []}, bad, bad])
     with pytest.raises(webtoon.StoryboardRejected, match="8개"):
-        publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                          manage_gpu=False, log_prefix="test")
+        publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(calls) == publishing.WEBTOON_SCRIPT_ATTEMPTS == 3
     assert webtoon.image_calls == []
 
 
 def test_unreadable_json_is_retried_with_reason(webtoon, monkeypatch, tmp_path):
     calls = _script_responses(webtoon, monkeypatch, [ValueError("JSON 없음"), _valid_script()])
-    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                               manage_gpu=False, log_prefix="test")
+    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(calls) == 2
     assert "JSON으로 읽지 못했다" in calls[1]
     assert len(script["cuts"]) == 8
@@ -102,8 +99,7 @@ def test_long_external_captions_keep_all_cuts(webtoon, monkeypatch, tmp_path):
         raise webtoon.compose_text.NarrationOverflowError("자막이 너무 깁니다")
     monkeypatch.setattr(webtoon.compose_text, "compose", fail_band)
     _script_responses(webtoon, monkeypatch, [script_input])
-    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path,
-                                               manage_gpu=False, log_prefix="test")
+    script = publishing.run_webtoon_with_retry(webtoon, "a", _article(tmp_path), tmp_path, log_prefix="test")
     assert len(script["cuts"]) == 8
     assert all((tmp_path / "a" / f"컷{n}.png").exists() for n in range(1, 9))
     assert all((tmp_path / "a" / f"컷{n}.textcaption").exists() for n in range(1, 9))

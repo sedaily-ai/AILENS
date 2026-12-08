@@ -85,7 +85,7 @@ def _make_webtoon(article: dict, article_path: Path, out_dir: Path, upload) -> d
 
     mod = pu.load_module("repair_webtoon", ROOT / "webtoon" / "pipeline.py")
     name = article["key"]
-    mod.run_article(name, str(article_path), out_dir, manage_gpu=False)
+    mod.run_article(name, str(article_path), out_dir)
     script = json.loads((out_dir / name / "1_script.json").read_text(encoding="utf-8"))
     min_cuts = max(1, mod.N_CUTS - 2)
     images, bullets = [], []

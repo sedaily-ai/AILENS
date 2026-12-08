@@ -212,11 +212,9 @@ def _reject_unsupported_party_terms(script: dict, article: str) -> None:
 
 
 def run_article(name: str, article_path: str, output_root: Path = Path("."), resume: bool = True,
-                 manage_gpu: bool = True, retry_feedback: str | None = None):
+                 retry_feedback: str | None = None):
     """기사 1건 → 8컷 웹툰 전체 파이프라인. name은 출력 폴더명.
 
-    manage_gpu는 호출 호환용으로 남긴 인자이며 현재 어떤 분기도 타지 않는다(GPU 기동 로직은 삭제됨).
-    frontpage_auto/mustknow_auto와 publishing가 여전히 이 인자를 넘긴다.
     retry_feedback은 직전 각본이 반려된 이유다. 주면 각본 프롬프트 끝(캐시되지 않는 기사 쪽)에 붙인다."""
     out = output_root / name
     out.mkdir(parents=True, exist_ok=True)

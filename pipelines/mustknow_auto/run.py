@@ -227,12 +227,10 @@ def _publish(
     paper_section: str | None,
     display_order: int | None,
     results: dict | None = None,
-    manage_gpu: bool = True,
 ) -> str:
     """반환값: "published" | "published_no_video" | "failed"
 
-    발행 여부 판단(중복 확인·선정)은 호출부 책임이며 여기서는 하지 않는다.
-    manage_gpu는 publishing.publish_article()에 그대로 전달된다."""
+    발행 여부 판단(중복 확인·선정)은 호출부 책임이며 여기서는 하지 않는다."""
     return publishing.publish_article(
         article, out_dir, s3, today_kst,
         name=article["key"], source_url=article["url"],
@@ -240,7 +238,6 @@ def _publish(
         log_prefix="mustknow-auto",
         letters_mod=_letters_mod, podcast_mod=_podcast_mod, webtoon_mod=_webtoon_mod,
         results=results,
-        manage_gpu=manage_gpu,
     )
 
 
@@ -416,46 +413,5 @@ def main():
         sys.exit(1)
 
 
-def manual_backfill(source_ymd: str, target_ymd: str, tab: str, keys: list[str]):
-    """자정을 넘겨 discovery의 "오늘" 후보 풀에서 빠진 전날(source_ymd) 기사를, 다음날
-    (target_ymd) 아침 지면으로 나가는 신문 발행 관행에 맞춰 지정한 순서 그대로 발행하는
-    일회성 수동 경로이다. 재채점·재정렬 없이 main()의 seen 필터·선정 로직을 거치지 않는다."""
-    session = boto3.Session(region_name=REGION)
-    s3 = session.client("s3")
-    seen_table = _open_seen_table(session)
-    revalidate_secret = publishing.get_revalidate_secret(session, log_prefix="mustknow-auto")
-    out_dir = Path("/tmp/mustknow_auto_out")
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    all_articles = discovery.fetch_articles(source_ymd)
-    by_key = {a["key"]: a for a in all_articles}
-    published = 0
-    for i, key in enumerate(keys):
-        article = by_key.get(key)
-        if not article:
-            print(f"[mustknow-auto][manual] {key} — {source_ymd} 후보에서 못 찾음, 스킵")
-            continue
-        try:
-            status = _publish(article, out_dir, s3, target_ymd, paper_section=tab, display_order=i)
-        except Exception:
-            print(f"[mustknow-auto][manual] {key} 처리 중 예외\n{traceback.format_exc()}")
-            continue
-        if status != "failed":
-            _mark_seen(seen_table, key, tab=tab, manual=True)
-            published += 1
-            # _try_publish()와 같은 이유로 기사 단위로 즉시 무효화한다.
-            if revalidate_secret:
-                publishing.notify_revalidate(revalidate_secret, log_prefix="mustknow-auto")
-
-    print(f"[mustknow-auto][manual] 완료 — {published}/{len(keys)}건 {tab} 탭에 발행")
-
-
 if __name__ == "__main__":
-    if "--manual-signal-backfill" in sys.argv:
-        # 뒤에 오는 인자를 발행 대상 key 목록으로 쓴다(순서=display_order). 없으면 기본 4건 전체.
-        # 정체 재현 시 1건씩 격리해 재시도하기 위한 용도이다.
-        idx = sys.argv.index("--manual-signal-backfill")
-        keys = sys.argv[idx + 1:] or ["20082684", "20083221", "20083196", "20083080"]
-        manual_backfill(source_ymd="20260825", target_ymd="20260826", tab="시그널", keys=keys)
-    else:
-        main()
+    main()

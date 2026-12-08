@@ -1,13 +1,12 @@
 # 매일 발행 파이프라인(frontpage_auto·mustknow_auto·CMS 영상 랩 공용 이미지) PR 검사.
 # 검사만 하고 AWS 는 건드리지 않는다.
-# 이미지는 pipelines/ 를 통째로 담지만 instagram_*·issueletter_auto 는 따로 배포되는 프로그램이라 뺀다.
+# 이미지는 pipelines/ 를 통째로 담지만 issueletter_auto 는 따로 배포되는 프로그램이라 뺀다(인스타 Lambda는 2026-12 콘텐츠 허브로 옮김).
 name: CI pipeline
 
 on:
   pull_request:
     paths:
       - "pipelines/**"
-      - "!pipelines/instagram_*/**"
       - "!pipelines/issueletter_auto/**"
       - ".github/workflows/ci-pipeline.yml"
   workflow_dispatch:
