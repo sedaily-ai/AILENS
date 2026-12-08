@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# LENS 미사용 Bedrock 프로필 중 "바로 삭제 가능" 9개를 한 번에 삭제한다.
+# LENS 미사용 Bedrock 프로필을 그룹 단위로 한 번에 삭제한다.
+#   --group=ready  (기본) 참조가 전혀 없던 9개
+#   --group=policy       참조가 IAM 정책에만 남아 있던 10개(IAM 정리 후 사용, 정책에 ID가 남아 있으면 중단)
 #
 # 사용:
-#   AWS_PROFILE=yeonggwang bash scripts/ops/delete-unused-bedrock-profiles.sh          # 점검만(삭제 안 함)
-#   AWS_PROFILE=yeonggwang bash scripts/ops/delete-unused-bedrock-profiles.sh --apply  # 점검 통과 시 확인 입력 후 삭제
+#   AWS_PROFILE=yeonggwang bash scripts/ops/delete-unused-bedrock-profiles.sh [--group=ready|policy]            # 점검만(삭제 안 함)
+#   AWS_PROFILE=yeonggwang bash scripts/ops/delete-unused-bedrock-profiles.sh [--group=ready|policy] --apply    # 점검 통과 시 확인 입력 후 삭제
 #
 # 안전장치(하나라도 어긋나면 해당 프로필은 삭제하지 않고 중단한다):
 #   1. 이름과 ID가 일치하고 태그가 Project=Sedaily-LENS, Status=unused 인가
@@ -12,14 +14,24 @@
 #   4. --apply 일 때 DELETE 를 직접 입력해야 진행
 #
 # 대상 목록은 docs/worklog/2026-12/2026-12-08-LENS-미사용-Bedrock-프로필-삭제-전-확인.md 의
-# "바로 삭제 가능 (9개)" 와 같다. IAM·정책·코드에 참조가 없는 것만 넣었다.
+# "바로 삭제 가능 (9개)"(ready)와 "정책 정리 후 삭제 (10개)"(policy)와 같다.
 # 되돌리기: 같은 ARN은 되살릴 수 없다. 백업 JSON의 models[0].modelArn 으로 새 프로필을 만들고 같은 태그를 붙인다.
 set -euo pipefail
 
 APPLY=0
-[[ "${1:-}" == "--apply" ]] && APPLY=1
+GROUP="ready"
+for arg in "$@"; do
+  case "$arg" in
+    --apply) APPLY=1 ;;
+    --group=ready|--group=policy) GROUP="${arg#--group=}" ;;
+    *) echo "알 수 없는 인자: $arg (사용: [--group=ready|policy] [--apply])"; exit 2 ;;
+  esac
+done
 
 # 이름 | 리전 | ID
+# ready : IAM·정책·코드 어디에도 참조가 없던 9개
+# policy: 참조가 IAM 정책에만 남아 있던 10개. 2026-12-08 20:31 IAM 정리 후 사용한다(저장소 task-policy.json 정리는 병합과 별개)
+if [[ "$GROUP" == "ready" ]]; then
 TARGETS=(
   "lens-audit-opus-5-5|us-east-1|zg5mid57xa3b"
   "lens-poc-haiku-4-5|us-east-1|yp6y5rbvb2a1"
@@ -31,12 +43,39 @@ TARGETS=(
   "lens-webtoon-image-conservative-upscale|us-west-2|ua9el0l4ydf9"
   "lens-webtoon-image-conservative-upscale|us-west-2|x1m37677x3zt"
 )
+else
+TARGETS=(
+  "lens-podcast-opus-5|us-east-1|6bjkzt0icf74"
+  "lens-podcast-sonnet-46|us-east-1|kmkagk616y1c"
+  "lens-textlab-opus-5-5|us-east-1|izf9wzkcahnq"
+  "lens-video-opus-5|us-east-1|p28gzlq5kj6s"
+  "lens-video-sonnet-46|us-east-1|r9n8dvqc1t0r"
+  "lens-webtoon-image-remove-background|us-west-2|fo8lxrosnj66"
+  "lens-webtoon-image-style-guide|us-west-2|118crex43ghc"
+  "lens-webtoon-image-style-transfer|us-west-2|tck49g1f12v9"
+  "lens-webtoon-script-opus-5|us-east-1|j5kfly25ohjo"
+  "lens-letters-opus-5|us-east-1|iqye2pzreccq"
+)
+# 이 그룹은 IAM 정책 정리를 먼저 해야 한다: 아래 4개 인라인 정책에 ID가 남아 있으면 중단한다.
+IAM_POLICIES=(
+  "sedaily-lens-frontpage-auto-task-role|frontpage-auto-access"
+  "sedaily-lens-mustknow-auto-task-role|mustknow-auto-access"
+  "sedaily-lens-issueletter-auto-task-role|IssueLetterAutoAccess"
+  "sedaily-mbti-admin-api-dev-role|AdminPromptTestBedrockInvoke"
+)
+IAM_DOCS=""
+for p in "${IAM_POLICIES[@]}"; do
+  IFS='|' read -r r n <<<"$p"
+  IAM_DOCS+="$(aws iam get-role-policy --role-name "$r" --policy-name "$n" --output json)"
+done
+fi
 
-BACKUP_DIR="deleted-bedrock-profiles-backup-$(date +%Y%m%d-%H%M%S)"
+BACKUP_DIR="deleted-bedrock-profiles-backup-$GROUP-$(date +%Y%m%d-%H%M%S)"
 START="$(date -u -v-30d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
 END="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "계정: $(aws sts get-caller-identity --query Account --output text)"
+echo "그룹: $GROUP (${#TARGETS[@]}개)"
 echo "모드: $([[ $APPLY -eq 1 ]] && echo '삭제(--apply)' || echo '점검만')"
 echo "호출 수 조회 구간: $START ~ $END"
 echo
@@ -62,6 +101,7 @@ for t in "${TARGETS[@]}"; do
   [[ "$status" == "unused" ]] || ok="Status=$status"
   awk -v c="$calls" 'BEGIN{exit !(c+0==0)}' || ok="30일 호출 ${calls}건"
   printf "%-42s %-10s %-14s %-8s %s\n" "$name" "$region" "$id" "$calls" "$ok"
+  if [[ "$GROUP" == "policy" && "$IAM_DOCS" == *"$id"* ]]; then ok="IAM 정책에 ID가 남아 있음"; fi
   [[ "$ok" == "OK" ]] || fail=1
 
   # 백업(되돌리기용: 모델 ARN과 태그)

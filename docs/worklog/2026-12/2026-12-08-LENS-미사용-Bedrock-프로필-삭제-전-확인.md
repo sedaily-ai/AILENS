@@ -212,3 +212,18 @@ AWS_PROFILE=yeonggwang python3 ~/remove-unused-profile-arns-iam.py --apply    # 
 - 아직 확인하지 못한 것: 적용 뒤 실제 파이프라인 실행(21:00 이후 mustknow 실행 로그에 `AccessDenied` 없음). 시뮬레이션은 통과했다.
 - 7일 관찰 뒤 프로필 삭제는 영광님이 직접 실행한다(스크립트 `delete-unused-bedrock-profiles.sh`는 9개 대상. 정책 정리가 끝난 10개는 같은 형식으로 추가한다).
 - 저장소 `task-policy.json` 3개는 이 브랜치에서 이미 같은 ARN을 뺀 상태다. main에는 아직 옛 목록이 있으므로, 이 브랜치를 병합하기 전에 `provision.sh`를 다시 돌리면 이전 정책으로 되돌아간다.
+
+## 삭제 스크립트에 "정책 정리 후" 10개 그룹 추가
+
+영광님 요청 원문: "빠르게 다음 작업 진행하심됨.."
+
+`scripts/ops/delete-unused-bedrock-profiles.sh`에 `--group=ready|policy` 인자를 추가했다. 기본은 `ready`(기존 9개)다.
+
+```bash
+AWS_PROFILE=yeonggwang bash ~/delete-unused-bedrock-profiles.sh --group=policy            # 점검만
+AWS_PROFILE=yeonggwang bash ~/delete-unused-bedrock-profiles.sh --group=policy --apply    # 삭제(DELETE 입력 필요)
+```
+
+- `policy` 그룹은 위 점검에 더해 IAM 인라인 정책 4개에 프로필 ID가 남아 있으면 해당 프로필을 막고 중단한다.
+- 12/8 20:39 점검만 실행 결과: `ready` 9개, `policy` 10개 모두 통과(30일 호출 0건, 태그 일치, IAM 정책에 ID 없음).
+- 삭제는 영광님이 직접 실행한다. IAM 적용(20:31) 뒤 7일 관찰을 거치고 실행하는 것을 권한다.
