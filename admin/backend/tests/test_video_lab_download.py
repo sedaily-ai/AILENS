@@ -12,12 +12,12 @@ def test_korean_filename_uses_rfc5987():
 
 
 def test_ascii_filename_unchanged():
-    name = video_lab._download_filename({"filename": "ai_prism_CEO_EN_20261105-1300"}, "job")
-    assert name == "ai_prism_CEO_EN_20261105-1300.mp4"
+    name = video_lab._download_filename({"filename": "ai_lens_CEO_EN_20261105-1300"}, "job")
+    assert name == "ai_lens_CEO_EN_20261105-1300.mp4"
     assert video_lab._content_disposition(name) == f'attachment; filename="{name}"'
 
 
 def test_unsafe_characters_removed():
     name = video_lab._download_filename({"filename": 'a/b"c;d.mp4'}, "job")
     assert "/" not in name and '"' not in name and ";" not in name
-    assert video_lab._download_filename({}, "prism-x-01") == "prism-x-01.mp4"
+    assert video_lab._download_filename({}, "lens-x-01") == "lens-x-01.mp4"

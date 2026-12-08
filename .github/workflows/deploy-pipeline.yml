@@ -1,8 +1,8 @@
-# 매일 발행 파이프라인(frontpage_auto·mustknow_auto·PRISM 영상 공용 이미지) 배포.
+# 매일 발행 파이프라인(frontpage_auto·mustknow_auto·CMS 영상 랩 공용 이미지) 배포.
 # 사람이 PC에서 돌리던 pipelines/frontpage_auto/deploy.sh 를 GitHub 리눅스(arm64) 컴퓨터에서 그대로 실행한다.
 # 하는 일: 이미지 빌드 → ECR sedaily-lens-frontpage-auto:latest push → 태스크 정의 새 리비전 등록.
-# 서버 교체는 없다. 다음 EventBridge 실행(매일 07:00 KST 발행, 12:00 PRISM 등)부터 새 이미지가 쓰인다.
-# mustknow_auto·video-lab(PRISM) 태스크 정의도 같은 :latest 이미지를 쓰므로 함께 바뀐다.
+# 서버 교체는 없다. 다음 EventBridge 실행(매일 07:00 KST 발행 등)부터 새 이미지가 쓰인다.
+# mustknow_auto·video-lab(CMS 영상 랩) 태스크 정의도 같은 :latest 이미지를 쓰므로 함께 바뀐다.
 # AWS 로그인은 IAM 역할 lens-pipeline-deploy-gha (OIDC, AILENS main 브랜치만 허용).
 #
 # 언제 도나
@@ -63,9 +63,7 @@ jobs:
       - name: Test video
         if: success() || failure()
         working-directory: pipelines/video
-        run: |
-          python -m pytest -q --ignore=test_date_issues.py
-          python -m pytest -q test_date_issues.py
+        run: python -m pytest -q
       - name: Test webtoon
         if: success() || failure()
         working-directory: pipelines/webtoon

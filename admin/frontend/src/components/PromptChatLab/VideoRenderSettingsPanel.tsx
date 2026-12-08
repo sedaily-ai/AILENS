@@ -69,7 +69,7 @@ export const FORMATS = [
   { id: "horizontal", label: "가로 — 유튜브·웹 게시용(기본)" },
   { id: "vertical", label: "세로 — 쇼츠·릴스용" },
 ];
-/** 아직 한 번도 발행 안 된 상태의 기본값 — video_settings.py의 _DEFAULT_*·_PRISM_DEFAULT_VOICE와 일치. */
+/** 아직 한 번도 발행 안 된 상태의 기본값 — video_settings.py의 _DEFAULT_*와 일치. */
 const defaultsFor = (profile: PollyVoiceProfile): ParsedDoc => ({
   provider: "polly",
   voice: profile.defaultVoice,
@@ -226,9 +226,9 @@ export const VideoRenderSettingsPanel = forwardRef<VideoRenderSettingsPanelHandl
    *  마운트는 이 컴포넌트가 계속 한 번만 한다 — 안 넘기면(기존 호출부)
    *  예전처럼 자체 CollapsibleSection 2개로 그린다. */
   children?: (sections: { voiceSection: ReactNode; formatSection: ReactNode }) => ReactNode;
-  /** 2026-10-21 — 읽고 발행할 설정 문서. 영상 탭은 video-settings(기본), PRISM 탭은 prism-settings. */
+  /** 2026-10-21 — 읽고 발행할 설정 문서. 영상 탭은 video-settings(기본). */
   settingsCategory?: string;
-  /** 고를 수 있는 Polly 성우 목록. 영상 탭은 LENS(기본), PRISM 탭은 PRISM_POLLY_PROFILE. */
+  /** 고를 수 있는 Polly 성우 목록. 영상 탭은 LENS(기본). */
   pollyProfile?: PollyVoiceProfile;
 }>(function VideoRenderSettingsPanel(
   { onDirtyChange, onServerVersionChange, onDefaultsChange, children, settingsCategory = "video-settings", pollyProfile = LENS_POLLY_PROFILE },

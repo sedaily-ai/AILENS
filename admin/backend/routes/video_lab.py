@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 
 _TIMEOUT_SECONDS = 5
 _DOWNLOAD_URL_TTL_SECONDS = 600
-# 2026-11-05 — 한글 파일명 허용(PRISM 전체 내려받기 "1106_부동산.mp4"). \w는 한글을 포함한다.
+# 2026-11-05 — 한글 파일명 허용(영상 내려받기 "1106_부동산.mp4"). \w는 한글을 포함한다.
 _SAFE_FILENAME = re.compile(r"[^\w.-]+")
 _ASCII_FILENAME = re.compile(r"[^A-Za-z0-9._-]+")
 

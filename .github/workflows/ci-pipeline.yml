@@ -1,4 +1,4 @@
-# 매일 발행 파이프라인(frontpage_auto·mustknow_auto·PRISM 영상 공용 이미지) PR 검사.
+# 매일 발행 파이프라인(frontpage_auto·mustknow_auto·CMS 영상 랩 공용 이미지) PR 검사.
 # 검사만 하고 AWS 는 건드리지 않는다.
 # 이미지는 pipelines/ 를 통째로 담지만 instagram_*·issueletter_auto 는 따로 배포되는 프로그램이라 뺀다.
 name: CI pipeline
@@ -53,11 +53,8 @@ jobs:
       - name: Test video
         if: success() || failure()
         working-directory: pipelines/video
-        # test_date_issues.py 는 가져올 때 bedrock_client·json_extract 등을 sys.modules 에 빈 가짜로 심고
-        # 치우지 않아, 같은 실행 안의 다른 테스트(prism_batch 등)를 깨뜨린다 → 따로 떼어 돌린다.
-        run: |
-          python -m pytest -q --ignore=test_date_issues.py
-          python -m pytest -q test_date_issues.py
+        # PRISM 테스트를 지운 뒤(2026-12-09) 남은 테스트는 test_date_issues.py 하나라 한 번에 돌린다.
+        run: python -m pytest -q
       - name: Test webtoon
         if: success() || failure()
         working-directory: pipelines/webtoon

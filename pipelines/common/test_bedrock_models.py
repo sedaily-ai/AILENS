@@ -11,7 +11,7 @@ ARN_RE = re.compile(r"arn:aws:bedrock:[a-z0-9-]+:%s:application-inference-profil
 # 정책에 반드시 있어야 하는 별칭(해당 태스크가 코드에서 쓰는 것)
 NEEDED = {
     "frontpage_auto": ["facts_haiku55", "letters_sonnet5", "letters_sonnet46", "headline_sonnet46", "category_sonnet46",
-                       "podcast_sonnet5", "video_sonnet5", "webtoon_script_sonnet5", "prism_scene"],
+                       "podcast_sonnet5", "video_sonnet5", "webtoon_script_sonnet5"],
     # 발행(publishing.py)이 제목·분류를 부르므로 두 태스크 모두 필요하다.
     "mustknow_auto": ["facts_haiku55", "headline_sonnet46", "category_sonnet46"],
     "issueletter_auto": ["letters_sonnet5"],

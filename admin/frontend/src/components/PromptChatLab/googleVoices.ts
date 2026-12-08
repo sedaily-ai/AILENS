@@ -1,7 +1,7 @@
 /* Google Gemini 성우 30종 — 2026-10-22. pipelines/common/google_tts.py의 VOICES와 반드시 같은 값이어야
    한다(PollyVoiceSettingsFields.tsx 목록과 같은 이중관리). 출처는 ai.google.dev 음성 생성 문서의
    "Voice options" 표이고, 라벨 설명은 그 표의 스타일 설명을 옮긴 것이다. 같은 성우가 영어·한국어를
-   대본 언어대로 읽으므로 영상 탭(LENS)과 PRISM 탭이 같은 목록을 쓴다. */
+   대본 언어대로 읽으므로 영상 탭(LENS)이 쓴다. */
 export const GOOGLE_VOICES = [
   { id: "Kore", label: "Kore — 단호한" },
   { id: "Puck", label: "Puck — 경쾌한" },
@@ -37,5 +37,5 @@ export const GOOGLE_VOICES = [
 
 export const GOOGLE_DEFAULT_VOICE = "Kore";
 
-/** 영상 탭·PRISM 탭이 보여 주는 제공자(2026-10-22, ElevenLabs는 화면에서 숨김). 팟캐스트는 그대로 Polly/ElevenLabs. */
+/** 영상 탭이 보여 주는 제공자(2026-10-22, ElevenLabs는 화면에서 숨김). 팟캐스트는 그대로 Polly/ElevenLabs. */
 export const VIDEO_PROVIDERS = ["polly", "google"] as const;
