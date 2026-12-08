@@ -1,0 +1,111 @@
+# 2026-12-08 LENS 미사용 Bedrock 프로필 23개 — 삭제 전 확인 목록
+
+작성: 영광님 요청으로 Kiro가 작성
+관련: `2026-12-08-LENS-비용-태그-누락-보강.md`(미사용 표시), `docs/architecture/비용태깅_규칙.md` §9
+
+## 배경
+
+영광님 요청 원문:
+
+> "sedaily-lens-prism-auto 규칙을 삭제해줘, 미사용 23개 프로필의 삭제 전 확인 목록(정책·코드 참조)을 만들어줘"
+> "미사용인건.. 나중엔 삭제도 해야한느데."
+
+`Status=unused`를 단 Bedrock 프로필 23개(`Project=Sedaily-LENS`)에 대해, 삭제해도 되는지 판단할 근거를 모았다.
+**이 문서는 확인 목록이며 삭제는 하지 않았다.** 삭제하면 같은 ARN을 되살릴 수 없다(새로 만들면 ID가 달라진다).
+
+## 확인 방법
+
+| 항목 | 방법 | 범위 |
+|---|---|---|
+| 마지막 호출일 | CloudWatch `AWS/Bedrock` `Invocations` 일 합계, 최근 90일 | 23개 전부(30일 내 호출 0건은 앞서 확인) |
+| 라이브 IAM 참조 | 역할의 인라인 정책과 붙은 고객 관리형 정책에서 프로필 ID 검색 | 역할 122개(이름에 lens·mbti·prism·instagram·bedrock 등 포함, 전체 638개 중). 나머지 역할은 확인하지 않음 |
+| 저장소 정책 | `task-policy.json` 등 정책 파일에서 ID·이름 검색 | AILENS, 허브(`12_aicontents`) 저장소 전체 |
+| 저장소 코드 | 코드에서 ID·이름 검색 후 주석·독스트링과 실사용 줄을 구분 | 위와 같음 |
+
+## 요약
+
+- 바로 삭제 가능 9개: 라이브 IAM·정책·코드 어디에도 참조가 없다.
+- 정책 정리 후 삭제 10개: IAM 허용 목록에만 남아 있다. 허용 목록에서 먼저 뺀다.
+- 코드 수정 후 삭제 4개: 코드가 이 프로필을 실제로 가리킨다(관리자 실험 드롭다운, 이미지 모델 등록부, 허브 사본).
+- 마지막 호출은 가장 최근이 2026-11-03(`opus-5` 계열), 나머지는 9월~10월이다. 지난 30일 호출 0건.
+
+## 목록
+
+| 프로필 | 리전 · ID | 마지막 호출(90일 내) | 라이브 IAM(역할) | 저장소 정책 | 코드(실사용) | 선행 작업 |
+|---|---|---|---|---|---|---|
+| **바로 삭제 가능 (9개)** | | | | | | |
+| `lens-audit-opus-5-5` | us-east-1 · `zg5mid57xa3b` | 2026-10-09 | - | - | - | - |
+| `lens-poc-haiku-4-5` | us-east-1 · `yp6y5rbvb2a1` | 2026-10-08 | - | - | - | - |
+| `lens-poc-opus-5-5` | us-east-1 · `nlnptoi66r0v` | 2026-10-08 | - | - | - | - |
+| `lens-poc-sonnet-5-5` | us-east-1 · `elyh5ppo1pkm` | 2026-10-08 | - | - | - | - |
+| `lens-webtoon-image-conservative-upscale` | us-west-2 · `ly6b7qybwwxg` | 2026-10-20 | - | - | - | - |
+| `lens-webtoon-image-conservative-upscale` | us-west-2 · `ua9el0l4ydf9` | 2026-10-20 | - | - | - | - |
+| `lens-webtoon-image-conservative-upscale` | us-west-2 · `x1m37677x3zt` | 2026-10-20 | - | - | - | - |
+| `lens-webtoon-image-inpaint` | us-west-2 · `5gr1ikxn35lx` | 2026-10-20 | - | - | - | - |
+| `lens-webtoon-image-style-guide` | us-east-1 · `y8c44h0k0kmg` | 2026-10-12 | - | - | - | - |
+| **정책 정리 후 삭제 (10개)** | | | | | | |
+| `lens-letters-opus-5` | us-east-1 · `iqye2pzreccq` | 2026-11-03 | frontpage-auto, issueletter-auto, mustknow-auto, sedaily-mbti-admin-api-dev-role | frontpage_auto, issueletter_auto, mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-podcast-opus-5` | us-east-1 · `6bjkzt0icf74` | 2026-11-03 | frontpage-auto, mustknow-auto, sedaily-mbti-admin-api-dev-role | frontpage_auto, mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-podcast-sonnet-46` | us-east-1 · `kmkagk616y1c` | 2026-09-26 | frontpage-auto, mustknow-auto, sedaily-mbti-admin-api-dev-role | frontpage_auto, mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-textlab-opus-5-5` | us-east-1 · `izf9wzkcahnq` | 2026-10-20 | sedaily-mbti-admin-api-dev-role | - | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-video-opus-5` | us-east-1 · `p28gzlq5kj6s` | 2026-11-03 | frontpage-auto, mustknow-auto, sedaily-mbti-admin-api-dev-role | frontpage_auto, mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-video-sonnet-46` | us-east-1 · `r9n8dvqc1t0r` | 2026-09-26 | frontpage-auto, mustknow-auto, sedaily-mbti-admin-api-dev-role | frontpage_auto, mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-webtoon-image-remove-background` | us-west-2 · `fo8lxrosnj66` | 2026-09-22 | sedaily-mbti-admin-api-dev-role | mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-webtoon-image-style-guide` | us-west-2 · `118crex43ghc` | 2026-09-17 | sedaily-mbti-admin-api-dev-role | mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-webtoon-image-style-transfer` | us-west-2 · `tck49g1f12v9` | 2026-09-22 | sedaily-mbti-admin-api-dev-role | mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| `lens-webtoon-script-opus-5` | us-east-1 · `j5kfly25ohjo` | 2026-11-03 | frontpage-auto, mustknow-auto, sedaily-mbti-admin-api-dev-role | frontpage_auto, mustknow_auto | - | IAM 허용 목록에서 ARN을 먼저 뺀다 |
+| **코드 수정 후 삭제 (4개)** | | | | | | |
+| `lens-textlab-gpt6-astra` | us-east-1 · `uwlacvtlgavh` | 2026-09-24 | sedaily-mbti-admin-api-dev-role | - | admin/backend/routes/prompts.py:177 | 코드의 참조를 먼저 뺀다 |
+| `lens-textlab-gpt6-sol` | us-east-1 · `j2pv1qbv1mlb` | 2026-09-24 | sedaily-mbti-admin-api-dev-role | - | admin/backend/routes/prompts.py:178 | 코드의 참조를 먼저 뺀다 |
+| `lens-webtoon-image-nova-canvas` | us-east-1 · `jbnsv603bm7x` | 2026-10-11 | sedaily-mbti-admin-api-dev-role | - | pipelines/common/bedrock_models.py:30<br>pipelines/common/webtoon_image.py:289<br>허브 backend/pipelines/video/prism-video/common/bedrock_models.py:34 | 코드의 참조를 먼저 뺀다 (허브 코드 포함) |
+| `lens-webtoon-image-stable-core` | us-west-2 · `5jauvzgplsjx` | 2026-10-13 | frontpage-auto, mustknow-auto, sedaily-mbti-admin-api-dev-role | frontpage_auto, mustknow_auto | pipelines/common/bedrock_models.py:27<br>pipelines/common/webtoon_image.py:58<br>허브 backend/pipelines/video/prism-video/common/bedrock_models.py:31 | 코드의 참조를 먼저 뺀다 (허브 코드 포함) |
+
+IAM 열의 `sedaily-mbti-admin-api-dev-role`은 관리자 API 역할의 인라인 정책 `AdminPromptTestBedrockInvoke`다. 이 정책에 14개 프로필 ARN이 적혀 있어
+삭제 전에 AWS에서 직접 고쳐야 한다(저장소의 정책 파일에는 없다).
+
+## 삭제 순서
+
+1. **참조 제거**: 코드·IAM 정책 파일에서 ARN을 빼고 배포한다. 라이브 IAM(`sedaily-lens-frontpage-auto-task-role`, `sedaily-lens-mustknow-auto-task-role`, `sedaily-lens-issueletter-auto-task-role`, `sedaily-mbti-admin-api-dev-role`)도 같은 ARN을 뺀다.
+2. **7일 관찰**: 호출 수가 0이고 배포 로그에 `AccessDenied`·`ValidationException`이 없는지 확인한다.
+3. **삭제**: 프로필마다 한 번씩 실행한다.
+
+```bash
+aws bedrock delete-inference-profile --inference-profile-identifier <ID> --region <리전>
+```
+
+4. **삭제 뒤**: 규칙 문서 §9의 표와 이 문서에 삭제일을 적는다.
+
+되돌리기: 같은 ARN은 되살릴 수 없다. 필요하면 같은 모델을 `copyFrom`으로 새 프로필을 만들고 같은 태그(`Project`, `CostCenter`, `Service`, `Workload`, `Model`)를 붙인다.
+삭제 직전에 프로필 정보와 태그를 `aws bedrock get-inference-profile`, `list-tags-for-resource`로 저장해 두면 재생성 근거가 된다.
+
+## 허브와 겹치는 것
+
+허브 저장소 `backend/pipelines/video/prism-video/common/`의 `bedrock_models.py`는 `image_nova_canvas`와 `image_stable_core`를, `bedrock_client.py`는 주석으로 `lens-video-opus-5`를 가리킨다.
+AILENS 쪽 코드를 복사해 간 것이라 두 프로필(`lens-webtoon-image-nova-canvas`, `lens-webtoon-image-stable-core`)을 삭제하려면 허브 쪽 참조도 같이 빼야 한다. 허브 담당 확인이 필요하다.
+
+## 함께 점검한 것: 규칙 `sedaily-lens-prism-auto` 삭제 준비
+
+영광님이 삭제를 요청했지만, 이 환경은 AWS 삭제 명령을 직접 실행하지 않도록 제한돼 있어 실행하지 않았다. 삭제 전 상태와 영광님이 직접 실행할 명령은 아래와 같다.
+
+| 확인 | 결과 |
+|---|---|
+| 상태 | DISABLED(12/6부터), 12/7·12/8 실행 0회 |
+| 대체 | 허브 `sedaily-prism-video-auto` ENABLED, 스케줄러 12/7 228회·12/8 184회 호출 |
+| 규칙 정의(되돌리기용) | `cron(0/5 0-7 ? * * *)`, 설명 "PRISM daily auto production - every 5 min 9:00-16:55 KST, admin Lambda routes/prism_schedule.py" |
+| 대상 | Lambda `sedaily-mbti-admin-api-dev`, 입력 `{"_prism_auto":{}}`, 재시도 0회 |
+| Lambda 권한 | 문(`Sid`) `prism-auto-eventbridge`가 이 규칙만 호출을 허용 |
+
+```bash
+aws events remove-targets --rule sedaily-lens-prism-auto --ids admin-api --region us-east-1
+aws events delete-rule --name sedaily-lens-prism-auto --region us-east-1
+aws lambda remove-permission --function-name sedaily-mbti-admin-api-dev --statement-id prism-auto-eventbridge --region us-east-1
+```
+
+되돌리기: 규칙을 위 정의로 `put-rule`(`--state DISABLED`) 하고 `put-targets`로 대상을 다시 연결한 뒤, `lambda add-permission`으로 호출 권한을 다시 준다.
+이 규칙이 호출하던 코드(`pipelines/video/prism_auto.py`, `admin/backend/routes/prism_schedule.py`)는 저장소 정리 PR에서 따로 뺀다.
+
+## 미확인
+
+- 라이브 IAM은 역할 638개 중 122개만 봤다. 이름에 위 단어가 없는 역할이 이 ARN을 참조할 가능성은 낮지만 확인하지 않았다.
+- 사용자 직접 정책, 그룹 정책, 리소스 기반 정책은 보지 않았다.
+- CloudWatch 호출 수에 잡히지 않는 사용(배치 추론)은 확인하지 못했다. 비용 태깅 규칙 문서 §4에 "Bedrock 배치는 호출 지표에 남지 않는다"고 적혀 있다.
