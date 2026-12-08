@@ -2,6 +2,9 @@
 # LENS 미사용 Bedrock 프로필을 그룹 단위로 한 번에 삭제한다.
 #   --group=ready  (기본) 참조가 전혀 없던 9개
 #   --group=policy       참조가 IAM 정책에만 남아 있던 10개(IAM 정리 후 사용, 정책에 ID가 남아 있으면 중단)
+#   --group=after-merge  2026-12-09 코드에서 지운 이미지(SD·Stable Core·Nova)·gpt6 프로필 9개.
+#                        PR #315 운영 배포 → remove-unused-profile-arns-iam.py --group=after-merge --apply 다음에 쓴다.
+#                        12/7까지 운영에서 쓰던 SD가 있어 호출 0 조건은 30일 대신 7일로 본다. main 코드나 IAM에 ID가 남아 있으면 중단.
 #
 # 사용:
 #   AWS_PROFILE=yeonggwang bash scripts/ops/delete-unused-bedrock-profiles.sh [--group=ready|policy]            # 점검만(삭제 안 함)
@@ -23,8 +26,8 @@ GROUP="ready"
 for arg in "$@"; do
   case "$arg" in
     --apply) APPLY=1 ;;
-    --group=ready|--group=policy) GROUP="${arg#--group=}" ;;
-    *) echo "알 수 없는 인자: $arg (사용: [--group=ready|policy] [--apply])"; exit 2 ;;
+    --group=ready|--group=policy|--group=after-merge) GROUP="${arg#--group=}" ;;
+    *) echo "알 수 없는 인자: $arg (사용: [--group=ready|policy|after-merge] [--apply])"; exit 2 ;;
   esac
 done
 
@@ -43,6 +46,33 @@ TARGETS=(
   "lens-webtoon-image-conservative-upscale|us-west-2|ua9el0l4ydf9"
   "lens-webtoon-image-conservative-upscale|us-west-2|x1m37677x3zt"
 )
+elif [[ "$GROUP" == "after-merge" ]]; then
+TARGETS=(
+  "lens-textlab-gpt6-astra|us-east-1|uwlacvtlgavh"
+  "lens-textlab-gpt6-sol|us-east-1|j2pv1qbv1mlb"
+  "lens-webtoon-image-nova-canvas|us-east-1|jbnsv603bm7x"
+  "lens-webtoon-image-stable-core|us-west-2|5jauvzgplsjx"
+  "lens-webtoon-image-sd-ultra|us-west-2|htvjnctxyvs1"
+  "lens-webtoon-image-sd35-large|us-west-2|52u16muojn2u"
+  "lens-lab-image-sd-ultra|us-west-2|889ynb3wkz9e"
+  "lens-lab-image-sd35-large|us-west-2|ocqja1q7sokg"
+  "lens-lab-image-stable-core|us-west-2|6jkq2hvlnetg"
+)
+IAM_POLICIES=(
+  "sedaily-lens-frontpage-auto-task-role|frontpage-auto-access"
+  "sedaily-lens-mustknow-auto-task-role|mustknow-auto-access"
+  "sedaily-mbti-admin-api-dev-role|AdminPromptTestBedrockInvoke"
+)
+IAM_DOCS=""
+for p in "${IAM_POLICIES[@]}"; do
+  IFS='|' read -r r n <<<"$p"
+  IAM_DOCS+="$(aws iam get-role-policy --role-name "$r" --policy-name "$n" --output json)"
+done
+# 랩 이미지 3개 전용 관리형 정책이 admin 역할에 붙어 있으면 아직 정리 전이다.
+IAM_DOCS+="$(aws iam list-attached-role-policies --role-name sedaily-mbti-admin-api-dev-role --output json)"
+# main(운영 배포 기준) 코드에 ID가 남아 있으면 중단한다. 저장소 루트에서 실행해야 한다.
+git fetch -q origin main
+MAIN_CODE="$(git grep -h -o -E 'uwlacvtlgavh|j2pv1qbv1mlb|jbnsv603bm7x|5jauvzgplsjx|htvjnctxyvs1|52u16muojn2u|889ynb3wkz9e|ocqja1q7sokg|6jkq2hvlnetg' origin/main -- pipelines admin service ':!*.md' || true)"
 else
 TARGETS=(
   "lens-podcast-opus-5|us-east-1|6bjkzt0icf74"
@@ -71,7 +101,9 @@ done
 fi
 
 BACKUP_DIR="deleted-bedrock-profiles-backup-$GROUP-$(date +%Y%m%d-%H%M%S)"
-START="$(date -u -v-30d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+DAYS=30
+[[ "$GROUP" == "after-merge" ]] && DAYS=7
+START="$(date -u -v-${DAYS}d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "$DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)"
 END="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "계정: $(aws sts get-caller-identity --query Account --output text)"
@@ -81,7 +113,7 @@ echo "호출 수 조회 구간: $START ~ $END"
 echo
 
 mkdir -p "$BACKUP_DIR"
-printf "%-42s %-10s %-14s %-8s %s\n" "프로필" "리전" "ID" "30일호출" "태그"
+printf "%-42s %-10s %-14s %-8s %s\n" "프로필" "리전" "ID" "${DAYS}일호출" "태그"
 fail=0
 for t in "${TARGETS[@]}"; do
   IFS='|' read -r name region id <<<"$t"
@@ -92,16 +124,18 @@ for t in "${TARGETS[@]}"; do
   tags="$(aws bedrock list-tags-for-resource --resource-arn "$arn" --region "$region" --output json)"
   read -r project status <<<"$(printf '%s' "$tags" | python3 -c "import sys,json; t={x['key']:x['value'] for x in json.load(sys.stdin)['tags']}; print(t.get('Project','-'), t.get('Status','-'))")"
   calls="$(aws cloudwatch get-metric-statistics --region "$region" --namespace AWS/Bedrock --metric-name Invocations \
-            --dimensions "Name=ModelId,Value=$id" --start-time "$START" --end-time "$END" --period 2592000 --statistics Sum \
+            --dimensions "Name=ModelId,Value=$id" --start-time "$START" --end-time "$END" --period $((DAYS * 86400)) --statistics Sum \
             --query 'sum(Datapoints[].Sum)' --output text)"
 
   ok="OK"
   [[ "$actual_name" == "$name" ]] || ok="이름 불일치($actual_name)"
   [[ "$project" == "Sedaily-LENS" ]] || ok="Project=$project"
   [[ "$status" == "unused" ]] || ok="Status=$status"
-  awk -v c="$calls" 'BEGIN{exit !(c+0==0)}' || ok="30일 호출 ${calls}건"
+  awk -v c="$calls" 'BEGIN{exit !(c+0==0)}' || ok="${DAYS}일 호출 ${calls}건"
+  if [[ "$GROUP" != "ready" && "$IAM_DOCS" == *"$id"* ]]; then ok="IAM 정책에 ID가 남아 있음"; fi
+  if [[ "$GROUP" == "after-merge" && "$IAM_DOCS" == *"sedaily-lens-admin-lab-image-invoke"* ]]; then ok="admin 역할에 랩 이미지 정책이 붙어 있음"; fi
+  if [[ "$GROUP" == "after-merge" && "$MAIN_CODE" == *"$id"* ]]; then ok="main 코드에 ID가 남아 있음(PR #315 배포 전)"; fi
   printf "%-42s %-10s %-14s %-8s %s\n" "$name" "$region" "$id" "$calls" "$ok"
-  if [[ "$GROUP" == "policy" && "$IAM_DOCS" == *"$id"* ]]; then ok="IAM 정책에 ID가 남아 있음"; fi
   [[ "$ok" == "OK" ]] || fail=1
 
   # 백업(되돌리기용: 모델 ARN과 태그)
