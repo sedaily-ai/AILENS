@@ -131,3 +131,50 @@ AWS_PROFILE=yeonggwang bash ~/delete-unused-bedrock-profiles.sh --apply    # 삭
 ```
 
 파이프(`| bash`)로 실행하면 확인 입력을 받을 수 없으므로 파일로 저장해서 실행한다.
+
+## "정책 정리 후 삭제" 10개 — IAM·task-policy 수정안
+
+영광님 요청 원문: "정책 정리 대상 10개의 IAM·task-policy 수정안을 만들어줘"
+
+대상 10개: `lens-podcast-opus-5`, `lens-podcast-sonnet-46`, `lens-textlab-opus-5-5`, `lens-video-opus-5`, `lens-video-sonnet-46`,
+`lens-webtoon-image-remove-background`, `lens-webtoon-image-style-guide`(us-west-2), `lens-webtoon-image-style-transfer`,
+`lens-webtoon-script-opus-5`, `lens-letters-opus-5`.
+
+### 수정 내용
+
+지우는 것은 `application-inference-profile/<ID>` ARN 줄뿐이다. 시스템 프로필·foundation-model ARN은 그대로 둔다.
+
+| 위치 | 정책 | 빠지는 ARN | 비고 |
+|---|---|---:|---|
+| 저장소 `pipelines/frontpage_auto/task-policy.json` | 파일 | 7 | 이 커밋에 반영 |
+| 저장소 `pipelines/mustknow_auto/task-policy.json` | 파일 | 10 | 이 커밋에 반영. 라이브보다 3개 많다(아래 드리프트) |
+| 저장소 `pipelines/issueletter_auto/task-policy.json` | 파일 | 1 | 이 커밋에 반영 |
+| 라이브 `sedaily-lens-frontpage-auto-task-role` | `frontpage-auto-access` | 7 | 영광님이 스크립트로 적용 |
+| 라이브 `sedaily-lens-mustknow-auto-task-role` | `mustknow-auto-access` | 7 | 영광님이 스크립트로 적용 |
+| 라이브 `sedaily-lens-issueletter-auto-task-role` | `IssueLetterAutoAccess` | 1 | 영광님이 스크립트로 적용 |
+| 라이브 `sedaily-mbti-admin-api-dev-role` | `AdminPromptTestBedrockInvoke` | 10 | 영광님이 스크립트로 적용(저장소에 이 정책 파일은 없다) |
+
+저장소 줄 단위 삭제 후 검증: 세 파일 모두 JSON이 유효하고, 정리 대상 ID가 한 줄도 남지 않았으며, `Resource`가 비어 버린 문장이 없다.
+
+### 라이브 IAM 적용
+
+IAM 권한 변경은 되돌리기 어려운 작업이라 이 환경에서 적용하지 않았다. 스크립트 `scripts/ops/remove-unused-profile-arns-iam.py`는 기본이 점검만이다.
+
+```bash
+cd /Users/yeong-gwang/Documents/회사/서울경제신문/product/2_ai_lens/dev
+git fetch origin docs/lens-cost-tags
+git show origin/docs/lens-cost-tags:scripts/ops/remove-unused-profile-arns-iam.py > ~/remove-unused-profile-arns-iam.py
+AWS_PROFILE=yeonggwang python3 ~/remove-unused-profile-arns-iam.py            # 빠지는 ARN 25개 목록만 본다
+AWS_PROFILE=yeonggwang python3 ~/remove-unused-profile-arns-iam.py --apply    # 백업 후 적용
+```
+
+- 12/8 점검만 실행 결과: 빠지는 ARN 합계 25개(위 표의 라이브 4행 7+7+1+10).
+- 적용 전 현재 정책을 `iam-policy-backup-<시각>/`에 저장한다. 되돌리려면 같은 JSON을 `aws iam put-role-policy --policy-document file://...`로 다시 넣는다.
+- 파이프라인 역할 정책은 Fargate 작업이 시작할 때 읽으므로 배포 없이 다음 실행부터 적용된다.
+
+### 확인한 것과 남은 것
+
+- **드리프트:** mustknow 저장소 파일에는 `style-guide`(us-west-2)·`style-transfer`·`remove-background` ARN이 있지만 라이브 정책에는 없다(라이브가 저장소보다 앞서 있다). 라이브 기준으로 7개가 빠진다.
+- **호출 영향:** 10개 모두 최근 30일 호출이 0건이고, 관리자 화면의 옛 모델 키(`opus-5`, `opus-5-5`)는 Sonnet 5로 폴백한다(`admin/backend/routes/prompts.py`). IAM에서 빼도 현재 동작에는 영향이 없다고 본다.
+- **선택 정리:** 이 프로필이 빠지고 나면 `frontpage_auto`·`mustknow_auto`의 `TextGenBedrockInvoke`에 `claude-opus-5` 시스템 프로필·foundation-model ARN이 남는다. Opus 5 프로필이 하나도 남지 않으면 그것도 뺄 수 있다. 이번 수정안에는 넣지 않았다.
+- 적용 뒤 프로필 삭제는 위 "삭제 순서"의 7일 관찰을 거친다.

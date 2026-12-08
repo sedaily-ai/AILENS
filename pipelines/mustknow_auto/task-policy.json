@@ -107,8 +107,6 @@
       "Effect": "Allow",
       "Action": ["bedrock:InvokeModel"],
       "Resource": [
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/r9n8dvqc1t0r",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/p28gzlq5kj6s",
         "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.anthropic.claude-sonnet-4-6",
         "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6",
         "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-6",
@@ -121,16 +119,11 @@
       "Action": ["bedrock:InvokeModel"],
       "Resource": [
         "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/nrr81xvevv5k",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/iqye2pzreccq",
         "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.anthropic.claude-opus-5",
         "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-opus-5",
         "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-opus-5",
         "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-opus-5",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/kmkagk616y1c",
         "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/yirjajon82n7",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/6bjkzt0icf74",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/p28gzlq5kj6s",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/j5kfly25ohjo",
         "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.anthropic.claude-sonnet-4-6",
         "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6",
         "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-6",
@@ -155,8 +148,7 @@
       "Action": ["bedrock:InvokeModel"],
       "Resource": [
         "arn:aws:bedrock:us-west-2:887078546492:application-inference-profile/5jauvzgplsjx",
-        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-core-v1:1",
-        "arn:aws:bedrock:us-west-2:887078546492:application-inference-profile/118crex43ghc"
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-core-v1:1"
       ]
     },
     {
@@ -175,8 +167,6 @@
       "Effect": "Allow",
       "Action": ["bedrock:InvokeModel"],
       "Resource": [
-        "arn:aws:bedrock:us-west-2:887078546492:application-inference-profile/tck49g1f12v9",
-        "arn:aws:bedrock:us-west-2:887078546492:application-inference-profile/fo8lxrosnj66",
         "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.stability.stable-style-transfer-v1:0",
         "arn:aws:bedrock:us-east-2:887078546492:inference-profile/us.stability.stable-style-transfer-v1:0",
         "arn:aws:bedrock:us-west-2:887078546492:inference-profile/us.stability.stable-style-transfer-v1:0",
