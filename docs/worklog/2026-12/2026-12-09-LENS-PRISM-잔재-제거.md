@@ -44,12 +44,27 @@ PRISM 영상(영문 프리즘 SG1~SG8, 영문 1면 PG1~PG4)은 2026-12-06부터 
   - `common/bedrock_models.py`: 별칭 `prism_script`, `prism_scene` 제거. `test_bedrock_models.py`의 frontpage 필요 목록에서 `prism_scene` 제거.
   - `.github/workflows/ci-pipeline.yml`, `deploy-pipeline.yml`: video 테스트를 한 번에 돌림. 남은 테스트가 `test_date_issues.py` 하나라 `--ignore=test_date_issues.py` 실행이 "no tests ran"(종료 코드 5)으로 CI를 깨뜨린다.
 
-## 남긴 것과 이유
+## Remotion 화면(2단계, 같은 날 00:00 이후)
 
-- `pipelines/video/src/prism/`, `src/doc/`, `src/lib/schema.ts`의 prism 테마, `src/Root.tsx`의 PRISM 화면 등록, `scripts/render-lambda.ts`.
-- 이유: 허브 렌더가 Remotion Lambda 사이트 `ailens-video-lab`·`ailens-video-lab-doc`(버킷 `remotionlambda-useast1-criescup5q`)를 LENS와 같이 쓴다. LENS에서 이 화면을 지운 뒤 누군가 LENS에서 사이트를 다시 배포하면 허브 PRISM 렌더가 깨진다.
-- 정리 순서: 허브가 자기 저장소에서 사이트를 만들고(`npx remotion lambda sites create ... --site-name=<허브 이름>`) `render-lambda.ts`의 `SERVE_URL`을 바꿔 렌더 이미지를 배포 → 첫 렌더 확인 → LENS에서 위 화면 삭제.
-- 그 밖에 아직 같이 쓰는 것: 미디어 버킷 `sedaily-mbti-cms-media-dev`(허브 상태·영상 `media/prism-batch` 등), Bedrock VPC 엔드포인트 `vpce-0a3db42bd30a484d1`, 서브넷·보안그룹.
+처음에는 허브 렌더가 Remotion 사이트 `ailens-video-lab`·`ailens-video-lab-doc`(버킷 `remotionlambda-useast1-criescup5q`)를 LENS와 같이 써서 PRISM 화면을 남겼다. 허브가 전용 사이트 `ai-contents-prism-video`로 옮긴 뒤(허브 커밋 `bf9e736`, 이미지 `git-bf9e736`, 허브 기록 `2026-12-09-prism-own-remotion-site.md`) 지웠다.
+
+| 항목 | Before | After |
+|---|---|---|
+| `src/prism/`(8개), `src/doc/`(5개) | PRISM·다큐 틀 화면 | 삭제 |
+| `public/3d`(2.2MB), `public/doc`(304KB) | PRISM 스티커·다큐 효과음 | 삭제 |
+| `src/Root.tsx` | 7개 화면 등록(`AiPrismHorizontal`, `DocHorizontal`, `DocVertical` 포함) | 4개(가로·세로 뉴스, 종이 질감) |
+| `src/lib/schema.ts` | PRISM 장면·효과·스티커·아이콘 필드, 테마 `prism`, `PRISM_COMPOSITION_ID` | 삭제. 컷 `paper`는 종이 질감 테마가 아는 `PAPER_NAMES`만 받는다(그 밖의 값은 원래도 무시됨) |
+| `scripts/render-lambda.ts` | `--plan`·`--composition`(다큐 틀), `SERVE_URL_DOC`, PRISM 프레임 계산 | 삭제. 사이트는 `ailens-video-lab` 하나 |
+
+- 이 변경은 저장소 코드만 바꾼다. S3의 기존 사이트(`ailens-video-lab`, `-doc`)는 그대로다. LENS CMS 영상 랩이 쓰는 `ailens-video-lab`은 다음에 화면 코드를 고칠 때 다시 배포하면 된다.
+- 허브 PR #4(`render-lambda.ts` 사이트 주소)가 병합되기 전에 허브가 main에서 이미지를 다시 만들면 다큐 렌더가 옛 `ailens-video-lab-doc`으로 돌아간다. 그 사이트는 지우지 않았으므로 렌더는 된다.
+- 그 밖에 아직 같이 쓰는 것: 미디어 버킷 `sedaily-mbti-cms-media-dev`(허브 상태·영상 `media/prism-batch` 등), Remotion 함수·버킷, Bedrock VPC 엔드포인트 `vpce-0a3db42bd30a484d1`, 서브넷·보안그룹.
+
+| 검증 | 방법 | 결과 |
+|---|---|---|
+| 타입 | `npx tsc --noEmit` | 오류 0 |
+| 화면 동일성 | 지우기 전(`80ba98e6`)·후 코드로 `remotion still`(45프레임) | `NewsVideo-Horizontal`·`-Vertical`·`-Paper` SSIM 모두 1.000000 |
+| video 테스트 | pytest | 20 passed |
 
 ## 검증
 
