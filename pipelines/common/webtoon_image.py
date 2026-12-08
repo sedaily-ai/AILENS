@@ -53,7 +53,7 @@ from bedrock_models import profile_arn  # noqa: E402
 # 베어 모델 ID(`stability.stable-image-core-v1:1`)로 직접 호출하면 비용할당태그가 붙을 자리가
 # 없어 청구 데이터에서 전량 `Not Applicable`로 새므로(실측 8/18~8/26 $33.08, 월 약 $110)
 # application inference profile ARN을 쓴다. 태그는 소급되지 않는다.
-# 프로파일 태그: Service=atlas4 · Project=Sedaily-LENS · Workload=webtoon-image
+# 프로파일 태그: Service=atlas4 · Project=Sedaily-LENS · Workload=gen-webtoon-image
 # (2026-09-30 이후 Service는 lens, docs/architecture/비용태깅_규칙.md 참고).
 BEDROCK_IMAGE_MODEL_ID = profile_arn("image_stable_core")  # lens-webtoon-image-stable-core → stability.stable-image-core-v1:1
 BEDROCK_ASPECT_RATIO = "3:2"
@@ -121,7 +121,7 @@ def generate_bedrock_image_bytes(prompt: str, generation_options: dict | None = 
 # Stable Image Core와 응답 스키마가 같지만(_invoke_and_decode_image 재사용) SD3 계열은 같은
 # 엔드포인트로 image-to-image도 받으므로 "mode": "text-to-image"가 필수다.
 # us-west-2에만 있다(BEDROCK_IMAGE_REGION과 동일).
-# 프로파일 태그: Service=atlas4 · Project=Sedaily-LENS · Workload=webtoon-image
+# 프로파일 태그: Service=atlas4 · Project=Sedaily-LENS · Workload=gen-webtoon-image
 # (태깅 정책은 비용태깅_규칙.md 참고).
 SD35_LARGE_MODEL_ID = profile_arn("image_sd35_large")  # lens-webtoon-image-sd35-large → stability.sd3-5-large-v1:0
 
@@ -143,7 +143,7 @@ def generate_bedrock_sd35_image_bytes(prompt: str, generation_options: dict | No
 # Bedrock Stable Image Ultra 호출
 # ─────────────────────────────────────────────────────────────
 # Stability AI 최상위 품질 등급. 요청 스키마는 Stable Image Core와 같다(mode 불필요).
-# 프로파일 태그: Service=atlas4 · Project=Sedaily-LENS · Workload=webtoon-image
+# 프로파일 태그: Service=atlas4 · Project=Sedaily-LENS · Workload=gen-webtoon-image
 # (태깅 정책은 비용태깅_규칙.md 참고).
 SD_ULTRA_MODEL_ID = profile_arn("image_sd_ultra")  # lens-webtoon-image-sd-ultra → stability.stable-image-ultra-v1:1
 
