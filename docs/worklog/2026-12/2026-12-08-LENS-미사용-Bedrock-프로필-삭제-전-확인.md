@@ -178,3 +178,37 @@ AWS_PROFILE=yeonggwang python3 ~/remove-unused-profile-arns-iam.py --apply    # 
 - **호출 영향:** 10개 모두 최근 30일 호출이 0건이고, 관리자 화면의 옛 모델 키(`opus-5`, `opus-5-5`)는 Sonnet 5로 폴백한다(`admin/backend/routes/prompts.py`). IAM에서 빼도 현재 동작에는 영향이 없다고 본다.
 - **선택 정리:** 이 프로필이 빠지고 나면 `frontpage_auto`·`mustknow_auto`의 `TextGenBedrockInvoke`에 `claude-opus-5` 시스템 프로필·foundation-model ARN이 남는다. Opus 5 프로필이 하나도 남지 않으면 그것도 뺄 수 있다. 이번 수정안에는 넣지 않았다.
 - 적용 뒤 프로필 삭제는 위 "삭제 순서"의 7일 관찰을 거친다.
+
+## 라이브 IAM 정책 정리 적용 결과 (2026-12-08 20:31 KST)
+
+영광님 요청 원문: "넵. 제가 관리자입니다.. 작업 진행하세요."
+
+영광님이 승인해서 `scripts/ops/remove-unused-profile-arns-iam.py --apply`를 실행했다. 삭제(프로필·규칙)는 이 환경에서 실행하지 않았다.
+
+| 역할 / 정책 | 빠진 ARN | 적용 후 남은 대상 ARN |
+|---|---:|---:|
+| `sedaily-lens-frontpage-auto-task-role` / `frontpage-auto-access` | 7 | 0 |
+| `sedaily-lens-mustknow-auto-task-role` / `mustknow-auto-access` | 7 | 0 |
+| `sedaily-lens-issueletter-auto-task-role` / `IssueLetterAutoAccess` | 1 | 0 |
+| `sedaily-mbti-admin-api-dev-role` / `AdminPromptTestBedrockInvoke` | 10 | 0 |
+| 합계 | 25 | 0 |
+
+### 검증
+
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| 대상 ARN 잔존 | 점검 모드 재실행 | 4개 정책 모두 0개 |
+| 현재 쓰는 프로필 호출 권한 | `iam simulate-principal-policy`로 `bedrock:InvokeModel`을 적용 전후 같은 조건으로 비교(역할별로 실제 쓰는 프로필 3~8개) | 적용 전후 허용 건수 동일(frontpage 7/8, mustknow 8/8, issueletter 2/3, admin 4/4) |
+
+적용 전부터 불허였던 2건은 이 역할이 쓰지 않는 프로필이다(frontpage의 `lens-mustknow-sonnet-5`, issueletter의 `lens-facts-haiku-5-5`).
+
+### 되돌리기
+
+적용 전 정책 4개를 `iam-policy-backup-20261208-203146.json`에 저장했다(대시보드로 전달). 각 정책을 파일로 저장해
+`aws iam put-role-policy --role-name <역할> --policy-name <정책> --policy-document file://<파일>`로 다시 넣으면 된다.
+
+### 남은 것
+
+- 아직 확인하지 못한 것: 적용 뒤 실제 파이프라인 실행(21:00 이후 mustknow 실행 로그에 `AccessDenied` 없음). 시뮬레이션은 통과했다.
+- 7일 관찰 뒤 프로필 삭제는 영광님이 직접 실행한다(스크립트 `delete-unused-bedrock-profiles.sh`는 9개 대상. 정책 정리가 끝난 10개는 같은 형식으로 추가한다).
+- 저장소 `task-policy.json` 3개는 이 브랜치에서 이미 같은 ARN을 뺀 상태다. main에는 아직 옛 목록이 있으므로, 이 브랜치를 병합하기 전에 `provision.sh`를 다시 돌리면 이전 정책으로 되돌아간다.
