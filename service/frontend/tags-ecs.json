@@ -4,5 +4,5 @@
   {"key": "ServiceName", "value": "Sedaily-LENS"},
   {"key": "Environment", "value": "prod"},
   {"key": "Service", "value": "lens"},
-  {"key": "Workload", "value": "frontend"}
+  {"key": "Workload", "value": "svc-frontend"}
 ]

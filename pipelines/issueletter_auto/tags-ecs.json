@@ -4,5 +4,5 @@
   {"key": "ServiceName", "value": "Sedaily-LENS"},
   {"key": "Environment", "value": "dev"},
   {"key": "Service", "value": "atlas4"},
-  {"key": "Workload", "value": "issueletter-auto"}
+  {"key": "Workload", "value": "run-issueletter"}
 ]
