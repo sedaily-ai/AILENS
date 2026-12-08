@@ -1,7 +1,5 @@
 """원격 호출 없이 CMS 옵션·근거 보존과 실제 이미지 요청 본문을 검사한다."""
 import ast
-import copy
-import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 from webtoon_contract import cut_metadata, external_caption, image_options, validate_storyboard  # noqa: E402
 import webtoon_image as wi  # noqa: E402
+from webtoon_image_prompt import build_style_guide_prompt  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -136,52 +135,34 @@ def test_format_problems_are_repaired_instead_of_rejected():
     assert validate_storyboard(s, "예산 승인 시 시행") == ["근거 번호가 없는 컷: 8"]
 
 
-@pytest.mark.parametrize("model", ["sd_ultra", "sd35_large", "stable_image_core"])
-def test_dispatch_sends_request_local_options_without_leaking(monkeypatch, model):
-    calls = []
-    monkeypatch.setattr(wi, "_get_bedrock_image_client", lambda: object())
-    monkeypatch.setattr(wi, "_invoke_and_decode_image", lambda client, mid, body: calls.append(json.loads(body)) or b"png")
-    monkeypatch.setattr(wi, "_run_negative", "old article")
-    monkeypatch.setattr(wi, "_run_seed", 999)
-    wi.generate_cut_image("", "기사 장면", model, generation_options={"negative_prompt": "extra people", "image_seed": 42})
-    wi.generate_cut_image("", "다음 기사", model, generation_options={})
-    assert "extra people" in calls[0]["negative_prompt"]
-    assert calls[0]["seed"] == 42
-    assert calls[1]["negative_prompt"] == wi.ULTRA_NEGATIVE_PROMPT
-    assert "seed" not in calls[1]
-    assert wi._run_seed == 999
-
-
-def test_admin_retry_keeps_request_options(monkeypatch):
+def test_admin_retry_softens_scene_after_filter_rejection(monkeypatch):
     tree = ast.parse((ROOT / "admin/backend/routes/webtoon/generate.py").read_text())
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_generate_composed")
     calls = []
 
     def generate(*args, **kwargs):
-        calls.append(copy.deepcopy(kwargs))
+        calls.append(args)
         if len(calls) == 1:
             raise ValueError("Filter reason: prompt")
         return b"png", None
 
     ns = {
-        "webtoon_image": SimpleNamespace(generate_cut_image=generate, _soften_scene_for_filter=lambda s: s),
+        "webtoon_image": SimpleNamespace(generate_cut_image=generate, _soften_scene_for_filter=lambda s: s + " softened"),
         "logger": SimpleNamespace(warning=lambda *args: None),
     }
     exec(compile(ast.Module(body=[node], type_ignores=[]), "generate.py", "exec"), ns)
-    options = {"negative_prompt": "extra people", "image_seed": 42}
-    assert ns["_generate_composed"]("", "장면", False, generation_options=options) == (b"png", None)
-    assert calls[0]["generation_options"] == calls[1]["generation_options"] == options
+    assert ns["_generate_composed"]("", "장면", False) == (b"png", None)
+    assert [c[1] for c in calls] == ["장면", "장면 softened"]
 
 
 def test_complete_image_prompt_keeps_style_first(monkeypatch):
     calls = []
-    monkeypatch.setattr(wi, "_get_bedrock_image_client", lambda: object())
-    monkeypatch.setattr(wi, "_invoke_and_decode_image", lambda client, mid, body: calls.append(json.loads(body)) or b"png")
+    monkeypatch.setattr(wi, "generate_gpt_image_bytes", lambda prompt: calls.append(prompt) or b"png")
     scene = "Draw as a 2D Korean webtoon: clean black ink lines. TWO presenters in a navy studio."
-    wi.generate_cut_image("", scene, "sd_ultra", generation_options={})
-    assert calls[0]["prompt"].startswith(scene)
-    assert "Camera: ." not in calls[0]["prompt"]
-    assert "Do NOT render any text" in calls[0]["prompt"]
+    wi.generate_cut_image("", scene, "gpt_image")
+    assert calls[0].startswith(scene)
+    assert "Camera: ." not in calls[0]
+    assert "Do NOT render any text" in calls[0]
 
 
 def test_explicit_camera_and_style_are_preserved():
@@ -218,6 +199,6 @@ def test_long_prompt_keeps_no_bubble_rules_inside_provider_limit():
     assert len(prompt) <= 9500
     assert prompt.endswith("outside the image.")
     assert "empty balloons" in prompt
-    nova = wi.build_style_guide_prompt("wide", "Scene. " * 3000)
-    assert len(nova) <= 1024
-    assert "Scene." in nova and "empty balloons" in nova
+    guide = build_style_guide_prompt("wide", "Scene. " * 3000)
+    assert len(guide) <= 1024
+    assert "Scene." in guide and "empty balloons" in guide

@@ -135,15 +135,15 @@ def characters_block(characters: dict | None) -> str:
 #
 # IMAGE_MODEL 헤딩은 필수가 아니다. 없거나 모르는 값이면 ValueError 없이 _DEFAULT_IMAGE_MODEL로
 # 채운다(STYLE/CHARACTER_*가 비어 있으면 문서 손상으로 보고 에러). 값 어휘는
-# admin webtoonImageModels.ts의 IMAGE_MODELS[].id와 같다("sd_ultra"/"stable_image_core"/"sd35_large").
+# admin webtoonImageModels.ts의 IMAGE_MODELS[].id와 같다("gpt_image").
 _DOC_HEADINGS = ("STYLE", "CHARACTER_FEMALE", "CHARACTER_MALE", "IMAGE_MODEL")
 # 말풍선 얼굴 회피(Rekognition) 켜기/끄기. 네 값 튜플(parse_prompt_doc)에 섞지 않고 get_bubble_detect()로 따로 읽는다.
 _BUBBLE_DETECT_HEADING = "BUBBLE_DETECT"
 _BUBBLE_STYLE_HEADING = "BUBBLE_STYLE"  # 웹툰식 말풍선(타원·얇은 선·여백) on/off
 _DOC_HEADING_RE = re.compile(r"^##\s+(STYLE|CHARACTER_FEMALE|CHARACTER_MALE|IMAGE_MODEL|BUBBLE_DETECT|BUBBLE_STYLE)\s*$")
 
-_DEFAULT_IMAGE_MODEL = "sd_ultra"  # admin 기본값과 동일
-_VALID_IMAGE_MODELS = ("sd_ultra", "stable_image_core", "sd35_large")
+_DEFAULT_IMAGE_MODEL = "gpt_image"  # admin 기본값과 동일
+_VALID_IMAGE_MODELS = ("gpt_image",)
 
 
 def serialize_prompt_doc(style: str, char_female: str, char_male: str, image_model: str = "", bubble_detect: bool | None = None, bubble_style: bool | None = None) -> str:
@@ -301,7 +301,7 @@ def build_background_prompt(
 
 
 def build_style_guide_prompt(camera: str, scene: str) -> str:
-    """Nova의 1024자 상한에서도 만평·무문자 지침을 먼저 보존한다."""
+    """1024자 상한에서도 만평·무문자 지침을 먼저 보존한다(admin 실험실 openai_dalle3 전용)."""
     content_rules = (
         " Modern setting, anonymous generic characters; no identifiable public-figure likeness, "
         "real corporate logos or institutional insignia. No extra people beyond the scene."

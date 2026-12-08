@@ -13,7 +13,7 @@ DDB 문서(`PROMPT#webtoon/published`, `PROMPT#webtoon-image/published`)가 정�
 # - "Kingdom(킹덤)" 같은 사극 레퍼런스를 넣으면 한옥·전통의상이 따라 나온다. 현대 배경·복장을
 #   명시하고 사극·판타지를 금지하며, [SCENE]에 없는 군중·인물을 추가하지 않게 지시한다.
 # - 확산 모델은 긴 프롬프트에서 뒤쪽 [SCENE]의 구체적 지시를 스타일 문구보다 약하게 반영한다.
-#   build_background_prompt/build_image_prompt가 [SCENE] 직후에 같은 취지를 다시 한 번 둔다.
+#   build_background_prompt가 [SCENE] 직후에 같은 취지를 다시 한 번 둔다.
 # - 안경·배지 같은 작은 액세서리 단위의 캐릭터 동일성은 프롬프트로 보장되지 않는다.
 #   문구를 과하게 강조하면 오히려 색상이 사라진다.
 # - 이미 그려진 컷을 레퍼런스 이미지와 함께 다시 그리는 img2img 편집 방식은 현재 구조(텍스트 설명만으로

@@ -39,13 +39,12 @@ const PRODUCTION_IMAGE_MODELS = IMAGE_MODELS.filter((m) => !m.notInUse);
 /* 2026-09-25 — 화풍(STYLE)·인물(CHARACTERS) 설정 UI를 삭제했다(사용자
    요청: "화풍 인물 설정이... 거의 효과가 없는것 같아서.. 걍 삭제"). 라이브
    확인 결과 발행된 webtoon-image 문서에 IMAGE_MODEL 섹션 자체가 없어
-   실제 자동발행도 기본 모델(sd_ultra)로 떨어지고 있었고, sd_ultra는
-   STYLE/CHARACTERS를 아예 안 읽는다(webtoon_image.py::_generate_cut_once,
+   실제 자동발행도 기본 모델로 떨어지고 있었고, 그 모델은
+   STYLE/CHARACTERS를 아예 안 읽는다(webtoon_image.py::generate_cut_image,
    2026-09-20 결정 — "프롬프트로만 제어 가능하게") — 관리자 실험 화면
    뿐 아니라 실제 발행에도 적용되지 않는 죽은 설정이었다. style/charFemale/
    charMale은 여전히 state로 들고 있는데(발행 문서 포맷은 이 세 필드가
-   있어야 한다, buildImagePromptDoc 참고 — style_guide/pipeline 모델은
-   지금도 이 값을 실제로 쓴다), 편집 UI만 없앴다: 발행 시 방금 fetch한
+   있어야 한다, buildImagePromptDoc 참고), 편집 UI만 없앴다: 발행 시 방금 fetch한
    기존 값을 그대로 실어 보내 데이터가 조용히 비워지지 않게 한다. 이
    값을 편집하던 WebtoonImageLab(히스토리 갤러리)·WebtoonStageLab(단계별
    생성) 화면도 이 패널이 유일한 진입점이라 함께 삭제했다 — "발행 모델"

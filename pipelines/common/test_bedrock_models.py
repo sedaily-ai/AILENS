@@ -21,7 +21,6 @@ NEEDED = {
 def test_arn_format_and_snapshot():
     assert M.profile_arn("letters_sonnet46") == "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/nrr81xvevv5k"
     assert M.profile_arn("facts_haiku55") == "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/kvsp4nsrz8gh"
-    assert M.profile_arn("image_sd_ultra").startswith("arn:aws:bedrock:us-west-2:")
 
 
 def test_env_override(monkeypatch):

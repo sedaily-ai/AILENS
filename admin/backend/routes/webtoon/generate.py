@@ -25,6 +25,7 @@ from shared import audit, response, time_utils
 from routes.webtoon import jobs
 from webtoon_contract import external_caption
 import webtoon_image  # pipelines/common/ — 배포 시 zip에 복사됨(위 docstring 참고)
+import webtoon_image_prompt  # pipelines/common/ — 같은 이유
 import compose_text  # pipelines/webtoon/ — 대사·캡션·내레이션 합성(2026-09-14)
 
 logger = logging.getLogger(__name__)
@@ -33,32 +34,21 @@ logger = logging.getLogger(__name__)
 # "실제 발행본과 같은 품질" 컷 생성 (2026-09-14)
 # ─────────────────────────────────────────────────────────────
 #
-# 프롬프트 챗랩 이미지 모델 선택(2026-09-15, 사용자 요청: "다양하게
-# 테스트를 해보려는게 목적.. 사용가능한것들은.. 입력창쪽에.. 모델
-# 선택가능하도록", 이어서 "nova canvas도 모델을 올려두긴해야합니다..
-# openai api도 연결을 해서.. 이미지 생성 가능하도록"). Nova Canvas는
-# 예전(다른 기능)에서 막혔던 전례가 있어 처음엔 뺐었는데, 실측으로 직접
-# 확인해보니 모델 자체 접근 거부가 아니라 이 Lambda 역할에 IAM 권한이
-# 없었던 것뿐이었다 — 비용태깅용 application inference profile을 새로
-# 만들고 권한을 추가해서 해결(2026-09-15).
+# 이미지 모델은 GPT Image 하나만 쓴다(2026-12-07 결정). Stable Diffusion 계열·Nova Canvas는
+# 2026-12-09에 삭제했다.
 #
 # QA 방침(2026-09-20 재검토) — QA(검증 후 조건부 재생성) 자체를 완전히
 # 제거했다(사용자 요청, webtoon_image.generate_cut_image() 독스트링
 # 참고). 말풍선 배치용 얼굴 위치 감지(검증과 무관)는 대사가 있는 컷에서
 # 그대로 남아있다.
-#
-# 2026-09-25, 사용자 결정 — "pipeline"(GPU IP-Adapter+Style Transfer)·
-# "style_guide"(레퍼런스 이미지 화풍)를 뺐다(webtoon_image.py 상단 주석
-# 참고, 둘 다 발행 문서에 한 번도 실제로 쓰인 적이 없었다).
-IMAGE_MODELS = {"stable_image_core", "sd35_large", "sd_ultra", "nova_canvas", "openai_dalle3"}
+IMAGE_MODELS = {"gpt_image", "openai_dalle3"}
 
 
 def _generate_composed(
     camera: str,
     scene: str,
     has_dialogue: bool,
-    model: str = "sd_ultra",
-    generation_options: dict | None = None,
+    model: str = "gpt_image",
 ) -> tuple[bytes, list | None]:
     """webtoon_image.generate_cut_image()의 얇은 wrapper — openai_dalle3만
     여기서 먼저 분기한다(admin 전용 모듈이라 공유 함수엔 안 넣음, 위
@@ -78,20 +68,20 @@ def _generate_composed(
     if model == "openai_dalle3":
         import openai_image  # admin/backend/ 루트 — lazy(이 모델을 안 쓰면 시크릿 fetch 비용 없음)
 
-        prompt = webtoon_image.build_style_guide_prompt(camera, scene)
+        prompt = webtoon_image_prompt.build_style_guide_prompt(camera, scene)
         return openai_image.generate_image_bytes(prompt), None
 
     try:
-        return webtoon_image.generate_cut_image(camera, scene, model, has_dialogue=has_dialogue, generation_options=generation_options)
+        return webtoon_image.generate_cut_image(camera, scene, model, has_dialogue=has_dialogue)
     except ValueError as e:
         if "Filter reason: prompt" not in str(e):
             raise
         logger.warning("컷 이미지 콘텐츠 필터 거부 — 프롬프트 순화 후 재시도")
         softened_scene = webtoon_image._soften_scene_for_filter(scene)
-        return webtoon_image.generate_cut_image(camera, softened_scene, model, has_dialogue=has_dialogue, generation_options=generation_options)
+        return webtoon_image.generate_cut_image(camera, softened_scene, model, has_dialogue=has_dialogue)
 
 
-def run_composed_generation(job_id: str, cut: dict, push=None, model: str = "sd_ultra") -> None:
+def run_composed_generation(job_id: str, cut: dict, push=None, model: str = "gpt_image") -> None:
     """전체 경로 — 배경 생성+텍스트 합성. 프로덕션(pipeline.py::run_article)과
     같은 순서. 텍스트 합성이 실패해도 배경 이미지는 남기고 발행을 막지
     않는다(pipeline.py와 동일 원칙). `routes/webtoon/chat_ws.py`(웹소켓
@@ -110,17 +100,15 @@ def run_composed_generation(job_id: str, cut: dict, push=None, model: str = "sd_
     None으로 돌아가도 그만이라 하위호환도 깨지지 않는다.
 
     model — 2026-09-15, 프롬프트 챗랩의 이미지 모델 선택 드롭다운 전용.
-    IMAGE_MODELS에 없는 값이 오면 "sd_ultra"로 취급한다(오타·구버전
+    IMAGE_MODELS에 없는 값이 오면 "gpt_image"로 취급한다(오타·구버전
     프론트가 보낸 값이어도 조용히 기본 동작)."""
     if model not in IMAGE_MODELS:
-        model = "sd_ultra"
+        model = "gpt_image"
     try:
         camera = (cut.get("camera") or "").strip()
         scene = (cut.get("scene") or "").strip()
         has_dialogue = False
-        from webtoon_contract import image_options
-        options = image_options(cut)
-        image_bytes, faces = _generate_composed(camera, scene, has_dialogue, model=model, generation_options=options)
+        image_bytes, faces = _generate_composed(camera, scene, has_dialogue, model=model)
 
         bucket = jobs.bucket()
         if not bucket:

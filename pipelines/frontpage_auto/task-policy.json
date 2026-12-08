@@ -130,48 +130,6 @@
         "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5",
         "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5"
       ]
-    },
-    {
-      "Sid": "WebtoonBackgroundImageBedrockInvoke",
-      "Effect": "Allow",
-      "Action": [
-        "bedrock:InvokeModel"
-      ],
-      "Resource": [
-        "arn:aws:bedrock:us-west-2:887078546492:application-inference-profile/5jauvzgplsjx",
-        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-core-v1:1",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/dt2qj8drli0n",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/3qaaegkca5yz",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/044jm6k57jgh",
-        "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/dy1fhtb04pon",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/nrr81xvevv5k"
-      ]
-    },
-    {
-      "Sid": "WebtoonSd35UltraBedrockInvoke",
-      "Effect": "Allow",
-      "Action": [
-        "bedrock:InvokeModel"
-      ],
-      "Resource": [
-        "arn:aws:bedrock:us-west-2:887078546492:application-inference-profile/52u16muojn2u",
-        "arn:aws:bedrock:us-west-2::foundation-model/stability.sd3-5-large-v1:0",
-        "arn:aws:bedrock:us-west-2:887078546492:application-inference-profile/htvjnctxyvs1",
-        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-ultra-v1:1",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/dt2qj8drli0n",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/3qaaegkca5yz",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/044jm6k57jgh",
-        "arn:aws:bedrock:us-east-1:887078546492:inference-profile/us.anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-5",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/dy1fhtb04pon",
-        "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/nrr81xvevv5k"
-      ]
     }
   ]
 }

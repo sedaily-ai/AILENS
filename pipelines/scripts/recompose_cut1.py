@@ -66,14 +66,12 @@ def main():
             script = json.loads((wd / "1_script.json").read_text(encoding="utf-8"))
             cut = next(c for c in script["cuts"] if int(c["cut"]) == 1)
             if Image.open(raw).size != (1216, 832):
-                # 원본(글자 없음)이 없으면 같은 프롬프트·seed로 컷1 그림만 재생성한다(약 $0.08).
+                # 원본(글자 없음)이 없으면 같은 프롬프트로 컷1 그림만 재생성한다(약 $0.08).
                 if not APPLY:
                     print(f"DRY  컷1 원본 없음 — --apply 시 컷1 그림을 다시 생성 {su}")
                     continue
                 import webtoon_image as wi
 
-                wi.set_run_seed(script.get("image_seed") if isinstance(script.get("image_seed"), int) else None)
-                wi.set_run_negative(script.get("negative_prompt") if isinstance(script.get("negative_prompt"), str) else "")
                 ok, _ = wi.generate_cut_image_to_file("", cut["image_prompt"], wi.get_active_image_model(), raw, retries=3)
                 if not ok:
                     print(f"FAIL 컷1 그림 재생성 실패 {su}")

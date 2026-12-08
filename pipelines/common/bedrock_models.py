@@ -25,10 +25,6 @@ PROFILES = {
     "webtoon_script_sonnet5": ("us-east-1", "dy1fhtb04pon", "lens-webtoon-script-sonnet-5"),
     "webtoon_script_sonnet46": ("us-east-1", "yirjajon82n7", "lens-webtoon-script-sonnet-46"),
     "mustknow_sonnet5": ("us-east-1", "zmdham3vkj89", "lens-mustknow-sonnet-5"),
-    "image_stable_core": ("us-west-2", "5jauvzgplsjx", "lens-webtoon-image-stable-core"),
-    "image_sd35_large": ("us-west-2", "52u16muojn2u", "lens-webtoon-image-sd35-large"),
-    "image_sd_ultra": ("us-west-2", "htvjnctxyvs1", "lens-webtoon-image-sd-ultra"),
-    "image_nova_canvas": ("us-east-1", "jbnsv603bm7x", "lens-webtoon-image-nova-canvas"),
 }
 
 

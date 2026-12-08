@@ -36,12 +36,8 @@ def webtoon(monkeypatch):
     monkeypatch.setattr(mod, "generate_cut_image_to_file", fake_image)
     monkeypatch.setattr(mod.compose_text, "compose", lambda *args, **kwargs: [])
     monkeypatch.setattr(mod, "stitch", lambda out, n: None)
-    monkeypatch.setattr(webtoon_image, "_get_bedrock_image_client", lambda: object())
     monkeypatch.setattr(webtoon_image, "get_bubble_detect", lambda: False)
     monkeypatch.setattr(webtoon_image, "get_bubble_style", lambda: False)
-    # run_article이 바꾸는 기사 단위 전역값을 테스트 뒤 되돌린다.
-    monkeypatch.setattr(webtoon_image, "_run_seed", webtoon_image._run_seed)
-    monkeypatch.setattr(webtoon_image, "_run_negative", webtoon_image._run_negative)
     mod.image_calls = image_calls
     return mod
 

@@ -69,11 +69,9 @@ def _warm_up_clients() -> None:
     try:
         import bedrock_client  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
         import podcast_voice  # noqa: lazy
-        import webtoon_image  # noqa: lazy
 
         bedrock_client._get_client()
         podcast_voice._polly()
-        webtoon_image._get_bedrock_image_client()
     except Exception as e:  # noqa: BLE001
         print(f"[publish] boto3 클라이언트 사전 생성 실패(무시하고 진행): {type(e).__name__}: {e}")
 

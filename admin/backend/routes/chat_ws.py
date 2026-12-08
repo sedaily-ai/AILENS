@@ -43,7 +43,7 @@ from routes.webtoon import script as webtoon_script
 from routes import video_remake
 from shared import time_utils
 from routes.prompts import (
-    _CATEGORY_BEDROCK, _get_bedrock_client, get_thinking_config, model_supports_prompt_cache, resolve_text_model,
+    _CATEGORY_BEDROCK, _get_bedrock_client, get_thinking_config, resolve_text_model,
     text_model_supports_temperature,
 )
 from json_extract import extract_json_object  # pipelines/common/ — deploy 시 zip 루트에 복사됨(routes/prompts.py와 동일 패턴)
@@ -232,7 +232,7 @@ def run_async_job(payload: dict) -> None:
     elif kind == "article":
         _run_article_flow(push, data.get("article") or "", saved_draft, data.get("model"), data.get("version"), category)
     elif kind == "cut_image":
-        _run_cut_image_flow(push, data.get("cut") or {}, data.get("model") or "sd_ultra")
+        _run_cut_image_flow(push, data.get("cut") or {}, data.get("model") or "gpt_image")
     elif kind == "synthesize_audio":
         _run_synthesize_audio_flow(
             push, data.get("text") or "", data.get("slot_id") or "",
@@ -266,7 +266,7 @@ def run_async_job(payload: dict) -> None:
 
 def _stream_completion(
     push: Push, system: str, messages: list[dict], max_tokens: int = 400, model: str | None = None,
-    additional_fields: dict | None = None, use_cache: bool = True,
+    additional_fields: dict | None = None,
 ) -> None:
     """converse_stream으로 텍스트를 토큰 단위로 밀어넣는다 — 기사 반응 문구·
     자유 대화 공용(2026-09-15, 자유 대화 추가하며 일반화). 완료되면
@@ -302,19 +302,14 @@ def _stream_completion(
     resolve_text_model() 이전의 원래 model_id(키)로 미리 계산해서 넘긴다
     — 여기서 model(ARN)만 보고는 역산이 안 된다.
 
-    use_cache(2026-09-24 추가) — 프롬프트 캐싱(사용자 질문: "프롬프트 캐싱은
-    적용이 된건가요?"). system이 카테고리 프롬프트(수천 자)일 때 Bedrock의
-    cachePoint로 반복 호출 비용·지연을 줄인다. gpt-6-astra/gpt-6-sol은
-    캐싱 자체를 서버에서 거부해(직접 호출로 AccessDeniedException 재현,
-    routes/prompts.py::model_supports_prompt_cache 주석 참고) 호출부가
-    False로 넘긴다."""
+    system 끝에 cachePoint를 붙여 카테고리 프롬프트(수천 자)의 반복 호출 비용·지연을 줄인다(2026-09-24).
+    """
     client = _get_bedrock_client()
     logger.info(f"stream_completion system(앞 200자)={system[:200]!r} messages={len(messages)}개")
     failure: Exception | None = None
     try:
         system_blocks: list[dict] = [{"text": system}]
-        if use_cache:
-            system_blocks.append({"cachePoint": {"type": "default"}})
+        system_blocks.append({"cachePoint": {"type": "default"}})
         kwargs: dict = {
             "modelId": model or _REACTION_MODEL,
             "system": system_blocks,
@@ -340,7 +335,7 @@ def _stream_completion(
 
 def _stream_json_completion(
     push: Push, event_type: str, system: str, user_message: str, model: str, max_tokens: int, use_temperature: bool = True,
-    additional_fields: dict | None = None, use_cache: bool = True,
+    additional_fields: dict | None = None,
 ) -> str:
     """스크립트+장면 연출 JSON 생성을 converse_stream으로 돌려 실시간 원문
     청크를 `{event_type}_chunk`로 중계하고, 다 받으면
@@ -370,9 +365,8 @@ def _stream_json_completion(
     "JSON을 찾지 못했습니다"로 실패한다 — 애초에 reasoning을 꺼서 그 경로
     자체를 안 타게 한다.
 
-    use_cache(2026-09-24 추가) — _stream_completion과 같은 이유(그쪽
-    docstring 참고). 웹툰 스크립트 프롬프트(4만5천자)가 이 함수를 거치므로
-    캐싱 효과가 가장 크다 — gpt-6 계열만 호출부가 False로 넘긴다.
+    system 끝에 cachePoint를 붙인다(_stream_completion과 같은 이유). 웹툰 스크립트 프롬프트(4만5천자)가
+    이 함수를 거치므로 캐싱 효과가 가장 크다.
 
     미리보기 전송 실패는 생성 실패와 별개다. 전송에 실패하면 미리보기만
     멈추고 같은 응답을 끝까지 받은 뒤, 정상 종료된 결과만 파싱하게 한다."""
@@ -386,8 +380,7 @@ def _stream_json_completion(
         if use_temperature:
             inference_config["temperature"] = 0.7
         system_blocks: list[dict] = [{"text": system}]
-        if use_cache:
-            system_blocks.append({"cachePoint": {"type": "default"}})
+        system_blocks.append({"cachePoint": {"type": "default"}})
         kwargs: dict = {
             "modelId": model,
             "system": system_blocks,
@@ -483,7 +476,7 @@ def _run_chat_flow(
     # 여유가 늘수록 0글자 위험이 줄어드는 방향이라 올려도 안전하다.
     _stream_completion(
         push, system, messages, max_tokens=8000, model=resolve_text_model(model_id),
-        additional_fields=get_thinking_config(model_id), use_cache=model_supports_prompt_cache(model_id),
+        additional_fields=get_thinking_config(model_id),
     )
 
 
@@ -553,7 +546,6 @@ def _run_article_text_flow(
         push, content, [{"role": "user", "content": [{"text": user_message[:char_limit]}]}],
         max_tokens=cfg["max_tokens"], model=model,
         additional_fields=get_thinking_config(model_id),
-        use_cache=model_supports_prompt_cache(model_id) if model_id else True,
     )
 
 
@@ -600,7 +592,6 @@ def _run_article_flow(
             push, "script", system, user_message, model, max_tokens,
             use_temperature=text_model_supports_temperature(model_id),
             additional_fields=get_thinking_config(model_id),
-            use_cache=model_supports_prompt_cache(model_id),
         )
         try:
             script = extract_json_object(raw)
@@ -647,7 +638,7 @@ def _run_article_flow(
         push({"type": "error", "scope": "script", "message": str(e)[:500]})
 
 
-def _run_cut_image_flow(push: Push, cut: dict, model: str = "sd_ultra") -> None:
+def _run_cut_image_flow(push: Push, cut: dict, model: str = "gpt_image") -> None:
     if not cut.get("cut"):
         push({"type": "error", "message": "컷 정보가 없습니다."})
         return
@@ -808,7 +799,6 @@ def _run_remake_script_flow(push: Push, post_id: str, article_override: str | No
         push, prompt, [{"role": "user", "content": [{"text": user_message[:12000]}]}],
         max_tokens=cfg["max_tokens"], model=model,
         additional_fields=get_thinking_config(model_id),
-        use_cache=model_supports_prompt_cache(model_id) if model_id else True,
     )
 
 

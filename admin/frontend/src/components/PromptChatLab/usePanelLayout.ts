@@ -17,7 +17,7 @@ export function usePanelLayout() {
   //
   // 2026-09-25 — 화풍/인물(STYLE/CHARACTERS) 설정 삭제 결정(사용자 요청,
   // 발행된 webtoon-image 문서에 IMAGE_MODEL 섹션이 없어 실제 자동발행도
-  // 기본 모델(sd_ultra)로 떨어지고 있음을 라이브로 확인 — sd_ultra는 이
+  // 기본 모델로 떨어지고 있음을 라이브로 확인 — 그 모델은 이
   // 값들을 아예 안 읽어 실제로도 죽은 설정이었다)에 따라 이 값들을 편집
   // 하던 화면(WebtoonImageLab 히스토리 갤러리·WebtoonStageLab 단계별
   // 생성)도 함께 제거했다 — 삭제된 패널을 여는 유일한 진입점이라 남겨두면

@@ -158,15 +158,6 @@ _CATEGORY_BEDROCK = {
 # 참고, 그 가정에 기대던 동작을 같이 고쳤다).
 TEXT_MODELS: dict[str, str] = {
     "sonnet-5": "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/dy1fhtb04pon",  # lens-webtoon-script-sonnet-5
-    # 2026-09-24, 사용자 요청 — "opus 5.5나 5.1이나, sonnet도... 최신모델들은
-    # 항상 가져오면 좋겠어요" + "gpt는 없나? 아스트라나 sol이나": Bedrock
-    # list-foundation-models로 실제 계정에 있는 모델을 직접 확인(Opus 5.1은
-    # 존재하지 않음 — 착오)하고, 없던 3개는 새 application inference profile을
-    # 만들어 추가했다(비용태깅_규칙.md 3단계 그대로: 프로파일 생성 →
-    # AdminPromptTestBedrockInvoke IAM에 3종 ARN 추가 → 여기 등록. IAM은
-    # 이 세션 자동승인 범위 밖이라 사용자가 직접 put-role-policy 실행).
-    "gpt-6-astra": "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/uwlacvtlgavh",  # lens-textlab-gpt6-astra
-    "gpt-6-sol": "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/j2pv1qbv1mlb",  # lens-textlab-gpt6-sol
     "haiku-5-5": "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/njzeyj54dn12",  # lens-prism-haiku-5-5 (2026-10-23)
 }
 DEFAULT_TEXT_MODEL = "sonnet-5"
@@ -202,10 +193,8 @@ def resolve_text_model(model_id: str | None) -> str:
 # 풀었는데, 여기(chat_ws.py의 스트리밍 경로)는 기존 호출부가
 # temperature=0.7을 무조건 넣고 있어서 같은 방식으로 model_id 기준
 # on/off를 판단하는 헬퍼가 필요했다.
-_MODELS_WITHOUT_TEMPERATURE = {"opus-5", "sonnet-5", "opus-5-5", "gpt-6-astra", "gpt-6-sol", "haiku-5-5"}
-# 2026-09-24 — opus-5-5는 opus-5/sonnet-5와 같은 이유로 거부. GPT-6 Astra/
-# Sol은 메시지가 다르지만("This model doesn't support the temperature
-# field") 마찬가지로 거부 — 셋 다 직접 호출로 재현 확인.
+_MODELS_WITHOUT_TEMPERATURE = {"opus-5", "sonnet-5", "opus-5-5", "haiku-5-5"}
+# 2026-09-24 — opus-5-5도 opus-5/sonnet-5와 같은 이유로 거부(직접 호출로 재현 확인).
 
 
 def text_model_supports_temperature(model_id: str | None) -> bool:
@@ -229,9 +218,6 @@ def text_model_supports_temperature(model_id: str | None) -> bool:
 #     에러 메시지로 직접 확인) — "adaptive"+"low"로 reasoning을 줄일 순
 #     있지만 완전히 끄는 건 이 모델 자체가 구조적으로 지원 안 한다. 즉
 #     opus-5-5는 이 완화를 적용해도 0글자 위험이 0%가 되진 않는다.
-#   - gpt-6-astra/gpt-6-sol: thinking 파라미터 자체가 없다(Claude 전용
-#     필드) — 보내면 "Unknown parameter: 'thinking'"으로 요청 자체가
-#     거부된다(직접 호출로 확인) — 이 두 모델은 매핑에서 아예 뺀다.
 #   - category 기본 모델(model_id 없이 호출되는 경우, 예: 프론트가 모델을
 #     안 고른 채 보냄)은 그때는 전부 Sonnet 4.6 프로파일이라 안 건드렸다.
 #     2026-09-27 — 레터/팟캐스트/영상/웹툰 전 카테고리가 Opus 5로 바뀌면서
@@ -254,22 +240,6 @@ def get_thinking_config(model_id: str | None) -> dict | None:
     기본 모델 호출) DEFAULT_TEXT_MODEL("sonnet-5") 설정으로 폴백한다 —
     카테고리 기본값이 Claude 5 계열이라 기본 호출 경로도 예외가 아니다."""
     return _THINKING_CONFIG.get(model_id or DEFAULT_TEXT_MODEL)
-
-
-# 2026-09-24 — 프롬프트 캐싱(system 배열에 {"cachePoint": {"type":
-# "default"}} 추가) 조사 중 실측 확인: gpt-6-astra/gpt-6-sol은 이걸 보내면
-# Bedrock이 서버 단에서 AccessDeniedException("You invoked an unsupported
-# model or your request did not allow prompt caching")으로 거부한다 —
-# temperature/thinking처럼 파라미터 자체를 모르는 게 아니라, 이 두 모델이
-# Converse 프롬프트 캐싱 자체를 지원 안 하는 것(직접 호출로 재현 확인,
-# boto3 1.43.101 기준). Claude 계열(sonnet-46/opus-5/sonnet-5/opus-5-5)과
-# category 기본 모델(model_id 없음 — 전부 Claude 프로파일)은 정상 캐싱됨을
-# 확인했다.
-_MODELS_WITHOUT_PROMPT_CACHE = {"gpt-6-astra", "gpt-6-sol"}
-
-
-def model_supports_prompt_cache(model_id: str | None) -> bool:
-    return (model_id or DEFAULT_TEXT_MODEL) not in _MODELS_WITHOUT_PROMPT_CACHE
 
 
 # 2026-09-26 — "당신은 뉴스 웹툰 제작자입니다"라는 페르소나·주제 고정
@@ -580,10 +550,7 @@ def _call_bedrock(
     않고 직접 구현했다(admin/backend는 pipelines/를 import하지 않는다).
 
     cachePoint(2026-09-24 추가) — 호출부(_call_bedrock_for_category)가 항상
-    _CATEGORY_BEDROCK의 카테고리 기본 모델(전부 Claude 프로파일, GPT-6 없음)
-    로만 부른다 — model_supports_prompt_cache 판단 없이 무조건 붙여도
-    안전하다(gpt-6 계열이 캐싱을 거부하는 문제는 chat_ws.py의 모델
-    드롭다운 경로에서만 해당)."""
+    _CATEGORY_BEDROCK의 카테고리 기본 모델(전부 Claude 프로파일)로만 부른다."""
     client = _get_bedrock_client()
     inference_config = {"maxTokens": max_tokens}
     if temperature is not None:

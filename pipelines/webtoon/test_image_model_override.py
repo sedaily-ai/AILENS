@@ -27,14 +27,14 @@ def _load_pipeline(monkeypatch, override: str | None):
     return publishing.load_module(f"test_override_pipeline_{override}", HERE / "pipeline.py")
 
 
-@pytest.mark.parametrize("override", [None, "", "gpt_image", "sd_ultra", "unknown"])
+@pytest.mark.parametrize("override", [None, "", "gpt_image", "stale_value", "unknown"])
 def test_publish_pipeline_always_uses_gpt_image(monkeypatch, override):
     """발행 파이프라인은 환경변수·발행 문서와 무관하게 GPT Image만 쓴다(스테이블 디퓨전은 폴백으로도 쓰지 않는다)."""
     mod = _load_pipeline(monkeypatch, override)
     assert mod._resolve_image_model() == "gpt_image"
 
 
-def test_provider_config_has_no_stable_diffusion(monkeypatch):
+def test_provider_config_is_gpt_image_only(monkeypatch):
     mod = _load_pipeline(monkeypatch, None)
     assert set(mod._PROVIDER_CONFIG) == {"gpt_image"}
 
