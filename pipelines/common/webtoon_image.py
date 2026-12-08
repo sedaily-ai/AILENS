@@ -217,6 +217,36 @@ _GPT_IMAGE_TIMEOUT_S = 300  # 실측 컷당 25~33초. hang만 걸러낸다.
 
 _gpt_image_key: str | None = None
 
+# 공개 단가(USD / 1M 토큰, developers.openai.com 모델 문서, 2026-12-09 확인). 텍스트 출력은 과금되지 않는다.
+# 실제 청구 근거가 아니라 로그 집계용 환산값이다(지원 크레딧으로 결제되며 AWS 청구서에는 없다).
+_GPT_IMAGE_PRICE = {"text_in": 5.0, "text_in_cached": 1.25, "image_in": 8.0, "image_in_cached": 2.0, "image_out": 30.0}
+
+
+def _gpt_image_usage_line(usage: dict | None) -> str:
+    """응답 `usage`를 한 줄로 만든다. 지금까지는 버려서 컷당 실제 단가를 알 수 없었다(2026-12-09).
+    `[bedrock usage]`처럼 CloudWatch Logs Insights로 `[openai image usage]`를 집계한다
+    (scripts/ops/lens-daily-cost.py). 필드가 없으면 0으로 두고, usage 자체가 없으면 그렇게 적는다."""
+    if not usage:
+        return f"    [openai image usage] model={GPT_IMAGE_MODEL} quality={GPT_IMAGE_QUALITY} size={GPT_IMAGE_SIZE} usage=none"
+    details = usage.get("input_tokens_details") or {}
+    text_in = int(details.get("text_tokens") or 0)
+    image_in = int(details.get("image_tokens") or 0)
+    cached = int(details.get("cached_tokens") or 0)
+    if not text_in and not image_in:
+        text_in = int(usage.get("input_tokens") or 0)
+    out = int(usage.get("output_tokens") or 0)
+    # 캐시 적중분은 어느 입력인지 응답이 나눠 주지 않으므로 텍스트 입력에서 먼저 뺀다(텍스트 프롬프트만 보내는 경로).
+    cached_text = min(cached, text_in)
+    p = _GPT_IMAGE_PRICE
+    usd = (
+        (text_in - cached_text) * p["text_in"] + cached_text * p["text_in_cached"]
+        + image_in * p["image_in"] + out * p["image_out"]
+    ) / 1e6
+    return (
+        f"    [openai image usage] model={GPT_IMAGE_MODEL} quality={GPT_IMAGE_QUALITY} size={GPT_IMAGE_SIZE}"
+        f" in_text={text_in} in_image={image_in} cached={cached} out={out} usd={usd:.4f}"
+    )
+
 
 def _get_gpt_image_key() -> str:
     global _gpt_image_key
@@ -255,6 +285,7 @@ def generate_gpt_image_bytes(prompt: str) -> bytes:
         if "moderation_blocked" in detail:
             raise ValueError(f"GPT Image 안전 필터 거부. Filter reason: prompt ({detail})") from e
         raise RuntimeError(f"GPT Image 생성 실패({e.code}): {detail}") from e
+    print(_gpt_image_usage_line(data.get("usage")))
     return base64.b64decode(data["data"][0]["b64_json"])
 
 
