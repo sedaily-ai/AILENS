@@ -109,3 +109,25 @@ aws lambda remove-permission --function-name sedaily-mbti-admin-api-dev --statem
 - 라이브 IAM은 역할 638개 중 122개만 봤다. 이름에 위 단어가 없는 역할이 이 ARN을 참조할 가능성은 낮지만 확인하지 않았다.
 - 사용자 직접 정책, 그룹 정책, 리소스 기반 정책은 보지 않았다.
 - CloudWatch 호출 수에 잡히지 않는 사용(배치 추론)은 확인하지 못했다. 비용 태깅 규칙 문서 §4에 "Bedrock 배치는 호출 지표에 남지 않는다"고 적혀 있다.
+
+## "바로 삭제 가능" 9개 일괄 삭제 스크립트
+
+영광님 요청 원문: "바로 삭제 가능한 9개의 삭제 명령을 한 번에 실행할 수 있게 정리해줘"
+
+`scripts/ops/delete-unused-bedrock-profiles.sh`를 추가했다. 삭제는 영광님이 직접 실행한다.
+
+- 점검만(기본): 9개 모두 이름·ID 일치, `Project=Sedaily-LENS`, `Status=unused`, 최근 30일 호출 0건인지 확인하고 프로필 정보와 태그를 백업 폴더에 저장한다. 삭제하지 않는다.
+- `--apply`: 점검이 모두 통과하면 `DELETE`를 직접 입력해야 삭제한다. 하나라도 어긋나면 아무것도 삭제하지 않고 중단한다.
+- 12/8 20:23 점검만 실행한 결과: 9개 모두 통과(30일 호출 0건).
+
+실행:
+
+```bash
+cd /Users/yeong-gwang/Documents/회사/서울경제신문/product/2_ai_lens/dev
+git fetch origin docs/lens-cost-tags
+git show origin/docs/lens-cost-tags:scripts/ops/delete-unused-bedrock-profiles.sh > ~/delete-unused-bedrock-profiles.sh
+AWS_PROFILE=yeonggwang bash ~/delete-unused-bedrock-profiles.sh            # 점검만
+AWS_PROFILE=yeonggwang bash ~/delete-unused-bedrock-profiles.sh --apply    # 삭제(DELETE 입력 필요)
+```
+
+파이프(`| bash`)로 실행하면 확인 입력을 받을 수 없으므로 파일로 저장해서 실행한다.
