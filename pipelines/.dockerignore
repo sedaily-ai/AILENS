@@ -5,3 +5,7 @@ video/out
 video/public/audio
 output
 output_root
+# 실험 산출물(모델 비교 PNG 등)은 실행에 쓰지 않는다. 이미지에 넣으면 코드 변경마다 수백 MB를 다시 올린다(2026-12-09 357MB 제거).
+webtoon/테스트_*
+webtoon/삼성미스트랄AI_*
+**/*.log
