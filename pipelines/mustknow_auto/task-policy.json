@@ -36,7 +36,8 @@
       "Effect": "Allow",
       "Action": ["secretsmanager:GetSecretValue"],
       "Resource": [
-        "arn:aws:secretsmanager:us-east-1:887078546492:secret:sedaily-mbti/openai-api-key-*"
+        "arn:aws:secretsmanager:us-east-1:887078546492:secret:sedaily-mbti/openai-api-key-*",
+        "arn:aws:secretsmanager:us-east-1:887078546492:secret:ai-labs/openai-webtoon-image-wgtBop"
       ]
     },
     {
