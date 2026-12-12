@@ -38,7 +38,7 @@ _DOC_HEADING_RE = re.compile(
     r"ELEVENLABS_STABILITY|ELEVENLABS_SIMILARITY_BOOST|ELEVENLABS_STYLE|ELEVENLABS_SPEED|ELEVENLABS_SPEAKER_BOOST)\s*$"
 )
 
-_VALID_PROVIDERS = ("polly", "elevenlabs")
+_VALID_PROVIDERS = ("polly", "elevenlabs", "openai")  # openai(2026-12-12): openai_tts.py, 실패 시 Polly
 _DEFAULT_PROVIDER = "polly"  # 설정이 없으면 Polly
 
 # 실제 AWS 지원 조합(`aws polly describe-voices --language-code ko-KR`로 확인).
@@ -254,4 +254,11 @@ def synthesize(
             text, settings["elevenlabs_voice"], settings["elevenlabs_model"],
             voice_settings=settings["elevenlabs_voice_settings"],
         )
+    if settings["provider"] == "openai":
+        import openai_tts  # pipelines/common/ 내 sibling — flat import(admin)/같은 디렉터리(ECS)
+
+        try:
+            return openai_tts.synthesize(text)
+        except Exception as e:  # noqa: BLE001 — OpenAI 실패는 Polly로 읽어 발행을 막지 않는다
+            print(f"[podcast_voice] OpenAI TTS 실패 → Polly({settings['voice']}) 폴백: {type(e).__name__}: {str(e)[:200]}")
     return _synthesize_polly(text, settings)

@@ -97,8 +97,8 @@ export async function resolveScriptAudio(
   try {
     return await resolveWithVoice(script, voice, options);
   } catch (err) {
-    if (voice.provider !== 'google' || !(err instanceof GoogleTtsUnavailableError)) throw err;
-    console.warn(`[tts] Google 합성 실패 — 영상 전체를 Polly(${voice.voiceId})로 다시 읽습니다: ${err.message}`);
+    if ((voice.provider !== 'google' && voice.provider !== 'openai') || !(err instanceof GoogleTtsUnavailableError)) throw err;
+    console.warn(`[tts] ${voice.provider} 합성 실패 — 영상 전체를 Polly(${voice.voiceId})로 다시 읽습니다: ${err.message}`);
     return resolveWithVoice(script, { ...voice, provider: 'polly' }, options);
   }
 }
