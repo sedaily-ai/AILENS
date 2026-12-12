@@ -10,7 +10,8 @@ import boto3
 from botocore.config import Config
 
 REGION = os.environ.get("AWS_REGION", "us-east-1")
-from bedrock_models import profile_arn  # noqa: E402
+from bedrock_models import PROFILES, profile_arn  # noqa: E402
+import openai_text  # noqa: E402
 # video/generate_script.py 전용 기본 모델(lens-video-sonnet-5 프로파일, 이전 lens-video-opus-5).
 # admin/backend/routes/prompts.py::_CATEGORY_BEDROCK["video"]와 반드시 같은 ARN을 유지한다.
 # 다른 파이프라인은 각자 model= 인자를 명시한다.
@@ -60,6 +61,14 @@ def _log_usage(model: str, usage: dict) -> None:
     )
 
 
+def _alias_of(model: str) -> str | None:
+    """호출부가 넘긴 프로필 ARN → bedrock_models 별칭. 환경변수로 ARN을 덮어쓴 경우에도 맞추려고 둘 다 본다."""
+    for alias, (_, pid, _name) in PROFILES.items():
+        if model == profile_arn(alias) or model.endswith("/" + pid):
+            return alias
+    return None
+
+
 def call_text(
     system_prompt: str,
     user_message: str,
@@ -85,7 +94,16 @@ def call_text(
     프롬프트는 오류 없이 캐시만 안 된다. 긴 지침을 user 칸에 넣는 호출부(웹툰)는
     cached_user_prefix로 그 고정 부분을 넘기면 [고정 부분][cachePoint][user_message] 순서로 보낸다.
     캐시는 앞에서부터 바이트가 같아야 맞으므로 고정 부분에 기사·시각 같은 가변값을 넣지 않는다.
-    admin(routes/prompts.py::_call_bedrock)은 2026-09-24부터 같은 방식을 쓴다."""
+    admin(routes/prompts.py::_call_bedrock)은 2026-09-24부터 같은 방식을 쓴다.
+
+    OpenAI 대체(2026-12-12): 환경변수 TEXT_OPENAI_MODELS에 이 호출의 별칭이 있으면 먼저 OpenAI로
+    보내고, 실패하면 아래 Bedrock 호출로 이어진다(openai_text.py 참고). 기본은 꺼져 있다."""
+    oa_model = openai_text.openai_model_for(_alias_of(model))
+    if oa_model:
+        try:
+            return openai_text.call(system_prompt, user_message, oa_model, max_tokens, cached_user_prefix)
+        except Exception as e:  # noqa: BLE001 — OpenAI 실패는 Bedrock으로 넘겨 발행을 막지 않는다
+            print(f"    [openai text] {oa_model} 실패 → Bedrock 폴백: {type(e).__name__}: {str(e)[:200]}")
     client = _get_client()
     inference_config = {"maxTokens": max_tokens}
     if temperature is not None:
