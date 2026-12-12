@@ -183,3 +183,11 @@ LLM 심사 종합(10점, 포맷 평균) / 지침 준수·사실 정확·문장 �
 - LLM 심사 점수는 지침 준수(분량·날짜 표기·길이 제한)에 크게 끌려간다. 문장 점수 차이(Claude 심사 6.58 vs 7.28)는 종합 점수 차이보다 좁았다. 사람이 읽는 글맛은 심사 점수에 덜 담긴다.
 - OpenAI 텍스트 전환 코드(`TEXT_OPENAI_MODELS`)는 기본 꺼짐 그대로 둔다. 운영 변경 없음.
 - 위 "다음(갱신)"의 운영 전환 항목은 보류. 검사기 오탐 수정(띄어 쓴 조·억, "8조 5000억"↔"8.5조", "0건")은 모델과 무관하게 유효하다.
+
+## 코드·자료 위치 (2026-12-12 정리)
+
+- OpenAI 텍스트 전환 코드(`pipelines/common/openai_text.py`, `bedrock_client.call_text` 분기, 커밋 34ce5d56·2e5b8b64)는 main에 넣지 않았다. Sonnet 5 유지 결정에 따라 원격 브랜치 `feat/lens-openai-text-switch`에만 보관한다. 다시 검토하면 그 브랜치에서 PR을 연다.
+- `scripts/ops/lens-openai-text-compare.py`는 `openai_text`를 import하므로 위 브랜치에서만 실행된다. 채점 스크립트(`lens-text-compare-rules.py`, `lens-text-compare-judge.py`)는 main에서 단독 실행된다.
+- 결과물 비교 페이지: https://claude.ai/artifact/FS7yaq7ANFVhrcRcM9cpDL (본인 공개 범위). 원본 결과물은 세션 임시 폴더라 남지 않는다.
+- 심사 프로필 `lens-eval-opus-5-5`(3fncbnohw4z3)은 `비용태깅_규칙.md` 표에 올렸고, 코드 상수(`bedrock_models.py`)에는 넣지 않았다(상시 경로 없음).
+- 12/12 Bedrock 일 비용 $7.76 중 $3.70은 이 실험이 운영 프로필(레터·팟캐스트·웹툰·영상)로 호출한 몫이다. Opus 심사분은 `Workload=lab-text-eval`로 따로 잡힌다(`lens-daily-cost.py`에는 단가가 없어 합계에서 빠진다).
