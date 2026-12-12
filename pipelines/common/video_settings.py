@@ -29,7 +29,7 @@ _DOC_HEADING_RE = re.compile(
 )
 
 # google(2026-10-22) — CMS 영상 탭은 Polly/Google만 보여 준다(ElevenLabs는 화면에서 숨김, 코드는 유지).
-_VALID_PROVIDERS = ("polly", "elevenlabs", "google")
+_VALID_PROVIDERS = ("polly", "elevenlabs", "google", "openai")  # openai(2026-12-12): 렌더는 tts.ts, 실패 시 영상 전체 Polly
 _DEFAULT_PROVIDER = "polly"  # 설정이 없으면 Polly
 
 # 실제 AWS 지원 조합(podcast_voice.py::_VOICE_ENGINE_OPTIONS와 동일).
@@ -258,6 +258,17 @@ def get_render_env(override: dict | None = None, category: str = SETTINGS_CATEGO
         except Exception as e:  # noqa: BLE001 — 키를 못 읽어도 영상은 Polly로 나가야 함
             print(f"[video_settings] Google TTS 키 조회 실패({type(e).__name__}: {e}) — Polly로 대신 읽음")
             env["GOOGLE_TTS_API_KEY"] = ""
+    elif settings["provider"] == "openai":
+        import openai_tts  # pipelines/common/ 내 sibling — flat import(admin)/같은 디렉터리(ECS)
+
+        env["OPENAI_TTS_MODEL"] = openai_tts.MODEL
+        env["OPENAI_TTS_VOICE"] = openai_tts.VOICE
+        env["OPENAI_TTS_INSTRUCTIONS"] = openai_tts.INSTRUCTIONS
+        try:
+            env["OPENAI_TTS_API_KEY"] = openai_tts.get_api_key()
+        except Exception as e:  # noqa: BLE001 — 키를 못 읽어도 영상은 Polly로 나가야 함
+            print(f"[video_settings] OpenAI TTS 키 조회 실패({type(e).__name__}: {e}) — Polly로 대신 읽음")
+            env["OPENAI_TTS_API_KEY"] = ""
     return env
 
 
@@ -322,6 +333,13 @@ def synthesize(
         import google_tts  # pipelines/common/ 내 sibling — flat import(admin)/같은 디렉터리(ECS)
 
         return google_tts.synthesize(text, settings["google_voice"])
+    if settings["provider"] == "openai":
+        import openai_tts  # pipelines/common/ 내 sibling — flat import(admin)/같은 디렉터리(ECS)
+
+        try:
+            return openai_tts.synthesize(text)
+        except Exception as e:  # noqa: BLE001 — OpenAI 실패는 Polly로 읽어 발행을 막지 않는다
+            print(f"[video_settings] OpenAI TTS 실패 → Polly({settings['voice']}) 폴백: {type(e).__name__}: {str(e)[:200]}")
     return _synthesize_polly(text, settings)
 
 

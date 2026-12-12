@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { PollyClient, SynthesizeSpeechCommand, Engine, LanguageCode, VoiceId } from '@aws-sdk/client-polly';
 
-export type TtsProvider = 'polly' | 'elevenlabs' | 'google';
+export type TtsProvider = 'polly' | 'elevenlabs' | 'google' | 'openai';
 
 export type ElevenLabsVoiceSettings = {
   stability: number;
@@ -32,6 +32,11 @@ export type TtsVoiceConfig = {
   googleVoice?: string;
   googleModel?: string;
   googleApiKey?: string;
+  // OpenAI(provider === 'openai'일 때만 의미 있음, 2026-12-12). 실패하면 Google과 같이 영상 전체를 Polly로 다시 읽는다.
+  openaiModel?: string;
+  openaiVoice?: string;
+  openaiInstructions?: string;
+  openaiApiKey?: string;
 };
 
 // pipelines/common/elevenlabs_tts.py::DEFAULT_VOICE_SETTINGS/VOICE_SETTINGS_RANGES와 값을 맞춘다.
@@ -94,6 +99,10 @@ export const DEFAULT_VOICE: TtsVoiceConfig = {
   googleVoice: process.env.GOOGLE_TTS_VOICE,
   googleModel: process.env.GOOGLE_TTS_MODEL,
   googleApiKey: process.env.GOOGLE_TTS_API_KEY,
+  openaiModel: process.env.OPENAI_TTS_MODEL,
+  openaiVoice: process.env.OPENAI_TTS_VOICE,
+  openaiInstructions: process.env.OPENAI_TTS_INSTRUCTIONS,
+  openaiApiKey: process.env.OPENAI_TTS_API_KEY,
 };
 
 const REGION = process.env.AWS_REGION ?? 'us-east-1';
@@ -303,11 +312,52 @@ async function synthesizeSpeechGoogleWithRetry(text: string, voice: TtsVoiceConf
   throw new GoogleTtsUnavailableError(lastError instanceof Error ? lastError.message : String(lastError));
 }
 
+// pipelines/common/openai_tts.py::synthesize()와 같은 요청. 한 컷 내레이션은 입력 한도(2000토큰)보다 훨씬 짧다.
+async function synthesizeSpeechOpenAI(text: string, voice: TtsVoiceConfig): Promise<Buffer> {
+  if (!voice.openaiApiKey) {
+    throw new Error('OpenAI TTS 요청 실패: OPENAI_TTS_API_KEY가 없습니다(키 조회 실패 또는 Python 호출부에서 안 넘김)');
+  }
+  const resp = await fetch('https://api.openai.com/v1/audio/speech', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${voice.openaiApiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: voice.openaiModel || 'gpt-4o-mini-tts',
+      voice: voice.openaiVoice || 'onyx',
+      input: text,
+      instructions: voice.openaiInstructions || undefined,
+      response_format: 'mp3',
+    }),
+  });
+  if (!resp.ok) {
+    const detail = await resp.text().catch(() => '');
+    throw new Error(`OpenAI TTS 오류(${resp.status}): ${detail.slice(0, 300)}`);
+  }
+  return Buffer.from(await resp.arrayBuffer());
+}
+
+// 일시 오류에 대비해 두 번 더 시도하고, 끝내 실패하면 Google과 같은 예외로 올려 영상 전체를 Polly로 다시 읽게 한다.
+async function synthesizeSpeechOpenAIWithRetry(text: string, voice: TtsVoiceConfig): Promise<Buffer> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= GOOGLE_RETRY_DELAYS_MS.length; attempt++) {
+    try {
+      return await synthesizeSpeechOpenAI(text, voice);
+    } catch (err) {
+      lastError = err;
+      if (!voice.openaiApiKey) break;
+      if (attempt < GOOGLE_RETRY_DELAYS_MS.length) {
+        await new Promise((r) => setTimeout(r, GOOGLE_RETRY_DELAYS_MS[attempt]));
+      }
+    }
+  }
+  throw new GoogleTtsUnavailableError(lastError instanceof Error ? lastError.message : String(lastError));
+}
+
 export async function synthesizeSpeech(
   text: string,
   voice: TtsVoiceConfig = DEFAULT_VOICE
 ): Promise<Buffer> {
   if (voice.provider === 'google') return synthesizeSpeechGoogleWithRetry(text, voice);
+  if (voice.provider === 'openai') return synthesizeSpeechOpenAIWithRetry(text, voice);
   return voice.provider === 'elevenlabs'
     ? synthesizeSpeechElevenLabs(text, voice)
     : synthesizeSpeechPolly(text, voice);
