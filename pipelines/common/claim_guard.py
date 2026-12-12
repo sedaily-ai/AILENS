@@ -19,7 +19,7 @@ _UNIT_CLASS = {
     "GW": "power_gw", "기가와트": "power_gw",
     "TWh": "energy_twh", "테라와트시": "energy_twh",
     "번": "count", "차례": "count", "회": "count",
-    "개": "items", "건": "items", "명": "people", "기": "facilities",
+    "개": "items", "건": "items", "곳": "items", "명": "people", "기": "facilities",
 }
 
 _UNIT_PATTERN = (
@@ -76,9 +76,77 @@ def build_numeric_guardrail(article: str, *, allow_explanatory_conversion: bool 
     )
 
 
-def unsupported_numeric_claims(output: str, article: str) -> list[str]:
-    """출력에만 있는 고위험 수치·단위 조합을 사람이 읽을 수 있게 반환한다."""
-    source = numeric_claims(original_article(article))
+# ── 원문 수치의 같은 값 다른 표기 ─────────────────────────────
+# 2026-12-12 텍스트 모델 비교(기사 8건 × 5모델)에서 영상 탈락 20건 중 대부분이 아래 세 가지 오탐이었다.
+#   1) 띄어 쓴 복합 금액: 원문 '6조 7892억 원'은 (7892, krw_eok)로만 읽혀, 영상 통계 컷 '67892억 원'·
+#      '8.5조 원'('8조 5000억 원')·'1조 674억 원'의 환산 표기가 원문에 없는 수치로 걸렸다.
+#   2) 분수: 원문 '5분의 1 이상'을 '20퍼센트 이상'으로 옮기면 걸렸다.
+#   3) 0: 원문 '단 한 건도 없었다'를 '기소 0건'으로 옮기면 걸렸다.
+# 원문 쪽에만 같은 값의 다른 표기를 더한다. 출력 쪽 판정과 가드레일 목록은 그대로라 새 수치는 여전히 막힌다.
+# 1)·2) 단위 환산은 영상만 허용한다(allow_converted_units). 영상 통계 컷은 값과 단위를 따로 적어야 해서
+# 환산이 불가피하다. 레터·팟캐스트는 2026-12-07 결정대로 '11조 6854억 → 11.6854조' 같은 표기 변경을
+# 계속 반려한다(독자·낭독에 어색하고, 원문 표기로 되돌리게 하는 편이 안전).
+# 3) 0은 표기 변경이 아니라 같은 말이라 모든 포맷에 허용한다.
+_MULTIPLIER = {"조": Decimal(10) ** 12, "억": Decimal(10) ** 8, "만": Decimal(10) ** 4, "천": Decimal(10) ** 3}
+_MONEY_SCALES = (("krw", Decimal(1)), ("krw_man", _MULTIPLIER["만"]),
+                 ("krw_eok", _MULTIPLIER["억"]), ("krw_jo", _MULTIPLIER["조"]))
+_NUM = r"\d[\d,]*(?:\.\d+)?"
+_COMPOUND_RE = re.compile(
+    rf"(?<![\w.])((?:{_NUM}\s*[조억만천]\s*)+(?:{_NUM})?)\s*(원|명|개|건|곳|번|차례|회|기)?"
+)
+_PART_RE = re.compile(rf"({_NUM})\s*([조억만천])?")
+_FRACTION_RE = re.compile(r"(?<!\d)(\d+)\s*분의\s*(\d+)")
+_NONE_RE = re.compile(r"한\s*(건|명|개|번|차례|회|곳)도")
+
+
+def _decimal(raw: str) -> Decimal | None:
+    try:
+        return Decimal(raw.replace(",", ""))
+    except InvalidOperation:
+        return None
+
+
+def _zero_claims(text: str) -> set[tuple[str, str]]:
+    """'한 건도 없었다' → (0, items). 원문 대조용."""
+    return {("0", _UNIT_CLASS[unit]) for unit in _NONE_RE.findall(text) if _UNIT_CLASS.get(unit)}
+
+
+def _converted_claims(text: str) -> set[tuple[str, str]]:
+    """원문 금액·분수를 다른 단위로 환산한 값. 원문 대조용으로만 쓴다."""
+    claims: set[tuple[str, str]] = set()
+    for amount, unit in _COMPOUND_RE.findall(text):
+        total = Decimal(0)
+        has_big = False
+        for number, mult in _PART_RE.findall(amount):
+            value = _decimal(number)
+            if value is None:
+                break
+            total += value * _MULTIPLIER.get(mult, Decimal(1))
+            has_big = has_big or mult in ("조", "억")
+        else:
+            if unit == "원" or (not unit and has_big):
+                for unit_class, scale in _MONEY_SCALES:
+                    claims.add((_normalize_number(str(total / scale)), unit_class))
+            elif unit and _UNIT_CLASS.get(unit):
+                claims.add((_normalize_number(str(total)), _UNIT_CLASS[unit]))
+    for denominator, numerator in _FRACTION_RE.findall(text):
+        if int(denominator):
+            pct = Decimal(numerator) * 100 / Decimal(denominator)
+            for digits in (0, 1):
+                claims.add((_normalize_number(str(round(pct, digits))), "percent"))
+    return claims
+
+
+def unsupported_numeric_claims(output: str, article: str, *, allow_converted_units: bool = False) -> list[str]:
+    """출력에만 있는 고위험 수치·단위 조합을 사람이 읽을 수 있게 반환한다.
+
+    allow_converted_units: 원문 금액·분수의 단위 환산('6조 7892억 원' → '67892억 원', '5분의 1' → '20%')을
+    허용한다. 값과 단위를 따로 적는 영상 통계 컷용이다.
+    """
+    original = original_article(article)
+    source = numeric_claims(original) | _zero_claims(original)
+    if allow_converted_units:
+        source |= _converted_claims(original)
     unsupported = sorted(numeric_claims(output) - source)
     return [f"{number}:{unit}" for number, unit in unsupported]
 

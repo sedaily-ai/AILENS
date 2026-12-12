@@ -120,3 +120,45 @@ def test_party_guardrail_only_for_party_articles():
     text = build_party_guardrail("국민의힘 대표가 야권 공조를 말했다.")
     assert "취재 원문에 쓰인 여야 표현: 야권\n" in text
     assert "원문에 없는 여당" in text
+
+
+# ── 원문 수치의 같은 값 다른 표기(2026-12-12 영상 오탐) ──
+
+def test_spaced_compound_amount_matches_converted_units():
+    article = "외국인이 6거래일간 6조 7892억 원을 팔았다. 지원액은 8조 5000억 원, 손실보전금은 1조 674억 원이다."
+    output = "67892억 원 매도\n8.5조 원 지원\n10674억 원 확정\n85000억 원"
+    assert unsupported_numeric_claims(output, article, allow_converted_units=True) == []
+    # 레터·팟캐스트는 2026-12-07 결정대로 표기 변경을 계속 반려한다.
+    assert unsupported_numeric_claims("8.5조 원", article) == ["8.5:krw_jo"]
+
+
+def test_compound_amount_still_rejects_wrong_scale():
+    # 원문 2012조 2000억 원 = 20122000억 원. 자릿수를 하나 잃은 2012200억 원은 다른 값이다.
+    article = "포괄적 성장 가치는 2012조 2000억 원이다."
+    assert unsupported_numeric_claims("2012.2조 원", article, allow_converted_units=True) == []
+    assert unsupported_numeric_claims("2012200억 원", article, allow_converted_units=True) == ["2012200:krw_eok"]
+
+
+def test_amount_in_won_and_man_count_match():
+    article = "협력사 1700억 원, 근로자 48만 명이 대상이다."
+    assert unsupported_numeric_claims("170000000000원, 480000명", article, allow_converted_units=True) == []
+
+
+def test_fraction_matches_percent():
+    article = "올해 국민소득의 5분의 1 이상이 반도체 기업 영업이익이다."
+    assert unsupported_numeric_claims("20퍼센트 이상", article, allow_converted_units=True) == []
+    assert unsupported_numeric_claims("25%", article, allow_converted_units=True) == ["25:percent"]
+    assert unsupported_numeric_claims("20퍼센트 이상", article) == ["20:percent"]
+
+
+def test_none_phrase_matches_zero_count():
+    article = "기소로 이어진 사건은 단 한 건도 없었다."
+    assert unsupported_numeric_claims("기소 0건이에요.", article) == []
+    assert unsupported_numeric_claims("기소 0명", article) == ["0:people"]
+    assert unsupported_numeric_claims("기소 0건", "고소가 이어졌다.") == ["0:items"]
+
+
+def test_equivalents_do_not_enter_guardrail_list():
+    guard = build_numeric_guardrail("지원액은 8조 5000억 원이다.")
+    assert "5000:krw_eok" in guard
+    assert "8.5:krw_jo" not in guard
