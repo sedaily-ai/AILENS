@@ -10,7 +10,7 @@
 
 되돌리기: `TEXT_OPENAI_MODELS`를 지우거나 비운다(코드 배포 불필요).
 
-키는 이미지와 같은 크레딧 키(`ai-labs/openai-webtoon-image`)를 쓴다. 옛 키
+키는 텍스트 전용 `ai-labs/openai-lens-text`를 쓴다(이미지 키와 분리). 옛 키
 `sedaily-mbti/openai-api-key`는 "사업적 사용 불가"라 쓰지 않는다.
 """
 import json
@@ -18,7 +18,8 @@ import os
 
 import boto3
 
-SECRET_ID = "ai-labs/openai-webtoon-image"
+# 텍스트 전용 키(2026-12-12 신설). 크레딧 이미지 키와 분리. TEXT_OPENAI_SECRET_ID로 바꿀 수 있다.
+SECRET_ID = os.environ.get("TEXT_OPENAI_SECRET_ID", "ai-labs/openai-lens-text")
 
 # USD / 1M 토큰. 모델을 확정하면 OpenAI 모델 문서 단가로 채운다. 표에 없으면 usd=? 로 남긴다.
 PRICES: dict[str, dict[str, float]] = {}
