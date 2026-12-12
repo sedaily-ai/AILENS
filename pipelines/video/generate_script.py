@@ -635,7 +635,9 @@ def generate_script(
     # 렌더 비용을 쓰기 전에 원문에 없는 고위험 수치·금액을 마지막으로 차단한다.
     # 날짜 검사는 원문 해석이 필요한 항목이 있어 경고로 남기고, 코드가 확정할 수 있는 수치만 막는다.
     if not errors:
-        unsupported = unsupported_numeric_claims(_script_text_for_claims(script), article_input)
+        unsupported = unsupported_numeric_claims(
+            _script_text_for_claims(script), article_input, allow_converted_units=True
+        )
         money_flags = number_issues(script, article_input)
         if unsupported:
             errors.extend(f"원문에 없는 고위험 수치: {claim}" for claim in unsupported)
