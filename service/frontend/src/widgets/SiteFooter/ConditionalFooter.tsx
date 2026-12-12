@@ -9,7 +9,8 @@ import { SiteFooter } from './SiteFooter';
 // - /birthday-market: 내 생일 타임머신은 /timeline과 같은 몰입형 틀(공용 헤더 대신 ExitPill)이라 함께 숨긴다(2026-10-20).
 // - /start: 온보딩 각 단계가 minHeight:100dvh로 화면에 맞게 설계되어 있어 SiteFooter가 붙으면 스크롤이 생긴다.
 // /webtoon은 읽고 나면 다른 콘텐츠로 이어가는 읽을거리라 푸터를 유지해 독자가 사이트에서 고립되지 않게 한다.
-const HIDE_FOOTER_PREFIXES = ['/games', '/timeline', '/birthday-market', '/start'];
+// - /: 리뉴얼 새 홈은 하단에 입력창이 붙는 대화 화면이라 푸터를 두지 않는다(2026-12-01).
+const HIDE_FOOTER_PREFIXES = ['/', '/games', '/timeline', '/birthday-market', '/start'];
 
 export function ConditionalFooter() {
   const pathname = usePathname() ?? '';
@@ -17,5 +18,5 @@ export function ConditionalFooter() {
     return null;
   }
   // ConditionalTodayNewsPlayer.tsx가 메인 피드('/')에서만 플레이어를 띄우므로, 그 여백도 같은 조건으로만 예약한다.
-  return <SiteFooter reservePlayerSpace={pathname === '/'} />;
+  return <SiteFooter reservePlayerSpace={pathname === '/classic'} />;
 }
