@@ -8,6 +8,7 @@ import { TodayNewsPlayer } from './TodayNewsPlayer';
 // 여기는 "메인에서만"이라는 허용목록이라 pathname === '/' 하나만 확인한다(새 라우트가 추가돼도 기본값이 "숨김"이다).
 export function ConditionalTodayNewsPlayer() {
   const pathname = usePathname() ?? '';
-  if (pathname !== '/') return null;
+  // 리뉴얼(2026-12-01): 대화형 새 홈('/')에서는 하단 입력창과 겹치므로 기존 홈(/classic)에서만 띄운다.
+  if (pathname !== '/classic') return null;
   return <TodayNewsPlayer />;
 }
