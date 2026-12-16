@@ -51,19 +51,19 @@ interface HeaderProps {
 const TAB_BASE =
   'hdr-tab group relative inline-flex items-center px-2.5 lg:px-4 py-2 text-[13px] lg:text-[15px] transition-colors duration-200 whitespace-nowrap flex-shrink-0';
 // 2026-12-16 시안 B(신문 지면 톤) — 파랑 대신 먹색 글자 + 남색 밑줄(활성), 비활성은 따뜻한 회갈색. 밑줄·구분선은 아래 HEADER_CSS의 .hdr-tab 규칙.
-const TAB_ACTIVE = 'text-[#1c1a17] font-extrabold hdr-tab-on';
+const TAB_ACTIVE = 'text-[#1c1a17] font-bold hdr-tab-on';
 const TAB_IDLE = 'font-medium text-[#5c554b] hover:text-[#1c1a17]';
 const HEADER_INK = '#1c1a17';
 const HEADER_ACCENT = '#1f3a5f';
 // 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선, 활성 항목은 남색 굵은 밑줄, 마우스를 올리면 가는 먹색 밑줄이 가운데서 퍼진다.
 const HEADER_CSS = `
-  .hdr-paper { background: #faf8f3; border-bottom: 3px double #2b2823; }
+  .hdr-paper { background: #faf8f3; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #faf8f3, 0 3px 0 #cfc6b3; }
   .hdr-paper.is-frosted { background: rgba(250,248,243,.94); backdrop-filter: blur(10px); }
   .hdr-nav .hdr-tab { letter-spacing: -.01em; }
   .hdr-nav .hdr-tab + .hdr-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d3cbb9; }
   .hdr-nav .hdr-tab::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: 1px; height: 1px; background: ${HEADER_INK}; transition: left .2s ease, right .2s ease; }
   .hdr-nav .hdr-tab:hover::after { left: 14px; right: 14px; }
-  .hdr-nav .hdr-tab.hdr-tab-on::after { left: 10px; right: 10px; height: 3px; bottom: 0; background: ${HEADER_ACCENT}; }
+  .hdr-nav .hdr-tab.hdr-tab-on::after { left: 14px; right: 14px; height: 2px; bottom: 0; background: ${HEADER_INK}; }
   @media (max-width: 1023px) { .hdr-nav .hdr-tab:hover::after { left: 8px; right: 8px; } .hdr-nav .hdr-tab.hdr-tab-on::after { left: 6px; right: 6px; } }
   .hdr-logo { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: .04em; color: ${HEADER_INK}; }
   .hdr-logo:hover { color: ${HEADER_ACCENT}; }

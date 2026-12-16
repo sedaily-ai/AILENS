@@ -75,6 +75,7 @@ function fullPaperDate(iso?: string): string {
 // "오늘의 이슈, 4가지 시선" 홈 티저 — 지면 특별 코너(전체·증권·산업·시그널 4탭, 고른 지면의 기사 최대 4건: 히어로 1 + 작은 카드 3).
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
+import { PaperTimeMachine } from './PaperTimeMachine';
 
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction }: { initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
@@ -188,7 +189,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   // 2026-12-16 시안 B-2 — 서울경제 종이 지면 1면(e-Paper)과 같은 구성으로 조판한다.
   //  왼쪽 넓은 단(main): ①톱기사 큰 제목 → [부제 단 | 톱기사 사진] → ②③ 둘째·셋째 기사(가운데 제목 + [부제 | 사진])
   //  오른쪽 좁은 단(side): ④오른쪽 톱(명조 제목·사진·부제). 한 면 = 기사 4건(①~④)만 담는다.
-  //  지면 맨 아래: ⑤파란 색인 띠(다른 면 톱기사 → 누르면 해당 면으로 이동)
+  //  오른쪽 단 아래: 타임머신(같은 날짜의 10·20·30년 전 서울경제 1면). 다른 면 톱기사 색인은 2026-12-16 사용자 요청으로 뺐다.
   //  기사 배치: sa[0]=톱기사, sa[1]·sa[2]=왼쪽 단 아래 기사, sa[3]=오른쪽 톱. 기사마다 자기 사진만 붙인다.
   const pageBody = (sa: CmsLens[]) => {
     const h = sa[0];
@@ -199,7 +200,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     const seconds = sa.slice(1, 3);
     const sideTop = sa[3] ?? null;
     const sidePhoto = sideTop ? pickLensPhoto(sideTop) : null;
-    const others = SECTIONS.map((sec, idx) => ({ sec, idx, top: pickSection(allItems, idx)[0] })).filter((o) => o.idx !== activeTab && o.top);
     return (
       <div className="sp-page">
         <div className="sp-main">
@@ -280,19 +280,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               <span className="sp-byline">{kstDateTimeLabel(sideTop.published_at) ?? sideTop.date.replaceAll('-', '.')}</span>
             </Link>
           )}
+          {/* ⑤ 타임머신 — 오른쪽 단 아래 빈 곳에 같은 날짜의 10·20·30년 전 서울경제 1면. */}
+          <PaperTimeMachine date={h.date} colors={PAPER} />
         </div>
-        {/* ⑤ 다른 면 색인 — 한 면에는 기사 4건만 두고, 다른 면 톱기사 안내는 지면 맨 아래 파란 띠 한 줄로 분리한다. 누르면 그 면으로 넘긴다. */}
-        {others.length > 0 && (
-          <div className="sp-index" role="group" aria-label="다른 면 톱기사">
-            {others.map(({ sec, idx, top }) => (
-              <button key={sec.key} type="button" className="sp-index-bar" onClick={() => selectTab(idx)}>
-                <span className="sp-index-p">{String.fromCharCode(65 + idx)}1 {sec.paperSection}</span>
-                <span className="sp-index-t">{paperHeadline(top!.headline)}</span>
-                <span className="sp-index-go" aria-hidden>→</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
     );
   };
@@ -312,43 +302,45 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         /* 제호(nameplate) — 가운데 큰 명조 제호 + 한 줄 부제. 그 아래 날짜 띠는 굵은선(3px)+가는선(1px) 이중 괘선으로 위를 막고 가는선으로 아래를 닫는다. */
         .lz-np { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 16px; text-align: center; padding: 2px 0 12px; }
         .lz-np-center { grid-column: 2; }
-        .lz-ear { display: flex; flex-direction: column; gap: 3px; max-width: 190px; padding: 7px 10px; border: 1px solid ${PAPER.hair}; text-align: left; }
+        .lz-ear { display: flex; flex-direction: column; gap: 3px; max-width: 190px; padding: 2px 0 2px 10px; border-left: 1px solid ${PAPER.rule}; text-align: left; }
+        .lz-ear-r { padding: 2px 10px 2px 0; border-left: none; border-right: 1px solid ${PAPER.rule}; }
         .lz-ear-r { justify-self: end; text-align: right; }
         .lz-ear-l { justify-self: start; }
-        .lz-ear-k { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; color: ${PAPER.accent}; }
+        .lz-ear-k { font-size: 10px; font-weight: 700; letter-spacing: .16em; color: ${PAPER.meta}; }
         .lz-ear-v { font-family: 'Noto Serif KR', serif; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: ${PAPER.inkSoft}; word-break: keep-all; }
         @media (max-width: 760px) { .lz-ear { display: none; } .lz-np { grid-template-columns: 1fr; } .lz-np-center { grid-column: 1; } }
         .lz-np-title { display: block; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(30px, 4.6vw, 46px); line-height: 1; letter-spacing: .12em; color: ${PAPER.ink}; }
         .lz-np-sub { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; letter-spacing: .22em; color: ${PAPER.meta}; }
         .lz-mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 0; margin-bottom: 0; position: relative;
-          border-top: 3px solid ${PAPER.rule}; border-bottom: 1px solid ${PAPER.rule}; }
-        .lz-mast::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; border-top: 1px solid ${PAPER.rule}; }
+          border-top: 2px solid ${PAPER.rule}; border-bottom: 1px solid ${PAPER.rule}; }
+        .lz-mast::before { content: ''; position: absolute; left: 0; right: 0; top: -5px; border-top: 1px solid ${PAPER.rule}; }
         .lz-mast-l { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
         .lz-mast > :last-child { justify-self: end; }
-        .lz-mast-bar { justify-self: center; min-width: min(360px, 32vw); padding: 3px 18px; background: ${PAPER.brand}; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-align: center; }
+        .lz-mast-bar { justify-self: center; min-width: min(320px, 28vw); padding: 2px 18px; background: ${PAPER.brand}; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-align: center; }
         @media (max-width: 760px) { .lz-mast { grid-template-columns: 1fr auto; } .lz-mast-bar { display: none; } }
         .lz-mast-link { color: ${PAPER.ink}; font-size: 13.5px; font-weight: 700; text-decoration: none; margin-left: 6px; border-bottom: 1px solid transparent; }
         .lz-mast-link:hover { border-bottom-color: ${PAPER.ink}; }
         /* 지면 탭(2026-12-16 시안 B) — 신문 섹션 색인처럼 4칸 고정 그리드. 칸마다 면 기호(A1…D1) + 섹션명(명조) + 기사 수.
            선택된 칸은 위쪽 남색 굵은 띠 + 살짝 짙은 종이색, 칸 사이는 세로 가는 괘선. */
-        .lz-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 22px; border-bottom: 1px solid ${PAPER.rule}; }
-        .lz-tab { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px 16px 11px; border: none; border-radius: 0;
-          background: transparent; font-family: inherit; text-align: left; cursor: pointer; color: #6f675a;
-          box-shadow: inset 0 3px 0 transparent; transition: background .18s ease, box-shadow .18s ease, color .18s ease; }
-        .lz-tab + .lz-tab { border-left: 1px solid ${PAPER.hair}; }
-        .lz-tab:hover { background: rgba(28,26,23,.03); color: ${PAPER.ink}; }
-        .lz-tab.is-active { background: rgba(28,26,23,.05); color: ${PAPER.ink}; box-shadow: inset 0 3px 0 ${PAPER.accent}; }
-        .lz-tab:focus-visible { outline: 2px solid ${PAPER.accent}; outline-offset: -2px; }
-        .lz-tab-code { font-family: 'Noto Serif KR', serif; font-size: 11px; font-weight: 700; letter-spacing: .14em; color: ${PAPER.meta}; }
-        .lz-tab.is-active .lz-tab-code { color: ${PAPER.accent}; }
-        .lz-tab-name { font-family: 'Noto Serif KR', serif; font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; white-space: nowrap; }
-        .lz-tab.is-active .lz-tab-name { font-weight: 900; }
-        .lz-tab-meta { font-size: 11.5px; font-weight: 500; color: ${PAPER.meta}; letter-spacing: .02em; }
-        @media (max-width: 560px) {
-          .lz-tab { padding: 10px 8px 9px; align-items: center; text-align: center; }
-          .lz-tab-name { font-size: 15px; }
-          .lz-tab-meta { display: none; }
-        }
+        /* 면 색인(2026-12-16 B-3) — 큰 4칸 탭 대신 실제 지면의 면 표시처럼 한 줄 글자. 선 두께 체계: 굵은선 2px(제호 아래)만, 나머지는 1px.
+           선택된 면 = 먹색 굵은 글자 + 글자 폭만큼 1.5px 밑줄(배경색·굵은 띠 없음). */
+        .lz-tabs { display: flex; align-items: stretch; gap: 0; margin: 0 0 20px; border-bottom: 1px solid ${PAPER.hair}; overflow-x: auto; scrollbar-width: none; }
+        .lz-tabs::-webkit-scrollbar { display: none; }
+        .lz-tab { position: relative; display: inline-flex; align-items: baseline; gap: 7px; flex: none; padding: 11px 18px 10px; border: none; border-radius: 0; background: transparent;
+          font-family: inherit; cursor: pointer; color: ${PAPER.meta}; transition: color .18s ease; }
+        .lz-tab:first-child { padding-left: 0; }
+        .lz-tab + .lz-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 11px; margin-top: -5px; border-left: 1px solid ${PAPER.hair}; }
+        .lz-tab::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 1.5px; background: ${PAPER.ink}; transform: scaleX(0); transform-origin: left; transition: transform .22s cubic-bezier(.4,0,.2,1); }
+        .lz-tab:first-child::after { left: 0; }
+        .lz-tab:hover { color: ${PAPER.ink}; }
+        .lz-tab.is-active { color: ${PAPER.ink}; }
+        .lz-tab.is-active::after { transform: scaleX(1); }
+        .lz-tab:focus-visible { outline: 1px solid ${PAPER.ink}; outline-offset: -1px; }
+        .lz-tab-code { font-size: 10.5px; font-weight: 600; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+        .lz-tab-name { font-size: 14.5px; font-weight: 600; letter-spacing: -.015em; white-space: nowrap; }
+        .lz-tab.is-active .lz-tab-name { font-weight: 800; }
+        @media (max-width: 560px) { .lz-tab { padding: 10px 12px 9px; } .lz-tab::after { left: 12px; right: 12px; } .lz-tab-name { font-size: 14px; } }
+        @media (prefers-reduced-motion: reduce) { .lz-tab::after { transition: none; } }
 
         /* 4차 리디자인(2026-09-30, 사용자 지적 — "카드 세로 길이가.. 지면
            신문이 어떻게 배치돼있나요?"). 실제 신문 지면은 좌우 2단 분할이
@@ -361,10 +353,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
            내렸다 — 컬럼 폭이 다른 두 블록이 나란히 있어 높이가 안 맞던
            문제도 이걸로 자연히 해소된다(전부 한 칼럼 폭 기준으로 쌓이므로).
            부기사에도 작은 썸네일을 붙여 3열이 허전해 보이지 않게 했다. */
-        .lz-hero-col { border-bottom: 3px double ${PAPER.rule}; padding-bottom: 6px; }
         /* ── 서울경제 1면 구성(시안 B-2) ── */
         .sp-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-        .sp-page > .sp-index { grid-column: 1 / -1; }
+        
         @media (min-width: 900px) {
           .sp-page { grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); gap: 0; }
           .sp-side { margin-left: clamp(20px, 2.4vw, 28px); padding-left: clamp(20px, 2.4vw, 28px); border-left: 1px solid ${PAPER.rule}; }
@@ -402,19 +393,13 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-second:hover .sp-second-h { color: ${PAPER.accent}; }
         .sp-second-img { display: block; position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: ${PAPER.photoBg}; }
         .sp-second-line { font-size: 14px !important; font-weight: 600 !important; color: ${PAPER.inkSoft} !important; display: -webkit-box !important; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        /* 오른쪽 단은 세로 flex — 아래 타임머신 상자가 남는 높이를 채워 왼쪽 단과 바닥선을 맞춘다. */
+        .sp-side { display: flex; flex-direction: column; }
         .sp-side-top { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
         .sp-side-h { display: block; text-align: center; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(20px, 1.9vw, 25px); line-height: 1.36; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
         .sp-side-top:hover .sp-side-h { color: ${PAPER.accent}; }
         .sp-side-img { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: ${PAPER.photoBg}; }
         .sp-side-deck { font-size: 14px; font-weight: 700; line-height: 1.6; letter-spacing: -.03em; color: ${PAPER.ink}; word-break: keep-all; padding-left: 10px; border-left: 3px solid ${PAPER.rule}; }
-        .sp-index { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 4px; padding-top: 16px; border-top: 3px double ${PAPER.rule}; }
-        @media (min-width: 760px) { .sp-index { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
-        .sp-index-bar { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: none; background: ${PAPER.brand}; color: #fff; cursor: pointer; text-align: left; font-family: inherit; transition: filter .15s ease; }
-        .sp-index-bar:hover { filter: brightness(1.12); }
-        .sp-index-bar:focus-visible { outline: 2px solid ${PAPER.ink}; outline-offset: 2px; }
-        .sp-index-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; letter-spacing: -.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .sp-index-p { flex: none; padding-right: 9px; border-right: 1px solid rgba(255,255,255,.4); font-size: 12px; font-weight: 800; letter-spacing: .02em; }
-        .sp-index-go { flex: none; font-weight: 800; }
         /* 1면 톱기사 조판 */
         .lz-top-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
         .lz-top-sec { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: ${PAPER.accent}; padding-right: 8px; border-right: 1px solid ${PAPER.hair}; }
@@ -621,7 +606,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         <div className="lz-np" aria-hidden>
           <span className="lz-ear lz-ear-l">
             <span className="lz-ear-k">오늘의 지면</span>
-            <span className="lz-ear-v">종합 · 증권 · 산업 · 시그널</span>
+            <span className="lz-ear-v">{SECTIONS.length}개 면 · 기사 {SECTIONS.reduce((n, _s, i) => n + Math.min(4, pickSection(allItems, i).length), 0)}건</span>
           </span>
           <span className="lz-np-center">
             <span className="lz-np-title">LENS</span>
@@ -664,7 +649,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           {SECTIONS.map((s, i) => {
             const isActive = i === activeTab;
             const name = s.paperSection === '전체' ? '종합' : s.paperSection;
-            const count = pickSection(allItems, i).length;
             return (
               <button
                 key={s.key}
@@ -676,7 +660,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               >
                 <span className="lz-tab-code" aria-hidden>{String.fromCharCode(65 + i)}1</span>
                 <span className="lz-tab-name" aria-hidden>{name}</span>
-                <span className="lz-tab-meta" aria-hidden>{count > 0 ? `1면 · ${count}건` : '준비 중'}</span>
               </button>
             );
           })}
