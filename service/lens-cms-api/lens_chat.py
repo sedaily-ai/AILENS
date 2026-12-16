@@ -185,9 +185,9 @@ def make_snippet(body: str, keywords: List[str]) -> str:
     return text[start:start + _SNIPPET_CHARS]
 
 
-def _search(keyword: Optional[str], days: int = 7, limit: int = 10) -> List[Dict[str, Any]]:
+def _search(keyword: Optional[str], days: int = 7, limit: int = 10, title_only: bool = False) -> List[Dict[str, Any]]:
     import articles_repo  # 늦게 불러온다 — 불러오는 순간 DB 풀을 만들기 때문에 단위 테스트에서는 이 함수를 대체한다
-    return articles_repo.search_articles(None, keyword, days=days, limit=limit)
+    return articles_repo.search_articles(None, keyword, days=days, limit=limit, title_only=title_only)
 
 
 def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]] = None, days: int = 7, chronological: bool = False) -> List[Dict[str, Any]]:
@@ -209,6 +209,8 @@ def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]
     for kw in kws:
         try:
             rows = _search(kw, days=days)
+            # 본문 매칭은 최신순 10건이라 흔한 낱말('유가', '규제')에서는 제목에 키워드가 든 기사가 밀려 빠진다 — 제목 매칭을 따로 더 건진다.
+            rows = rows + [a for a in _search(kw, days=days, title_only=True) if a["news_id"] not in {r["news_id"] for r in rows}]
         except Exception as e:  # 한 키워드 실패가 전체를 막지 않게 한다
             logger.warning("[lens-chat] search_articles 실패 %s: %s", kw, e)
             continue

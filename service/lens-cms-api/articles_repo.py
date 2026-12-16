@@ -103,7 +103,7 @@ def get_recent_articles(category: str, limit: int = 3) -> List[Dict[str, Any]]:
 
 
 def search_articles(categories: Optional[List[str]], keyword: Optional[str],
-                     days: Optional[int] = None, limit: int = 30) -> List[Dict[str, Any]]:
+                     days: Optional[int] = None, limit: int = 30, title_only: bool = False) -> List[Dict[str, Any]]:
     """search_service.py/chatbot_context_service.py의 GSI+contains() 필터를
     ILIKE로 대체 — 의미상 동일(부분 문자열 매칭), pg_trgm 인덱스로 나중에
     더 개선 가능(이번엔 기존 동작 재현이 목표)."""
@@ -114,8 +114,12 @@ def search_articles(categories: Optional[List[str]], keyword: Optional[str],
             sql += " AND raw_category = ANY(%s)"
             params.append(categories)
         if keyword:
-            sql += " AND (title ILIKE %s OR body ILIKE %s)"
-            params.extend([f"%{keyword}%", f"%{keyword}%"])
+            if title_only:  # 제목에 키워드가 든 기사만(본문 매칭 최신순에 밀려 빠지는 기사를 건지는 용도)
+                sql += " AND title ILIKE %s"
+                params.append(f"%{keyword}%")
+            else:
+                sql += " AND (title ILIKE %s OR body ILIKE %s)"
+                params.extend([f"%{keyword}%", f"%{keyword}%"])
         if days:
             sql += " AND published_at >= now() - (%s || ' days')::interval"
             params.append(days)

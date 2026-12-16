@@ -30,7 +30,7 @@ def _fresh_caches():
 
 
 def fake_search_factory(table):
-    def fake(keyword, days=7, limit=10):
+    def fake(keyword, days=7, limit=10, title_only=False):
         return table.get(keyword, [])
     return fake
 
@@ -122,7 +122,7 @@ def test_scenario_no_matching_article_never_calls_the_model(monkeypatch):
 def test_scenario_broad_question_uses_todays_articles(monkeypatch):
     calls = []
 
-    def fake(keyword, days=7, limit=10):
+    def fake(keyword, days=7, limit=10, title_only=False):
         calls.append((keyword, days))
         return [FX, RATE]
 
@@ -388,7 +388,7 @@ def test_timeline_question_pulls_more_articles_over_two_weeks_in_date_order(monk
     mid = {**FX, "news_id": "mid", "published_at": "2026-12-12T09:00:00"}
     new = {**FX, "news_id": "new", "title_ko": "환율 22원 급등", "published_at": "2026-12-15T09:00:00"}
 
-    def fake(keyword, days=7, limit=10):
+    def fake(keyword, days=7, limit=10, title_only=False):
         seen["days"] = days
         return [new, old, mid]
 
@@ -409,7 +409,7 @@ def test_timeline_words_are_not_search_keywords():
 def test_broad_today_question_widens_to_three_days_when_few_articles(monkeypatch):
     calls = []
 
-    def fake(keyword, days=7, limit=10):
+    def fake(keyword, days=7, limit=10, title_only=False):
         calls.append(days)
         return [FX] if days == 1 else [FX, RATE, {**FX, "news_id": "x3", "title_ko": "세 번째"}]
 
@@ -422,7 +422,7 @@ RATE2 = {**RATE, "news_id": "rate2", "title_ko": "금리 동결 이후 시장 �
 
 def _retry_setup(monkeypatch, second_reply, planner_queries='{"queries": ["환율"]}'):
     """첫 검색은 금리 기사만 주고(질문과 어긋남), 플래너 검색어 '환율'로는 환율 기사를 준다."""
-    def fake_search(keyword, days=7, limit=10):
+    def fake_search(keyword, days=7, limit=10, title_only=False):
         return [FX] if keyword == "환율" else [RATE, RATE2]
     calls = {"model": 0, "planner": 0}
     replies = ["답이 없어요.\n근거: 없음", second_reply]
@@ -476,3 +476,15 @@ def test_no_retry_after_planner_was_already_used(monkeypatch):
     monkeypatch.setattr(lens_chat, "_call_model", fake_model)
     lens_chat.generate_lens_reply("경기가 안 좋아서 막막해")
     assert calls["model"] == 0 and calls["planner"] == 1
+
+
+def test_title_matches_are_pulled_even_when_body_matches_fill_the_newest_ten(monkeypatch):
+    body_noise = [{**RATE, "news_id": f"n{i}", "title_ko": f"무관 기사 {i}", "content_ko": "유가 언급", "published_at": "2026-12-16T09:00:00+09:00"} for i in range(10)]
+    title_hit = {**FX, "news_id": "t1", "title_ko": "국제유가 급등", "content_ko": "유가가 올랐다", "published_at": "2026-12-12T09:00:00+09:00"}
+
+    def fake(keyword, days=7, limit=10, title_only=False):
+        return [title_hit] if title_only else body_noise
+
+    monkeypatch.setattr(lens_chat, "_search", fake)
+    out = lens_chat.retrieve_evidence("유가가 어떻게 움직이고 있어?")
+    assert out and out[0]["title"] == "국제유가 급등"
