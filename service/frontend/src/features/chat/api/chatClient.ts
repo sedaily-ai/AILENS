@@ -33,6 +33,12 @@ const FAILURE_REPLY: DemoReply = {
   chips: [{ label: '다시 물어보기', next: 'intro' }],
 };
 
+const BUSY_REPLY: DemoReply = {
+  text: '지금 요청이 몰려 있어요. 잠시 뒤 다시 물어봐 주세요.',
+  notice: '요청 제한 · 잠시 후 다시 시도해 주세요.',
+  chips: [{ label: '다시 물어보기', next: 'intro' }],
+};
+
 // 실제 백엔드(lens-cms-api의 /api/v2/lens-chat) 구현. 칩의 응답 id는 시안용이라 쓰지 않고, 문구를 그대로 질문으로 보낸다.
 // 백엔드가 근거 없는 답을 만들지 않으므로(근거 0건이면 notice) 응답을 그대로 화면에 올린다.
 export const httpChatClient: ChatClient = {
@@ -43,6 +49,7 @@ export const httpChatClient: ChatClient = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text }),
       });
+      if (res.status === 429) return BUSY_REPLY;
       if (!res.ok) return FAILURE_REPLY;
       const data = (await res.json()) as Partial<DemoReply>;
       if (typeof data.text !== 'string') return FAILURE_REPLY;
