@@ -232,4 +232,13 @@ def test_prompt_gives_dates_as_spoken_form_not_parenthesized_tags():
 def test_article_number_guard_covers_other_nouns_and_ordinals():
     out = lens_chat.strip_article_numbers("3번 보도(12월 14일)에서는, 보도 2번, 두 번째가 아닌 1번째 기사, 근거 4번")
     assert "번" not in out.replace("두 번째", "")
+    assert lens_chat.strip_article_numbers("(기사 3)에 근거한 것이고") == "(해당 기사)에 근거한 것이고"
+    assert lens_chat.strip_article_numbers("해당 기사 2번은 오르고 1번 기사가 내렸다") == "해당 해당 기사는 오르고 해당 기사가 내렸다"
 
+
+
+def test_rebuttal_has_no_topic_keywords_so_it_borrows_the_previous_topic():
+    q = "어? 저번 달 기사에서는 반대라고 했잖아. 말 바뀐 거 아니야?"
+    assert lens_chat.extract_keywords(q) == []
+    hist = [{"role": "user", "content": "환율 왜 올랐어?"}, {"role": "assistant", "content": "…"}]
+    assert lens_chat.search_keywords(q, hist) == ["환율"]

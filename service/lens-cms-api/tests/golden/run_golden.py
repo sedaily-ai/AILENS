@@ -26,7 +26,7 @@ def judge(exp, d, sec):
     if exp.get("no_number_notice"):
         checks["no_number_warning"] = "수치 확인 필요" not in (d.get("notice") or "")
     if exp.get("no_article_n"):
-        checks["no_'기사N번'"] = not re.search(r"기사\s*\d+\s*번|\d+\s*번\s*기사", text)
+        checks["no_'기사N번'"] = not re.search(r"(기사|보도|근거|자료)\s*\d+\s*(번|\))|\d+\s*번째?\s*(기사|보도|근거|자료)", text)
     if "text_regex" in exp:
         checks["text_has_pattern"] = bool(re.search(exp["text_regex"], text))
     if "text_forbid_regex" in exp:
@@ -38,6 +38,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=URL)
     ap.add_argument("--out", default="")
+    ap.add_argument("--gap", type=float, default=1.0, help="요청 사이 대기(초) — 서버 요청 제한(IP당 분당 12회) 때문에 반복 측정 시 5 이상")
     ap.add_argument("--repeat", type=int, default=1, help="문항당 반복 횟수 — 모델 응답 변동을 보려면 3")
     a = ap.parse_args()
     cases = json.loads((Path(__file__).parent / "lens_chat_golden.json").read_text())["cases"]
@@ -50,11 +51,11 @@ def main():
                 d, _ = ask(a.url, s, history, prev)
                 history += [{"role": "user", "content": s}, {"role": "assistant", "content": d["text"]}]
                 prev = d.get("evidence") or prev
-                time.sleep(1)
+                time.sleep(a.gap)
             d, sec = ask(a.url, c["q"], history, prev)
             checks = judge(c["expect"], d, sec)
             runs.append({"ok": all(checks.values()), "sec": round(sec, 1), "checks": checks, "reply": d})
-            time.sleep(1)
+            time.sleep(a.gap)
         ok_n = sum(r_["ok"] for r_ in runs)
         stable = ok_n == len(runs)
         passed += stable
