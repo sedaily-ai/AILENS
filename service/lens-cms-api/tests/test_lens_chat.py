@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 _DIR = Path(__file__).resolve().parents[1]
@@ -17,6 +18,15 @@ import lens_chat  # noqa: E402
 
 FX = {"news_id": "fx", "title_ko": "원·달러 환율 22원 급등", "content_ko": "환율이 22.1원 오른 1344.4원에 마감했다. 외국인 매도가 겹쳤다.", "published_at": "2026-12-15T09:00:00+09:00", "original_link": "u-fx"}
 RATE = {"news_id": "rate", "title_ko": "연준 금리 동결", "content_ko": "연준이 기준금리를 동결했다. 환율에도 영향을 줬다.", "published_at": "2026-12-14T09:00:00+09:00", "original_link": "u-rate"}
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _fresh_caches():
+    lens_chat._REPLY_CACHE = lens_chat.TTLCache(max_items=50, ttl_seconds=600)
+    lens_chat._PLAN_CACHE = lens_chat.TTLCache(max_items=50, ttl_seconds=600)
 
 
 def fake_search_factory(table):
@@ -73,7 +83,7 @@ def test_history_and_prev_evidence_are_sanitized():
 
 def test_scenario_first_question_returns_cards(monkeypatch):
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX, RATE]}))
-    monkeypatch.setattr(lens_chat, "_call_model", lambda prompt, hist: "환율은 1344.4원에 마감했어요.\n근거: 1")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda prompt, hist, persona="default": "환율은 1344.4원에 마감했어요.\n근거: 1")
     r = lens_chat.generate_lens_reply("환율이 왜 이렇게 올랐어요?")
     assert [c["title"] for c in r["evidence"]] == ["원·달러 환율 22원 급등"] and "notice" not in r
 
@@ -81,7 +91,7 @@ def test_scenario_first_question_returns_cards(monkeypatch):
 def test_scenario_followup_keeps_context_and_reuses_previous_evidence(monkeypatch):
     seen = {}
 
-    def fake_model(prompt, hist):
+    def fake_model(prompt, hist, persona="default"):
         seen["prompt"], seen["hist"] = prompt, hist
         return "쉽게 말하면 달러가 비싸졌다는 뜻이에요.\n근거: 1"
 
@@ -96,7 +106,7 @@ def test_scenario_followup_keeps_context_and_reuses_previous_evidence(monkeypatc
 
 def test_scenario_followup_question_searches_with_previous_topic(monkeypatch):
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX], "지난달": []}))
-    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "지난달 비교 수치는 기사에 없어요. 이번 마감은 1344.4원이에요.\n근거: 1")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "지난달 비교 수치는 기사에 없어요. 이번 마감은 1344.4원이에요.\n근거: 1")
     hist = [{"role": "user", "content": "환율 왜 올랐어?"}, {"role": "assistant", "content": "…"}]
     r = lens_chat.generate_lens_reply("그럼 지난달이랑 비교하면?", hist)
     assert r["evidence"] and "notice" not in r
@@ -117,14 +127,14 @@ def test_scenario_broad_question_uses_todays_articles(monkeypatch):
         return [FX, RATE]
 
     monkeypatch.setattr(lens_chat, "_search", fake)
-    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "오늘은 환율과 금리가 주요 뉴스예요.\n근거: 1, 2")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "오늘은 환율과 금리가 주요 뉴스예요.\n근거: 1, 2")
     r = lens_chat.generate_lens_reply("오늘 주요 뉴스 알려줘")
     assert calls == [(None, 1)] and len(r["evidence"]) == 2
 
 
 def test_scenario_model_ignores_evidence_then_text_is_replaced(monkeypatch):
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"전시": [RATE]}))
-    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "연준 이야기를 드릴게요.\n근거: 없음")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "연준 이야기를 드릴게요.\n근거: 없음")
     r = lens_chat.generate_lens_reply("이번 주말 전시 추천")
     assert r["text"] == lens_chat.NO_EVIDENCE_TEXT and r["evidence"] == []
 
@@ -144,7 +154,7 @@ def test_retrieve_ranks_articles_hit_by_more_keywords_first(monkeypatch):
 def test_scenario_referential_followup_reuses_previous_evidence(monkeypatch):
     """'그 회사 직원 보수는?' 처럼 대상을 가리키는 말은 직전 근거와 직전 주제를 잇는다."""
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
-    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "직원 특별성과급은 1인당 평균 6억 원 안팎이래요.\n근거: 1")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "직원 특별성과급은 1인당 평균 6억 원 안팎이래요.\n근거: 1")
     hist = [{"role": "user", "content": "삼성전자 요즘 어때?"}, {"role": "assistant", "content": "역대급 실적이에요."}]
     prev = [{"title": "삼성전자 성과급", "date": "12.15", "note": "직원 1인당 평균 6억 원 안팎의 성과급을 받는다.", "link": ""}]
     assert "삼성전자" in lens_chat.search_keywords("그 회사 직원 보수는 얼마야?", hist)
@@ -177,7 +187,7 @@ def test_planner_rescues_abstract_question_with_no_keyword_hits(monkeypatch):
     """'경기 막막' 같은 추상 질문은 규칙 검색에 안 걸려도, 검색어를 풀어쓴 재검색으로 근거를 찾는다."""
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"소비 위축": [FX], "경기 둔화": [RATE]}))
     monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: '{"queries": ["경기 둔화", "소비 위축", "고용"]}')
-    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "경기 둔화 흐름이 보도됐어요.\n근거: 1, 2")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "경기 둔화 흐름이 보도됐어요.\n근거: 1, 2")
     r = lens_chat.generate_lens_reply("요즘 경기 너무 안 좋아서 막막하네.")
     assert len(r["evidence"]) == 2
 
@@ -185,7 +195,7 @@ def test_planner_rescues_abstract_question_with_no_keyword_hits(monkeypatch):
 def test_planner_is_skipped_when_rule_search_is_enough(monkeypatch):
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX, RATE]}))
     monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: (_ for _ in ()).throw(AssertionError("플래너 호출 금지")))
-    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "답.\n근거: 1")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "답.\n근거: 1")
     assert lens_chat.generate_lens_reply("환율 알려줘")["evidence"]
 
 
@@ -304,3 +314,62 @@ def test_persona_changes_only_style_layer():
         assert lens_chat.system_prompt("없는 페르소나") == base
     finally:
         del lens_chat.PERSONAS["테스트"]
+
+
+def _reset_caches():
+    lens_chat._REPLY_CACHE = lens_chat.TTLCache(max_items=10, ttl_seconds=600)
+    lens_chat._PLAN_CACHE = lens_chat.TTLCache(max_items=10, ttl_seconds=600)
+
+
+def test_same_first_question_with_same_evidence_skips_the_model(monkeypatch):
+    _reset_caches()
+    calls = []
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX]}))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": calls.append(1) or "환율은 1344.4원이에요.\n근거: 1")
+    a = lens_chat.generate_lens_reply("환율 왜 올랐어?")
+    b = lens_chat.generate_lens_reply("환율 왜 올랐어 ?")
+    assert a == b and len(calls) == 1
+
+
+def test_new_article_changes_the_evidence_so_cache_does_not_serve_stale_answer(monkeypatch):
+    _reset_caches()
+    calls = []
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": calls.append(1) or "답.\n근거: 1")
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX]}))
+    lens_chat.generate_lens_reply("환율 왜 올랐어?")
+    newer = {**FX, "news_id": "fx2", "title_ko": "환율 추가 급등", "published_at": "2026-12-16T09:00:00+09:00"}
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [newer, FX]}))
+    lens_chat.generate_lens_reply("환율 왜 올랐어?")
+    assert len(calls) == 2
+
+
+def test_followups_with_history_are_never_cached(monkeypatch):
+    _reset_caches()
+    calls = []
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX]}))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": calls.append(1) or "답.\n근거: 1")
+    hist = [{"role": "user", "content": "환율 왜 올랐어?"}, {"role": "assistant", "content": "답"}]
+    lens_chat.generate_lens_reply("환율 더 알려줘", hist)
+    lens_chat.generate_lens_reply("환율 더 알려줘", hist)
+    assert len(calls) == 2
+
+
+def test_cached_reply_is_a_copy_so_callers_cannot_corrupt_it():
+    c = lens_chat.TTLCache(max_items=2, ttl_seconds=60)
+    c.set("k", {"evidence": [1]})
+    got = c.get("k"); got["evidence"].append(2)
+    assert c.get("k") == {"evidence": [1]}
+
+
+def test_ttl_cache_expires_and_evicts_oldest():
+    c = lens_chat.TTLCache(max_items=2, ttl_seconds=0.01)
+    c.set("a", 1); time.sleep(0.03)
+    assert c.get("a") is None
+    c = lens_chat.TTLCache(max_items=2, ttl_seconds=60)
+    c.set("a", 1); c.set("b", 2); c.set("c", 3)
+    assert c.get("a") is None and c.get("c") == 3
+
+
+def test_chips_drop_invisible_filler_characters():
+    chips = lens_chat.clean_chips(["코픽스 상승이 주택 수요에 미치는 영향은?\u3164", "\u200b퇴직연금 중도인출이 늘어난 배경은?"], "x")
+    assert [c["label"] for c in chips] == ["코픽스 상승이 주택 수요에 미치는 영향은?", "퇴직연금 중도인출이 늘어난 배경은?"]

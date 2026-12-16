@@ -25,9 +25,16 @@ def _get_client():
     return _client
 
 
-def invoke(model_id: str, system: str, messages: list, max_tokens: int) -> str:
-    """모델을 한 번 부른다. 이 모델은 기본으로 숨은 추론(thinking)을 하고 그 토큰이 max_tokens 에서 빠진다 —
-    추론이 한도를 다 쓰면 본문이 빈 채로 끝나(근거 줄도 없어) 답이 '근거 부족'으로 바뀌고 지연도 길어지므로 끈다."""
+def invoke(model_id: str, system: str, messages: list, max_tokens: int, kind: str = "chat", cache_system: bool = False) -> str:
+    """모델을 한 번 부른다.
+
+    - 이 모델은 기본으로 숨은 추론(thinking)을 하고 그 토큰이 max_tokens 에서 빠진다 — 추론이 한도를 다 쓰면 본문이 빈 채로 끝나
+      답이 '근거 부족'으로 바뀌고 지연도 길어지므로 끈다.
+    - cache_system=True 면 시스템 프롬프트를 프롬프트 캐시에 올린다(입력 비용: 읽기 10%, 쓰기 125%, 기본 5분 유지, 적중할 때마다 연장).
+      캐시는 앞부분(시스템)이 글자 하나까지 같아야 적중하므로, 요청마다 바뀌는 내용(근거 기사, 질문, 날짜)은 시스템에 넣지 않는다.
+    - 호출마다 토큰 사용량을 한 줄로 남긴다 — 비용 절감 효과(캐시 적중)를 실제 숫자로 확인하기 위함.
+    """
+    system_field = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}] if cache_system else system
     resp = _get_client().invoke_model(
         modelId=model_id,
         contentType="application/json",
@@ -35,13 +42,18 @@ def invoke(model_id: str, system: str, messages: list, max_tokens: int) -> str:
         body=json.dumps({
             "anthropic_version": "bedrock-2023-05-31",
             "max_tokens": max_tokens,
-            "system": system,
+            "system": system_field,
             "messages": messages,
             "thinking": {"type": "disabled"},
         }),
     )
     body = json.loads(resp["body"].read())
     text = "".join(b.get("text", "") for b in body.get("content", []) if b.get("type") == "text")
+    usage = body.get("usage") or {}
+    logger.warning(
+        "[lens-usage] kind=%s in=%s cache_write=%s cache_read=%s out=%s",
+        kind, usage.get("input_tokens"), usage.get("cache_creation_input_tokens", 0), usage.get("cache_read_input_tokens", 0), usage.get("output_tokens"),
+    )
     if body.get("stop_reason") == "max_tokens":
         logger.warning("[lens-bedrock] max_tokens 도달 — 출력이 잘렸을 수 있음 (len=%d)", len(text))
     return text

@@ -89,7 +89,7 @@ def parse_model_json(raw: str) -> Any:
 
 
 def _call_model(prompt: str) -> str:
-    return lens_bedrock.invoke(lens_bedrock.REPORT_MODEL_ID, _SYSTEM, [{"role": "user", "content": prompt}], 1800)
+    return lens_bedrock.invoke(lens_bedrock.REPORT_MODEL_ID, _SYSTEM, [{"role": "user", "content": prompt}], 1800, kind="report")
 
 
 def generate_report(raw_evidence: Any, topic: Optional[str] = None) -> Optional[Dict[str, Any]]:

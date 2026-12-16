@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 import lens_bedrock
 from fact_gate import numbers_supported
+from reply_cache import TTLCache, normalize, reply_key
 
 logger = logging.getLogger(__name__)
 
@@ -302,12 +303,15 @@ def _similar(a: str, b: str) -> bool:
     return bool(x and y) and len(x & y) / min(len(x), len(y)) >= 0.6
 
 
+_INVISIBLE = re.compile(r"[\u3164\u200b-\u200f\u2060\ufeff\u00a0]")  # 한글 채움 문자, 제로폭 문자 등 — 화면에 안 보이지만 칩 문구에 붙어 나온 적 있음
+
+
 def clean_chips(raw: List[str], asked: Any) -> List[Dict[str, str]]:
     """모델이 만든 다음 질문을 검증한다 — 길이, 중복, 이미 한 질문 반복(asked: 지금까지 사용자가 한 질문들), 투자 판단 유도를 걸러내고 모자라면 기본 칩으로 채운다."""
     past = [asked] if isinstance(asked, str) else list(asked or [])
     labels: List[str] = []
     for c in raw:
-        c = _CHIP_STRIP.sub("", c)
+        c = _CHIP_STRIP.sub("", _INVISIBLE.sub("", c))
         if 4 <= len(c) <= 30 and not _CHIP_FORBIDDEN.search(c) and not _CHIP_FRAGMENT.match(c) and not any(_similar(c, p) for p in past + labels):
             labels.append(c)
     for d in FOLLOWUP_CHIPS:
@@ -348,7 +352,7 @@ def _call_model(prompt: str, history: List[Dict[str, str]], persona: str = "defa
     # Bedrock 은 첫 메시지가 user 여야 한다.
     while messages and messages[0]["role"] != "user":
         messages.pop(0)
-    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, system_prompt(persona), messages, 800)
+    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, system_prompt(persona), messages, 800, kind="chat", cache_system=True)
 
 
 _MAX_PLAN_QUERIES = 4
@@ -369,7 +373,7 @@ _PLAN_SYSTEM = (
 def _call_planner(message: str, history: List[Dict[str, str]]) -> str:
     ctx = "\n".join(f"{'사용자' if m['role'] == 'user' else '답변'}: {m['content'][:200]}" for m in history[-4:])
     prompt = (f"[이전 대화]\n{ctx}\n\n" if ctx else "") + f"[질문]\n{message}"
-    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _PLAN_SYSTEM, [{"role": "user", "content": prompt}], 160)
+    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _PLAN_SYSTEM, [{"role": "user", "content": prompt}], 160, kind="plan")
 
 
 def expand_plan(queries: List[str]) -> List[str]:
@@ -378,20 +382,30 @@ def expand_plan(queries: List[str]) -> List[str]:
     return list(dict.fromkeys(queries + words))[:_MAX_PLAN_SEARCHES]
 
 
+_PLAN_CACHE = TTLCache(max_items=500, ttl_seconds=3600)
+_REPLY_CACHE = TTLCache(max_items=300, ttl_seconds=600)
+
+
 def plan_queries(message: str, history: List[Dict[str, str]]) -> List[str]:
-    """질문을 검색어 3~4개로 풀어쓴다. 실패하면 빈 목록(규칙 기반 검색 결과로만 답한다)."""
+    """질문을 검색어 3~4개로 풀어쓴다. 실패하면 빈 목록(규칙 기반 검색 결과로만 답한다). 대화 이력이 없는 질문은 같은 질문이 다시 오면 결과를 재사용한다."""
+    key = normalize(message) if not history else None
+    if key is not None and (hit := _PLAN_CACHE.get(key)) is not None:
+        return hit
     try:
         raw = _call_planner(message, history)
         m = re.search(r"\{.*\}", raw, re.S)
         data = json.loads(m.group(0)) if m else {}
         qs = [q.strip() for q in data.get("queries", []) if isinstance(q, str) and 2 <= len(q.strip()) <= 20]
-        return list(dict.fromkeys(qs))[:_MAX_PLAN_QUERIES]
+        out = list(dict.fromkeys(qs))[:_MAX_PLAN_QUERIES]
+        if key is not None and out:
+            _PLAN_CACHE.set(key, out)
+        return out
     except Exception as e:
         logger.warning("[lens-chat] 검색어 풀어쓰기 실패: %s", e)
         return []
 
 
-def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None) -> Dict[str, Any]:
+def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None, persona: str = "default") -> Dict[str, Any]:
     hist = clean_history(history)
     if _THANKS.match(message):
         return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
@@ -409,4 +423,12 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
     context = " ".join(m["content"] for m in hist if m["role"] == "assistant")
-    return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence, context, [message] + [m["content"] for m in hist if m["role"] == "user"])
+    # 응답 캐시: 대화 이력이 없는 첫 질문이고 근거 기사가 같으면 저장한 답을 돌려준다(모델 호출 0).
+    cache_key = reply_key(message, persona, evidence) if not hist else None
+    if cache_key is not None and (cached := _REPLY_CACHE.get(cache_key)) is not None:
+        logger.warning("[lens-chat] reply-cache hit")
+        return cached
+    reply = build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist, persona)), evidence, context, [message] + [m["content"] for m in hist if m["role"] == "user"])
+    if cache_key is not None:
+        _REPLY_CACHE.set(cache_key, reply)
+    return reply
