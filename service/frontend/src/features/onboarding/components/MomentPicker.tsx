@@ -99,11 +99,14 @@ function VoteCard({ title, rows, mine, total, art, tail }: { title: string; rows
   );
 }
 
-// 투표판 선택지 하나 — 그림, 이름, 설명. 고르면 먹색 테두리.
+// 투표판 선택지 하나 — 그림, 이름, 설명. 고르면 아래 막대 카드와 같은 파랑(테두리·옅은 바탕·체크).
 function Option({ on, art, title, desc, onPick }: { on: boolean; art: ReactNode; title: string; desc: string; onPick: () => void }) {
   return (
   <li>
     <button type="button" className="mpk-a" aria-pressed={on} onClick={onPick}>
+      <span className="mpk-chk" aria-hidden>
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2l2.3 2.3 4.7-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </span>
       <span className="mpk-art">{art}</span>
       <span className="mpk-t">{title}</span>
       <span className="mpk-d">{desc}</span>
@@ -201,10 +204,14 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: ${META}; }
         .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-        .mpk-a { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px 8px 10px; border: 1px solid ${HAIR}; background: #fbfaf6; color: ${INK}; text-align: left; font: inherit; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
-        .mpk-a:hover { border-color: ${INK}; }
-        .mpk-a[aria-pressed='true'] { border-color: ${INK}; box-shadow: inset 0 0 0 1px ${INK}; }
-        .mpk-a:focus-visible { outline: 1px solid ${INK}; outline-offset: 2px; }
+        .mpk-a { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px 8px 10px; border: 1px solid ${HAIR}; border-radius: 12px; background: #fbfaf6; color: ${INK}; text-align: left; font: inherit; cursor: pointer; transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease; }
+        .mpk-a:hover { border-color: #b8c6e4; transform: translateY(-1px); box-shadow: 0 6px 16px -10px rgba(61,112,222,.35); }
+        .mpk-a[aria-pressed='true'] { border-color: #5b8def; background: #f4f7fe; box-shadow: 0 0 0 3px rgba(91,141,239,.14); }
+        .mpk-a[aria-pressed='true'] .mpk-art { border-bottom-color: #dbe6fb; }
+        .mpk-a:focus-visible { outline: 2px solid #5b8def; outline-offset: 2px; }
+        .mpk-chk { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #5b8def; color: #fff; opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .18s ease; }
+        .mpk-a[aria-pressed='true'] .mpk-chk { opacity: 1; transform: scale(1); }
+        @media (prefers-reduced-motion: reduce) { .mpk-a, .mpk-chk { transition: none; } .mpk-a:hover { transform: none; } }
         .mpk-art { display: flex; justify-content: center; padding: 4px 0 8px; border-bottom: 1px solid ${HAIR}; }
         .mpk-art svg { width: 100%; max-width: 150px; height: auto; }
         .mpk-t { margin: 10px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; word-break: keep-all; }
