@@ -9,6 +9,10 @@ export type ChatTurnInput = {
   text: string;
   /** 추천 칩을 눌렀으면 그 칩이 가리키는 응답 id */
   replyId?: string;
+  /** 이어 묻는 질문을 위해 직전 대화(사용자·답변 문장)를 함께 보낸다. */
+  history?: { role: 'user' | 'assistant'; content: string }[];
+  /** 직전 답변의 근거 카드 — 이어 묻는 질문의 근거로 다시 쓴다. */
+  prevEvidence?: DemoEvidence[];
 };
 
 export interface ChatClient {
@@ -42,12 +46,12 @@ const BUSY_REPLY: DemoReply = {
 // 실제 백엔드(lens-cms-api의 /api/v2/lens-chat) 구현. 칩의 응답 id는 시안용이라 쓰지 않고, 문구를 그대로 질문으로 보낸다.
 // 백엔드가 근거 없는 답을 만들지 않으므로(근거 0건이면 notice) 응답을 그대로 화면에 올린다.
 export const httpChatClient: ChatClient = {
-  send: async ({ text }) => {
+  send: async ({ text, history, prevEvidence }) => {
     try {
       const res = await fetch(`${CMS_API_URL}/api/v2/lens-chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, history, prev_evidence: prevEvidence }),
       });
       if (res.status === 429) return BUSY_REPLY;
       if (!res.ok) return FAILURE_REPLY;

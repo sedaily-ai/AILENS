@@ -28,8 +28,7 @@ async def post_lens_chat(request: Request, payload: dict = Body(...)):
         return JSONResponse(status_code=400, content={"error": "메시지를 입력해주세요."})
     if len(message) > _MAX_MESSAGE_CHARS:
         return JSONResponse(status_code=400, content={"error": "질문은 300자 이내로 입력해주세요."})
-    history = payload.get("history") if isinstance(payload.get("history"), list) else None
-    return await asyncio.to_thread(lens_chat.generate_lens_reply, message, history)
+    return await asyncio.to_thread(lens_chat.generate_lens_reply, message, payload.get("history"), payload.get("prev_evidence"))
 
 
 @router.post("/api/v2/lens-report")
