@@ -1,34 +1,15 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { BookOpen, ChevronLeft, ChevronRight, Headphones, Image as ImageIcon, Video } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fetchLensPosts, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
-import dynamic from 'next/dynamic';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
-
-// 안내 모달은 칩을 눌렀을 때만 필요하므로 첫 화면 번들에서 제외하고 눌렀을 때 불러온다. 포털 UI라 서버 렌더에 없으므로 ssr: false.
-const LensFormatGuide = dynamic(() => import('@/features/news-feed/components/cards/LensFormatGuide').then((m) => m.LensFormatGuide), { ssr: false });
-
-// 형식 타일 아이콘은 lensPerspectives.ts의 p.icon(lucide-react)을 사용한다. 절제된 에디토리얼 톤에 맞춰 획 굵기가 일정한 미니멀 라인 아이콘으로 통일한다.
-//
-// 가이드 자동 노출 여부는 localStorage 플래그 하나로 기기에 기록한다(서버 저장 불필요).
-const GUIDE_SEEN_KEY = 'ailens-lens-format-guide-seen';
-
-// 헤더의 네 칩 — 순서는 lensPerspectives(레터·웹툰·팟캐스트·영상)와 같고, 라벨은 "무엇을 하는지"로 짧게 쓴다.
-const WAYS = [
-  { label: '읽기', full: '레터', icon: BookOpen },
-  { label: '웹툰', full: '웹툰', icon: ImageIcon },
-  { label: '듣기', full: '팟캐스트', icon: Headphones },
-  { label: '영상', full: '영상', icon: Video },
-] as const;
-
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -153,7 +134,6 @@ import { PaperTuner, PAPER_TUNE_CREAM, PAPER_TUNE_DEFAULTS, paperTuneVars, usePa
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction }: { initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
   const items = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
-  const [showGuide, setShowGuide] = useState(false);
   // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
   const [tune, setTune] = usePaperTune();
   // 시안 비교 룩 — 주소의 ?look= 값(마운트 후 1회). 기본 외 룩은 정해진 질감값을 쓴다.
@@ -180,22 +160,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     if (k === 'real') url.searchParams.delete('look'); else url.searchParams.set('look', k);
     window.history.replaceState(null, '', url);
   };
-  const [guideIndex, setGuideIndex] = useState(0);
-  function openGuide(i: number) {
-    setGuideIndex(i);
-    setShowGuide(true);
-  }
-  // 가이드를 본 적이 있는지 — 처음 온 사람에게만 안내 버튼이 반짝인다. 서버 HTML과 어긋나지 않게 true(=반짝임 없음)로 시작해 마운트 후 localStorage를 읽는다.
-  const [guideSeen, setGuideSeen] = useState(true);
-  const router = useRouter();
-  useEffect(() => {
-    try {
-      const seen = !!window.localStorage.getItem(GUIDE_SEEN_KEY);
-      void Promise.resolve().then(() => setGuideSeen(seen));
-    } catch {
-      // 저장소 접근 불가 — 반짝임 없이 둔다.
-    }
-  }, []);
   // 탭으로 지면을 고르면 고른 지면 안의 기사 4건(히어로 1 + 작은 카드 3)이 신문 1면처럼 동시에 보인다.
   const [activeTab, setActiveTab] = useState(0);
   const [turnDir, setTurnDir] = useState<1 | -1>(1);
@@ -244,21 +208,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- days[1]은 서버가 정한 값, loadDay는 매 렌더 새 함수지만 같은 동작
   }, [days[1], variant]);
 
-  // 첫 방문 자동 팝업은 사용하지 않는다. 가이드는 ⓘ 버튼으로 수동으로만 연다.
-
-  // 기본 탭은 항상 "지면 1면"(전체)이다. 관심분야로 마운트 후 탭을 바꾸면 사용자마다 첫 탭이 달라지고 서버 HTML과 어긋나므로 사용하지 않는다.
-
-  // LensFormatGuide가 이 함수를 ESC 리스너 의존성으로 쓰므로 useCallback으로 고정해 리스너 재구독을 막는다.
-  const closeGuide = useCallback(() => {
-    setShowGuide(false);
-    setGuideSeen(true);
-    try {
-      window.localStorage.setItem(GUIDE_SEEN_KEY, '1');
-    } catch {
-      // 저장 실패해도 이번 세션 내 UI 상태는 유지.
-    }
-  }, []);
-
   if (!items || items.length === 0) return null;
   // 지난 날을 보는 중이면 그 날 데이터(받는 동안엔 직전 화면을 흐리게 둔다).
   const viewDay = dayIdx > 0 ? days[dayIdx] : undefined;
@@ -277,12 +226,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const sectionArticles = pickSection(allItems, activeTab);
 
   const hero = sectionArticles[0] ?? null;
-  const heroHref = hero ? lensPath(hero) : null;
-  // 가이드 하단 버튼("지금 읽으러 갈래요" 등) — 고른 형식으로 지금 보고 있는 지면의 1면 기사를 바로 연다(?v=1~4가 형식 탭이다).
-  function goToFormat(formatIndex: number) {
-    closeGuide();
-    if (heroHref) router.push(`${heroHref}?v=${formatIndex + 1}`);
-  }
 
   // 한 면의 내용을 그리는 함수. 날짜 전환 중 두 날짜의 면을 동시에 그려야 해서 분리했다.
   // 2026-12-16 시안 B-2 — 서울경제 종이 지면 1면(e-Paper)과 같은 구성으로 조판한다.
@@ -577,7 +520,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-mark-line { position: absolute; left: -2px; bottom: -5px; width: calc(100% + 4px); height: 9px; overflow: visible; }
         .lz-mark-line path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lz-mark-draw .8s cubic-bezier(.22,.8,.22,1) .45s forwards; }
         .lz-intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
-        .lz-intro .lz-ways { margin-top: 0; }
         .lz-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
         .lz-intro-text { min-width: 0; }
         .lz-sub { margin: 0; font-size: clamp(14px, 3.4vw, 15.5px); font-weight: 600; line-height: 1.6; color: #4b5563; word-break: keep-all; text-wrap: balance; animation: lz-lead-in .6s cubic-bezier(.22,.8,.22,1) .08s both; }
@@ -587,71 +529,12 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-find:hover { color: #3260c8; border-color: #3260c8; }
         @media (prefers-reduced-motion: reduce) { .lz-lead, .lz-sub { animation: none; } .lz-mark-line path { animation: none; stroke-dashoffset: 0; } }
 
-        /* 네 칩(2026-10-04) — 질문 → 답 → "이렇게 볼 수 있어요"로 이어지는 시선 흐름의 끝. 칩 하나가 곧 안내 버튼이다.
-           색은 사이트의 CI 파랑 계열(글자 #2f5fc4 on #f3f7ff, 테두리 #dbe6fb). 처음 온 사람에게만 첫 칩에 링이 3번 퍼진다(그 뒤엔 멈춤). */
-        .lz-ways { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 14px; }
-        .lz-flow { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; min-width: 0; max-width: 100%; }
-        .lz-way-arrow { flex: none; width: 20px; height: 12px; }
-        .lz-way-arrow-p { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lz-arrow-draw .5s cubic-bezier(.22,.8,.22,1) forwards; }
-        @keyframes lz-arrow-draw { to { stroke-dashoffset: 0; } }
-        /* 아주 좁은 화면(≈340px 이하)에서는 아이콘을 빼고 글자만 — 한 줄 유지가 우선이다. */
-        @media (max-width: 350px) { .lz-way svg { display: none; } }
-        /* 흐름 애니메이션(6초 주기, 반복) — 불빛이 읽기 → 웹툰 → 듣기 → 영상 순서로 칩에 차례로 켜지고, 칩 사이 화살표를 따라 이어진다.
-           칩마다 1.2초씩 어긋난 지연(--i)으로 한 번에 하나만 켜진다. 마우스를 올리면 멈춰 누르기 편하다. */
-        .lz-way { animation: lz-run 6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 1.2s + 1.4s); }
-        /* 켜진 칩 = 그림자가 깊어지며 살짝 떠오르고, 옅은 파랑 막(::after)이 덮인다(그라데이션 면은 중간값이 안 만들어져서 막의 투명도로 켠다). */
-        .lz-way::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(61,112,222,.08); opacity: 0; pointer-events: none;
-          animation: lz-run-tint 6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 1.2s + 1.4s); }
-        @keyframes lz-run {
-          0%, 24%, 100% { transform: none; box-shadow: 0 1px 2px rgba(17,24,39,.05), 0 4px 10px -6px rgba(61,112,222,.22); border-color: rgba(61,112,222,.08); }
-          6%, 16% { transform: translateY(-1px); box-shadow: 0 1px 2px rgba(17,24,39,.06), 0 6px 14px -7px rgba(61,112,222,.34); border-color: rgba(61,112,222,.16); }
-        }
-        @keyframes lz-run-tint { 0%, 24%, 100% { opacity: 0; } 6%, 16% { opacity: 1; } }
-        .lz-way-arrow-flow { stroke-dasharray: .32 1.4; stroke-dashoffset: 1; opacity: 0; animation: lz-arrow-run 6s linear infinite; animation-delay: calc(var(--d, 0s)); }
-        @keyframes lz-arrow-run {
-          0% { stroke-dashoffset: 1; opacity: 1; }
-          14% { stroke-dashoffset: -.4; opacity: 1; }
-          15%, 100% { stroke-dashoffset: -.4; opacity: 0; }
-        }
-        .lz-ways:hover .lz-way, .lz-ways:hover .lz-way::after, .lz-ways:hover .lz-way-arrow-flow, .lz-way:focus-visible { animation-play-state: paused; }
-        @media (prefers-reduced-motion: reduce) { .lz-way-arrow-p { animation: none; stroke-dashoffset: 0; } .lz-way, .lz-way::after, .lz-way-arrow-flow { animation: none; } .lz-way-arrow-flow { display: none; } }
-        /* 2026-10-04 — 테두리는 거의 안 보이게(파랑 8% 한 줄), 면은 그라데이션 없는 단색, 그림자는 두 겹뿐. 과하면 "AI가 만든 티"가 나서
-           효과는 한 단계 덜어낸 선에서 멈춘다. */
-        .lz-way { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px 0 12px; border: 1px solid #dbe6fb; border-radius: 999px;
-          background: #fff; color: #2f5fc4; font-size: 14px; font-weight: 700; font-family: inherit; letter-spacing: -0.01em; cursor: pointer; white-space: nowrap;
-          transition: background .2s ease, box-shadow .2s ease, transform .2s ease; }
-        @media (max-width: 420px) {
-          .lz-ways { width: 100%; min-width: 0; }
-          .lz-flow { gap: 2px; width: 100%; }
-          .lz-way { flex: 1 1 0; min-width: 0; justify-content: center; height: 34px; padding: 0 6px; gap: 4px; font-size: 13.5px; }
-          .lz-way-arrow { width: 12px; }
-        }
-        .lz-way:hover { background: #ebf1fe; transform: translateY(-1px); }
-        .lz-way:active { transform: translateY(0) scale(.97); box-shadow: 0 1px 2px rgba(17,24,39,.06); }
-        .lz-way:focus-visible { outline: 2px solid #3d70de; outline-offset: 2px; }
-        .lz-way[data-new='true']::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 2px solid #5b8def; opacity: 0;
-          animation: lz-ping 1.8s ease-out 1.2s 3; pointer-events: none; }
-        @keyframes lz-ping { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
-        .lz-ways-hint { margin-left: 4px; font-size: 12.5px; font-weight: 600; color: #9ca3af; }
-        @media (max-width: 420px) { .lz-ways-hint { flex-basis: 100%; margin: 2px 0 0 2px; } }
-        @media (prefers-reduced-motion: reduce) { .lz-way[data-new='true']::before { animation: none; } .lz-way { transition: none; } }
-
-        /* 지면 위 소개 영역 톤 정리(2026-12-16) — 파랑 알약 버튼·노란 물결 밑줄·흐르는 불빛을 걷어내고 지면과 같은 먹색·회색 선·직각으로.
-           (위의 2026-10-04 칩 규칙을 덮어쓴다. 마크업·링크·안내 열기 동작은 그대로) */
+        /* 지면 위 소개 영역 톤 정리(2026-12-16) — 노란 물결 밑줄을 걷어내고 지면과 같은 먹색·회색 선으로. 형식 칩 4개와 안내 팝업은 2026-12-16 제거. */
         .lz-lead { color: #111; }
         .lz-mark-line { display: none; }
         .lz-sub { color: #444; font-weight: 500; }
         .lz-find { color: #111; font-weight: 600; border-bottom-color: #999; }
         .lz-find:hover { color: #111; border-bottom-color: #111; }
-        .lz-way, .lz-way::after, .lz-way-arrow-flow { animation: none !important; }
-        .lz-way::after, .lz-way-arrow-flow { display: none; }
-        .lz-way { height: 34px; border: 1px solid #666; border-radius: 0; background: transparent; color: #111; box-shadow: none; transition: background .15s ease, color .15s ease, border-color .15s ease; }
-        .lz-way:hover { background: #111; border-color: #111; color: #fbfaf6; transform: none; }
-        .lz-way:active { transform: none; box-shadow: none; }
-        .lz-way:focus-visible { outline: 1px solid #111; outline-offset: 2px; }
-        .lz-way[data-new='true']::before { border-radius: 0; border: 1px solid #111; }
-        .lz-way-arrow-p { stroke: #999; stroke-width: 1.2; }
-        .lz-ways-hint { color: #888; font-weight: 500; }
         .lz-issue .lz-h { transition: color .18s ease; }
         .lz-issue:hover .lz-h { color: ${PAPER.accent}; }
         .lz-issue [data-hero-img] img { transition: transform .5s cubic-bezier(.22,.8,.22,1); }
@@ -683,41 +566,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         <Link href="/start" className="lz-find">
           내 일상이 뭔지 모르겠다면, 하루를 같이 떠올려볼까요 <span aria-hidden>→</span>
         </Link>
-        </div>
-        {/* 헤더 시선 흐름(질문 → 답 → 다음 행동)의 끝에 네 가지 형식 칩을 둔다. 칩 하나가 곧 버튼이며, 누르면 해당 형식의 소개가 열린다. 처음 방문자에게는 첫 칩에 링이 3번 퍼진다. */}
-        <div id="news-formats" className="lz-ways" role="group" aria-label="네 가지 형식 — 눌러서 소개 보기" style={{ scrollMarginTop: 88 }}>
-          {/* 칩과 화살표는 한 덩어리(.lz-flow, 줄바꿈 없음) — 좁은 화면에서도 "읽기 → 웹툰 → 듣기 → 영상"이 항상 한 줄로 이어져 보인다. */}
-          <div className="lz-flow">
-          {WAYS.map((w, i) => {
-            const WayIcon = w.icon;
-            return (
-              <Fragment key={w.label}>
-                {/* 칩 사이 손그림 화살표 — 읽기 → 웹툰 → 듣기 → 영상으로 "이어서 골라 볼 수 있다"는 흐름을 보여 준다. 순서대로 한 번 그려진다. */}
-                {i > 0 && (
-                  <svg className="lz-way-arrow" viewBox="0 0 20 12" aria-hidden>
-                    <path className="lz-way-arrow-p" style={{ animationDelay: `${0.5 + i * 0.18}s` }} d="M1.5 6.4 C5 5.2, 9 7, 17 6 M13 2.2 L17.4 6 L13.2 9.8" fill="none" stroke="#8fb0ee" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
-                    {/* 흘러가는 불빛 — 앞 칩이 켜진 직후 이 화살표를 따라 다음 칩으로 짧은 진한 선이 지나간다. */}
-                    <path className="lz-way-arrow-flow" style={{ animationDelay: `${(i - 1) * 1.2 + 1.4 + 0.55}s` }} d="M1.5 6.4 C5 5.2, 9 7, 17 6" fill="none" stroke="#3d70de" strokeWidth={2.2} strokeLinecap="round" pathLength={1} />
-                  </svg>
-                )}
-                <button
-                  type="button"
-                  className="lz-way"
-                  style={{ '--i': i } as CSSProperties}
-                  data-new={!guideSeen && i === 0}
-                  onClick={() => openGuide(i)}
-                  aria-label={`${w.full} 소개 보기`}
-                >
-                  <WayIcon size={16} strokeWidth={2} aria-hidden />
-                  {w.label}
-                </button>
-              </Fragment>
-            );
-          })}
-          </div>
-          <span className="lz-ways-hint" aria-hidden>
-            눌러서 미리 보기
-          </span>
         </div>
         </div>
         </div>
@@ -833,7 +681,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           looks={(Object.keys(LOOKS) as LookKey[]).map((k) => ({ key: k, label: LOOKS[k].label.split(' — ')[0] }))}
           look={look} onLook={(k) => pickLook(k as LookKey)} />
       )}
-      {showGuide && <LensFormatGuide initialIndex={guideIndex} onClose={closeGuide} onGo={heroHref ? goToFormat : undefined} />}
     </section>
   );
 }
