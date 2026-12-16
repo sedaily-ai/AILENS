@@ -20,7 +20,17 @@ export interface Moment {
   typeLine: string;
 }
 
+// 하루 시간 순서(출근길 → 점심 → 퇴근길 → 자기 전). 화면 배열 순서이며 형태 번호는 formatIndex가 따로 정한다.
 export const MOMENTS: Moment[] = [
+  {
+    id: 'walk',
+    tag: '#출근길 걸으며',
+    short: '출근길',
+    scene: '눈은 길을 보고, 손은 가방에 있어요',
+    formatIndex: 2,
+    typeName: '귀로 챙기는 파',
+    typeLine: '화면 볼 틈이 없을 땐 귀로 챙기는 타입이에요.',
+  },
   {
     id: 'lunch',
     tag: '#점심 먹고 남은 10분',
@@ -38,15 +48,6 @@ export const MOMENTS: Moment[] = [
     formatIndex: 1,
     typeName: '한 손 스토리파',
     typeLine: '지친 퇴근길엔 이야기로 스르륵 보는 타입이에요.',
-  },
-  {
-    id: 'walk',
-    tag: '#출근길 걸으며',
-    short: '출근길',
-    scene: '눈은 길을 보고, 손은 가방에 있어요',
-    formatIndex: 2,
-    typeName: '귀로 챙기는 파',
-    typeLine: '화면 볼 틈이 없을 땐 귀로 챙기는 타입이에요.',
   },
   {
     id: 'bed',

@@ -57,7 +57,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .lz-np-title { font-family: inherit; font-weight: 900; letter-spacing: -.02em; font-size: clamp(40px, 5.6vw, 64px); }
       .lz-np-sub { letter-spacing: .1em; }
       .lz-orn { display: none; }
-      .lz-ear { border: 1px solid ${P.meta}; padding: 6px 9px; } .lz-ear-r { border-right: 1px solid ${P.meta}; padding: 6px 9px; }
+      .lz-ear { border: 1px solid ${P.meta}; padding: 6px 9px; }
       .lz-ear-k { color: ${P.ink}; }
       /* 제목 서체는 톱·2~4번·오른쪽 단 모두 같은 명조 한 가지로(2026-12-16 사용자 지적: 좌상단만 달라 보임) */
       .sp-lead-h, .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; color: ${P.ink}; }
@@ -362,8 +362,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-np { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 16px; text-align: center; padding: 2px 0 12px; }
         .lz-np-center { grid-column: 2; }
         .lz-ear { display: flex; flex-direction: column; gap: 3px; max-width: 190px; padding: 2px 0 2px 10px; border-left: 1px solid ${PAPER.hair}; text-align: left; }
-        .lz-ear-r { padding: 2px 10px 2px 0; border-left: none; border-right: 1px solid ${PAPER.hair}; }
-        .lz-ear-r { justify-self: end; text-align: right; }
         .lz-ear-l { justify-self: start; }
         .lz-ear-k { font-size: 10px; font-weight: 700; letter-spacing: .16em; color: ${PAPER.meta}; }
         .lz-ear-v { font-family: 'Noto Serif KR', serif; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: ${PAPER.inkSoft}; word-break: keep-all; }
@@ -587,10 +585,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           <span className="lz-np-center">
             <span className="lz-np-title">LENS</span>
             <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>
-          </span>
-          <span className="lz-ear lz-ear-r">
-            <span className="lz-ear-k">하루의 틈에 맞춰</span>
-            <span className="lz-ear-v">읽기 · 웹툰 · 듣기 · 영상</span>
           </span>
         </div>
         <div className="lz-mast">

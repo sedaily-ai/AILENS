@@ -2,8 +2,7 @@
 
 import type { Shares } from '../lib/distribution';
 import { GLANCES, MOMENTS, type Glance, type Moment } from '../lib/moments';
-import { GlanceArt } from './GlanceArt';
-import { MomentArt } from './MomentArt';
+import { Mascot, POSE_OF_GLANCE, SCENE_OF_MOMENT } from './Mascot';
 
 // 결과 화면 — 나와 같은 선택이 얼마나 되는지, 다른 사람들은 언제·무엇부터 보는지 보여 준다.
 // 읽는 순서: ① 한 줄 결론(같은 선택 N%) → ② 막대 4개(내 것 강조).
@@ -56,7 +55,7 @@ export function DistributionCard({ moment, glance, part, shares }: { moment: Mom
       {part === 'time' && (
         <>
           {/* 1단계 답: 어떤 시간에 뉴스를 보는지 */}
-          <Head art={<MomentArt id={moment.id} size={84} />} kicker="전체 중" big={`${shares.situation[moment.id]}%`} tail="가 이 시간에 뉴스를 봐요" />
+          <Head art={<Mascot name={SCENE_OF_MOMENT[moment.id]} height={92} />} kicker="전체 중" big={`${shares.situation[moment.id]}%`} tail="가 이 시간에 뉴스를 봐요" />
           <p style={{ margin: '14px 0 9px', fontSize: 12.5, fontWeight: 700, color: '#374151' }}>다들 언제 뉴스를 볼까요</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {MOMENTS.map((m, i) => (
@@ -69,7 +68,7 @@ export function DistributionCard({ moment, glance, part, shares }: { moment: Mom
       {part === 'glance' && (
         <>
           {/* 2단계 답: 무엇이 먼저 눈에 들어오는지 */}
-          <Head art={<GlanceArt id={glance.id} size={96} />} kicker="전체 중" big={`${shares.glance[glance.id]}%`} tail={`가 나처럼 ${FIRST[glance.id]} 봐요`} />
+          <Head art={<Mascot name={POSE_OF_GLANCE[glance.id]} height={92} />} kicker="전체 중" big={`${shares.glance[glance.id]}%`} tail={`가 나처럼 ${FIRST[glance.id]} 봐요`} />
           <p style={{ margin: '14px 0 9px', fontSize: 12.5, fontWeight: 700, color: '#374151' }}>다들 무엇부터 볼까요</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {GLANCES.map((g, i) => (

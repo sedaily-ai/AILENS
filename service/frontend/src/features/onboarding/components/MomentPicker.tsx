@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { MomentArt } from './MomentArt';
 import { GlanceArt } from './GlanceArt';
+import { Mascot, mascotFor } from './Mascot';
+import { PeopleDots } from './MomentViews';
+import { MomentClock } from './MomentViews';
+import { SKY_KEY } from './SkySync';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { GLANCES, MOMENTS, resolveFormat, resultTitle, type Glance, type GlanceId, type Moment } from '../lib/moments';
 import { toShares, type Shares } from '../lib/distribution';
@@ -57,58 +60,19 @@ function useSavedChoice() {
   return [c, () => setC(null)] as const;
 }
 
-// 투표 결과 카드 — /start 결과 화면 DistributionCard와 같은 모양(연한 둥근 카드, 파란 막대, 내 것 강조 + '· 나').
-// 고르기 전에도 막대는 보이고, 고르면 위에 그림 + 큰 퍼센트 한 줄 결론이 붙는다.
-const BLUE = '#5b8def';
-const FIRST: Record<GlanceId, string> = { text: '글부터', comic: '그림부터', sound: '소리부터', video: '영상부터' };
-function VoteCard({ title, rows, mine, total, tail }: { title: string; rows: { id: string; label: string; pct?: number }[]; mine: string | null; total?: number; tail: string }) {
-  const me = rows.find((r) => r.id === mine);
-  return (
-    <section aria-label={title} style={{ boxSizing: 'border-box', marginTop: 10, padding: '14px 16px 14px', borderRadius: 14, background: '#f8fafc', border: '1px solid #eef1f6', textAlign: 'left' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-        <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: '#374151', wordBreak: 'keep-all' }}>
-          {me && me.pct !== undefined ? (
-            <>
-              <span style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 18, fontWeight: 700, color: BLUE, marginRight: 3 }}>{me.pct}%</span>
-              {tail}
-            </>
-          ) : (
-            title
-          )}
-        </p>
-        <span style={{ flexShrink: 0, fontSize: 11.5, color: '#9ca3af' }}>{total ? `${total}명 응답` : '응답 모으는 중'}</span>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {rows.map((r, i) => {
-          const on = r.id === mine;
-          return (
-            <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ width: 60, fontSize: 12.5, fontWeight: on ? 700 : 500, color: on ? '#0f172a' : '#6b7280' }}>{r.label}</span>
-              <span style={{ flex: 1, height: 9, borderRadius: 5, background: '#e8edf5', overflow: 'hidden' }}>
-                <span className="dc-bar" style={{ display: 'block', width: `${r.pct ?? 0}%`, height: '100%', borderRadius: 5, background: on ? BLUE : '#b8c6e4', animationDelay: `${i * 0.06}s` }} />
-              </span>
-              <span style={{ width: 54, fontSize: 12.5, fontWeight: on ? 700 : 500, color: on ? BLUE : '#8b95a5', textAlign: 'right' }}>
-                {r.pct === undefined ? '—' : `${r.pct}%${on ? ' · 나' : ''}`}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
+const FIRST_OF: Record<GlanceId, string> = { text: '글부터', comic: '그림부터', sound: '소리부터', video: '영상부터' };
 
-// 투표판 선택지 하나 — 그림, 이름, 설명. 고르면 아래 막대 카드와 같은 파랑(테두리·옅은 바탕·체크).
-function Option({ on, art, title, desc, onPick }: { on: boolean; art: ReactNode; title: string; desc: string; onPick: () => void }) {
+// 투표판 선택지 하나 — 형태 화면 그림 + 이름. 고르면 흰 면으로 바뀌고 체크가 켜진다. pct가 있으면(고른 뒤) 응답 비율을 이름 밑에 보여 준다.
+function Option({ on, tone, art, title, pct, onPick }: { on: boolean; tone: GlanceId; art: ReactNode; title: string; pct?: number; onPick: () => void }) {
   return (
   <li>
-    <button type="button" className="mpk-a" aria-pressed={on} onClick={onPick}>
+    <button type="button" className="mpk-a" data-stage={tone} aria-pressed={on} onClick={onPick}>
       <span className="mpk-chk" aria-hidden>
         <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2l2.3 2.3 4.7-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </span>
       <span className="mpk-art">{art}</span>
       <span className="mpk-t">{title}</span>
-      <span className="mpk-d">{desc}</span>
+      <span className="mpk-n">{pct === undefined ? '\u00a0' : `${pct}%`}</span>
     </button>
   </li>
 );
@@ -288,9 +252,14 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
   useEffect(() => {
     if (!sky) return;
     document.documentElement.dataset.sky = sky;
-    return () => {
-      delete document.documentElement.dataset.sky;
-    };
+    // 고를 때마다 하늘의 물결 띠가 한 번 크게 일렁이게 a/b를 번갈아 바꾼다(같은 값이면 애니메이션이 다시 시작되지 않는다).
+    document.documentElement.dataset.skyPulse = document.documentElement.dataset.skyPulse === 'a' ? 'b' : 'a';
+    // 기사 상세 등 다른 화면에서도 같은 하늘을 쓰도록 이 기기에 기억한다(SkySync가 읽는다). 홈을 벗어나도 되돌리지 않는다.
+    try {
+      window.localStorage.setItem(SKY_KEY, sky);
+    } catch {
+      // 저장소 접근 불가 — 이 화면에서만 적용된다.
+    }
   }, [sky]);
   // 접기·펼치기 — 기본은 펼침. 접은 상태는 이 기기에 기억한다(서버 HTML과 어긋나지 않게 마운트 후 읽음).
   const [folded, setFolded] = useState(false);
@@ -312,8 +281,18 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
     }
   };
   const [pickG, setPickG] = useState<GlanceId | null>(null);
+  const pickMoment = (id: Moment['id']) => {
+    setPickM(id);
+    trackEvent('home_moment_select', { moment: id });
+  };
   // 질문은 한 번에 하나씩 보여 주고 화살표·점으로 넘긴다(정보량을 줄이려고). 0 = 질문 1, 1 = 질문 2.
   const [qStep, setQStep] = useState<0 | 1 | 2>(0);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const go = (n: 0 | 1 | 2) => {
+    setDir(n > qStep ? 1 : -1);
+    setQStep(n);
+  };
+  const touch = useRef<{ x: number; y: number } | null>(null);
   // 두 질문에 모두 답하면 /start 결과와 같은 처리 — 투표 집계에 더하고(기기당 최신 1건), 내 선택·형식을 저장해 다음 방문 개인화에 쓴다.
   useEffect(() => {
     const m = MOMENTS.find((x) => x.id === pickM);
@@ -355,8 +334,7 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
           @media (max-width: 760px) { .mpk-me { grid-template-columns: 1fr; } .mpk-me-art svg { width: 96px; } .mpk-me-cta { flex-direction: row; align-items: center; justify-content: space-between; } }
         `}</style>
         <div className="mpk-me-art" aria-hidden>
-          <MomentArt id={saved.moment.id} size={120} />
-          <GlanceArt id={FORMATS[f].glance} size={120} />
+          <Mascot name={mascotFor(saved.moment.id, saved.glance.id)} height={132} />
         </div>
         <div>
           <span className="mpk-me-k">내 뉴스 습관</span>
@@ -388,51 +366,108 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
 
   const both = pickM && pickG ? { m: MOMENTS.find((x) => x.id === pickM)!, g: GLANCES.find((x) => x.id === pickG)! } : null;
   // 투표판 — 질문 두 개를 홈에서 따로 고른다. 선택지마다 지금까지의 응답 비율(실데이터)을 막대로 보여 주고, 둘 다 고르면 결과로 간다.
+  // 아래 한 줄 행동 막대 — 질문 1·2에서 같이 쓴다. 고르기 전에는 '다음'이 흐리게 잠기고, 고르면 포인트색으로 켜진다.
+  // 언제·무엇부터를 한 화면에서 고른다. 둘 다 고르면 결과가 열린다(고른 뒤에도 바로 넘기지 않는다).
+  const nextLabel = !pickM ? '언제인지 먼저 골라 주세요' : !pickG ? '무엇부터 보는지 골라 주세요' : '결과 보기';
+  const actions = (
+    <div className="mpk-actions">
+      <span style={{ minWidth: 72 }} aria-hidden />
+      <button type="button" className="mpk-next" disabled={!both} onClick={() => go(2)}>{nextLabel} →</button>
+    </div>
+  );
+  // 모바일 쓸어넘기기 — 왼쪽으로 쓸면 다음(고른 뒤), 오른쪽으로 쓸면 이전. 세로 스크롤과 구분하려고 가로가 훨씬 클 때만 반응한다.
+  const onTouchStart = (e: React.TouchEvent) => {
+    touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const t = touch.current;
+    touch.current = null;
+    if (!t || qStep === 2) return;
+    const dx = e.changedTouches[0].clientX - t.x;
+    const dy = e.changedTouches[0].clientY - t.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    if (dx < 0 && both) go(2);
+  };
+
   return (
-    <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded}>
+    <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <style>{`
         .mpk { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: minmax(0, 1fr); }
-        .mpk-qnav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-        .mpk-qbtn { width: 36px; height: 36px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d5dbe6; border-radius: 50%; background: #fff; color: #4b5563; cursor: pointer; transition: border-color .15s ease, color .15s ease, opacity .15s ease; }
-        .mpk-qbtn:hover:not(:disabled) { border-color: #5b8def; color: #3d70de; }
-        .mpk-qbtn:disabled { opacity: .35; cursor: default; }
-        .mpk-qdots { display: flex; align-items: center; gap: 8px; }
-        .mpk-qdot { width: 8px; height: 8px; padding: 0; border: none; border-radius: 999px; background: #d5dbe6; cursor: pointer; transition: width .2s ease, background .2s ease; }
-        .mpk-qdot[aria-current='true'] { width: 22px; background: #5b8def; }
-        .mpk-qlabel { font-size: 12px; font-weight: 700; color: #6b7280; white-space: nowrap; }
-        .mpk-bar2 { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 8px 4px 8px 0; border-bottom: 1px solid ${HAIR}; font-size: 12.5px; color: ${META}; }
+        .mpk-bar2 { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 8px 4px 8px 0; border-bottom: 1px solid ${HAIR}; font-size: 12.5px; color: color-mix(in srgb, var(--sky-ink, ${META}) 74%, transparent); }
         .mpk-bar2-t b { color: ${INK}; font-weight: 800; letter-spacing: .02em; }
         .mpk-bar2-q { color: #444; }
         .mpk[data-folded='true'] .mpk-bar2 { margin-bottom: 0; }
         .mpk-fold { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d5dbe6; border-radius: 999px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; }
         .mpk-fold:hover { border-color: #b8c6e4; color: ${INK}; }
-                .mpk-head { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid ${HAIR}; }
-        .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: ${META}; }
-        .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
+                .mpk-bar2-r { display: flex; align-items: center; gap: 8px; }
+        .mpk-head { padding-bottom: 10px; }
+        /* 아래 한 줄 행동 막대 — 이전 · 단계 점 · 다음. 시선이 질문 → 선택지 → 다음으로 한 방향(아래)으로 흐르게 한다. */
+        .mpk-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+        .mpk-back { min-width: 72px; padding: 8px 12px; border: none; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--sky-ink, ${INK}); opacity: .65; cursor: pointer; text-align: left; transition: opacity .15s ease, background .15s ease, transform .15s ease; }
+        .mpk-back:hover { opacity: 1; background: rgba(255,255,255,.55); transform: translateX(-2px); }
+        .mpk-steps { display: flex; align-items: center; gap: 6px; }
+        .mpk-step { width: 7px; height: 7px; border-radius: 999px; background: rgba(90,100,125,.3); transition: width .35s cubic-bezier(.3,1.4,.5,1), background .3s ease; }
+        .mpk-step.on { width: 22px; background: var(--sky-accent); }
+        /* 넘길 때 새 질문이 옆에서 미끄러져 들어온다(data-dir: 1 다음, -1 이전). 모바일은 좌우로 쓸어서도 넘긴다. */
+        .mpk-col[data-dir='1'], .mpk-res[data-dir='1'] { animation: mpk-in-r .38s cubic-bezier(.2,.8,.2,1) both; }
+        .mpk-col[data-dir='-1'], .mpk-res[data-dir='-1'] { animation: mpk-in-l .38s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes mpk-in-r { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+        @keyframes mpk-in-l { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
+        .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: color-mix(in srgb, var(--sky-ink, ${META}) 74%, transparent); }
+        .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: var(--sky-ink, ${INK}); word-break: keep-all; }
         .mpk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-        .mpk-a { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px 8px 10px; border: 1px solid ${HAIR}; border-radius: 12px; background: #fbfaf6; color: ${INK}; text-align: left; font: inherit; cursor: pointer; transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease; }
-        .mpk-a:hover { border-color: #b8c6e4; transform: translateY(-1px); box-shadow: 0 6px 16px -10px rgba(61,112,222,.35); }
-        .mpk-a[aria-pressed='true'] { border-color: #5b8def; background: #f4f7fe; box-shadow: 0 0 0 3px rgba(91,141,239,.14); }
-        .mpk-a[aria-pressed='true'] .mpk-art { border-bottom-color: #dbe6fb; }
+        .mpk-a { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px 8px 12px; border: none; border-radius: 16px; background: rgba(255,255,255,.5); color: ${INK}; text-align: left; font: inherit; cursor: pointer; transition: background .18s ease; }
+        /* 형태마다 무대 색이 다르다 — 글은 종이, 그림은 복숭아, 소리는 하늘, 영상은 민트. 색만 봐도 어떤 형태인지 구분된다. */
+        [data-stage='text'] { --stage: #f6f0e1; }
+        [data-stage='comic'] { --stage: #ffe7da; }
+        [data-stage='sound'] { --stage: #d9eafd; }
+        [data-stage='video'] { --stage: #d5eee7; }
+        [data-stage='none'] { --stage: #e8eef9; }
+        /* 카드는 하늘(SkyBackdrop)과 같은 빛 아래 놓인다 — 그림자·윗변 빛·그림 위 색조·선택 포인트가 시간대 색을 따른다. 시간대를 고르기 전에는 변수가 투명·기본값이라 지금 모양 그대로다. */
+        .mpk-a:hover { background: rgba(255,255,255,.72); }
+        /* 고른 카드는 윤곽선 대신 흰 면과 시간대 색 그림자로 떠오른다(체크 표시가 선택을 알려 준다). */
+        .mpk-a[aria-pressed='true'] { background: #fff; }
         .mpk-a:focus-visible { outline: 2px solid #5b8def; outline-offset: 2px; }
-        .mpk-chk { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #5b8def; color: #fff; opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .18s ease; }
+        .mpk-chk { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sky-accent); color: #fff; opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .18s ease; }
         .mpk-a[aria-pressed='true'] .mpk-chk { opacity: 1; transform: scale(1); }
         @media (prefers-reduced-motion: reduce) { .mpk-a, .mpk-chk { transition: none; } .mpk-a:hover { transform: none; } }
-        .mpk-art { display: flex; justify-content: center; padding: 4px 0 8px; border-bottom: 1px solid ${HAIR}; }
-        .mpk-art svg { width: 100%; max-width: 128px; height: auto; }
-        .mpk-t { margin: 10px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; word-break: keep-all; }
-        .mpk-d { margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: ${META}; word-break: keep-all; flex: 1; }
+        .mpk-art { position: relative; display: flex; justify-content: center; padding: 8px 6px; border-radius: 12px; background: var(--stage); }
+        .mpk-art::after { content: ''; position: absolute; inset: 0; border-radius: 11px; background: var(--sky-wash); mix-blend-mode: multiply; opacity: .6; pointer-events: none; transition: opacity .3s ease; }
+        .mpk-a[aria-pressed='true'] .mpk-art::after { opacity: 1; }
+        .mpk-art svg { width: 100%; max-width: 62px; height: auto; }
+        .mpk-t { margin: 8px 2px 0; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; word-break: keep-all; }
+        /* 한 장의 도면: 왼쪽 무대(펭귄) + 오른쪽(하루 시계 + 작은 선택지 넷). 전부 면 색만 쓴다. */
+        .mpk-q2 { --stage: #e8eef9; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 14px; align-items: stretch; }
+        .mpk-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 360px; padding: 12px 8px 0; border-radius: 22px; background: var(--stage); overflow: hidden; transition: background .35s ease; }
+        .mpk-stage::after { content: ''; position: absolute; inset: 0; background: var(--sky-wash); mix-blend-mode: multiply; opacity: .5; pointer-events: none; }
+        .mpk-pg { display: flex; align-items: flex-end; justify-content: center; max-width: 100%; transform-origin: 50% 100%; animation: mpk-pop .6s cubic-bezier(.3,1.5,.4,1) both; }
+        @keyframes mpk-pop { from { opacity: 0; transform: translate(-18px, 40px) scale(.6); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .mpk-pg { animation: none; } }
+        .mpk-explain { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+        .mpk-fq { padding: 12px 14px 8px; border-radius: 20px; background: rgba(255,255,255,.6); }
+        .mpk-fq-h { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--sky-ink, ${INK}); }
+        .mpk-fq-d { margin: 6px 2px 0; min-height: 18px; font-size: 12.5px; color: ${META}; word-break: keep-all; }
+        .mpk-fq-people { margin-top: 2px; }
+        .mpk-fq-people .mv-dots { margin-top: 6px; max-width: 100%; }
+        .mpk-fq-cap { margin: 6px 2px 4px; font-size: 12.5px; color: #6b7280; }
+        .mpk-fq-cap b { font-family: 'Noto Serif KR', serif; font-size: 17px; color: var(--sky-accent); margin-right: 2px; }
+        .mpk-res-h { display: flex; align-items: center; gap: 16px; }
         .mpk-n { display: block; margin-top: 4px; font-size: 11.5px; color: ${META}; }
         .mpk-res { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px 28px; align-items: start; margin-top: 18px; padding: 20px 22px; border: 1px solid #e3e8f2; border-radius: 16px; background: #fff; }
         .mpk-res > div:first-child { align-self: center; }
         .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.1vw, 24px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-rl { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: #4b5563; word-break: keep-all; }
-        .mpk-hint { grid-column: 1 / -1; margin: 16px 0 0; text-align: center; font-size: 13px; color: #8b95a5; word-break: keep-all; }
+        .mpk-hint { grid-column: 1 / -1; width: fit-content; max-width: 100%; margin: 16px auto 0; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.62); text-align: center; font-size: 13px; color: #4b5563; word-break: keep-all; }
         .mpk-mail { padding-left: 28px; border-left: 1px solid #eef1f6; }
         .mpk-ask-h { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
         .mpk-pv-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px; border: none; background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: #3d70de; cursor: pointer; }
         .mpk-pv-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
         .mpk-pv-btn:disabled { color: #9ca3af; cursor: default; }
+        .mpk-next { padding: 8px 16px; border: none; border-radius: 999px; background: var(--sky-accent); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: filter .15s ease, transform .15s ease, background .2s ease, color .2s ease; }
+        .mpk-next:disabled { background: rgba(255,255,255,.6); color: #6b7280; cursor: default; transform: none; filter: none; }
+        .mpk-next:hover { filter: brightness(.93); transform: translateX(2px); }
+        .mpk-next:focus-visible { outline: 2px solid #5b8def; outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { .mpk-next, .mpk-step, .mpk-back { transition: none; } .mpk-col, .mpk-res { animation: none !important; } }
         .mpk-dlg { position: fixed; inset: 0; margin: auto; width: min(640px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 48px); padding: 0; border: none; border-radius: 18px; background: #fff; box-shadow: 0 24px 60px -12px rgba(17,24,39,.35); }
         .mpk-dlg::backdrop { background: rgba(17,24,39,.45); backdrop-filter: blur(2px); }
         .mpk-dlg[open] { animation: mpk-pop .18s ease; }
@@ -506,6 +541,9 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
         @media (prefers-reduced-motion: reduce) { .dc-bar { animation: none; } }
         @media (max-width: 1000px) {
           .mpk { grid-template-columns: 1fr; row-gap: 22px; }
+          .mpk-q2 { grid-template-columns: 1fr; }
+          .mpk-stage { min-height: 260px; }
+          .mpk-stage .mascot { height: 236px !important; }
             .mpk-res { grid-template-columns: 1fr; margin-top: 0; }
           .mpk-mail { padding-left: 0; border-left: none; padding-top: 14px; border-top: 1px solid #eef1f6; }
           .mpk-ask-col { margin-top: 14px; }
@@ -513,6 +551,10 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
         @media (max-width: 560px) {
           .mpk-bar2-q { display: none; }
           .mpk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .mpk-q2 { grid-template-columns: 1fr; }
+          .mpk-stage { min-height: 230px; }
+          .mpk-stage .mascot { height: 214px !important; }
+          .mpk-res-h { flex-direction: column; align-items: flex-start; }
         }
       `}</style>
 
@@ -522,78 +564,66 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
           {dist ? ` · ${dist.total}명 참여` : ''}
           {folded && <span className="mpk-bar2-q"> — 뉴스, 주로 언제 보게 되나요?</span>}
         </span>
-        <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>
-          {folded ? '펼치기' : '접기'}
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ transform: folded ? 'none' : 'rotate(180deg)', transition: 'transform .2s ease' }}><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
+        <div className="mpk-bar2-r">
+          <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>
+            {folded ? '펼치기' : '접기'}
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ transform: folded ? 'none' : 'rotate(180deg)', transition: 'transform .2s ease' }}><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </div>
       </div>
       {!folded && (
       <>
-      <nav className="mpk-qnav" aria-label="질문 넘기기">
-        <button type="button" className="mpk-qbtn" aria-label="이전 질문" disabled={qStep === 0} onClick={() => setQStep(0)}>
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-        <div className="mpk-qdots">
-          {[0, 1, 2].map((i) => (
-            <button key={i} type="button" className="mpk-qdot" aria-label={i < 2 ? `질문 ${i + 1}로 이동` : '결과 보기'} aria-current={qStep === i} disabled={i === 2 && !both} onClick={() => setQStep(i as 0 | 1 | 2)} />
-          ))}
-          <span className="mpk-qlabel">{qStep < 2 ? `질문 ${qStep + 1} / 2` : '결과'}</span>
-        </div>
-        <button type="button" className="mpk-qbtn" aria-label="다음" disabled={qStep === 2 || (qStep === 1 && !both)} onClick={() => setQStep((qStep + 1) as 1 | 2)}>
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-      </nav>
       {qStep === 0 && (
-      <div className="mpk-col">
+      <div className="mpk-col" data-dir={dir}>
         <div className="mpk-head">
-          <span className="mpk-k">질문 1 · 언제</span>
-          <p className="mpk-h">뉴스, 주로 언제 보게 되나요?</p>
+          <span className="mpk-k">뉴스 습관 · 언제, 무엇부터</span>
+          <p className="mpk-h">뉴스는 주로 언제 보고, 무엇부터 보나요?</p>
         </div>
-        <ul className="mpk-list">
-          {MOMENTS.map((m) => (
-            <Option
-              key={m.id}
-              on={pickM === m.id}
-              art={<MomentArt id={m.id} size={150} />}
-              title={m.tag.replace(/^#/, '')}
-              desc={m.scene}
-              onPick={() => {
-                setPickM(m.id);
-                // 답하면 다음으로: 질문 2가 비었으면 질문 2, 둘 다 찼으면 결과.
-                setQStep(pickG ? 2 : 1);
-                trackEvent('home_moment_select', { moment: m.id });
-              }}
-            />
-          ))}
-        </ul>
-        <VoteCard title="다들 언제 뉴스를 볼까요" rows={MOMENTS.map((m) => ({ id: m.id, label: m.short, pct: dist?.shares.situation[m.id] }))} mine={pickM} total={dist?.total} tail="가 나처럼 이때 봐요" />
-      </div>
-
-      )}
-      {qStep === 1 && (
-      <div className="mpk-col">
-        <div className="mpk-head">
-          <span className="mpk-k">질문 2 · 무엇부터</span>
-          <p className="mpk-h">그때 뉴스를 열면, 무엇이 먼저 보이나요?</p>
-        </div>
-        <ul className="mpk-list">
-          {GLANCES.map((g) => (
-            <Option
-              key={g.id}
-              on={pickG === g.id}
-              art={<GlanceArt id={g.id} size={150} />}
-              title={g.label}
-              desc={g.hint}
-              onPick={() => {
-                setPickG(g.id);
-                // 질문 2를 고르면 질문 1이 찼으면 결과, 아니면 질문 1로.
-                setQStep(pickM ? 2 : 0);
-                trackEvent('home_glance_select', { glance: g.id });
-              }}
-            />
-          ))}
-        </ul>
-        <VoteCard title="다들 무엇부터 볼까요" rows={GLANCES.map((g) => ({ id: g.id, label: FIRST[g.id], pct: dist?.shares.glance[g.id] }))} mine={pickG} total={dist?.total} tail={pickG ? `가 나처럼 ${FIRST[pickG]} 봐요` : ''} />
+        {/* 한 장의 도면 — 왼쪽은 펭귄 무대(고른 시간대 장면 + 고른 형태 활동이 합쳐진 모습), 오른쪽은 하루 시계(언제) + 작은 선택지 넷(무엇부터). 둘 다 골라야 결과가 열린다. */}
+        {(() => {
+          const cur = GLANCES.find((g) => g.id === pickG);
+          return (
+            <div className="mpk-q2" data-stage={pickG ?? 'none'}>
+              <div className="mpk-stage" aria-hidden>
+                <div key={mascotFor(pickM, pickG)} className="mpk-pg"><Mascot name={mascotFor(pickM, pickG)} height={320} /></div>
+              </div>
+              <div className="mpk-explain">
+                <MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact />
+                <div className="mpk-fq">
+                  <p className="mpk-fq-h">그때 먼저 눈이 가는 건?</p>
+                  <ul className="mpk-list">
+                    {GLANCES.map((g) => (
+                      <Option
+                        key={g.id}
+                        on={pickG === g.id}
+                        tone={g.id}
+                        art={<GlanceArt id={g.id} size={56} />}
+                        title={g.label}
+                        pct={pickG ? dist?.shares.glance[g.id] : undefined}
+                        onPick={() => {
+                          // 바로 넘기지 않는다 — 다른 선택지도 눌러 볼 수 있게 하고, 아래 버튼으로 넘어간다.
+                          setPickG(g.id);
+                          trackEvent('home_glance_select', { glance: g.id });
+                        }}
+                      />
+                    ))}
+                  </ul>
+                  <p className="mpk-fq-d" aria-live="polite">{cur ? cur.hint : '\u00a0'}</p>
+                  {/* 고른 형태를 100명 중 몇 명이 같은 걸 먼저 보는지 사람 점 20개로 — 시계 쪽 설명 카드와 같은 표현. */}
+                  {cur && (
+                    <div key={cur.id} className="mpk-fq-people">
+                      <PeopleDots pct={dist?.shares.glance[cur.id]} />
+                      <p className="mpk-fq-cap">
+                        {dist ? <><b>{dist.shares.glance[cur.id]}%</b> · {dist.total}명 중 나처럼 {FIRST_OF[cur.id]} 봐요</> : '응답 모으는 중'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+        {actions}
       </div>
       )}
 
@@ -602,17 +632,26 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
         const r = resolveFormat(both.m, both.g);
         const name = FORMATS[r.formatIndex].name;
         return (
-          <div className="mpk-res" aria-live="polite">
-            <div>
+          <div className="mpk-res" aria-live="polite" data-dir={dir}>
+            <div className="mpk-res-h">
+              <Mascot name={mascotFor(both.m.id, both.g.id)} height={168} />
+              <div>
               <span className="mpk-k">내 결과 · {both.m.tag}</span>
               <p className="mpk-rt">{resultTitle(both.m, both.g)}</p>
               <p className="mpk-rl">{PERSONAS[both.m.id][both.g.id].life} {r.reason ? `다만 ${r.reason} ${name}${euro(name)} 보여드릴게요.` : `${name}${euro(name)} 보여드릴게요.`}</p>
+              </div>
             </div>
             {onSubscribe && <MailBox key={both.m.id} momentId={both.m.id} onSubscribe={onSubscribe} onPreview={onPreview} />}
           </div>
         );
-      })() : (
-        <p className="mpk-hint" aria-live="polite">{qStep === 2 && !both ? '두 질문에 모두 답하면 여기에 결과가 나와요.' : pickM || pickG ? '남은 질문 하나만 고르면, 나에게 맞는 형태와 메일 받기가 여기에 나와요.' : '두 질문에 답하면, 나에게 맞는 형태와 메일 받기가 여기에 나와요. 정답은 없어요.'}</p>
+      })() : qStep === 2 ? (
+        <p className="mpk-hint" aria-live="polite">두 질문에 모두 답하면 여기에 결과가 나와요.</p>
+      ) : null}
+      {qStep === 2 && (
+        <div className="mpk-actions">
+          <button type="button" className="mpk-back" onClick={() => go(0)}>← 다시 고르기</button>
+          <span style={{ minWidth: 72 }} />
+        </div>
       )}
       </>
       )}
