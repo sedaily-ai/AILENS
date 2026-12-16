@@ -108,6 +108,22 @@ async def chat(request: Request):
     }
 
 
+@app.post("/api/lens-chat")
+async def lens_chat(request: Request):
+    """AI LENS 대화 화면 엔드포인트 — 본문·근거 기사·후속 칩·근거 부족 안내를 구조화해 반환한다."""
+    import asyncio
+    from services.chat.lens_chat import generate_lens_reply
+
+    body = await request.json()
+    message = str(body.get("message", "")).strip()
+    if not message:
+        return JSONResponse(status_code=400, content={"error": "메시지를 입력해주세요."})
+    if len(message) > 300:
+        return JSONResponse(status_code=400, content={"error": "질문은 300자 이내로 입력해주세요."})
+    history = body.get("history") if isinstance(body.get("history"), list) else None
+    return await asyncio.to_thread(generate_lens_reply, message, history)
+
+
 @app.post("/api/chat/stream")
 async def chat_stream(request: Request):
     """MBTI 챗봇 스트리밍 엔드포인트 (SSE)"""

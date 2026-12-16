@@ -325,7 +325,7 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
                 <span className="cp-ev-h">근거 기사 · {m.reply.evidence.length}건</span>
                 {m.reply.evidence.map((e) => (
                   <div key={e.title + e.date} className="cp-card">
-                    <b>{e.title}</b> <span style={{ display: 'inline', marginLeft: 4 }}>{e.date}</span>
+                    <b>{e.link ? <a href={e.link} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{e.title}</a> : e.title}</b> <span style={{ display: 'inline', marginLeft: 4 }}>{e.date}</span>
                     <span>{e.note}</span>
                   </div>
                 ))}

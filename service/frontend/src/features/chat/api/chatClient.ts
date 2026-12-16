@@ -1,5 +1,6 @@
 // 대화 응답 클라이언트 경계. 지금은 데모 구현만 있고, 백엔드가 붙으면 같은 인터페이스의 구현을 바꿔 끼운다.
 // 화면 컴포넌트는 이 인터페이스만 알고, 응답이 고정 시안인지 실제 API인지 모른다.
+import { API_URL } from '@/shared/config/apiClient';
 import { DEMO_REPLIES, matchDemoReply, type DemoReply } from '../data/demoReplies';
 
 export type ChatTurnInput = {
@@ -21,4 +22,30 @@ export const demoChatClient: ChatClient = {
       const id = replyId ?? matchDemoReply(text);
       window.setTimeout(() => resolve(DEMO_REPLIES[id] ?? DEMO_REPLIES.fallback), DEMO_DELAY_MS);
     }),
+};
+
+const FAILURE_REPLY: DemoReply = {
+  text: '지금은 답을 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  notice: '연결 오류 · 답변을 만들지 못했어요.',
+  chips: [{ label: '다시 물어보기', next: 'intro' }],
+};
+
+// 실제 백엔드(/api/lens-chat) 구현. 칩의 응답 id는 시안용이라 쓰지 않고, 문구를 그대로 질문으로 보낸다.
+// 백엔드가 근거 없는 답을 만들지 않으므로(근거 0건이면 notice) 응답을 그대로 화면에 올린다.
+export const httpChatClient: ChatClient = {
+  send: async ({ text }) => {
+    try {
+      const res = await fetch(`${API_URL}/api/lens-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+      if (!res.ok) return FAILURE_REPLY;
+      const data = (await res.json()) as Partial<DemoReply>;
+      if (typeof data.text !== 'string') return FAILURE_REPLY;
+      return { text: data.text, evidence: data.evidence, notice: data.notice, chips: data.chips ?? [] };
+    } catch {
+      return FAILURE_REPLY;
+    }
+  },
 };
