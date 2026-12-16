@@ -95,14 +95,14 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
         .ptm-form { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 9px 0 10px; border-top: 1px solid ${colors.hair}; border-bottom: 1px solid ${colors.hair}; }
         .ptm-form-k { font-size: 10px; font-weight: 700; letter-spacing: .16em; color: ${colors.meta}; }
         .ptm-fields { display: flex; align-items: baseline; gap: 4px; }
-        .ptm-f { width: 2.4em; padding: 0 2px 1px; border: none; border-bottom: 1px solid ${colors.ink}; border-radius: 0; background: transparent; outline: none;
+        .ptm-f { width: 2.4em; padding: 0 2px 1px; border: none; border-bottom: 1px solid ${colors.meta}; border-radius: 0; background: transparent; outline: none;
           font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; color: ${colors.ink}; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
         .ptm-f-y { width: 3.6em; }
         .ptm-f::placeholder { color: ${colors.hair}; font-weight: 600; }
-        .ptm-f:focus { border-bottom-width: 2px; padding-bottom: 0; }
+        .ptm-f:focus { border-bottom: 2px solid ${colors.ink}; padding-bottom: 0; }
         .ptm-u { font-family: 'Noto Serif KR', serif; font-size: 13px; font-weight: 600; color: ${colors.inkSoft}; margin-right: 4px; }
-        .ptm-go { margin-left: auto; padding: 4px 10px; border: 1px solid ${colors.ink}; border-radius: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: ${colors.ink}; cursor: pointer; transition: background .15s ease, color .15s ease; }
-        .ptm-go:hover { background: ${colors.ink}; color: ${colors.bg}; }
+        .ptm-go { margin-left: auto; padding: 4px 10px; border: 1px solid ${colors.meta}; border-radius: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: ${colors.ink}; cursor: pointer; transition: background .15s ease, color .15s ease; }
+        .ptm-go:hover { background: ${colors.ink}; border-color: ${colors.ink}; color: ${colors.bg}; }
         .ptm-go:focus-visible, .ptm-f:focus-visible { outline: 1px solid ${colors.ink}; outline-offset: 2px; }
         .ptm-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .ptm-err { font-size: 11.5px; font-weight: 600; color: #9b2c1f; }

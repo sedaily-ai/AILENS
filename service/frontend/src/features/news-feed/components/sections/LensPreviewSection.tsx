@@ -75,7 +75,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .lz-np-title { font-family: inherit; font-weight: 900; letter-spacing: -.02em; font-size: clamp(40px, 5.6vw, 64px); }
       .lz-np-sub { letter-spacing: .1em; }
       .lz-orn { display: none; }
-      .lz-ear { border: 1px solid ${P.rule}; padding: 6px 9px; } .lz-ear-r { border-right: 1px solid ${P.rule}; padding: 6px 9px; }
+      .lz-ear { border: 1px solid ${P.meta}; padding: 6px 9px; } .lz-ear-r { border-right: 1px solid ${P.meta}; padding: 6px 9px; }
       .lz-ear-k { color: ${P.ink}; }
       /* 제목 서체는 톱·2~4번·오른쪽 단 모두 같은 명조 한 가지로(2026-12-16 사용자 지적: 좌상단만 달라 보임) */
       .sp-lead-h, .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; color: ${P.ink}; }
@@ -392,13 +392,15 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
            (2026-09-30 최종 정리). */
         /* 선(스트로크) 체계 — 2026-12-16 정리. 지면 안의 모든 선은 아래 네 가지 중 하나다.
            ① 굵은 선 2px 먹색: 날짜 띠 윗선(1px과 겹쳐 이중선), 선택된 탭 밑줄, 오른쪽 단 부제 막대, 입력칸 포커스
-           ② 기본 선 1px 먹색: 가로 구획(날짜 띠 아래, 톱 제목 아래, 2~4번 기사 위, 타임머신 위)과 네모 상자·버튼
+           ② 기본 선 1px 먹색: 가로 구획(날짜 띠 아래, 톱 제목 아래, 2~4번 기사 위, 타임머신 위)
+           ⑤ 상자·버튼 테두리 1px 회색(meta) + 안의 글자·화살표는 먹색: 날짜 이동 ◀▶, 1면 보기, 제호 양옆 상자(실사형).
+              먹색 테두리는 무거워 보여서(2026-12-16 피드백) 회색으로 낮추고, 마우스를 올리면 먹색으로 채운다.
            ③ 가는 선 1px 연회색(hair): 세로 단 구분 전부, 기사 안의 가로 구분, 탭 사이 짧은 칸막이
            ④ 사진 테두리 1px 반투명 먹색(안쪽): 사진·지면 이미지 모두
            모서리는 지면 안에서 모두 직각(0). 1.5px·3px·4px처럼 이 넷 밖의 굵기는 쓰지 않는다. */
         .sp-ht::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.09); }
-        .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 0; background: transparent; color: ${PAPER.ink}; border: 1px solid ${PAPER.rule}; cursor: pointer; padding: 0; transition: background .15s ease, border-color .15s ease; }
-        .lz-step:hover:not(:disabled) { background: ${PAPER.ink}; color: ${PAPER.bg}; }
+        .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 0; background: transparent; color: ${PAPER.ink}; border: 1px solid ${PAPER.meta}; cursor: pointer; padding: 0; transition: background .15s ease, border-color .15s ease; }
+        .lz-step:hover:not(:disabled) { background: ${PAPER.ink}; border-color: ${PAPER.ink}; color: ${PAPER.bg}; }
         .lz-step:disabled { opacity: .3; cursor: default; }
         /* 탭·날짜 전환: 가벼운 슬라이드 + 페이드 */
         .lz-turn { animation: lz-fade .16s ease-out both; }
