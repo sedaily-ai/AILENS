@@ -147,14 +147,23 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
   const toggleSave = (e: DemoEvidence) =>
     setSaved((prev) => (prev.some((x) => evidenceKey(x) === evidenceKey(e)) ? prev.filter((x) => evidenceKey(x) !== evidenceKey(e)) : [...prev, e]));
   const makeReport = () => {
+    if (busy) return;
     setTrayOpen(false);
-    const id = nextId.current++;
-    setMsgs((prev) => [
-      ...prev,
-      { id, role: 'user', text: '이 근거로 보고서 만들어줘' },
-      { id: id + 1, role: 'ai', text: '모은 기사 기준으로 초안을 만들었어요. 문장마다 근거를 달았고, 근거가 없는 문장은 따로 표시했어요.', report: buildReport(saved) },
-    ]);
-    nextId.current = id + 2;
+    const userId = nextId.current++;
+    setMsgs((prev) => [...prev, { id: userId, role: 'user', text: '이 근거로 보고서 만들어줘' }]);
+    setBusy(true);
+    // 백엔드가 있으면 모델이 쓴 초안, 없거나 실패하면 고정 틀(시안)로 보여 준다.
+    void (client.report ? client.report(saved) : Promise.resolve(null)).then((doc) => {
+      const aiId = nextId.current++;
+      const failed = client.report !== undefined && doc === null;
+      setMsgs((prev) => [
+        ...prev,
+        failed
+          ? { id: aiId, role: 'ai', text: '지금은 초안을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.' }
+          : { id: aiId, role: 'ai', text: '모은 기사 기준으로 초안을 만들었어요. 문장마다 근거를 달았고, 근거가 없는 문장은 따로 표시했어요.', report: doc ?? buildReport(saved) },
+      ]);
+      setBusy(false);
+    });
   };
   // 홈에서 고른 답(시간대·형태) — 대화 기록의 그림에서 다른 항목을 눌러 다시 고를 수 있다.
   // 렌더에 쓰이지 않는 값이라 서버(null)와 달라도 하이드레이션에 영향이 없다.

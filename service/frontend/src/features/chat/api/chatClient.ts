@@ -1,7 +1,8 @@
 // 대화 응답 클라이언트 경계. 지금은 데모 구현만 있고, 백엔드가 붙으면 같은 인터페이스의 구현을 바꿔 끼운다.
 // 화면 컴포넌트는 이 인터페이스만 알고, 응답이 고정 시안인지 실제 API인지 모른다.
 import { API_URL } from '@/shared/config/apiClient';
-import { DEMO_REPLIES, matchDemoReply, type DemoReply } from '../data/demoReplies';
+import { DEMO_REPLIES, matchDemoReply, type DemoEvidence, type DemoReply } from '../data/demoReplies';
+import type { ReportDoc } from '../lib/report';
 
 export type ChatTurnInput = {
   /** 이용자가 입력한 문장 또는 누른 칩의 문구 */
@@ -12,6 +13,8 @@ export type ChatTurnInput = {
 
 export interface ChatClient {
   send: (input: ChatTurnInput) => Promise<DemoReply>;
+  /** 모은 근거 기사로 보고서 초안을 받는다. 없으면 화면이 고정 틀로 만든다. 실패하면 null. */
+  report?: (evidence: DemoEvidence[]) => Promise<ReportDoc | null>;
 }
 
 const DEMO_DELAY_MS = 650;
@@ -46,6 +49,20 @@ export const httpChatClient: ChatClient = {
       return { text: data.text, evidence: data.evidence, notice: data.notice, chips: data.chips ?? [] };
     } catch {
       return FAILURE_REPLY;
+    }
+  },
+  report: async (evidence) => {
+    try {
+      const res = await fetch(`${API_URL}/api/lens-report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ evidence }),
+      });
+      if (!res.ok) return null;
+      const doc = (await res.json()) as ReportDoc;
+      return Array.isArray(doc.sections) && Array.isArray(doc.sources) ? doc : null;
+    } catch {
+      return null;
     }
   },
 };

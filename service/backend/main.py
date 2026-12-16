@@ -124,6 +124,20 @@ async def lens_chat(request: Request):
     return await asyncio.to_thread(generate_lens_reply, message, history)
 
 
+@app.post("/api/lens-report")
+async def lens_report(request: Request):
+    """AI LENS 보고서 초안 엔드포인트 — 이용자가 모은 근거 기사로만 문서를 쓰고 문장마다 근거 번호를 단다."""
+    import asyncio
+    from services.chat.lens_report import generate_report
+
+    body = await request.json()
+    topic = body.get("topic") if isinstance(body.get("topic"), str) else None
+    doc = await asyncio.to_thread(generate_report, body.get("evidence"), topic)
+    if doc is None:
+        return JSONResponse(status_code=422, content={"error": "근거 기사가 없거나 초안을 만들지 못했어요."})
+    return doc
+
+
 @app.post("/api/chat/stream")
 async def chat_stream(request: Request):
     """MBTI 챗봇 스트리밍 엔드포인트 (SSE)"""
