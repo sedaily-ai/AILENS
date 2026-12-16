@@ -5,7 +5,10 @@
 배포 묶음에 싣지 않으므로 환경변수로 덮어쓸 수 있게 하고 기본값만 같은 값으로 둔다.
 """
 import json
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 
 _ACCOUNT = "887078546492"
 CHAT_MODEL_ID = os.environ.get("LENS_CHAT_MODEL_ID", f"arn:aws:bedrock:us-east-1:{_ACCOUNT}:application-inference-profile/5mw8b0tgwzyi")
@@ -23,11 +26,22 @@ def _get_client():
 
 
 def invoke(model_id: str, system: str, messages: list, max_tokens: int) -> str:
+    """모델을 한 번 부른다. 이 모델은 기본으로 숨은 추론(thinking)을 하고 그 토큰이 max_tokens 에서 빠진다 —
+    추론이 한도를 다 쓰면 본문이 빈 채로 끝나(근거 줄도 없어) 답이 '근거 부족'으로 바뀌고 지연도 길어지므로 끈다."""
     resp = _get_client().invoke_model(
         modelId=model_id,
         contentType="application/json",
         accept="application/json",
-        body=json.dumps({"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": system, "messages": messages}),
+        body=json.dumps({
+            "anthropic_version": "bedrock-2023-05-31",
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": messages,
+            "thinking": {"type": "disabled"},
+        }),
     )
     body = json.loads(resp["body"].read())
-    return "".join(b.get("text", "") for b in body.get("content", []) if b.get("type") == "text")
+    text = "".join(b.get("text", "") for b in body.get("content", []) if b.get("type") == "text")
+    if body.get("stop_reason") == "max_tokens":
+        logger.warning("[lens-bedrock] max_tokens 도달 — 출력이 잘렸을 수 있음 (len=%d)", len(text))
+    return text
