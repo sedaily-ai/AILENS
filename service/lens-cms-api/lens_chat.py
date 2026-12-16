@@ -37,6 +37,8 @@ FOLLOWUP_CHIPS = [
     {"label": "쉽게 풀어서 설명해줘", "next": "followup"},
     {"label": "배경을 더 알려줘", "next": "followup"},
 ]
+# 모델이 만든 질문이 걸러지고 위 기본 칩도 이미 쓴 뒤에도 칩이 비지 않도록 하는 예비 질문(모두 근거 기사로 답할 수 있는 일반형)
+RESERVE_CHIPS = ["이 내용이 생활에 어떤 영향을 줘?", "관련된 다른 기사도 찾아줘", "다른 주요 뉴스도 알려줘", "이 일의 앞으로 전망은 기사에 뭐라고 나와?"]
 # 근거가 없을 때 다시 시작할 수 있는 질문 — 검색에 실제로 걸리는 넓은 질문으로 고른다.
 STARTER_CHIPS = [
     {"label": "오늘 주요 뉴스 알려줘", "next": "important"},
@@ -314,11 +316,17 @@ def clean_chips(raw: List[str], asked: Any) -> List[Dict[str, str]]:
         c = _CHIP_STRIP.sub("", _INVISIBLE.sub("", c))
         if 4 <= len(c) <= 30 and not _CHIP_FORBIDDEN.search(c) and not _CHIP_FRAGMENT.match(c) and not any(_similar(c, p) for p in past + labels):
             labels.append(c)
-    for d in FOLLOWUP_CHIPS:
+    pool = [d["label"] for d in FOLLOWUP_CHIPS] + RESERVE_CHIPS
+    for label in pool:
         if len(labels) >= 2:
             break
-        if not any(_similar(d["label"], p) for p in past + labels):
-            labels.append(d["label"])
+        if not any(_similar(label, p) for p in past + labels):
+            labels.append(label)
+    for label in pool:  # 그래도 모자라면 반복을 감수하고서라도 칩이 비지 않게 채운다
+        if len(labels) >= 2:
+            break
+        if label not in labels:
+            labels.append(label)
     return [{"label": l, "next": "followup"} for l in labels[:2]]
 
 

@@ -373,3 +373,10 @@ def test_ttl_cache_expires_and_evicts_oldest():
 def test_chips_drop_invisible_filler_characters():
     chips = lens_chat.clean_chips(["코픽스 상승이 주택 수요에 미치는 영향은?\u3164", "\u200b퇴직연금 중도인출이 늘어난 배경은?"], "x")
     assert [c["label"] for c in chips] == ["코픽스 상승이 주택 수요에 미치는 영향은?", "퇴직연금 중도인출이 늘어난 배경은?"]
+
+
+def test_chips_never_come_back_empty_even_when_everything_was_already_asked():
+    past = ["쉽게 풀어서 설명해줘", "배경을 더 알려줘", "이 내용이 생활에 어떤 영향을 줘?", "관련된 다른 기사도 찾아줘", "다른 주요 뉴스도 알려줘", "이 일의 앞으로 전망은 기사에 뭐라고 나와?"]
+    chips = lens_chat.clean_chips([], past)
+    assert len(chips) == 2 and all(c["label"] for c in chips)
+    assert len(lens_chat.clean_chips([], ["쉽게 풀어서 설명해줘"])) == 2
