@@ -249,7 +249,7 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         .cp-ev-h { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: ${SOFT}; }
         .cp-card { background: #faf9f5; border: 1px solid ${RULE}; border-left: 3px solid ${INK}; border-radius: 10px; padding: 9px 12px; font-size: 13px; line-height: 1.55; }
         .cp-card b { font-weight: 800; }
-        .cp-card span { display: block; color: ${SOFT}; font-size: 12px; }
+        .cp-card span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: ${SOFT}; font-size: 12px; }
         .cp-notice { width: 88%; font-size: 12.5px; line-height: 1.6; color: #7a4b12; background: #fff7ec; border: 1px solid #e6c9a0; border-radius: 10px; padding: 8px 12px; }
         .cp-chips { display: flex; flex-wrap: wrap; gap: 7px; max-width: 100%; }
         .cp-chip { border: 1px solid ${INK}; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; background: #fff; color: ${INK}; cursor: pointer; }
@@ -321,7 +321,7 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         .cp-save:hover { background: rgba(43,40,35,.16); }
         .cp-save.on { background: var(--acc); color: #fff; }
         .cp-ev-h { letter-spacing: .14em; font-size: 10.5px; }
-        .cp-card { border-left: none; border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.55); border-radius: 18px; padding: 11px 14px; box-shadow: 0 6px 18px rgba(30,30,60,.06); }
+        .cp-card { border-left: none; border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.55); border-radius: 18px; padding: 11px 92px 11px 14px; box-shadow: 0 6px 18px rgba(30,30,60,.06); }
         .cp-card b { font-weight: 700; }
         .cp-notice { background: rgba(255,247,236,.7); border: 1px solid rgba(230,201,160,.7); border-radius: 18px; backdrop-filter: blur(12px); }
       `}</style>
@@ -413,7 +413,7 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </form>
-        <p className="cp-demo">데모 화면 · 응답은 고정 시안이며 실제 기사·수치가 아닙니다</p>
+        <p className="cp-demo">{client.report ? '서울경제 기사에 근거해 답해요 · 중요한 수치는 기사 원문으로 확인하세요' : '데모 화면 · 응답은 고정 시안이며 실제 기사·수치가 아닙니다'}</p>
       </div>
     </div>
   );
