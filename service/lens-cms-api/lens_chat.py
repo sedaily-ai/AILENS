@@ -69,7 +69,7 @@ KOREAN_STOPWORDS = {
     '있는', '없는', '대한', '위한', '통한', '그', '저', '것', '해줘',
     '수', '등', '및', '또', '더', '좀', '뭐', '어떤', '오늘', '최근',
     '알려줘', '설명해줘', '분석해줘', '추천해줘', '어때', '뭐야',
-    '지난달', '이번달', '저번', '지난주', '이번주', '작년', '올해', '내일', '어제', '방금', '제일', '가장', '뭐가', '달라진', '비교해서', '회사', '내용', '부분', '사건', '종목', '제품', '왜', '어떻게', '이렇게', '그렇게', '요즘', '지금', '그럼', '그러면', '그리고', '그래서', '쉽게', '풀어서', '자세히',
+    '중요해', '중요하', '너무', '좋아서', '안좋아서', '막막하네', '지난달', '이번달', '저번', '지난주', '이번주', '작년', '올해', '내일', '어제', '방금', '제일', '가장', '뭐가', '달라진', '비교해서', '회사', '내용', '부분', '사건', '종목', '제품', '왜', '어떻게', '이렇게', '그렇게', '요즘', '지금', '그럼', '그러면', '그리고', '그래서', '쉽게', '풀어서', '자세히',
 }
 # 조사가 붙은 말('환율이', '삼성전자는')도 검색에 걸리도록 흔한 끝 조사를 뗀다.
 _PARTICLES = ('으로', '에서', '이랑', '에게', '까지', '부터', '이', '가', '은', '는', '을', '를', '에', '의', '로', '와', '과', '도', '만')
@@ -299,13 +299,17 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     hist = clean_history(history)
     if _THANKS.match(message):
         return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
-    fresh = retrieve_evidence(message, keywords=search_keywords(message, hist))
+    kws = search_keywords(message, hist)
+    fresh = retrieve_evidence(message, keywords=kws)
     evidence = merge_evidence(fresh, clean_prev_evidence(prev_evidence) if is_followup(message, hist) else [])
+    planned: List[str] = []
     if len(evidence) < _THIN:
         planned = plan_queries(message, hist)
         if planned:
             more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned))
             evidence = merge_evidence(fresh + more, evidence[len(fresh):])
+    # 질문 원문은 남기지 않고 검색 경로(키워드·플래너 검색어·근거 수)만 남긴다 — 골든셋 실패 원인 추적용
+    logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d", kws, planned, len(fresh), len(evidence))
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
     return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence)
