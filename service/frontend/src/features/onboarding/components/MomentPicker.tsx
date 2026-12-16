@@ -283,6 +283,15 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
+  // 홈 배경 하늘 — 고른(없으면 저장된) 시간대를 <html data-sky>로 알린다. 색은 SkyBackdrop이 칠하고, 홈을 벗어나면 되돌린다.
+  const sky = pickM ?? saved?.moment.id ?? null;
+  useEffect(() => {
+    if (!sky) return;
+    document.documentElement.dataset.sky = sky;
+    return () => {
+      delete document.documentElement.dataset.sky;
+    };
+  }, [sky]);
   // 접기·펼치기 — 기본은 펼침. 접은 상태는 이 기기에 기억한다(서버 HTML과 어긋나지 않게 마운트 후 읽음).
   const [folded, setFolded] = useState(false);
   useEffect(() => {
