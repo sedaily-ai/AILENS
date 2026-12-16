@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { ChatPage } from '@/features/chat';
+import { ChatRoute } from './ChatRoute';
+import { SkyBackdrop } from '@/features/onboarding';
 
 export const metadata: Metadata = {
   title: '대화',
@@ -9,5 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function ChatRoutePage() {
-  return <ChatPage />;
+  // 홈과 같은 하늘 위에서 대화가 이어지도록 배경을 깐다(isolate: 하늘이 이 박스 배경 위, 내용 아래).
+  return (
+    <div className="isolate min-h-dvh bg-[#f3f2ee]">
+      <SkyBackdrop />
+      <ChatRoute />
+    </div>
+  );
 }
