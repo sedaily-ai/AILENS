@@ -1,10 +1,11 @@
 // 홈 투표 대화(질문 2개와 답, 통계 그림)를 채팅 기록으로 되살린다. 주소(?m=&g=&sm=&sg=&n=)에 실려 온 값이 재료다.
 import { GLANCES, MOMENTS, resultTitle } from '@ailens/domain';
 import { DEMO_REPLIES, type DemoReply } from '../data/demoReplies';
+import type { ReportDoc } from './report';
 
 export type Chart = { kind: 'moments' | 'glances'; labels: string[]; values: number[]; active: number; total: number };
 export type Info = { pct: number; caption: string; chart?: Chart };
-export type Msg = { id: number; role: 'user' | 'ai'; text: string; reply?: DemoReply; info?: Info };
+export type Msg = { id: number; role: 'user' | 'ai'; text: string; reply?: DemoReply; info?: Info; report?: ReportDoc };
 
 export type VoteSeed = {
   momentId: string;

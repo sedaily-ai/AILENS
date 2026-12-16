@@ -1,7 +1,7 @@
 // 대화 화면 데모 응답. 백엔드 연결 전 시안용 고정 데이터이며 실제 기사·수치가 아니다.
 // 설계서 v1.3 5-2(답변 원칙)·5-4(심화 질문 대응)·스토리보드 화면 1~6 기준으로 구성했다.
 
-export type DemoEvidence = { title: string; date: string; note: string };
+export type DemoEvidence = { title: string; date: string; note: string; /** 실제 기사 원문 주소(백엔드 응답에만 있다). */ link?: string };
 export type DemoChip = { label: string; next: string };
 export type DemoReply = {
   text: string;

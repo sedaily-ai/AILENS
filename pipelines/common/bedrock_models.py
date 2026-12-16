@@ -20,6 +20,9 @@ PROFILES = {
     "headline_sonnet46": ("us-east-1", "a6q4x7fvnf8z", "lens-headline-sonnet-46"),
     "category_sonnet46": ("us-east-1", "q8r74v4e0uvi", "lens-category-sonnet-46"),
     "facts_haiku55": ("us-east-1", "kvsp4nsrz8gh", "lens-facts-haiku-5-5"),
+    # AI LENS 대화·보고서(service/lens-cms-api, 2026-12-16 신설, Service=lens). ARN은 service/lens-cms-api/lens_bedrock.py 에도 같은 값이 기본값으로 있다.
+    "lens_chat_haiku55": ("us-east-1", "5mw8b0tgwzyi", "lens-chat-haiku-5-5"),
+    "lens_report_haiku55": ("us-east-1", "6r7eyzhgnkg1", "lens-report-haiku-5-5"),
     "podcast_sonnet5": ("us-east-1", "3qaaegkca5yz", "lens-podcast-sonnet-5"),
     "video_sonnet5": ("us-east-1", "044jm6k57jgh", "lens-video-sonnet-5"),
     "webtoon_script_sonnet5": ("us-east-1", "dy1fhtb04pon", "lens-webtoon-script-sonnet-5"),
