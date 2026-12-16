@@ -5,6 +5,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEMO_REPLIES } from '../data/demoReplies';
 import { demoChatClient, type ChatClient } from '../api/chatClient';
 import { GLANCES, MOMENTS } from '@ailens/domain';
+import { EvidenceTray } from './EvidenceTray';
+import { ReportCard } from './ReportCard';
+import { buildReport, evidenceKey } from '../lib/report';
+import type { DemoEvidence } from '../data/demoReplies';
 import { buildVoteHistory, parseVoteSeed, VOTE_HISTORY_IDS, type Chart, type Msg, type VoteSeed } from '../lib/voteHistory';
 import { recordOnboardingChoice } from '@/shared/lib/api/onboardingApi';
 import { getVoterId } from '@/shared/lib/device/voterId';
@@ -137,6 +141,21 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
     inputRef.current?.focus();
   };
 
+  // 대화에서 모은 근거 기사 — 서랍에서 보고 빼고, 보고서의 각주로 쓴다.
+  const [saved, setSaved] = useState<DemoEvidence[]>([]);
+  const [trayOpen, setTrayOpen] = useState(false);
+  const toggleSave = (e: DemoEvidence) =>
+    setSaved((prev) => (prev.some((x) => evidenceKey(x) === evidenceKey(e)) ? prev.filter((x) => evidenceKey(x) !== evidenceKey(e)) : [...prev, e]));
+  const makeReport = () => {
+    setTrayOpen(false);
+    const id = nextId.current++;
+    setMsgs((prev) => [
+      ...prev,
+      { id, role: 'user', text: '이 근거로 보고서 만들어줘' },
+      { id: id + 1, role: 'ai', text: '모은 기사 기준으로 초안을 만들었어요. 문장마다 근거를 달았고, 근거가 없는 문장은 따로 표시했어요.', report: buildReport(saved) },
+    ]);
+    nextId.current = id + 2;
+  };
   // 홈에서 고른 답(시간대·형태) — 대화 기록의 그림에서 다른 항목을 눌러 다시 고를 수 있다.
   // 렌더에 쓰이지 않는 값이라 서버(null)와 달라도 하이드레이션에 영향이 없다.
   const [seed, setSeed] = useState<VoteSeed | null>(() => (typeof window === 'undefined' ? null : parseVoteSeed(new URLSearchParams(window.location.search))));
@@ -288,6 +307,10 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         .cp-chip { font-size: 13px; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.8); box-shadow: 0 1px 0 #fff inset; }
         .cp-chip::after { content: '↗'; margin-left: 6px; font-size: 11px; opacity: .45; transition: opacity .18s, transform .18s; display: inline-block; }
         .cp-chip:hover:not(:disabled)::after { opacity: 1; transform: translate(1px, -1px); }
+        .cp-card { position: relative; padding-right: 86px; }
+        .cp-save { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: none; border-radius: 999px; padding: 6px 11px; background: rgba(43,40,35,.08); color: #2b2823; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: background .18s, color .18s; }
+        .cp-save:hover { background: rgba(43,40,35,.16); }
+        .cp-save.on { background: var(--acc); color: #fff; }
         .cp-ev-h { letter-spacing: .14em; font-size: 10.5px; }
         .cp-card { border-left: none; border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.55); border-radius: 18px; padding: 11px 14px; box-shadow: 0 6px 18px rgba(30,30,60,.06); }
         .cp-card b { font-weight: 700; }
@@ -299,6 +322,7 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
           <Link href="/" className="cp-back" aria-label="홈으로">←</Link>
           <span className="cp-title"><i className="cp-orb" aria-hidden />LENS</span>
           <span className="cp-date">{DATE_LABEL}</span>
+          <button type="button" className="cp-reset cp-tray-btn" onClick={() => setTrayOpen(true)} style={{ marginLeft: 0 }}>근거 {saved.length}</button>
           <button type="button" className="cp-reset" onClick={reset} disabled={busy || msgs.length <= 1}>새 대화</button>
         </div>
       </header>
@@ -327,10 +351,15 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
                   <div key={e.title + e.date} className="cp-card">
                     <b>{e.title}</b> <span style={{ display: 'inline', marginLeft: 4 }}>{e.date}</span>
                     <span>{e.note}</span>
+                    <button type="button" className={`cp-save${saved.some((x) => evidenceKey(x) === evidenceKey(e)) ? ' on' : ''}`} onClick={() => toggleSave(e)}>
+                      {saved.some((x) => evidenceKey(x) === evidenceKey(e)) ? '담음 ✓' : '담기 +'}
+                    </button>
                   </div>
                 ))}
               </div>
             )}
+
+            {m.report && <ReportCard doc={m.report} />}
 
             {m.role === 'ai' && m.reply?.notice && <div className="cp-notice" role="note">{m.reply.notice}</div>}
 
@@ -349,6 +378,8 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         {busy && <p className="cp-wait"><i /><i /><i /></p>}
         <div ref={endRef} />
       </main>
+
+      {trayOpen && <EvidenceTray items={saved} onRemove={(k) => setSaved((p) => p.filter((x) => evidenceKey(x) !== k))} onClose={() => setTrayOpen(false)} onMake={makeReport} />}
 
       <div className="cp-foot">
         <form
