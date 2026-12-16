@@ -62,9 +62,29 @@ def main():
         failed = sorted({k for r_ in runs for k, v in r_["checks"].items() if not v})
         results.append({"id": c["id"], "q": c["q"], "pass_rate": f"{ok_n}/{len(runs)}", "review": c["review"], "runs": runs})
         print(f"[{'PASS' if stable else 'FAIL'}] {c['id']} {ok_n}/{len(runs)} 최대{max(r_['sec'] for r_ in runs):.1f}s " + ("" if stable else str(failed)))
+    walks = json.loads((Path(__file__).parent / "lens_chat_golden.json").read_text()).get("walks", [])
+    walk_results = []
+    generic = {"쉽게 풀어서 설명해줘", "배경을 더 알려줘"}
+    for w in walks:
+        history, prev, q, steps = [], [], w["start"], []
+        seen = []
+        for _ in range(w["steps"]):
+            d, sec = ask(a.url, q, history, prev)
+            labels = [c["label"] for c in d["chips"]]
+            ok = bool(d["evidence"]) and not d.get("notice", "").startswith("근거 부족") and q not in seen and sec <= LATENCY_LIMIT + 1
+            steps.append({"q": q, "ok": ok, "cards": len(d["evidence"]), "chips": labels, "generic": sum(c in generic for c in labels), "sec": round(sec, 1)})
+            seen.append(q)
+            history += [{"role": "user", "content": q}, {"role": "assistant", "content": d["text"]}]
+            prev = d.get("evidence") or prev
+            q = next((c for c in labels if c not in generic and c not in seen), labels[0])
+            time.sleep(a.gap)
+        good = sum(s["ok"] for s in steps)
+        gen = sum(s["generic"] for s in steps)
+        walk_results.append({"id": w["id"], "steps": steps})
+        print(f"[{'PASS' if good == len(steps) else 'FAIL'}] {w['id']} 답 가능 {good}/{len(steps)} 기본칩 {gen}/{2 * len(steps)}")
     print(f"자동 판정(전 회차 통과 기준) {passed}/{len(cases)}")
     if a.out:
-        Path(a.out).write_text(json.dumps(results, ensure_ascii=False, indent=1))
+        Path(a.out).write_text(json.dumps({"cases": results, "walks": walk_results}, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

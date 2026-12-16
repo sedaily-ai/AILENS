@@ -42,13 +42,13 @@ STARTER_CHIPS = [
     {"label": "환율 소식 알려줘", "next": "fx"},
 ]
 
-_SYSTEM = (
+_SYSTEM_TEMPLATE = (
     "당신은 서울경제 기사로만 답하는 뉴스 도우미입니다. 언론사의 품격을 지키되 초심자도 알아듣게 일상어로 풀어 씁니다.\n"
     "[기본 규칙]\n"
     "- 아래 [근거 기사]에 있는 내용만 사용합니다. 기사에 없는 수치·사실·전망은 쓰지 않습니다. 날짜·수치는 기사 그대로 씁니다.\n"
     "- 이전 대화가 있으면 이어서 답합니다. 앞서 한 답을 쉽게 풀거나 더 설명해 달라는 요청은 그 답의 근거 기사로 다시 설명합니다.\n"
     "- 마크다운(**굵게**, 목록 기호, 제목)을 쓰지 않고 일반 문장으로만 씁니다.\n"
-    "- 한국어 해요체 3~5문장. 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않습니다.\n"
+    "{style}\n"
     "- 근거 기사를 '기사 3번', '3번 기사'처럼 번호로 부르지 않습니다. '기사에 따르면', '12월 15일 보도에 따르면'처럼 씁니다. 근거 목록의 [번호] 표기나 목록 형식은 언급하지 않습니다.\n"
     "- 기사에 없는 일반 상식·인과·시점 서술(예: '환율이 오르면 수입 물가가 오른다', '지난달은 호황이었다')은 쓰지 않습니다. 기사에 쓰인 말만 옮기고, 기사에 없는 비교 대상은 '기사에서는 확인되지 않는다'고 씁니다.\n"
     "- 근거 기사가 어떻게 제공됐는지(번호, 목록, 일부만 제공 등)는 말하지 않습니다. 사용자는 그 구조를 모릅니다.\n"
@@ -67,9 +67,26 @@ _SYSTEM = (
     "[다음 질문 작성 규칙]\n"
     "- 서로 다른 방향 2개: 하나는 방금 답의 원인·배경을 더 파고드는 질문, 하나는 영향·관련 주제로 넓히는 질문.\n"
     "- 지금 [근거 기사]의 범위 안에서 답할 수 있는 질문만. 기사에 없을 내용을 묻게 만들지 않습니다.\n"
-    "- 사용자가 직접 말하듯 12~24자의 질문('외국인은 왜 팔았어?', '수출업체엔 어떤 영향이야?'). 상투적인 '더 알려줘', '쉽게 설명해줘'는 쓰지 않습니다.\n"
+    "{chip_style}\n"
     "- 이미 한 질문과 답한 내용을 반복하지 않고, 투자 판단을 유도하는 질문('사도 돼?', '오를까?')은 쓰지 않습니다."
 )
+
+# 말투·캐릭터는 에이전트(페르소나)마다 다르다. 사실·근거·안전·출력 형식 규칙은 모든 페르소나가 공통으로 지키고,
+# 페르소나는 문체(style)와 다음 질문의 어조(chip_style)만 바꾼다. 새 페르소나는 이 표에 추가한다.
+PERSONAS: Dict[str, Dict[str, str]] = {
+    "default": {
+        "style": "- 한국어 해요체 3~5문장. 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않아 언론사의 신뢰감을 지킵니다.",
+        "chip_style": "- 사용자가 이어서 물을 법한 12~24자의 질문. 본문과 같은 신뢰감 있는 어조를 유지합니다. 상투적인 '더 알려줘', '쉽게 설명해줘'는 쓰지 않습니다.",
+    },
+}
+
+
+def system_prompt(persona: str = "default") -> str:
+    p = PERSONAS.get(persona) or PERSONAS["default"]
+    return _SYSTEM_TEMPLATE.format(style=p["style"], chip_style=p["chip_style"])
+
+
+_SYSTEM = system_prompt()
 
 KOREAN_STOPWORDS = {
     '은', '는', '이', '가', '을', '를', '에', '의', '로', '으로',
@@ -270,6 +287,7 @@ def parse_model_text(raw: str) -> Dict[str, Any]:
 
 
 _CHIP_FORBIDDEN = re.compile(r"사도 돼|살까|팔까|매수|매도|오를까|오를 것|떨어질까|종목 추천")
+_CHIP_FRAGMENT = re.compile(r"^\S{1,2}[은는이가을를]\s")  # '대는 왜…'처럼 첫 낱말이 조사만 남은 조각이면 깨진 문구
 _CHIP_STRIP = re.compile(r"^[\s\-•·\d.)\]\"'「」]+|[\s\"'「」]+$")
 
 
@@ -290,7 +308,7 @@ def clean_chips(raw: List[str], asked: Any) -> List[Dict[str, str]]:
     labels: List[str] = []
     for c in raw:
         c = _CHIP_STRIP.sub("", c)
-        if 4 <= len(c) <= 30 and not _CHIP_FORBIDDEN.search(c) and not any(_similar(c, p) for p in past + labels):
+        if 4 <= len(c) <= 30 and not _CHIP_FORBIDDEN.search(c) and not _CHIP_FRAGMENT.match(c) and not any(_similar(c, p) for p in past + labels):
             labels.append(c)
     for d in FOLLOWUP_CHIPS:
         if len(labels) >= 2:
@@ -325,12 +343,12 @@ def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context:
     return reply
 
 
-def _call_model(prompt: str, history: List[Dict[str, str]]) -> str:
+def _call_model(prompt: str, history: List[Dict[str, str]], persona: str = "default") -> str:
     messages = list(history) + [{"role": "user", "content": prompt}]
     # Bedrock 은 첫 메시지가 user 여야 한다.
     while messages and messages[0]["role"] != "user":
         messages.pop(0)
-    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _SYSTEM, messages, 800)
+    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, system_prompt(persona), messages, 800)
 
 
 _MAX_PLAN_QUERIES = 4

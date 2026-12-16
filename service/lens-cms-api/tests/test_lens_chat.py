@@ -285,3 +285,22 @@ def test_parse_tolerates_markdown_noise_in_format_lines():
     assert p["text"] == "본문이에요." and p["used"] == [1, 2] and len(p["chips"]) == 2
     q = lens_chat.parse_model_text("본문이에요.\n- 근거: 없음")
     assert q["text"] == "본문이에요." and q["used"] == []
+
+
+def test_chips_reject_broken_fragments_but_allow_any_tone():
+    chips = lens_chat.clean_chips(["대는 왜 먼저 관망에 들어갔어?", "코픽스가 대출 금리에 어떻게 반영되나요?", "대출 한도 제한은 가계에 어떤 영향이야?"], "집값은 어떻게 돼?")
+    assert [c["label"] for c in chips] == ["코픽스가 대출 금리에 어떻게 반영되나요?", "대출 한도 제한은 가계에 어떤 영향이야?"]
+
+
+def test_persona_changes_only_style_layer():
+    base = lens_chat.system_prompt()
+    assert "해요체" in base and "[다음 질문 작성 규칙]" in base and "근거: 1, 3" in base
+    lens_chat.PERSONAS["테스트"] = {"style": "- 차분한 합쇼체로 씁니다.", "chip_style": "- 질문도 합쇼체로 씁니다."}
+    try:
+        p = lens_chat.system_prompt("테스트")
+        assert "합쇼체" in p and "해요체" not in p
+        for rule in ["[기본 규칙]", "근거: 1, 3", "투자 판단을 유도하는 질문", "기사에 없는 수치"]:
+            assert rule in p  # 사실·안전·형식 규칙은 모든 페르소나 공통
+        assert lens_chat.system_prompt("없는 페르소나") == base
+    finally:
+        del lens_chat.PERSONAS["테스트"]
