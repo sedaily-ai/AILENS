@@ -124,10 +124,27 @@ export async function fetchVideos(): Promise<CmsVideo[]> {
 // 홈 "오늘의 이슈, 4가지 시선"(LensPreviewSection) 전용 축약본. 이 컴포넌트는 포맷당 question 한 줄만 쓰므로
 // 본문(bullets·paragraphs·transcript 등)을 initialItems로 직렬화하지 않는다(홈 HTML 크기 축소).
 // buildArchiveItems()는 lenses[]를 읽지 않으므로 영향이 없다(archiveItems.ts 참조).
+// 2026-12-16 — 지면을 실제 신문처럼 본문 글로 채우기 위해 레터 형식의 bullets(핵심 문장)만 앞부분 900자까지 남긴다(기사당 약 2.7KB).
+// 목록 API는 축약판(label/question/bullets)만 주므로 paragraphs는 여기 없다(cms_posts_shaping.py shape_lens_summary).
+const PREVIEW_BODY_MAX_CHARS = 900;
+function trimBullets(bullets: string[] | undefined): string[] {
+  const out: string[] = [];
+  let used = 0;
+  for (const b of bullets ?? []) {
+    if (used >= PREVIEW_BODY_MAX_CHARS) break;
+    out.push(b);
+    used += b.length;
+  }
+  return out;
+}
 export function toLensPreviewSummaries(lenses: CmsLens[]): CmsLens[] {
   return lenses.map((l) => ({
     ...l,
-    lenses: (l.lenses ?? []).map((f) => ({ label: f.label, question: f.question, bullets: [] })),
+    lenses: (l.lenses ?? []).map((f) => ({
+      label: f.label,
+      question: f.question,
+      bullets: f.format === 'letter' || f.label === '레터' ? trimBullets(f.bullets) : [],
+    })),
   }));
 }
 

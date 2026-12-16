@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
 import type { CmsVideo, CmsWebtoon, CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import type { TodayLetterCardLike } from "@/shared/lib/api/todayLettersApi";
 import type { HomePlayerPost } from "@/shared/lib/api/homePlayerApi";
 import { SearchOverlay } from "@/shared/ui/search/SearchOverlay";
 import { Header } from "@/widgets/Header";
-import { HomeSideBar } from "@/widgets/HomeSideBar";
 
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
+import { MomentPicker } from "@/features/onboarding";
+import { EDITORS, fetchMailPreview, subscribeByEmail } from "@/features/letter";
+import { pickTopArticle } from "@/shared/lib/content/topArticle";
+import { lensPath } from "@ailens/domain";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
 
 interface Props {
@@ -26,7 +28,6 @@ interface Props {
   initialLensPosts?: CmsLens[];
   paperDates?: string[];
   initialArchiveItems?: ArchiveItem[];
-  initialHotLetters?: TodayLetterCardLike[];
   initialHomePlayerPosts?: HomePlayerPost[];
 }
 
@@ -38,7 +39,6 @@ export function FeedPage({
   initialLensPosts,
   paperDates,
   initialArchiveItems,
-  initialHotLetters,
   initialHomePlayerPosts,
 }: Props) {
   const [showSearch, setShowSearch] = useState(false);
@@ -92,6 +92,18 @@ export function FeedPage({
         {/* 피드 - NewsFeedTab 컴포넌트 */}
         {(
           <NewsFeedTab
+            homeIntro={(() => {
+              // 소개 영역의 형태 카드는 오늘의 1면 기사를 그 형태(?v=1~4)로 바로 연다.
+              const top = initialLensPosts ? pickTopArticle(initialLensPosts) : null;
+              return (
+                <MomentPicker
+                  formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined}
+                  // 메일 받기는 기존 레터 구독(이중 확인·수신거부)을 그대로 쓴다. 에디터는 전원으로 신청한다.
+                  onPreview={fetchMailPreview}
+                  onSubscribe={(email, hour) => subscribeByEmail({ email, editors: EDITORS.map((e) => e.id), frequency: 'daily', sendHour: hour })}
+                />
+              );
+            })()}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
             initialWebtoons={initialWebtoons}
@@ -100,9 +112,6 @@ export function FeedPage({
             paperDates={paperDates}
             initialArchiveItems={initialArchiveItems}
             initialHomePlayerPosts={initialHomePlayerPosts}
-            sidebar={
-              <HomeSideBar className="hidden lg:block" initialHotLetters={initialHotLetters} railLimit={6} style={{ paddingTop: 52 }} />
-            }
           />
         )}
 

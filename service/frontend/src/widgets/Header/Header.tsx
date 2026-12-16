@@ -49,9 +49,25 @@ interface HeaderProps {
 // 코어 탭은 15~16px대로 키워 존재감을 준다. active 표시는 파란색·굵기이며, 액센트 컬러는 로고 옆 BETA 배지와 같은 파랑(#1d4ed8)이다
 // (챗봇 아이콘의 보라(violet-500)와 섞이지 않도록 탭 액센트는 이 하나로만 쓴다). 선택 하단선은 사용하지 않는다.
 const TAB_BASE =
-  'group relative px-2.5 lg:px-4 py-2 text-[13px] lg:text-[15px] transition-colors duration-200 whitespace-nowrap flex-shrink-0';
-const TAB_ACTIVE = 'text-[#1d4ed8] font-bold';
-const TAB_IDLE = 'font-semibold text-gray-600 hover:text-gray-900';
+  'hdr-tab group relative inline-flex items-center px-2.5 lg:px-4 py-2 text-[13px] lg:text-[15px] transition-colors duration-200 whitespace-nowrap flex-shrink-0';
+// 2026-12-16 시안 B(신문 지면 톤) — 파랑 대신 먹색 글자 + 남색 밑줄(활성), 비활성은 따뜻한 회갈색. 밑줄·구분선은 아래 HEADER_CSS의 .hdr-tab 규칙.
+const TAB_ACTIVE = 'text-[#1c1a17] font-bold hdr-tab-on';
+const TAB_IDLE = 'font-medium text-[#5c554b] hover:text-[#1c1a17]';
+const HEADER_INK = '#1c1a17';
+const HEADER_ACCENT = '#1f3a5f';
+// 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선, 활성 항목은 남색 굵은 밑줄, 마우스를 올리면 가는 먹색 밑줄이 가운데서 퍼진다.
+const HEADER_CSS = `
+  .hdr-paper { background: #f3f2ee; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #f3f2ee, 0 3px 0 #c9c6bd; }
+  .hdr-paper.is-frosted { background: rgba(243,242,238,.94); backdrop-filter: blur(10px); }
+  .hdr-nav .hdr-tab { letter-spacing: -.01em; }
+  .hdr-nav .hdr-tab + .hdr-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d3cbb9; }
+  .hdr-nav .hdr-tab::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: 1px; height: 1px; background: ${HEADER_INK}; transition: left .2s ease, right .2s ease; }
+  .hdr-nav .hdr-tab:hover::after { left: 14px; right: 14px; }
+  .hdr-nav .hdr-tab.hdr-tab-on::after { left: 14px; right: 14px; height: 2px; bottom: 0; background: ${HEADER_INK}; }
+  @media (max-width: 1023px) { .hdr-nav .hdr-tab:hover::after { left: 8px; right: 8px; } .hdr-nav .hdr-tab.hdr-tab-on::after { left: 6px; right: 6px; } }
+  .hdr-logo { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: .04em; color: ${HEADER_INK}; }
+  .hdr-logo:hover { color: ${HEADER_ACCENT}; }
+`;
 
 // "레터" 전용 손그림 아이콘: 크림색 편지지 + 빨간 우체통. 탭에 마우스를 올리면(부모 TAB_BASE의 group-hover) 한 편의 짧은 연출이 나온다:
 // 편지가 살짝 움츠렸다가 → 곡선으로 날아가 → 우체통 뚜껑이 열리고 → 편지가 들어가며 → 우체통이 눌렸다 돌아오고 → 깃발이 튀어 오르며 작은 반짝임이 터진다(약 1.25초). 마우스를 떼면 편지가 다시 나타난다.
@@ -293,33 +309,22 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
   }, [activeKey]);
 
   const logoCls =
-    'text-[20px] font-bold tracking-tight flex-shrink-0 transition-colors duration-200 text-gray-900 hover:text-blue-600 inline-flex items-center gap-2';
-  const betaBadge = (
-    <span
-      aria-label="beta"
-      className="text-[9.5px] font-bold tracking-[0.14em] uppercase rounded px-1.5 py-[3px] leading-none"
-      style={{ background: '#dbeafe', color: '#1d4ed8' }}
-    >
-      Beta
-    </span>
-  );
-
+    'hdr-logo text-[20px] flex-shrink-0 transition-colors duration-200 inline-flex items-center gap-2';
   return (
     <header
-      className={`sticky top-0 z-[100] border-b border-gray-100 ${
-        frosted ? 'bg-white/95 backdrop-blur-md' : 'bg-white'
-      }`}
+      className={`hdr-paper sticky top-0 z-[100]${frosted ? ' is-frosted' : ''}`}
     >
+      <style>{HEADER_CSS}</style>
       {/* 페이지가 바뀌어도 브랜드·주요 서비스 탭·검색의 위치를 유지한다. */}
       <div className="mx-auto" style={{ maxWidth: 1320, paddingInline: 'clamp(24px, 3.5vw, 44px)' }}>
         <div className="flex items-center h-[56px] gap-4 md:gap-10">
           <Link href="/" className={logoCls}>
-            <span>AI LENS</span>
-            {betaBadge}
+            {/* 2026-12-16 — 'AI' 표기와 Beta 딱지를 떼고 제호를 LENS로 통일(사용자 결정). */}
+            <span>LENS</span>
           </Link>
 
           {/* 공통 탐색을 유지하고 현재 탭은 파랑·굵기로 표시한다. */}
-          <nav ref={primaryNavRef} aria-label="주요 서비스" className="hidden md:flex min-w-0 items-center gap-1 flex-1 overflow-x-auto scrollbar-hide">
+          <nav ref={primaryNavRef} aria-label="주요 서비스" className="hdr-nav hidden md:flex min-w-0 items-stretch self-stretch gap-0 flex-1 overflow-x-auto scrollbar-hide">
               {primaryTabs.map((tab) => (
                 <DesktopTab key={tab.key} tab={tab} />
               ))}

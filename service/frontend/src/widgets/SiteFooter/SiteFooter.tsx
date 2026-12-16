@@ -102,137 +102,115 @@ const CONTENT_LINKS: { label: string; href: string }[] = [
   { label: '단어장', href: '/words' },
 ];
 
+// 2026-12-16 지면 톤으로 개편 — 헤더(.hdr-paper)와 같은 종이색·먹색 두 줄 괘선을 위아래 대칭으로 쓰고, 신문 판권란처럼 발행 정보를 정리한다.
+const INK = '#2b2823';
+const RULE = '#c9c6bd';
+const SOFT = '#6b665c';
+const FAINT = '#8f897d';
+
 export function SiteFooter({ reservePlayerSpace = false }: { reservePlayerSpace?: boolean }) {
   const year = new Date().getFullYear();
   return (
     <footer
-      className="site-footer"
+      className="sf"
       style={{
-        marginTop: 48,
-        borderTop: '1px solid #f1f3f5',
-        background: '#fafbfc',
-        // 하단 패딩에 TodayNewsPlayer.tsx의 고정 높이(진행바 3px + 본문 60px = 63px)를 더한다.
-        // 플레이어가 position:fixed bottom:0이라 원래 패딩만으로는 저작권 줄이 가려지며, 플레이어는 메인 피드('/')에서만 뜨므로
-        // ConditionalFooter가 넘기는 reservePlayerSpace(pathname==='/')일 때만 여백을 더한다.
+        // 하단 패딩에 TodayNewsPlayer.tsx의 고정 높이(63px)를 더한다 — 플레이어는 메인 피드('/')에서만 뜨므로 ConditionalFooter가 그때만 넘긴다.
         ['--footer-player-space' as string]: reservePlayerSpace ? '64px' : '0px',
       }}
     >
       <style>{`
-        .site-footer { padding: clamp(32px, 5vw, 48px) clamp(20px, 5vw, 32px); padding-bottom: calc(clamp(28px, 4vw, 40px) + var(--footer-player-space)); }
-        .site-footer-top { margin-bottom: 24px; }
-        .site-footer-content { padding-bottom: 14px; margin-bottom: 14px; }
-        .site-footer-policy { padding-bottom: 20px; margin-bottom: 20px; }
-        .site-footer-details { display: flex; flex-direction: column; gap: 6px; }
-        @media (min-width: 768px) {
-          .site-footer { padding: 28px 32px calc(24px + var(--footer-player-space)); }
-          .site-footer-top { margin-bottom: 16px; }
-          .site-footer-content { padding-bottom: 0; margin-bottom: 14px; }
-          .site-footer-policy { padding-bottom: 14px; margin-bottom: 14px; }
-          .site-footer-details { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); column-gap: 32px; row-gap: 6px; align-items: start; }
-          .site-footer-publisher { grid-row: 1 / 3; }
-          .site-footer-details p { margin-top: 0 !important; }
-          .site-footer-copyright { grid-column: 1 / -1; padding-top: 6px; }
+        .sf { position: relative; margin-top: 0; background: #f3f2ee; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #f3f2ee; padding: 0 clamp(20px, 4vw, 44px) calc(clamp(24px, 3vw, 32px) + var(--footer-player-space)); }
+        .sf::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; border-top: 1px solid ${RULE}; }
+        .sf a { color: inherit; text-decoration: none; }
+        .sf-in { max-width: 1232px; margin: 0 auto; }
+        .sf-mast { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 26px 0 14px; border-bottom: 1px solid ${INK}; }
+        .sf-name { margin: 0; font-weight: 900; font-size: 34px; line-height: 1; letter-spacing: -.02em; }
+        .sf-tag { margin: 8px 0 0; font-family: 'Noto Serif KR', serif; font-size: 13px; color: ${SOFT}; }
+        .sf-soc { display: flex; flex-wrap: wrap; gap: 6px; }
+        .sf-soc a { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid ${RULE}; border-radius: 2px; color: ${SOFT}; transition: color .15s ease, border-color .15s ease, background .15s ease; }
+        .sf-soc a:hover { color: ${INK}; border-color: ${INK}; background: #ebe9e3; }
+        .sf-cols { display: grid; grid-template-columns: 2fr 1fr 1fr; border-bottom: 1px solid ${RULE}; }
+        .sf-col { padding: 16px 20px 18px; }
+        .sf-col:first-child { padding-left: 0; }
+        .sf-col + .sf-col { border-left: 1px solid ${RULE}; }
+        .sf-k { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: ${FAINT}; }
+        .sf-links { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 0; padding: 0; list-style: none; }
+        .sf-links li { font-size: 13.5px; font-weight: 600; }
+        .sf-links li + li::before { content: ''; display: inline-block; width: 1px; height: 10px; margin: 0 11px; background: ${RULE}; vertical-align: 0; }
+        .sf-col:first-child .sf-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; max-width: 460px; }
+        .sf-col:first-child .sf-links li { font-size: 14px; }
+        .sf-col:first-child .sf-links li + li::before { display: none; }
+        .sf-col-v .sf-links { flex-direction: column; }
+        .sf-col-v .sf-links li { font-size: 13px; font-weight: 500; color: ${SOFT}; }
+        .sf-col-v .sf-links li + li::before { display: none; }
+        .sf-links a:hover { color: ${INK}; text-decoration: underline; text-underline-offset: 3px; }
+        .sf-imp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; padding-top: 14px; font-size: 11.5px; line-height: 1.75; color: ${FAINT}; }
+        .sf-imp p { margin: 0; }
+        .sf-imp b { font-weight: 700; color: ${SOFT}; }
+        .sf-imp a { text-decoration: underline; text-underline-offset: 2px; }
+        .sf-copy { align-self: end; text-align: right; font-family: 'Noto Serif KR', serif; color: ${SOFT}; white-space: nowrap; }
+        @media (max-width: 760px) {
+          .sf-cols { grid-template-columns: 1fr 1fr; }
+          .sf-col:first-child { grid-column: 1 / -1; padding-right: 0; border-bottom: 1px solid ${RULE}; }
+          .sf-col:nth-child(2) { padding-left: 0; border-left: none; }
+          .sf-imp { grid-template-columns: 1fr; }
+          .sf-copy { text-align: left; }
         }
       `}</style>
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-        {/* 상단 — 브랜드 + 한 줄 설명 + 소셜 */}
-        <div className="site-footer-top flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-          <div style={{ maxWidth: 480 }}>
-            <p style={{ fontSize: 11, color: '#9ca3af', fontWeight: 700, letterSpacing: '0.16em', marginBottom: 6 }}>
-              AI LENS
-            </p>
-            <p style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 15, color: '#374151', lineHeight: 1.7 }}>
-              서울경제신문이 만드는 AI 경제 뉴스.<br />
-              그날의 핵심 이슈를 매일 정리해 전합니다.
-            </p>
+      <div className="sf-in">
+        {/* 제호 줄 — 지면 제호와 같은 굵은 LENS + 한 줄 소개, 오른쪽 공식 채널 */}
+        <div className="sf-mast">
+          <div>
+            <p className="sf-name">LENS</p>
+            <p className="sf-tag">서울경제신문이 만드는 오늘의 지면</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="sf-soc">
             {SOCIAL.map((s) => (
-              <a
-                key={s.label}
-                href={s.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={s.label}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                  width: 36, height: 36, borderRadius: 9999,
-                  border: '1px solid #e5e7eb', color: '#6b7280',
-                  background: '#fff',
-                }}
-              >
+              <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} title={s.label}>
                 {s.icon}
               </a>
             ))}
           </div>
         </div>
 
-        {/* 콘텐츠 허브 링크. 크롤러·독자가 어느 글에서 시작하든 전체 콘텐츠 구조를 몇 클릭 안에 발견하게 한다. */}
-        <nav
-          className="site-footer-content flex flex-wrap"
-          style={{ gap: '6px 16px' }}
-        >
-          {CONTENT_LINKS.map((n) => (
-            <a
-              key={n.href}
-              href={n.href}
-              style={{ fontSize: 13, fontWeight: 600, color: '#374151', textDecoration: 'none' }}
-            >
-              {n.label}
-            </a>
-          ))}
-        </nav>
+        {/* 링크 3단 — 지면(카테고리, 크롤러용 허브 링크 겸함) · 더 보기 · 안내(정책) */}
+        <div className="sf-cols">
+          <nav className="sf-col" aria-label="지면">
+            <p className="sf-k">지면</p>
+            <ul className="sf-links">
+              {CONTENT_LINKS.slice(0, -3).map((n) => (
+                <li key={n.href}><a href={n.href}>{n.label}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <nav className="sf-col sf-col-v" aria-label="더 보기">
+            <p className="sf-k">더 보기</p>
+            <ul className="sf-links">
+              {CONTENT_LINKS.slice(-3).map((n) => (
+                <li key={n.href}><a href={n.href}>{n.label}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <nav className="sf-col sf-col-v" aria-label="안내">
+            <p className="sf-k">안내</p>
+            <ul className="sf-links">
+              {NAV.map((n) => (
+                <li key={n.href}><a href={n.href}>{n.label}</a></li>
+              ))}
+            </ul>
+          </nav>
+        </div>
 
-        {/* 정책/회사 링크 — en.sedaily.com footer와 동일 구성(About/Contact/Terms/Privacy) */}
-        <nav
-          className="site-footer-policy flex flex-wrap"
-          style={{ gap: '6px 16px', borderBottom: '1px solid #ececec' }}
-        >
-          {NAV.map((n) => (
-            <a
-              key={n.href}
-              href={n.href}
-              style={{ fontSize: 12.5, color: '#6b7280', textDecoration: 'none' }}
-            >
-              {n.label}
-            </a>
-          ))}
-        </nav>
-
-        {/* 발행처 / E-E-A-T 신호 — JSON-LD(layout.tsx의 NewsMediaOrganization:
-            parentOrganization·sameAs·foundingDate)가 주장하는 관계·사업자정보를
-            실제 보이는 텍스트로도 노출한다. */}
-        <div
-          className="site-footer-details"
-          style={{
-            fontSize: 12,
-            color: '#6b7280',
-            lineHeight: 1.7,
-          }}
-        >
-          <p className="site-footer-publisher" style={{ fontSize: 11.5, color: '#9ca3af' }}>
-            1960년 창간{' '}
-            <a href="https://www.sedaily.com" target="_blank" rel="noopener noreferrer" style={{ color: '#6b7280', textDecoration: 'underline', textUnderlineOffset: 2 }}>
-              서울경제신문
-            </a>
-            {' '}· 대표 손동영 · 사업자등록번호 208-81-10310<br />
-            서울특별시 종로구 율곡로 6 트윈트리타워 B동 14~16층 · 대표전화 02-724-8600
-            {' · '}
-            <a href="https://en.sedaily.com" target="_blank" rel="noopener noreferrer" style={{ color: '#6b7280', textDecoration: 'underline', textUnderlineOffset: 2 }}>
-              English Edition
-            </a>
-          </p>
-          {/* 지원사업 공시. AI LENS는 한국언론진흥재단 지원사업으로 개발되었으며, 다른 서울경제 AI 제품(AI NOVA) 푸터와 같은 관례를 따른다.
-              "인지양식 유형별"은 제출된 사업계획서상의 표현이므로 그대로 쓴다. */}
-          <p style={{ fontSize: 11.5, color: '#9ca3af', marginTop: 4 }}>
-            AI LENS는 한국언론진흥재단 지원을 받아 개발한 인지양식 유형별 서비스입니다.
-          </p>
-          <p style={{ fontSize: 11.5, color: '#9ca3af', marginTop: 4 }}>
-            본 서비스는 AI가 생성한 콘텐츠를 제공합니다.
-          </p>
-          <p className="site-footer-copyright" style={{ fontSize: 11.5, color: '#9ca3af', marginTop: 12 }}>
-            © {year} 서울경제신문. All rights reserved.
-          </p>
+        {/* 판권란 — 발행처·사업자 정보(E-E-A-T), 지원사업·AI 생성 고지 */}
+        <div className="sf-imp">
+          <div>
+            <p>
+              <b>발행</b> <a href="https://www.sedaily.com" target="_blank" rel="noopener noreferrer">서울경제신문</a> · 1960년 8월 1일 창간 · 대표 손동영 · 사업자등록번호 208-81-10310
+            </p>
+            <p>서울특별시 종로구 율곡로 6 트윈트리타워 B동 14~16층 · 대표전화 02-724-8600 · <a href="https://en.sedaily.com" target="_blank" rel="noopener noreferrer">English Edition</a></p>
+            <p>AI LENS는 한국언론진흥재단 지원을 받아 개발한 인지양식 유형별 서비스입니다. 본 서비스는 AI가 생성한 콘텐츠를 제공합니다.</p>
+          </div>
+          <p className="sf-copy">© {year} 서울경제신문</p>
         </div>
       </div>
     </footer>
