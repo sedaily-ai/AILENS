@@ -61,25 +61,24 @@ function useSavedChoice() {
 // 고르기 전에도 막대는 보이고, 고르면 위에 그림 + 큰 퍼센트 한 줄 결론이 붙는다.
 const BLUE = '#5b8def';
 const FIRST: Record<GlanceId, string> = { text: '글부터', comic: '그림부터', sound: '소리부터', video: '영상부터' };
-function VoteCard({ title, rows, mine, total, art, tail }: { title: string; rows: { id: string; label: string; pct?: number }[]; mine: string | null; total?: number; art: ReactNode; tail: string }) {
+function VoteCard({ title, rows, mine, total, tail }: { title: string; rows: { id: string; label: string; pct?: number }[]; mine: string | null; total?: number; tail: string }) {
   const me = rows.find((r) => r.id === mine);
   return (
-    <section aria-label={title} style={{ boxSizing: 'border-box', padding: '18px 18px 16px', borderRadius: 18, background: '#f8fafc', border: '1px solid #eef1f6', textAlign: 'left' }}>
-      {me && me.pct !== undefined ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-          <div style={{ flexShrink: 0 }}>{art}</div>
-          <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#9ca3af' }}>전체 중</p>
-            <p style={{ margin: '2px 0 0', display: 'flex', alignItems: 'baseline', gap: 3, flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 30, fontWeight: 700, color: BLUE, letterSpacing: '-0.02em' }}>{me.pct}%</span>
-              <span style={{ fontSize: 13, color: '#4b5563', wordBreak: 'keep-all' }}>{tail}</span>
-            </p>
-          </div>
-        </div>
-      ) : null}
-      <p style={{ margin: '0 0 2px', fontSize: 12.5, fontWeight: 700, color: '#374151' }}>{title}</p>
-      <p style={{ margin: '0 0 10px', fontSize: 11.5, color: '#9ca3af' }}>{total ? `지금까지 ${total}명 응답` : '응답을 모으는 중이에요'}</p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <section aria-label={title} style={{ boxSizing: 'border-box', marginTop: 10, padding: '14px 16px 14px', borderRadius: 14, background: '#f8fafc', border: '1px solid #eef1f6', textAlign: 'left' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: '#374151', wordBreak: 'keep-all' }}>
+          {me && me.pct !== undefined ? (
+            <>
+              <span style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 18, fontWeight: 700, color: BLUE, marginRight: 3 }}>{me.pct}%</span>
+              {tail}
+            </>
+          ) : (
+            title
+          )}
+        </p>
+        <span style={{ flexShrink: 0, fontSize: 11.5, color: '#9ca3af' }}>{total ? `${total}명 응답` : '응답 모으는 중'}</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         {rows.map((r, i) => {
           const on = r.id === mine;
           return (
@@ -115,10 +114,107 @@ function Option({ on, art, title, desc, onPick }: { on: boolean; art: ReactNode;
 );
 }
 
-export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+const FOLD_KEY = 'home-vote-folded';
+
+type SubscribeFn = (email: string, hour: number) => Promise<{ ok: true } | { ok: false; message: string }>;
+
+// 장면별 기본 받는 시각. 메일 구독 API가 8~20시만 받으므로 그 범위로 맞춘다(출근길 7시대 → 8시, 자기 전 → 20시).
+const DEFAULT_HOUR: Record<string, number> = { walk: 8, lunch: 12, 'commute-home': 18, bed: 20 };
+const HOURS = Array.from({ length: 13 }, (_, i) => 8 + i);
+// 빠른 선택 — 네 장면의 대표 시각. 내 장면 시각이 기본으로 골라져 있고, 그 밖의 시각은 '다른 시간'에서 고른다.
+const QUICK: { hour: number; scene: string }[] = [
+  { hour: 8, scene: '출근길' },
+  { hour: 12, scene: '점심' },
+  { hour: 18, scene: '퇴근길' },
+  { hour: 20, scene: '자기 전' },
+];
+const hourLabel = (h: number) => (h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : `오후 ${h - 12}시`);
+
+// 투표 결과 아래 '이 시간에 메일로 받기' — 이메일·시각·동의(미리 체크하지 않음). 신청하면 확인 메일이 가고, 확인해야 발송이 시작된다.
+function MailBox({ momentId, onSubscribe }: { momentId: string; onSubscribe: SubscribeFn }) {
+  const [email, setEmail] = useState('');
+  const [hour, setHour] = useState(DEFAULT_HOUR[momentId] ?? 8);
+  const [custom, setCustom] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [state, setState] = useState<{ kind: 'idle' | 'busy' | 'done' } | { kind: 'error'; message: string }>({ kind: 'idle' });
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  if (state.kind === 'done') {
+    return (
+      <div className="mpk-mail" role="status">
+        <p className="mpk-mail-h">확인 메일을 보냈어요</p>
+        <p className="mpk-mail-d">{email.trim()} 메일함에서 확인 버튼을 누르면, 매일 {hourLabel(hour)}에 오늘의 레터가 도착해요.</p>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="mpk-mail"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!valid || !consent || state.kind === 'busy') return;
+        setState({ kind: 'busy' });
+        trackEvent('home_mail_subscribe', { moment: momentId, hour });
+        const r = await onSubscribe(email.trim(), hour);
+        setState(r.ok ? { kind: 'done' } : { kind: 'error', message: r.message });
+      }}
+    >
+      <p className="mpk-mail-h">이 시간에 맞춰 메일로 받아 보기</p>
+      <div className="mpk-time" role="radiogroup" aria-label="받는 시각">
+        {QUICK.map((q) => (
+          <button key={q.hour} type="button" role="radio" aria-checked={!custom && hour === q.hour} className="mpk-tc" onClick={() => { setCustom(false); setHour(q.hour); }}>
+            <b>{hourLabel(q.hour)}</b>
+            <span>{q.scene}</span>
+          </button>
+        ))}
+        {custom ? (
+          <select className="mpk-tsel" aria-label="다른 시각" value={hour} onChange={(e) => setHour(Number(e.target.value))} autoFocus>
+            {HOURS.map((h) => (
+              <option key={h} value={h}>{hourLabel(h)}</option>
+            ))}
+          </select>
+        ) : (
+          <button type="button" className="mpk-tc mpk-tc-more" onClick={() => setCustom(true)}>
+            <b>다른 시간</b>
+            <span>8~20시</span>
+          </button>
+        )}
+      </div>
+      <div className="mpk-mail-row">
+        <input type="email" inputMode="email" autoComplete="email" placeholder="이메일 주소" aria-label="이메일 주소" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button type="submit" disabled={!valid || !consent || state.kind === 'busy'}>{state.kind === 'busy' ? '신청 중…' : '받아 보기'}</button>
+      </div>
+      <label className="mpk-mail-c">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <span><b>[필수]</b> 레터 메일 수신에 동의해요 · <Link href="/privacy" target="_blank">개인정보처리방침</Link></span>
+      </label>
+      <p className="mpk-mail-n">{state.kind === 'error' ? state.message : '오늘의 레터(읽기)로 보내요 · 오전 8시~오후 8시 · 언제든 수신 해지'}</p>
+    </form>
+  );
+}
+
+export function MomentPicker({ formatHref, onSubscribe }: { /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string; /** 메일 구독 신청(FeedPage가 레터 구독 API를 넘긴다). 없으면 메일 칸을 숨긴다. */ onSubscribe?: SubscribeFn }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
+  // 접기·펼치기 — 기본은 펼침. 접은 상태는 이 기기에 기억한다(서버 HTML과 어긋나지 않게 마운트 후 읽음).
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(FOLD_KEY) === '1') void Promise.resolve().then(() => setFolded(true));
+    } catch {
+      // 저장소 접근 불가 — 펼친 채로 둔다.
+    }
+  }, []);
+  const toggleFold = () => {
+    const next = !folded;
+    setFolded(next);
+    trackEvent('home_vote_fold', { folded: next });
+    try {
+      window.localStorage.setItem(FOLD_KEY, next ? '1' : '0');
+    } catch {
+      // 무시
+    }
+  };
   const [pickG, setPickG] = useState<GlanceId | null>(null);
   // 두 질문에 모두 답하면 /start 결과와 같은 처리 — 투표 집계에 더하고(기기당 최신 1건), 내 선택·형식을 저장해 다음 방문 개인화에 쓴다.
   useEffect(() => {
@@ -195,9 +291,15 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
   const both = pickM && pickG ? { m: MOMENTS.find((x) => x.id === pickM)!, g: GLANCES.find((x) => x.id === pickG)! } : null;
   // 투표판 — 질문 두 개를 홈에서 따로 고른다. 선택지마다 지금까지의 응답 비율(실데이터)을 막대로 보여 주고, 둘 다 고르면 결과로 간다.
   return (
-    <section className="mpk" aria-label="뉴스 습관 투표">
+    <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded}>
       <style>{`
         .mpk { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
+        .mpk-bar2 { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 8px 4px 8px 0; border-bottom: 1px solid ${HAIR}; font-size: 12.5px; color: ${META}; }
+        .mpk-bar2-t b { color: ${INK}; font-weight: 800; letter-spacing: .02em; }
+        .mpk-bar2-q { color: #444; }
+        .mpk[data-folded='true'] .mpk-bar2 { margin-bottom: 0; }
+        .mpk-fold { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d5dbe6; border-radius: 999px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; }
+        .mpk-fold:hover { border-color: #b8c6e4; color: ${INK}; }
         .mpk-col + .mpk-col { position: relative; }
         .mpk-col + .mpk-col::before { content: ''; position: absolute; left: -14px; top: 0; bottom: 0; border-left: 1px solid ${HAIR}; }
         .mpk-head { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid ${HAIR}; }
@@ -213,14 +315,36 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-a[aria-pressed='true'] .mpk-chk { opacity: 1; transform: scale(1); }
         @media (prefers-reduced-motion: reduce) { .mpk-a, .mpk-chk { transition: none; } .mpk-a:hover { transform: none; } }
         .mpk-art { display: flex; justify-content: center; padding: 4px 0 8px; border-bottom: 1px solid ${HAIR}; }
-        .mpk-art svg { width: 100%; max-width: 150px; height: auto; }
+        .mpk-art svg { width: 100%; max-width: 128px; height: auto; }
         .mpk-t { margin: 10px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; word-break: keep-all; }
         .mpk-d { margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: ${META}; word-break: keep-all; flex: 1; }
         .mpk-n { display: block; margin-top: 4px; font-size: 11.5px; color: ${META}; }
-        .mpk-res { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; align-items: start; margin-top: 22px; }
-        .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
-        .mpk-rl { margin: 6px 0 0; font-size: 13.5px; line-height: 1.65; color: #333; word-break: keep-all; }
-        .mpk-rx { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: ${META}; word-break: keep-all; }
+        .mpk-res { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px 32px; align-items: center; margin-top: 18px; padding: 18px 22px; border: 1px solid #e3e8f2; border-radius: 16px; background: #fff; }
+        .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.1vw, 24px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
+        .mpk-rl { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: #4b5563; word-break: keep-all; }
+        .mpk-hint { grid-column: 1 / -1; margin: 16px 0 0; text-align: center; font-size: 13px; color: #8b95a5; word-break: keep-all; }
+        .mpk-mail { padding-left: 32px; border-left: 1px solid #eef1f6; }
+        .mpk-mail-h { margin: 0; font-size: 14px; font-weight: 800; color: ${INK}; }
+        .mpk-mail-d { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #444; word-break: keep-all; }
+        .mpk-time { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+        .mpk-tc { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px; border: 1px solid #d5dbe6; border-radius: 10px; background: #fff; font: inherit; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+        .mpk-tc b { font-size: 13px; font-weight: 700; color: ${INK}; white-space: nowrap; }
+        .mpk-tc span { font-size: 11px; color: #8b95a5; }
+        .mpk-tc:hover { border-color: #b8c6e4; }
+        .mpk-tc[aria-checked='true'] { border-color: #5b8def; background: #f4f7fe; box-shadow: 0 0 0 3px rgba(91,141,239,.12); }
+        .mpk-tc[aria-checked='true'] b { color: #3d70de; }
+        .mpk-tc-more b { color: #4b5563; }
+        .mpk-tsel { height: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #5b8def; border-radius: 10px; background: #f4f7fe; font: inherit; font-size: 13px; font-weight: 700; color: #3d70de; }
+        .mpk-mail-row { display: flex; gap: 6px; margin-top: 8px; }
+        .mpk-mail-row select, .mpk-mail-row input { height: 38px; padding: 0 10px; border: 1px solid #d5dbe6; border-radius: 10px; background: #fff; font: inherit; font-size: 13.5px; color: ${INK}; }
+        .mpk-mail-row input { flex: 1; min-width: 0; }
+        .mpk-mail-row select:focus, .mpk-mail-row input:focus { outline: none; border-color: #5b8def; box-shadow: 0 0 0 3px rgba(91,141,239,.14); }
+        .mpk-mail-row button { height: 38px; padding: 0 14px; border: none; border-radius: 10px; background: #5b8def; color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .mpk-mail-row button:disabled { background: #c9d6f2; cursor: default; }
+        .mpk-mail-c { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: #555; cursor: pointer; }
+        .mpk-mail-c a { color: #555; }
+        .mpk-mail-n { margin: 6px 0 0; font-size: 11.5px; line-height: 1.55; color: #8b95a5; word-break: keep-all; }
+        @media (max-width: 480px) { .mpk-time { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         @keyframes dc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
         .dc-bar { transform-origin: left center; animation: dc-grow .7s cubic-bezier(.22,.8,.22,1) both; }
         @media (prefers-reduced-motion: reduce) { .dc-bar { animation: none; } }
@@ -228,12 +352,27 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
           .mpk { grid-template-columns: 1fr; row-gap: 22px; }
           .mpk-col + .mpk-col::before { display: none; }
           .mpk-res { grid-template-columns: 1fr; margin-top: 0; }
+          .mpk-mail { padding-left: 0; border-left: none; padding-top: 14px; border-top: 1px solid #eef1f6; }
         }
         @media (max-width: 560px) {
+          .mpk-bar2-q { display: none; }
           .mpk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
       `}</style>
 
+      <div className="mpk-bar2">
+        <span className="mpk-bar2-t">
+          <b>뉴스 습관 투표</b>
+          {dist ? ` · ${dist.total}명 참여` : ''}
+          {folded && <span className="mpk-bar2-q"> — 뉴스, 주로 언제 보게 되나요?</span>}
+        </span>
+        <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>
+          {folded ? '펼치기' : '접기'}
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ transform: folded ? 'none' : 'rotate(180deg)', transition: 'transform .2s ease' }}><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      </div>
+      {!folded && (
+      <>
       <div className="mpk-col">
         <div className="mpk-head">
           <span className="mpk-k">질문 1 · 언제</span>
@@ -254,6 +393,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
             />
           ))}
         </ul>
+        <VoteCard title="다들 언제 뉴스를 볼까요" rows={MOMENTS.map((m) => ({ id: m.id, label: m.short, pct: dist?.shares.situation[m.id] }))} mine={pickM} total={dist?.total} tail="가 나처럼 이때 봐요" />
       </div>
 
       <div className="mpk-col">
@@ -276,47 +416,28 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
             />
           ))}
         </ul>
+        <VoteCard title="다들 무엇부터 볼까요" rows={GLANCES.map((g) => ({ id: g.id, label: FIRST[g.id], pct: dist?.shares.glance[g.id] }))} mine={pickG} total={dist?.total} tail={pickG ? `가 나처럼 ${FIRST[pickG]} 봐요` : ''} />
       </div>
 
-      {/* 투표 결과 — 질문 아래에 항상 보인다. 막대는 /start 결과 화면(DistributionCard)과 같은 디자인. 둘 다 답하면 왼쪽에 내 유형이 나온다. */}
-      <div className="mpk-res" aria-live="polite">
-        <div className="mpk-me2">
-          {both ? (() => {
-            const r = resolveFormat(both.m, both.g);
-            const name = FORMATS[r.formatIndex].name;
-            return (
-              <>
-                <span className="mpk-k">내 결과 · {both.m.tag}</span>
-                <p className="mpk-rt">{resultTitle(both.m, both.g)}</p>
-                <p className="mpk-rl">{PERSONAS[both.m.id][both.g.id].life}</p>
-                <p className="mpk-rx">{r.reason ? `${both.g.hook} 다만 ${r.reason} ${name}${euro(name)} 보여드릴게요.` : `${both.g.hook} ${name}${euro(name)} 보여드릴게요.`}</p>
-              </>
-            );
-          })() : (
-            <>
-              <span className="mpk-k">투표 결과</span>
-              <p className="mpk-rt">{pickM || pickG ? '남은 질문 하나만 골라 주세요' : '두 질문에 답해 보세요'}</p>
-              <p className="mpk-rl">답하면 나와 같은 사람이 얼마나 되는지, 나에게 맞는 뉴스 형태가 무엇인지 바로 보여 드려요. 정답은 없어요.</p>
-            </>
-          )}
-        </div>
-        <VoteCard
-          title="다들 언제 뉴스를 볼까요"
-          rows={MOMENTS.map((m) => ({ id: m.id, label: m.short, pct: dist?.shares.situation[m.id] }))}
-          mine={pickM}
-          total={dist?.total}
-          art={pickM ? <MomentArt id={pickM as Moment['id']} size={84} /> : null}
-          tail="가 이 시간에 뉴스를 봐요"
-        />
-        <VoteCard
-          title="다들 무엇부터 볼까요"
-          rows={GLANCES.map((g) => ({ id: g.id, label: FIRST[g.id], pct: dist?.shares.glance[g.id] }))}
-          mine={pickG}
-          total={dist?.total}
-          art={pickG ? <GlanceArt id={pickG} size={96} /> : null}
-          tail={pickG ? `가 나처럼 ${FIRST[pickG]} 봐요` : ''}
-        />
-      </div>
+      {/* 내 결과 — 두 질문에 모두 답하면 한 줄 띠로: 왼쪽 유형·설명, 오른쪽 '이 시간에 메일로 받기'. 답하기 전엔 안내 한 줄만. */}
+      {both ? (() => {
+        const r = resolveFormat(both.m, both.g);
+        const name = FORMATS[r.formatIndex].name;
+        return (
+          <div className="mpk-res" aria-live="polite">
+            <div>
+              <span className="mpk-k">내 결과 · {both.m.tag}</span>
+              <p className="mpk-rt">{resultTitle(both.m, both.g)}</p>
+              <p className="mpk-rl">{PERSONAS[both.m.id][both.g.id].life} {r.reason ? `다만 ${r.reason} ${name}${euro(name)} 보여드릴게요.` : `${name}${euro(name)} 보여드릴게요.`}</p>
+            </div>
+            {onSubscribe && <MailBox key={both.m.id} momentId={both.m.id} onSubscribe={onSubscribe} />}
+          </div>
+        );
+      })() : (
+        <p className="mpk-hint" aria-live="polite">{pickM || pickG ? '남은 질문 하나만 고르면, 나에게 맞는 형태와 메일 받기가 여기에 나와요.' : '두 질문에 답하면, 나에게 맞는 형태와 메일 받기가 여기에 나와요. 정답은 없어요.'}</p>
+      )}
+      </>
+      )}
     </section>
   );
 }
