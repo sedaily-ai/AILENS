@@ -415,3 +415,64 @@ def test_broad_today_question_widens_to_three_days_when_few_articles(monkeypatch
 
     monkeypatch.setattr(lens_chat, "_search", fake)
     assert len(lens_chat.retrieve_evidence("오늘 주요 뉴스 알려줘")) == 3 and calls == [1, 3]
+
+
+RATE2 = {**RATE, "news_id": "rate2", "title_ko": "금리 동결 이후 시장 전망"}
+
+
+def _retry_setup(monkeypatch, second_reply, planner_queries='{"queries": ["환율"]}'):
+    """첫 검색은 금리 기사만 주고(질문과 어긋남), 플래너 검색어 '환율'로는 환율 기사를 준다."""
+    def fake_search(keyword, days=7, limit=10):
+        return [FX] if keyword == "환율" else [RATE, RATE2]
+    calls = {"model": 0, "planner": 0}
+    replies = ["답이 없어요.\n근거: 없음", second_reply]
+
+    def fake_model(p, h, persona="default"):
+        calls["model"] += 1
+        return replies[min(calls["model"] - 1, 1)]
+
+    def fake_planner(m, h):
+        calls["planner"] += 1
+        return planner_queries
+
+    monkeypatch.setattr(lens_chat, "_search", fake_search)
+    monkeypatch.setattr(lens_chat, "_call_model", fake_model)
+    monkeypatch.setattr(lens_chat, "_call_planner", fake_planner)
+    return calls
+
+
+def test_refusal_retries_once_with_planner_and_answers_from_new_candidates(monkeypatch):
+    calls = _retry_setup(monkeypatch, "환율은 1344.4원에 마감했어요.\n근거: 1")
+    r = lens_chat.generate_lens_reply("금리 얘기 말고 원화 가치가 왜 이래?")
+    assert calls == {"model": 2, "planner": 1}
+    assert r["evidence"] and "1344.4" in r["text"]
+
+
+def test_refusal_is_kept_when_retry_finds_no_new_candidates(monkeypatch):
+    calls = _retry_setup(monkeypatch, "x\n근거: 없음", planner_queries='{"queries": ["금리"]}')
+    r = lens_chat.generate_lens_reply("금리 질문이야")
+    assert calls["model"] == 1 and calls["planner"] == 1 and r["evidence"] == [] and r["text"] == lens_chat.NO_EVIDENCE_TEXT
+
+
+def test_refusal_is_kept_when_second_answer_is_also_refusal(monkeypatch):
+    calls = _retry_setup(monkeypatch, "역시 없어요.\n근거: 없음")
+    r = lens_chat.generate_lens_reply("금리 얘기 말고 원화 가치가 왜 이래?")
+    assert calls["model"] == 2 and r["evidence"] == []
+
+
+def test_no_retry_after_planner_was_already_used(monkeypatch):
+    calls = {"model": 0, "planner": 0}
+
+    def fake_planner(m, h):
+        calls["planner"] += 1
+        return '{"queries": ["환율"]}'
+
+    def fake_model(p, h, persona="default"):
+        calls["model"] += 1
+        return "없어요.\n근거: 없음"
+
+    monkeypatch.setattr(lens_chat, "_search", lambda kw, days=7, limit=10: [])
+    monkeypatch.setattr(lens_chat, "_call_planner", fake_planner)
+    monkeypatch.setattr(lens_chat, "_call_model", fake_model)
+    lens_chat.generate_lens_reply("경기가 안 좋아서 막막해")
+    assert calls["model"] == 0 and calls["planner"] == 1

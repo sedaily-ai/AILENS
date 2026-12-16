@@ -480,7 +480,19 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     if cache_key is not None and (cached := _REPLY_CACHE.get(cache_key)) is not None:
         logger.warning("[lens-chat] reply-cache hit")
         return cached
-    reply = build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist, persona)), evidence, context, [message] + [m["content"] for m in hist if m["role"] == "user"])
+    asked_all = [message] + [m["content"] for m in hist if m["role"] == "user"]
+    reply = build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist, persona)), evidence, context, asked_all)
+    # 자체 점검: 후보가 있는데도 근거 부족으로 거절됐고 플래너를 아직 안 썼다면, 질문을 검색어로 풀어 새 후보로 한 번만 다시 답한다(상한 1회).
+    if not reply["evidence"] and not planned:
+        planned = plan_queries(message, hist)
+        known = {e["title"] for e in evidence}
+        extra = [e for e in retrieve_evidence(message, limit=5, keywords=expand_plan(planned)) if e["title"] not in known] if planned else []
+        logger.warning("[lens-chat] retry planned=%s new=%d titles=%s", planned, len(extra), [e["title"][:24] for e in extra])
+        if extra:
+            evidence = merge_evidence(extra, evidence)
+            retried = build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist, persona)), evidence, context, asked_all)
+            if retried["evidence"]:
+                reply = retried
     if cache_key is not None:
         _REPLY_CACHE.set(cache_key, reply)
     return reply
