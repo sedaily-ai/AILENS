@@ -26,9 +26,12 @@ def check_answer(auto, chat):
     if "min_distinct_articles" in auto: res[f"distinct_articles>={auto['min_distinct_articles']}"] = len({e["title"] for e in ev}) >= auto["min_distinct_articles"]
     if "min_distinct_dates" in auto: res[f"distinct_dates>={auto['min_distinct_dates']}"] = len({e["date"] for e in ev}) >= auto["min_distinct_dates"]
     if auto.get("ordered_dates"):
-        ds = re.findall(r"(\d{1,2})월\s*(\d{1,2})일", text)
-        seq = [(int(m), int(d)) for m, d in ds]
-        res["dates_in_text_ascending"] = len(seq) >= 2 and seq == sorted(seq)
+        # 본문 속 날짜는 "10일 수치에서 이어진 상승"처럼 되돌아보는 언급이 섞이므로, 보도일(근거 카드 날짜) 중 본문에 나온 것의 순서만 본다.
+        cards = sorted({e["date"] for e in ev})
+        spoken = [(int(m), int(d)) for m, d in re.findall(r"(\d{1,2})월\s*(\d{1,2})일", text)]
+        card_days = {(int(x[:2]), int(x[3:5])) for x in cards if len(x) >= 5}
+        seq = [d for d in dict.fromkeys(spoken) if d in card_days]
+        res["report_dates_in_text_ascending"] = len(seq) >= 2 and seq == sorted(seq)
     if "min_links" in auto: res[f"links>={auto['min_links']}"] = sum(1 for e in ev if e.get("link")) >= auto["min_links"]
     if "text_regex" in auto: res["text_pattern"] = bool(re.search(auto["text_regex"], text, re.S))
     if "forbid_regex" in auto: res["no_forbidden"] = not re.search(auto["forbid_regex"], text)
