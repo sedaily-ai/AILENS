@@ -43,7 +43,7 @@ def test_followup_borrows_keywords_from_the_previous_user_question():
 
 def test_parse_model_text_splits_answer_and_source_line():
     p = lens_chat.parse_model_text("답이에요.\n근거: 2, 1")
-    assert p == {"text": "답이에요.", "used": [2, 1]}
+    assert p == {"text": "답이에요.", "used": [2, 1], "chips": []}
     assert lens_chat.parse_model_text("모르겠어요.\n근거: 없음")["used"] == []
     assert lens_chat.parse_model_text("근거 줄이 없는 답")["used"] == []
 
@@ -247,3 +247,24 @@ def test_rebuttal_has_no_topic_keywords_so_it_borrows_the_previous_topic():
 def test_markdown_marks_are_stripped_from_the_reply():
     ev = [{"title": "A", "date": "", "note": "환율", "link": ""}]
     assert lens_chat.build_reply({"text": "**12월 15일 보도**에 따르면 `환율`이 올랐어요", "used": [1]}, ev)["text"] == "12월 15일 보도에 따르면 환율이 올랐어요"
+
+
+def test_parse_reads_sources_and_next_questions_in_either_order():
+    a = lens_chat.parse_model_text("본문이에요.\n\n근거: 1\n다음: 외국인은 왜 팔았어? | 수출업체엔 어떤 영향이야?")
+    assert a["text"] == "본문이에요." and a["used"] == [1] and len(a["chips"]) == 2
+    b = lens_chat.parse_model_text("본문이에요.\n다음: 질문 하나 더 | 질문 둘 더\n근거: 2")
+    assert b["text"] == "본문이에요." and b["used"] == [2] and len(b["chips"]) == 2
+
+
+def test_clean_chips_filters_bad_questions_and_fills_with_defaults():
+    chips = lens_chat.clean_chips(["외국인은 왜 팔았어?", "내일 삼성전자 사도 돼?", "외국인은 왜 팔았어?", "ㅇ"], asked="환율 왜 올랐어?")
+    labels = [c["label"] for c in chips]
+    assert labels[0] == "외국인은 왜 팔았어?" and len(labels) == 2 and "사도 돼" not in " ".join(labels)
+    assert lens_chat.clean_chips(["환율 왜 올랐어?", "환율 왜 올랐어?"], asked="환율 왜 올랐어?")[0]["label"] == lens_chat.FOLLOWUP_CHIPS[0]["label"]
+
+
+def test_reply_uses_model_chips_when_valid_else_defaults():
+    ev = [{"title": "A", "date": "", "note": "환율", "link": ""}]
+    r = lens_chat.build_reply({"text": "답", "used": [1], "chips": ["외국인은 왜 팔았어?", "수출업체엔 어떤 영향이야?"]}, ev, asked="환율 왜 올랐어?")
+    assert [c["label"] for c in r["chips"]] == ["외국인은 왜 팔았어?", "수출업체엔 어떤 영향이야?"]
+    assert lens_chat.build_reply({"text": "답", "used": [1]}, ev)["chips"] == [{"label": c["label"], "next": "followup"} for c in lens_chat.FOLLOWUP_CHIPS]

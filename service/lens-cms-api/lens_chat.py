@@ -61,8 +61,14 @@ _SYSTEM = (
     "- 질문이 너무 넓으면(예: '요즘 어때', '오늘 뭐가 중요해') 서로 다른 주제의 근거 기사 2건을 골라 '첫째, 둘째'로 두 가지만 짧게 말하고, 어느 쪽이 궁금한지 되묻습니다. 근거 기사가 한 주제뿐이면 그 사실을 밝힙니다.\n"
     "- 사용자가 기사에 없는 수치를 사실처럼 주장하면 동의하지 말고 기사에 확인된 수치만 말합니다.\n"
     "- 근거 기사에 질문과 직접 관련된 내용이 없으면 다른 기사를 끌어오지 않고 본문에 그 사실만 짧게 씁니다.\n"
-    "[출력 형식]\n"
-    "- 답변 맨 끝에 한 줄을 덧붙입니다. 사용한 근거 번호가 있으면 `근거: 1, 3` 형식, 근거로 답할 수 없으면 `근거: 없음`."
+    "[출력 형식] 본문 뒤에 아래 두 줄을 이 순서로 덧붙입니다.\n"
+    "근거: 1, 3        (사용한 근거 번호. 근거로 답할 수 없으면 `근거: 없음`)\n"
+    "다음: 질문A | 질문B   (사용자가 이어서 누를 질문 2개를 | 로 구분)\n"
+    "[다음 질문 작성 규칙]\n"
+    "- 서로 다른 방향 2개: 하나는 방금 답의 원인·배경을 더 파고드는 질문, 하나는 영향·관련 주제로 넓히는 질문.\n"
+    "- 지금 [근거 기사]의 범위 안에서 답할 수 있는 질문만. 기사에 없을 내용을 묻게 만들지 않습니다.\n"
+    "- 사용자가 직접 말하듯 12~24자의 질문('외국인은 왜 팔았어?', '수출업체엔 어떤 영향이야?'). 상투적인 '더 알려줘', '쉽게 설명해줘'는 쓰지 않습니다.\n"
+    "- 이미 한 질문과 답한 내용을 반복하지 않고, 투자 판단을 유도하는 질문('사도 돼?', '오를까?')은 쓰지 않습니다."
 )
 
 KOREAN_STOPWORDS = {
@@ -236,17 +242,48 @@ def build_prompt(message: str, evidence: List[Dict[str, Any]]) -> str:
     return f"[오늘] {today}\n[근거 기사]\n" + "\n".join(lines) + f"\n\n[질문]\n{message}"
 
 
-_SOURCE_LINE = re.compile(r"\n?\s*근거\s*[:：]\s*([\d\s,]+|없음)\s*$")
+_SOURCE_LINE = re.compile(r"^\s*근거\s*[:：]\s*([\d\s,]+|없음)\s*$")
+_NEXT_LINE = re.compile(r"^\s*다음\s*[:：]\s*(.+?)\s*$")
 
 
 def parse_model_text(raw: str) -> Dict[str, Any]:
-    """모델 출력에서 본문과 마지막 줄의 `근거: 1, 3` 을 분리한다. 근거 줄이 없으면 근거 없음으로 본다."""
-    text = raw.strip()
-    m = _SOURCE_LINE.search(text)
-    if not m:
-        return {"text": text, "used": []}
-    used = [int(n) for n in re.findall(r"\d+", m.group(1))] if m.group(1) != "없음" else []
-    return {"text": text[: m.start()].strip(), "used": used}
+    """모델 출력에서 본문과 끝줄의 `근거: 1, 3`, `다음: 질문A | 질문B` 를 분리한다. 근거 줄이 없으면 근거 없음으로 본다."""
+    lines = raw.strip().split("\n")
+    used: List[int] = []
+    chips: List[str] = []
+    for _ in range(3):  # 끝에서 최대 3줄까지 형식 줄을 걷어낸다(순서는 무관)
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if not lines:
+            break
+        if (m := _SOURCE_LINE.match(lines[-1])):
+            used = [int(n) for n in re.findall(r"\d+", m.group(1))] if m.group(1) != "없음" else []
+            lines.pop()
+        elif (m := _NEXT_LINE.match(lines[-1])):
+            chips = [c for c in re.split(r"[|｜]", m.group(1))]
+            lines.pop()
+        else:
+            break
+    return {"text": "\n".join(lines).strip(), "used": used, "chips": chips}
+
+
+_CHIP_FORBIDDEN = re.compile(r"사도 돼|살까|팔까|매수|매도|오를까|오를 것|떨어질까|종목 추천")
+_CHIP_STRIP = re.compile(r"^[\s\-•·\d.)\]\"'「」]+|[\s\"'「」]+$")
+
+
+def clean_chips(raw: List[str], asked: str) -> List[Dict[str, str]]:
+    """모델이 만든 다음 질문을 검증한다 — 길이, 중복, 방금 한 질문 반복, 투자 판단 유도를 걸러내고 모자라면 기본 칩으로 채운다."""
+    labels: List[str] = []
+    for c in raw:
+        c = _CHIP_STRIP.sub("", c)
+        if 4 <= len(c) <= 30 and c != asked.strip() and not _CHIP_FORBIDDEN.search(c) and c not in labels:
+            labels.append(c)
+    for d in FOLLOWUP_CHIPS:
+        if len(labels) >= 2:
+            break
+        if d["label"] not in labels:
+            labels.append(d["label"])
+    return [{"label": l, "next": "followup"} for l in labels[:2]]
 
 
 _ARTICLE_NO = re.compile(r"(?:(?:기사|보도|근거|자료)\s*\d+\s*번?|\d+\s*번째?\s*(?:기사|보도|근거|자료))(?P<p>[은는이가을를과와]?)")
@@ -263,12 +300,12 @@ def strip_article_numbers(text: str) -> str:
     return _ARTICLE_NO.sub(lambda m: "해당 기사" + _PARTICLE_AFTER_NOUN.get(m.group("p"), m.group("p")), text)
 
 
-def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context: str = "") -> Dict[str, Any]:
+def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context: str = "", asked: str = "") -> Dict[str, Any]:
     """모델이 쓴 근거 번호만 카드로 싣는다. 번호가 없으면 본문을 버리고 '근거 부족'으로 답한다."""
     cards = [evidence[n - 1] for n in dict.fromkeys(parsed["used"]) if 1 <= n <= len(evidence)]
     if not cards:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
-    reply: Dict[str, Any] = {"text": strip_markdown(strip_article_numbers(parsed["text"])), "evidence": cards, "chips": FOLLOWUP_CHIPS}
+    reply: Dict[str, Any] = {"text": strip_markdown(strip_article_numbers(parsed["text"])), "evidence": cards, "chips": clean_chips(parsed.get("chips", []), asked)}
     if not numbers_supported(parsed["text"], cards, context):
         reply["notice"] = NUMBER_UNVERIFIED_NOTICE
     return reply
@@ -340,4 +377,4 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
     context = " ".join(m["content"] for m in hist if m["role"] == "assistant")
-    return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence, context)
+    return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence, context, message)
