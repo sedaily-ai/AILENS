@@ -271,17 +271,29 @@ _CHIP_FORBIDDEN = re.compile(r"사도 돼|살까|팔까|매수|매도|오를까|
 _CHIP_STRIP = re.compile(r"^[\s\-•·\d.)\]\"'「」]+|[\s\"'「」]+$")
 
 
-def clean_chips(raw: List[str], asked: str) -> List[Dict[str, str]]:
-    """모델이 만든 다음 질문을 검증한다 — 길이, 중복, 방금 한 질문 반복, 투자 판단 유도를 걸러내고 모자라면 기본 칩으로 채운다."""
+def _bigrams(text: str) -> set:
+    t = re.sub(r"[\s?!.,~'\"]", "", text)
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def _similar(a: str, b: str) -> bool:
+    """짧은 쪽 글자 2-gram의 60% 이상이 겹치면 같은 질문으로 본다('환율 왜 올랐어?' ≈ '환율이 왜 이렇게 올랐어?')."""
+    x, y = _bigrams(a), _bigrams(b)
+    return bool(x and y) and len(x & y) / min(len(x), len(y)) >= 0.6
+
+
+def clean_chips(raw: List[str], asked: Any) -> List[Dict[str, str]]:
+    """모델이 만든 다음 질문을 검증한다 — 길이, 중복, 이미 한 질문 반복(asked: 지금까지 사용자가 한 질문들), 투자 판단 유도를 걸러내고 모자라면 기본 칩으로 채운다."""
+    past = [asked] if isinstance(asked, str) else list(asked or [])
     labels: List[str] = []
     for c in raw:
         c = _CHIP_STRIP.sub("", c)
-        if 4 <= len(c) <= 30 and c != asked.strip() and not _CHIP_FORBIDDEN.search(c) and c not in labels:
+        if 4 <= len(c) <= 30 and not _CHIP_FORBIDDEN.search(c) and not any(_similar(c, p) for p in past + labels):
             labels.append(c)
     for d in FOLLOWUP_CHIPS:
         if len(labels) >= 2:
             break
-        if d["label"] not in labels:
+        if not any(_similar(d["label"], p) for p in past + labels):
             labels.append(d["label"])
     return [{"label": l, "next": "followup"} for l in labels[:2]]
 
@@ -300,7 +312,7 @@ def strip_article_numbers(text: str) -> str:
     return _ARTICLE_NO.sub(lambda m: "해당 기사" + _PARTICLE_AFTER_NOUN.get(m.group("p"), m.group("p")), text)
 
 
-def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context: str = "", asked: str = "") -> Dict[str, Any]:
+def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context: str = "", asked: Any = "") -> Dict[str, Any]:
     """모델이 쓴 근거 번호만 카드로 싣는다. 번호가 없으면 본문을 버리고 '근거 부족'으로 답한다."""
     cards = [evidence[n - 1] for n in dict.fromkeys(parsed["used"]) if 1 <= n <= len(evidence)]
     if not cards:
@@ -377,4 +389,4 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
     context = " ".join(m["content"] for m in hist if m["role"] == "assistant")
-    return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence, context, message)
+    return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence, context, [message] + [m["content"] for m in hist if m["role"] == "user"])

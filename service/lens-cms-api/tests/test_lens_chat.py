@@ -268,3 +268,13 @@ def test_reply_uses_model_chips_when_valid_else_defaults():
     r = lens_chat.build_reply({"text": "답", "used": [1], "chips": ["외국인은 왜 팔았어?", "수출업체엔 어떤 영향이야?"]}, ev, asked="환율 왜 올랐어?")
     assert [c["label"] for c in r["chips"]] == ["외국인은 왜 팔았어?", "수출업체엔 어떤 영향이야?"]
     assert lens_chat.build_reply({"text": "답", "used": [1]}, ev)["chips"] == [{"label": c["label"], "next": "followup"} for c in lens_chat.FOLLOWUP_CHIPS]
+
+
+def test_chips_skip_questions_already_asked_earlier_in_the_conversation():
+    past = ["환율 왜 올랐어?", "외국인은 왜 주식을 팔았어?"]
+    chips = lens_chat.clean_chips(["환율이 왜 이렇게 올랐어?", "외국인은 왜 팔았어?", "수출업체엔 어떤 영향이야?", "금리와는 어떤 관계야?"], past)
+    assert [c["label"] for c in chips] == ["수출업체엔 어떤 영향이야?", "금리와는 어떤 관계야?"]
+
+
+def test_similarity_does_not_merge_different_questions():
+    assert not lens_chat._similar("수출업체엔 어떤 영향이야?", "외국인은 왜 주식을 팔았어?")
