@@ -278,3 +278,10 @@ def test_chips_skip_questions_already_asked_earlier_in_the_conversation():
 
 def test_similarity_does_not_merge_different_questions():
     assert not lens_chat._similar("수출업체엔 어떤 영향이야?", "외국인은 왜 주식을 팔았어?")
+
+
+def test_parse_tolerates_markdown_noise_in_format_lines():
+    p = lens_chat.parse_model_text("본문이에요.\n\n**근거:** 1, 2\n**다음 질문:** 외국인은 왜 팔았어? | 수출업체엔 어떤 영향이야?")
+    assert p["text"] == "본문이에요." and p["used"] == [1, 2] and len(p["chips"]) == 2
+    q = lens_chat.parse_model_text("본문이에요.\n- 근거: 없음")
+    assert q["text"] == "본문이에요." and q["used"] == []

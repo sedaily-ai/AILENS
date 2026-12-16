@@ -243,7 +243,8 @@ def build_prompt(message: str, evidence: List[Dict[str, Any]]) -> str:
 
 
 _SOURCE_LINE = re.compile(r"^\s*근거\s*[:：]\s*([\d\s,]+|없음)\s*$")
-_NEXT_LINE = re.compile(r"^\s*다음\s*[:：]\s*(.+?)\s*$")
+_NEXT_LINE = re.compile(r"^\s*다음(?:\s*질문)?\s*[:：]\s*(.+?)\s*$")
+_FORMAT_NOISE = re.compile(r"[*`_>\-•]+")
 
 
 def parse_model_text(raw: str) -> Dict[str, Any]:
@@ -256,10 +257,11 @@ def parse_model_text(raw: str) -> Dict[str, Any]:
             lines.pop()
         if not lines:
             break
-        if (m := _SOURCE_LINE.match(lines[-1])):
+        line = _FORMAT_NOISE.sub("", lines[-1])  # '**다음:**', '- 근거: 1' 처럼 기호가 섞여도 읽는다
+        if (m := _SOURCE_LINE.match(line)):
             used = [int(n) for n in re.findall(r"\d+", m.group(1))] if m.group(1) != "없음" else []
             lines.pop()
-        elif (m := _NEXT_LINE.match(lines[-1])):
+        elif (m := _NEXT_LINE.match(line)):
             chips = [c for c in re.split(r"[|｜]", m.group(1))]
             lines.pop()
         else:
