@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from config.constants import BEDROCK_MODEL_ID_CHATBOT
 from services.chat.engine import get_bedrock_client
+from services.chat.fact_gate import numbers_supported
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +66,11 @@ def sanitize_doc(data: Any, evidence: List[Dict[str, str]]) -> Optional[Dict[str
             if not isinstance(ln, dict) or not isinstance(ln.get('text'), str) or not ln['text'].strip():
                 continue
             refs = [n for n in dict.fromkeys(ln.get('refs', [])) if isinstance(n, int) and n in valid]
-            lines.append({"text": ln['text'].strip(), "refs": refs})
+            line: Dict[str, Any] = {"text": ln['text'].strip(), "refs": refs}
+            # 근거 번호가 있어도 수치가 그 기사에 없으면 표시한다(숫자 검증).
+            if refs and not numbers_supported(line["text"], [evidence[n - 1] for n in refs]):
+                line["unverified"] = True
+            lines.append(line)
         if lines:
             sections.append({"heading": str(s.get('heading', '')).strip() or "내용", "lines": lines})
     if not sections:

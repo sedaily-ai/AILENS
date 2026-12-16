@@ -16,6 +16,7 @@ import clients.pg.articles as articles_client
 from config.constants import BEDROCK_MODEL_ID_CHATBOT
 from services.chat.context import KOREAN_STOPWORDS
 from services.chat.engine import get_bedrock_client
+from services.chat.fact_gate import numbers_supported
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ DEFAULT_CHIPS = [
     {"label": "다른 질문하기", "next": "intro"},
 ]
 
+NUMBER_UNVERIFIED_NOTICE = "수치 확인 필요 · 답변의 일부 수치를 근거 기사에서 찾지 못했어요. 기사 원문을 확인해 주세요."
 NO_EVIDENCE_NOTICE = "근거 부족 · 이 질문을 직접 다룬 최근 기사를 찾지 못했어요. 키워드를 바꿔 다시 물어봐 주세요."
 
 _SYSTEM = (
@@ -96,6 +98,8 @@ def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]]) -> Dict[
     reply: Dict[str, Any] = {"text": parsed["text"], "evidence": cards, "chips": DEFAULT_CHIPS}
     if not cards:
         reply["notice"] = NO_EVIDENCE_NOTICE
+    elif not numbers_supported(parsed["text"], cards):
+        reply["notice"] = NUMBER_UNVERIFIED_NOTICE
     return reply
 
 

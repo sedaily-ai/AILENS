@@ -45,11 +45,9 @@ export function ReportCard({ doc }: { doc: ReportDoc }) {
           {s.lines.map((l) => (
             <p key={l.text}>
               {l.text}
-              {l.refs.length > 0 ? (
-                <sup>{l.refs.map((r) => <a key={r} href={`#rc-s${r}`}>[{r}]</a>)}</sup>
-              ) : (
-                <span className="rc-none">근거 없음 · 직접 확인 필요</span>
-              )}
+              {l.refs.length > 0 && <sup>{l.refs.map((r) => <a key={r} href={`#rc-s${r}`}>[{r}]</a>)}</sup>}
+              {l.refs.length === 0 && <span className="rc-none">근거 없음 · 직접 확인 필요</span>}
+              {l.unverified && <span className="rc-none">수치 확인 필요</span>}
             </p>
           ))}
         </section>

@@ -1,7 +1,7 @@
 // 모아 둔 근거 기사로 보고서 초안 구조를 만든다. 백엔드 연결 전 시안이라 문장은 고정 틀이며 실제 기사·수치가 아니다.
 import type { DemoEvidence } from '../data/demoReplies';
 
-export type ReportLine = { text: string; /** 근거 기사 번호(1부터). 비어 있으면 근거 없는 문장이다. */ refs: number[] };
+export type ReportLine = { text: string; /** 근거 기사 번호(1부터). 비어 있으면 근거 없는 문장이다. */ refs: number[]; /** 인용한 기사에서 문장의 수치를 찾지 못했다(백엔드 숫자 검증). */ unverified?: boolean };
 export type ReportDoc = { title: string; sections: { heading: string; lines: ReportLine[] }[]; sources: DemoEvidence[] };
 
 export const evidenceKey = (e: DemoEvidence) => `${e.title}|${e.date}`;
