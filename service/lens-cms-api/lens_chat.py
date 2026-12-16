@@ -491,7 +491,9 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     if not reply["evidence"] and not planned:
         planned = plan_queries(message, hist)
         known = {e["title"] for e in evidence}
-        extra = [e for e in retrieve_evidence(message, limit=5, keywords=expand_plan(planned)) if e["title"] not in known] if planned else []
+        plan_words = [w for q in planned for w in q.split() if len(w) >= 2]
+        # 새 후보는 제목이나 요지에 플래너가 푼 낱말이 실제로 든 기사만 쓴다(재시도가 엉뚱한 기사를 근거로 끌어오지 않게).
+        extra = [e for e in retrieve_evidence(message, limit=5, keywords=expand_plan(planned)) if e["title"] not in known and any(w in e["title"] + e["note"] for w in plan_words)] if planned else []
         logger.warning("[lens-chat] retry planned=%s new=%d titles=%s", planned, len(extra), [e["title"][:24] for e in extra])
         if extra:
             evidence = merge_evidence(extra, evidence)
