@@ -26,12 +26,22 @@ def significant_numbers(text: str) -> List[str]:
     return out
 
 
-def numbers_supported(text: str, evidence: Iterable[Dict[str, str]], context: str = "") -> bool:
-    """문장의 대조 대상 수치가 모두 근거(제목+요지) 안에 있으면 True. 수치가 없으면 True.
+_NEGATED = re.compile(r"확인되지|확인할 수 없|않습니다|않아요|않았|아닙니다|아니에요|없습니다|없어요|다릅니다|달라요|사실이 아")
 
-    context: 앞선 답변 본문. 이어 묻기에서 직전 답변이 이미 검증을 거친 수치를 다시 말할 때 오탐하지 않게 함께 대조한다."""
-    wanted = significant_numbers(text)
-    if not wanted:
-        return True
+
+def numbers_supported(text: str, evidence: Iterable[Dict[str, str]], context: str = "", user_text: str = "") -> bool:
+    """문장의 대조 대상 수치가 모두 근거(제목+요지+날짜) 안에 있으면 True. 수치가 없으면 True.
+
+    context: 앞선 답변 본문. 이어 묻기에서 직전 답변이 이미 검증을 거친 수치를 다시 말할 때 오탐하지 않게 함께 대조한다.
+    user_text: 사용자가 한 말. 사용자가 댄 수치('1,400원을 넘었다던데')를 "기사에서 확인되지 않는다"고 부정하는 문장은 그 수치를 대조에서 뺀다.
+    (부정이 아닌 문장에서 사용자의 수치를 맞다고 되풀이하면 그대로 근거 대조에 걸린다.)
+    """
     haystack = (" ".join(f"{e.get('title', '')} {e.get('note', '')} {e.get('date', '')}" for e in evidence) + " " + context).replace(",", "")
-    return all(n in haystack for n in wanted)
+    user_numbers = set(significant_numbers(user_text)) if user_text else set()
+    for sentence in re.split(r"(?<=[.!?。])\s+|\n+", text):
+        wanted = significant_numbers(sentence)
+        if user_numbers and _NEGATED.search(sentence):
+            wanted = [n for n in wanted if n not in user_numbers]
+        if not all(n in haystack for n in wanted):
+            return False
+    return True

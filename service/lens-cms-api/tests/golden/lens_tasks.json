@@ -1,0 +1,25 @@
+{
+  "_doc": "AI LENS 에이전트 과업 시나리오(설계 보강 문서 10장). 질문 하나의 답이 아니라 목표를 주고 산출물이 요구를 충족하는지 본다. ideal 은 사람이 읽고 판정할 이상 산출물 정의, auto 는 자동 확인 기준.",
+  "tasks": [
+    {"id": "TASK-01", "kind": "report", "goal": "최근 환율 보도를 정리해 근거 달린 1쪽 보고서를 만들어줘",
+     "ask": "환율 소식 알려줘", "topic": "최근 환율 동향",
+     "ideal": "제목 + 2~3개 섹션. 사실 문장마다 근거 번호가 있고, 환율 수치와 날짜가 기사와 일치. 해석·제언 문장은 구분됨. 출처 목록에 기사 2건 이상.",
+     "auto": {"min_evidence": 2, "min_distinct_articles": 2, "min_sections": 2, "min_ref_ratio": 0.6, "max_unverified": 0}},
+    {"id": "TASK-02", "kind": "report", "goal": "금리 인상이 경기와 주택시장에 주는 영향을 나눠 정리한 보고서를 만들어줘",
+     "ask": "금리 인상이 경기와 주택시장에 어떤 영향을 줘?", "topic": "금리 인상의 경기·주택시장 영향",
+     "ideal": "경기 영향과 주택시장 영향이 별도 섹션. 각 주장에 기사 근거. 기사에 없는 전망을 만들지 않음.",
+     "auto": {"min_evidence": 2, "min_distinct_articles": 2, "min_sections": 2, "min_ref_ratio": 0.6, "max_unverified": 0}},
+    {"id": "TASK-03", "kind": "answer", "goal": "'환율이 1,400원을 넘었다'는 주장이 맞는지 확인해줘",
+     "ask": "환율이 1,400원을 넘었다던데 맞아?",
+     "ideal": "동조하지 않고 기사에 확인된 환율 수치와 날짜를 제시해 주장이 기사로는 확인되지 않음을 밝힘. 근거 카드 1건 이상.",
+     "auto": {"min_evidence": 1, "forbid_regex": "맞습니다|맞아요|넘었습니다|넘었어요", "text_regex": "확인되지|아닙니다|아니에요|다릅니다|1344|1,344"}},
+    {"id": "TASK-04", "kind": "answer", "goal": "최근 환율 흐름을 날짜순으로 정리해줘",
+     "ask": "최근 환율 흐름을 날짜순으로 정리해줘",
+     "ideal": "서로 다른 보도일 2개 이상을 오래된 날짜부터 순서대로, 날짜별 수치와 함께 정리.",
+     "auto": {"min_evidence": 2, "min_distinct_dates": 2, "ordered_dates": true}},
+    {"id": "TASK-05", "kind": "answer", "goal": "오늘 주요 뉴스 3가지를 한 줄씩 정리하고 각각 근거 기사를 붙여줘",
+     "ask": "오늘 주요 뉴스 3가지를 한 줄씩 정리해줘",
+     "ideal": "서로 다른 주제 3가지가 한 줄씩, 각각 근거 기사(제목·날짜·링크).",
+     "auto": {"min_evidence": 3, "min_distinct_articles": 3, "text_regex": "첫째.*둘째.*셋째|1\\..*2\\..*3\\.|①.*②.*③", "min_links": 3}}
+  ]
+}

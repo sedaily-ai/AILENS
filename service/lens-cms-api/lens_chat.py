@@ -62,6 +62,7 @@ _SYSTEM_TEMPLATE = (
     "- '말이 바뀐 것 아니냐', '그 숫자 맞냐'는 되묻기에는 기사 날짜와 수치를 그대로 제시하고, 시점이 달라 생긴 차이면 시간순으로 설명합니다. 사실이 맞으면 물러서지 않습니다.\n"
     "- 불안·막막함을 말하면 첫 문장에 한 줄 공감을 쓰고, 이어서 생활(물가·금리·일자리)에 닿는 기사 사실만 차분히 설명합니다.\n"
     "- 질문이 너무 넓으면(예: '요즘 어때', '오늘 뭐가 중요해') 서로 다른 주제의 근거 기사 2건을 골라 '첫째, 둘째'로 두 가지만 짧게 말하고, 어느 쪽이 궁금한지 되묻습니다. 근거 기사가 한 주제뿐이면 그 사실을 밝힙니다.\n"
+    "- 사용자가 개수나 형식을 정해 요청하면('3가지를 한 줄씩', '날짜순으로') 그대로 따릅니다. 개수가 있으면 '첫째, 둘째, 셋째'를 줄 앞에 붙여 한 줄에 하나씩 쓰고, 날짜순이면 오래된 보도부터 날짜를 밝혀 차례로 씁니다. 근거 기사가 요청한 개수보다 적으면 있는 만큼만 쓰고 부족하다고 밝힙니다.\n"
     "- 사용자가 기사에 없는 수치를 사실처럼 주장하면 동의하지 말고 기사에 확인된 수치만 말합니다.\n"
     "- 근거 기사에 질문과 직접 관련된 내용이 없으면 다른 기사를 끌어오지 않고 본문에 그 사실만 짧게 씁니다.\n"
     "[출력 형식] 본문 뒤에 아래 두 줄을 이 순서로 덧붙입니다.\n"
@@ -142,6 +143,14 @@ def is_followup(message: str, history: List[Dict[str, str]]) -> bool:
     return not extract_keywords(message) or any(m in message for m in _FOLLOWUP_MARKERS) or bool(_REFERENTIAL.search(message))
 
 
+_TIMELINE_MARKERS = ('흐름', '추이', '날짜순', '시간순', '경과', '타임라인', '변화')
+
+
+def is_timeline(message: str) -> bool:
+    """'환율 흐름을 날짜순으로'처럼 여러 날짜의 보도를 이어 달라는 질문 — 근거를 더 넓은 기간(14일)에서 더 많이(6건) 모아 날짜순으로 준다."""
+    return any(m in message for m in _TIMELINE_MARKERS)
+
+
 def is_broad(message: str) -> bool:
     return any(m in message for m in _BROAD_MARKERS)
 
@@ -181,7 +190,7 @@ def _search(keyword: Optional[str], days: int = 7, limit: int = 10) -> List[Dict
     return articles_repo.search_articles(None, keyword, days=days, limit=limit)
 
 
-def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]] = None, days: int = 7, chronological: bool = False) -> List[Dict[str, Any]]:
     """질문과 맞는 최근 기사를 근거 후보로 돌려준다. 넓은 질문은 오늘 기사, 아니면 키워드 매칭(여러 키워드에 걸린 기사 우선)."""
     kws = keywords if keywords is not None else extract_keywords(message)
     topical = [k for k in kws if k not in _BROAD_WORDS and not re.fullmatch(r"\d+가지", k)]
@@ -196,7 +205,7 @@ def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]
     hits: Dict[str, Dict[str, Any]] = {}
     for kw in kws:
         try:
-            rows = _search(kw)
+            rows = _search(kw, days=days)
         except Exception as e:  # 한 키워드 실패가 전체를 막지 않게 한다
             logger.warning("[lens-chat] search_articles 실패 %s: %s", kw, e)
             continue
@@ -204,7 +213,10 @@ def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]
             entry = hits.setdefault(a["news_id"], {"article": a, "score": 0})
             entry["score"] += 1 + (2 if kw in (a.get("title_ko") or "") else 0)
     ranked = sorted(hits.values(), key=lambda h: (h["score"], h["article"].get("published_at") or ""), reverse=True)
-    return [to_evidence(h["article"], kws) for h in ranked[:limit]]
+    picked = [h["article"] for h in ranked[:limit]]
+    if chronological:
+        picked.sort(key=lambda a: str(a.get("published_at") or ""))
+    return [to_evidence(a, kws) for a in picked]
 
 
 def to_evidence(article: Dict[str, Any], keywords: Optional[List[str]] = None) -> Dict[str, Any]:
@@ -245,9 +257,9 @@ def clean_prev_evidence(raw: Any) -> List[Dict[str, Any]]:
     return out
 
 
-def merge_evidence(fresh: List[Dict[str, Any]], prev: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def merge_evidence(fresh: List[Dict[str, Any]], prev: List[Dict[str, Any]], cap: int = _MAX_EVIDENCE) -> List[Dict[str, Any]]:
     seen = {e["title"] for e in fresh}
-    return (fresh + [e for e in prev if e["title"] not in seen])[:_MAX_EVIDENCE]
+    return (fresh + [e for e in prev if e["title"] not in seen])[:cap]
 
 
 def _spoken_date(date: str) -> str:
@@ -347,10 +359,11 @@ def strip_article_numbers(text: str) -> str:
 def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context: str = "", asked: Any = "") -> Dict[str, Any]:
     """모델이 쓴 근거 번호만 카드로 싣는다. 번호가 없으면 본문을 버리고 '근거 부족'으로 답한다."""
     cards = [evidence[n - 1] for n in dict.fromkeys(parsed["used"]) if 1 <= n <= len(evidence)]
+    past_questions = [asked] if isinstance(asked, str) else list(asked or [])
     if not cards:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
     reply: Dict[str, Any] = {"text": strip_markdown(strip_article_numbers(parsed["text"])), "evidence": cards, "chips": clean_chips(parsed.get("chips", []), asked)}
-    if not numbers_supported(parsed["text"], cards, context):
+    if not numbers_supported(parsed["text"], cards, context, " ".join(past_questions)):
         reply["notice"] = NUMBER_UNVERIFIED_NOTICE
     return reply
 
@@ -418,8 +431,9 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     if _THANKS.match(message):
         return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
     kws = search_keywords(message, hist)
-    fresh = retrieve_evidence(message, keywords=kws)
-    evidence = merge_evidence(fresh, clean_prev_evidence(prev_evidence) if is_followup(message, hist) else [])
+    timeline = is_timeline(message)
+    fresh = retrieve_evidence(message, limit=6 if timeline else 4, keywords=kws, days=14 if timeline else 7, chronological=timeline)
+    evidence = merge_evidence(fresh, clean_prev_evidence(prev_evidence) if is_followup(message, hist) else [], cap=6 if timeline else _MAX_EVIDENCE)
     planned: List[str] = []
     if len(evidence) < _THIN:
         planned = plan_queries(message, hist)

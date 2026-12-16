@@ -54,3 +54,13 @@ def test_year_notation_is_not_a_checked_number():
 def test_evidence_date_counts_as_support_for_date_notation():
     ev = [{"title": "환율", "date": "12.15", "note": "환율이 올랐다"}]
     assert fact_gate.numbers_supported("12.15 보도에서 환율이 올랐어요", ev)
+
+
+def test_user_claimed_number_is_exempt_only_in_a_sentence_that_denies_it():
+    ev = [{"title": "환율", "date": "12.15", "note": "환율이 1344.4원에 마감했다"}]
+    user = "환율이 1,400원을 넘었다던데 맞아?"
+    deny = "1400원을 넘었다는 내용은 기사에서 확인되지 않습니다. 환율은 1344.4원에 마감했어요."
+    assert fact_gate.numbers_supported(deny, ev, user_text=user)
+    agree = "네, 환율이 1400원을 넘었어요."
+    assert not fact_gate.numbers_supported(agree, ev, user_text=user)
+    assert not fact_gate.numbers_supported(deny, ev)  # 사용자 말을 모르면 기존대로 걸러냄

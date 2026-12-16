@@ -380,3 +380,23 @@ def test_chips_never_come_back_empty_even_when_everything_was_already_asked():
     chips = lens_chat.clean_chips([], past)
     assert len(chips) == 2 and all(c["label"] for c in chips)
     assert len(lens_chat.clean_chips([], ["쉽게 풀어서 설명해줘"])) == 2
+
+
+def test_timeline_question_pulls_more_articles_over_two_weeks_in_date_order(monkeypatch):
+    seen = {}
+    old = {**RATE, "news_id": "old", "title_ko": "환율 1차 보도", "published_at": "2026-12-10T09:00:00", "content_ko": "환율 1327.7원"}
+    mid = {**FX, "news_id": "mid", "published_at": "2026-12-12T09:00:00"}
+    new = {**FX, "news_id": "new", "title_ko": "환율 22원 급등", "published_at": "2026-12-15T09:00:00"}
+
+    def fake(keyword, days=7, limit=10):
+        seen["days"] = days
+        return [new, old, mid]
+
+    monkeypatch.setattr(lens_chat, "_search", fake)
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "12월 10일부터 정리해요.\n근거: 1, 2, 3")
+    r = lens_chat.generate_lens_reply("최근 환율 흐름을 날짜순으로 정리해줘")
+    assert seen["days"] == 14 and [e["date"] for e in r["evidence"]] == ["12.10", "12.12", "12.15"]
+
+
+def test_is_timeline_detects_flow_requests_only():
+    assert lens_chat.is_timeline("환율 흐름을 날짜순으로 정리해줘") and not lens_chat.is_timeline("환율 왜 올랐어?")
