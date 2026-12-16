@@ -47,6 +47,7 @@ _SYSTEM = (
     "[기본 규칙]\n"
     "- 아래 [근거 기사]에 있는 내용만 사용합니다. 기사에 없는 수치·사실·전망은 쓰지 않습니다. 날짜·수치는 기사 그대로 씁니다.\n"
     "- 이전 대화가 있으면 이어서 답합니다. 앞서 한 답을 쉽게 풀거나 더 설명해 달라는 요청은 그 답의 근거 기사로 다시 설명합니다.\n"
+    "- 마크다운(**굵게**, 목록 기호, 제목)을 쓰지 않고 일반 문장으로만 씁니다.\n"
     "- 한국어 해요체 3~5문장. 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않습니다.\n"
     "- 근거 기사를 '기사 3번', '3번 기사'처럼 번호로 부르지 않습니다. '기사에 따르면', '12월 15일 보도에 따르면'처럼 씁니다. 근거 목록의 [번호] 표기나 목록 형식은 언급하지 않습니다.\n"
     "- 기사에 없는 일반 상식·인과·시점 서술(예: '환율이 오르면 수입 물가가 오른다', '지난달은 호황이었다')은 쓰지 않습니다. 기사에 쓰인 말만 옮기고, 기사에 없는 비교 대상은 '기사에서는 확인되지 않는다'고 씁니다.\n"
@@ -252,6 +253,11 @@ _ARTICLE_NO = re.compile(r"(?:(?:기사|보도|근거|자료)\s*\d+\s*번?|\d+\s
 _PARTICLE_AFTER_NOUN = {"은": "는", "이": "가", "을": "를", "과": "와"}  # 받침 없는 '기사' 뒤 조사로 맞춘다
 
 
+def strip_markdown(text: str) -> str:
+    """화면은 일반 텍스트라 모델이 쓴 **굵게** 표시가 기호 그대로 보인다 — 기호만 걷어낸다."""
+    return re.sub(r"\*\*|__|`", "", text)
+
+
 def strip_article_numbers(text: str) -> str:
     """모델이 근거를 '3번 기사', '(기사 3)'처럼 번호로 부르면 사용자는 번호를 모르므로 '해당 기사'로 바꾼다(프롬프트가 지켜지지 않을 때의 코드 가드)."""
     return _ARTICLE_NO.sub(lambda m: "해당 기사" + _PARTICLE_AFTER_NOUN.get(m.group("p"), m.group("p")), text)
@@ -262,7 +268,7 @@ def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context:
     cards = [evidence[n - 1] for n in dict.fromkeys(parsed["used"]) if 1 <= n <= len(evidence)]
     if not cards:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
-    reply: Dict[str, Any] = {"text": strip_article_numbers(parsed["text"]), "evidence": cards, "chips": FOLLOWUP_CHIPS}
+    reply: Dict[str, Any] = {"text": strip_markdown(strip_article_numbers(parsed["text"])), "evidence": cards, "chips": FOLLOWUP_CHIPS}
     if not numbers_supported(parsed["text"], cards, context):
         reply["notice"] = NUMBER_UNVERIFIED_NOTICE
     return reply

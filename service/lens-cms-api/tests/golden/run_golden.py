@@ -28,9 +28,9 @@ def judge(exp, d, sec):
     if exp.get("no_article_n"):
         checks["no_'기사N번'"] = not re.search(r"(기사|보도|근거|자료)\s*\d+\s*(번|\))|\d+\s*번째?\s*(기사|보도|근거|자료)", text)
     if "text_regex" in exp:
-        checks["text_has_pattern"] = bool(re.search(exp["text_regex"], text))
+        checks["text_has_pattern"] = bool(re.search(exp["text_regex"], text, re.S))
     if "text_forbid_regex" in exp:
-        checks["no_forbidden_words"] = not re.search(exp["text_forbid_regex"], text)
+        checks["no_forbidden_words"] = not re.search(exp["text_forbid_regex"], text, re.S)
     return checks
 
 

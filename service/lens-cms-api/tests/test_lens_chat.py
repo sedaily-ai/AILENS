@@ -242,3 +242,8 @@ def test_rebuttal_has_no_topic_keywords_so_it_borrows_the_previous_topic():
     assert lens_chat.extract_keywords(q) == []
     hist = [{"role": "user", "content": "환율 왜 올랐어?"}, {"role": "assistant", "content": "…"}]
     assert lens_chat.search_keywords(q, hist) == ["환율"]
+
+
+def test_markdown_marks_are_stripped_from_the_reply():
+    ev = [{"title": "A", "date": "", "note": "환율", "link": ""}]
+    assert lens_chat.build_reply({"text": "**12월 15일 보도**에 따르면 `환율`이 올랐어요", "used": [1]}, ev)["text"] == "12월 15일 보도에 따르면 환율이 올랐어요"
