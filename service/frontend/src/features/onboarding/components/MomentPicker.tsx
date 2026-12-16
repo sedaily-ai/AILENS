@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { MomentArt } from './MomentArt';
 import { GlanceArt } from './GlanceArt';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { GLANCES, MOMENTS, resolveFormat, resultTitle, type Glance, type GlanceId, type Moment } from '../lib/moments';
 import { toShares, type Shares } from '../lib/distribution';
-import { fetchOnboardingDistribution } from '@/shared/lib/api/onboardingApi';
-import { clearChoice, readChoice } from '@/shared/lib/onboardingStorage';
+import { fetchOnboardingDistribution, recordOnboardingChoice } from '@/shared/lib/api/onboardingApi';
+import { getVoterId } from '@/shared/lib/device/voterId';
+import { PERSONAS } from '../lib/personas';
+import { euro } from '../lib/korean';
+import { clearChoice, markOnboardingCompleted, readChoice, saveChoice, saveFormat } from '@/shared/lib/onboardingStorage';
 
 // 홈 지면 위 소개 영역(2026-12-16) — /start에 숨어 있던 두 가지 선택을 홈 밖으로 꺼냈다.
 //  왼쪽 "언제" = 하루의 틈 장면 4개(라이프사이클). 누르면 그 장면을 고른 채 /start 두 번째 질문부터 이어진다(?m=장면 id).
@@ -39,7 +42,7 @@ function useDistribution() {
       alive = false;
     };
   }, []);
-  return d;
+  return [d, setD] as const;
 }
 
 // 이전에 /start를 마친 사람 — 저장된 장면·유형. 서버 HTML과 어긋나지 않게 마운트 후에 읽는다.
@@ -54,9 +57,64 @@ function useSavedChoice() {
   return [c, () => setC(null)] as const;
 }
 
+// 투표 결과 막대 4개 — 지금까지의 응답 비율. 내가 고른 줄은 먹색 + '· 나'.
+const FIRST: Record<GlanceId, string> = { text: '글부터', comic: '그림부터', sound: '소리부터', video: '영상부터' };
+function Chart({ title, rows, mine, total }: { title: string; rows: { id: string; label: string; pct?: number }[]; mine: string | null; total?: number }) {
+  return (
+    <div>
+      <p className="mpk-ch-h">{title}</p>
+      <p className="mpk-ch-n">{total ? `지금까지 ${total}명 응답` : '응답을 모으는 중이에요'}</p>
+      {rows.map((r) => (
+        <div key={r.id} className="mpk-row" data-me={mine === r.id}>
+          <span>{r.label}</span>
+          <i><b style={{ width: `${r.pct ?? 0}%` }} /></i>
+          <span>{r.pct === undefined ? '—' : `${r.pct}%${mine === r.id ? ' · 나' : ''}`}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// 투표판 선택지 하나 — 그림, 이름, 설명. 고르면 먹색 테두리.
+function Option({ on, art, title, desc, onPick }: { on: boolean; art: ReactNode; title: string; desc: string; onPick: () => void }) {
+  return (
+  <li>
+    <button type="button" className="mpk-a" aria-pressed={on} onClick={onPick}>
+      <span className="mpk-art">{art}</span>
+      <span className="mpk-t">{title}</span>
+      <span className="mpk-d">{desc}</span>
+    </button>
+  </li>
+);
+}
+
 export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
-  const dist = useDistribution();
+  const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
+  const [pickM, setPickM] = useState<Moment['id'] | null>(null);
+  const [pickG, setPickG] = useState<GlanceId | null>(null);
+  // 두 질문에 모두 답하면 /start 결과와 같은 처리 — 투표 집계에 더하고(기기당 최신 1건), 내 선택·형식을 저장해 다음 방문 개인화에 쓴다.
+  useEffect(() => {
+    const m = MOMENTS.find((x) => x.id === pickM);
+    const g = GLANCES.find((x) => x.id === pickG);
+    if (!m || !g) return;
+    const f = resolveFormat(m, g).formatIndex;
+    saveFormat(f);
+    saveChoice({ moment: m.id, glance: g.id });
+    markOnboardingCompleted();
+    trackEvent('onboarding_result', { moment: m.id, glance: g.id, format: f, source: 'home' });
+    const voterId = getVoterId();
+    if (!voterId) return;
+    let alive = true;
+    recordOnboardingChoice(voterId, m.id, g.id).then((r) => {
+      const shares = toShares(r);
+      if (alive && shares && r) setDist({ shares, total: r.total });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [pickM, pickG, setDist]);
+
   if (saved) {
     const f = resolveFormat(saved.moment, saved.glance).formatIndex;
     const share = dist?.shares.situation[saved.moment.id];
@@ -106,8 +164,11 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
       </section>
     );
   }
+
+  const both = pickM && pickG ? { m: MOMENTS.find((x) => x.id === pickM)!, g: GLANCES.find((x) => x.id === pickG)! } : null;
+  // 투표판 — 질문 두 개를 홈에서 따로 고른다. 선택지마다 지금까지의 응답 비율(실데이터)을 막대로 보여 주고, 둘 다 고르면 결과로 간다.
   return (
-    <section className="mpk" aria-label="언제, 어떻게 볼지 고르기">
+    <section className="mpk" aria-label="뉴스 습관 투표">
       <style>{`
         .mpk { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
         .mpk-col + .mpk-col { position: relative; }
@@ -116,21 +177,38 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: ${META}; }
         .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-        .mpk-a { display: flex; flex-direction: column; height: 100%; padding: 8px 8px 12px; border: 1px solid ${HAIR}; background: #fbfaf6; color: ${INK}; text-decoration: none; transition: border-color .15s ease; }
+        .mpk-a { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px 8px 10px; border: 1px solid ${HAIR}; background: #fbfaf6; color: ${INK}; text-align: left; font: inherit; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
         .mpk-a:hover { border-color: ${INK}; }
+        .mpk-a[aria-pressed='true'] { border-color: ${INK}; box-shadow: inset 0 0 0 1px ${INK}; }
         .mpk-a:focus-visible { outline: 1px solid ${INK}; outline-offset: 2px; }
         .mpk-art { display: flex; justify-content: center; padding: 4px 0 8px; border-bottom: 1px solid ${HAIR}; }
         .mpk-art svg { width: 100%; max-width: 150px; height: auto; }
         .mpk-t { margin: 10px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; word-break: keep-all; }
-        .mpk-d { margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: ${META}; word-break: keep-all; }
-        .mpk-bar { display: flex; align-items: center; gap: 8px; margin: 10px 2px 0; font-size: 11.5px; font-weight: 700; color: ${INK}; font-variant-numeric: tabular-nums; }
-        .mpk-bar i { flex: 1; height: 3px; background: ${HAIR}; position: relative; }
-        .mpk-bar i b { position: absolute; left: 0; top: 0; bottom: 0; background: ${INK}; }
+        .mpk-d { margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: ${META}; word-break: keep-all; flex: 1; }
         .mpk-n { display: block; margin-top: 4px; font-size: 11.5px; color: ${META}; }
-        .mpk-a:hover .mpk-t { text-decoration: underline; text-underline-offset: 3px; }
+        .mpk-res { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; margin-top: 16px; padding: 16px 0 14px; border-top: 1px solid ${INK}; border-bottom: 1px solid ${INK}; }
+        .mpk-res > * + * { border-left: 1px solid ${HAIR}; padding-left: 28px; }
+        .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
+        .mpk-rl { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #333; word-break: keep-all; }
+        .mpk-rx { margin: 4px 0 0; font-size: 12.5px; line-height: 1.6; color: ${META}; word-break: keep-all; }
+        .mpk-fm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+        .mpk-fc { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid ${META}; color: ${INK}; font-size: 13px; font-weight: 700; text-decoration: none; }
+        .mpk-fc[data-on='true'] { background: ${INK}; border-color: ${INK}; color: #fbfaf6; }
+        .mpk-fc:hover { border-color: ${INK}; }
+        .mpk-fn { display: block; margin-top: 6px; font-size: 11.5px; color: #888; }
+        .mpk-ch-h { margin: 0; font-size: 13px; font-weight: 800; color: ${INK}; }
+        .mpk-ch-n { margin: 2px 0 10px; font-size: 11.5px; color: ${META}; }
+        .mpk-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 56px; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; color: ${META}; }
+        .mpk-row i { height: 8px; background: #e7e5df; position: relative; }
+        .mpk-row i b { position: absolute; left: 0; top: 0; bottom: 0; background: #a9a6a0; transition: width .5s ease; }
+        .mpk-row span:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+        .mpk-row[data-me='true'] { color: ${INK}; font-weight: 800; }
+        .mpk-row[data-me='true'] i b { background: ${INK}; }
         @media (max-width: 1000px) {
           .mpk { grid-template-columns: 1fr; row-gap: 22px; }
           .mpk-col + .mpk-col::before { display: none; }
+          .mpk-res { grid-template-columns: 1fr; row-gap: 16px; margin-top: 0; }
+          .mpk-res > * + * { border-left: none; padding-left: 0; border-top: 1px solid ${HAIR}; padding-top: 14px; }
         }
         @media (max-width: 560px) {
           .mpk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -139,49 +217,81 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
 
       <div className="mpk-col">
         <div className="mpk-head">
-          <span className="mpk-k">언제</span>
+          <span className="mpk-k">질문 1 · 언제</span>
           <p className="mpk-h">뉴스, 주로 언제 보게 되나요?</p>
-          {dist && <span className="mpk-n">지금까지 응답 {dist.total}명 기준</span>}
         </div>
         <ul className="mpk-list">
           {MOMENTS.map((m) => (
-            <li key={m.id}>
-              <Link href={`/start?m=${m.id}`} className="mpk-a" onClick={() => trackEvent('home_moment_select', { moment: m.id })}>
-                <span className="mpk-art">
-                  <MomentArt id={m.id} size={150} />
-                </span>
-                <span className="mpk-t">{m.tag.replace(/^#/, '')}</span>
-                <span className="mpk-d">{m.scene}</span>
-                {dist && (
-                  <span className="mpk-bar" aria-label={`응답의 ${dist.shares.situation[m.id]}%`}>
-                    <i><b style={{ width: `${dist.shares.situation[m.id]}%` }} /></i>
-                    {dist.shares.situation[m.id]}%
-                  </span>
-                )}
-              </Link>
-            </li>
+            <Option
+              key={m.id}
+              on={pickM === m.id}
+              art={<MomentArt id={m.id} size={150} />}
+              title={m.tag.replace(/^#/, '')}
+              desc={m.scene}
+              onPick={() => {
+                setPickM(m.id);
+                trackEvent('home_moment_select', { moment: m.id });
+              }}
+            />
           ))}
         </ul>
       </div>
 
       <div className="mpk-col">
         <div className="mpk-head">
-          <span className="mpk-k">어떻게</span>
-          <p className="mpk-h">같은 뉴스, 네 가지 형태로</p>
+          <span className="mpk-k">질문 2 · 무엇부터</span>
+          <p className="mpk-h">그때 뉴스를 열면, 무엇이 먼저 보이나요?</p>
         </div>
         <ul className="mpk-list">
-          {FORMATS.map((f, i) => (
-            <li key={f.glance}>
-              <Link href={formatHref ? formatHref(i) : '/start'} className="mpk-a" onClick={() => trackEvent('home_format_select', { format: i })}>
-                <span className="mpk-art">
-                  <GlanceArt id={f.glance} size={150} />
-                </span>
-                <span className="mpk-t">{f.name}</span>
-                <span className="mpk-d">{f.desc}</span>
-              </Link>
-            </li>
+          {GLANCES.map((g) => (
+            <Option
+              key={g.id}
+              on={pickG === g.id}
+              art={<GlanceArt id={g.id} size={150} />}
+              title={g.label}
+              desc={g.hint}
+              onPick={() => {
+                setPickG(g.id);
+                trackEvent('home_glance_select', { glance: g.id });
+              }}
+            />
           ))}
         </ul>
+      </div>
+
+      {/* 투표 결과 — 질문 아래에 항상 보인다. 고른 답은 '나'로 표시되고, 둘 다 고르면 왼쪽에 내 유형이 나온다. */}
+      <div className="mpk-res" aria-live="polite">
+        <div className="mpk-me2">
+          {both ? (() => {
+            const r = resolveFormat(both.m, both.g);
+            const persona = PERSONAS[both.m.id][both.g.id];
+            const name = FORMATS[r.formatIndex].name;
+            return (
+              <>
+                <span className="mpk-k">내 결과</span>
+                <p className="mpk-rt">{resultTitle(both.m, both.g)}</p>
+                <p className="mpk-rl">{persona.life}</p>
+                <p className="mpk-rx">{r.reason ? `${both.g.hook} 다만 ${r.reason} ${name}${euro(name)} 보여 드릴게요.` : `${both.g.hook} ${name}${euro(name)} 보여 드릴게요.`}</p>
+                <div className="mpk-fm">
+                  {FORMATS.map((f, i) => (
+                    <Link key={f.glance} href={formatHref ? formatHref(i) : '/start'} className="mpk-fc" data-on={i === r.formatIndex} onClick={() => trackEvent('home_format_select', { format: i, recommended: i === r.formatIndex })}>
+                      {f.name}
+                    </Link>
+                  ))}
+                </div>
+                <span className="mpk-fn">오늘 1면을 이 형태로 바로 열어요</span>
+              </>
+            );
+          })() : (
+            <>
+              <span className="mpk-k">투표 결과</span>
+              <p className="mpk-rt">{pickM || pickG ? '남은 질문 하나만 골라 주세요' : '두 질문에 답해 보세요'}</p>
+              <p className="mpk-rl">답하면 나와 같은 사람이 얼마나 되는지, 나에게 맞는 뉴스 형태가 무엇인지 바로 보여 드려요. 정답은 없어요.</p>
+            </>
+          )}
+        </div>
+        <Chart title="다들 언제 뉴스를 볼까요" rows={MOMENTS.map((m) => ({ id: m.id, label: m.short, pct: dist?.shares.situation[m.id] }))} mine={pickM} total={dist?.total} />
+        <Chart title="다들 무엇부터 볼까요" rows={GLANCES.map((g) => ({ id: g.id, label: FIRST[g.id], pct: dist?.shares.glance[g.id] }))} mine={pickG} total={dist?.total} />
       </div>
     </section>
   );
