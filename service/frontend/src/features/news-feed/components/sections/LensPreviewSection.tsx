@@ -32,7 +32,7 @@ const WAYS = [
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
-const PAPER = {
+const PAPER_BASE = {
   bg: '#f5f1e8', // 신문 용지(미색)
   edge: '#dcd4c3', // 지면 테두리
   ink: '#1c1a17', // 먹색 본문·제목
@@ -44,6 +44,37 @@ const PAPER = {
   brand: '#1d5fae', // 서울경제 지면의 파란 띠(날짜 띠 가운데 sedaily.com, 색인 띠)
   photoBg: '#e6e0d3',
 } as const;
+type PaperColors = { -readonly [K in keyof typeof PAPER_BASE]: string };
+
+// 디자인 시안 비교용 룩(2026-12-16) — 홈 주소에 ?look=ft|economist|retro 를 붙이면 지면 색·질감·제목 서체만 바꿔 같은 기사로 비교한다.
+// 기본(base)은 지금 시안 B. 다른 룩은 레퍼런스의 "방향"만 빌린 것이며 각 매체의 로고·서체·이름은 쓰지 않는다.
+type LookKey = 'base' | 'ft' | 'economist' | 'retro';
+const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune?: PaperTune; css?: (P: PaperColors) => string }> = {
+  base: { label: '기본 — 미색 종이 + 은은한 질감' },
+  ft: {
+    label: '경제지형 — 연분홍 용지색, 질감 없음, 명조 제목',
+    paper: { bg: '#fff1e0', edge: '#ecd9c6', ink: '#33302e', inkSoft: '#4d4845', meta: '#807973', rule: '#33302e', hair: '#e9d6c4', accent: '#990f3d', brand: '#0d7680', photoBg: '#f2dfce' },
+    tune: { grain: 0, fold: 0, age: 0, ink: 0, gray: 0, sepia: 0, contrast: 1, dot: 0 },
+    css: (P) => `.sp-lead-h, .sp-second-h { font-family: 'Noto Serif KR', serif; font-weight: 800; letter-spacing: -.035em; }
+      .sp-deck-box { background: ${P.accent}; color: #fff; } .lz-tab.is-active::after { background: ${P.accent}; }`,
+  },
+  economist: {
+    label: '주간지형 — 흰 바탕, 빨강 한 가지, 고딕 제목',
+    paper: { bg: '#ffffff', edge: '#e3e5e7', ink: '#0d0d0d', inkSoft: '#383e42', meta: '#6b7176', rule: '#0d0d0d', hair: '#d7dadc', accent: '#c8102e', brand: '#c8102e', photoBg: '#eceff1' },
+    tune: { grain: 0, fold: 0, age: 0, ink: 0, gray: 0, sepia: 0, contrast: 1, dot: 0 },
+    css: (P) => `.lz-np-title { display: inline-block; padding: 8px 16px 6px; background: ${P.accent}; color: #fff; font-family: inherit; font-weight: 900; letter-spacing: .04em; font-size: clamp(24px, 3.2vw, 34px); }
+      .sp-side-h, .sp-body { font-family: inherit; } .sp-side-h { font-weight: 800; }
+      .lz-mast { border-top-color: ${P.accent}; } .lz-mast::before { display: none; }
+      .sp-deck-box { background: ${P.accent}; color: #fff; } .lz-tab.is-active::after { background: ${P.accent}; }`,
+  },
+  retro: {
+    label: '옛 신문형 — 누런 용지, 망점 사진, 진한 질감',
+    paper: { bg: '#efe5cf', edge: '#d6c7a6', ink: '#1e1a14', inkSoft: '#3f382c', meta: '#7d715c', rule: '#1e1a14', hair: '#cdbf9f', accent: '#7a1f12', brand: '#1e1a14', photoBg: '#e0d4b8' },
+    tune: { grain: 1, fold: 0.06, age: 0.22, ink: 0.5, gray: 1, sepia: 0.38, contrast: 1.1, dot: 0.32 },
+    css: () => `.sp-lead-h, .sp-second-h { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: -.04em; }
+      .lz-np-title { font-size: clamp(36px, 5.4vw, 56px); letter-spacing: .18em; }`,
+  },
+};
 // 종이 결 — 아주 옅은 노이즈(SVG feTurbulence). 이미지 파일 없이 데이터 URI로 깐다.
 const PAPER_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
 // 인쇄물 톤 — 사진 채도를 살짝 낮추고 따뜻하게(원본 이미지는 그대로, 표시만).
@@ -79,7 +110,7 @@ function fullPaperDate(iso?: string): string {
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
 import { PaperTimeMachine } from './PaperTimeMachine';
-import { PaperTuner, paperTuneVars, usePaperTune } from './PaperTuner';
+import { PaperTuner, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction }: { initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
@@ -87,6 +118,15 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const [showGuide, setShowGuide] = useState(false);
   // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
   const [tune, setTune] = usePaperTune();
+  // 시안 비교 룩 — 주소의 ?look= 값(마운트 후 1회). 기본 외 룩은 정해진 질감값을 쓴다.
+  const [look, setLook] = useState<LookKey>('base');
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('look');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소 쿼리는 클라이언트에서만 읽을 수 있다(정적 캐시 HTML은 기본 룩)
+    if (q && q in LOOKS) setLook(q as LookKey);
+  }, []);
+  const PAPER: PaperColors = { ...PAPER_BASE, ...LOOKS[look].paper };
+  const effTune = LOOKS[look].tune ?? tune;
   const [guideIndex, setGuideIndex] = useState(0);
   function openGuide(i: number) {
     setGuideIndex(i);
@@ -538,6 +578,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-issue:hover .lz-h { color: ${PAPER.accent}; }
         .lz-issue [data-hero-img] img { transition: transform .5s cubic-bezier(.22,.8,.22,1); }
         .lz-issue:hover [data-hero-img] img { transform: scale(1.03); }
+        ${LOOKS[look].css?.(PAPER) ?? ''}
       `}</style>
 
       {variant === 'home' && (
@@ -617,7 +658,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           // 지면 — 미색 신문 용지 + 옅은 종이 결. 웹 카드처럼 보이던 둥근 모서리·떠 있는 그림자는 없애고, 바닥에 닿은 얇은 그림자 한 겹만 둔다.
           backgroundColor: PAPER.bg,
           backgroundImage: `${PAPER_FOLD}, ${PAPER_AGE}`,
-          ...paperTuneVars(tune),
+          ...paperTuneVars(effTune),
           boxShadow: '0 1px 0 rgba(60,50,35,.05), 0 2px 6px -4px rgba(60,50,35,.18)',
           border: `1px solid ${PAPER.edge}`,
           borderRadius: 0,
@@ -709,7 +750,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         )}
       </div>
 
-      {variant === 'home' && <PaperTuner tune={tune} onChange={setTune} />}
+      {variant === 'home' && look === 'base' && <PaperTuner tune={tune} onChange={setTune} />}
       {showGuide && <LensFormatGuide initialIndex={guideIndex} onClose={closeGuide} onGo={heroHref ? goToFormat : undefined} />}
     </section>
   );
