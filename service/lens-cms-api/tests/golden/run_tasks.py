@@ -56,7 +56,9 @@ def main():
     out = []
     for t in tasks:
         chat, sec, st = post(f"{a.url}/api/v2/lens-chat", {"message": t["ask"], "history": [], "prev_evidence": []})
-        checks = check_answer(t["auto"], chat) if st == 200 else {"http_ok": False}
+        # 보고서 과업은 채팅 근거가 아니라 보고서 출처로 판정한다(채팅은 근거 수집 단계일 뿐).
+        auto_chat = {k: v for k, v in t["auto"].items() if t["kind"] != "report" or k not in ("min_evidence", "min_distinct_articles")}
+        checks = check_answer(auto_chat, chat) if st == 200 else {"http_ok": False}
         rec = {"id": t["id"], "goal": t["goal"], "ideal": t["ideal"], "chat": chat, "chat_sec": round(sec, 1)}
         if t["kind"] == "report" and st == 200:
             time.sleep(a.gap)
@@ -65,6 +67,7 @@ def main():
             if rst == 200:
                 rchecks, ratio = check_report(t["auto"], doc, chat.get("evidence", []))
                 checks.update(rchecks); rec["ref_ratio"] = ratio
+                checks[f"report_sources>={t['auto']['min_distinct_articles']}"] = len({x["title"] for x in doc.get("sources", [])}) >= t["auto"]["min_distinct_articles"]
             else:
                 checks["report_generated"] = False
         rec["checks"] = checks; rec["ok"] = all(checks.values())

@@ -68,3 +68,11 @@ def test_research_keeps_base_and_adds_found(monkeypatch):
     monkeypatch.setattr(lens_chat, "retrieve_evidence", lambda *a, **k: [{"title": "B", "date": "12.10", "note": "n", "link": ""}])
     out = lens_chat.research("환율 동향", [{"title": "A", "date": "12.15", "note": "n", "link": ""}, {"title": "C", "date": "12.14", "note": "n", "link": ""}])
     assert [e["title"] for e in out] == ["A", "C", "B"]
+
+
+def test_research_prefers_title_matches_and_drops_passing_mentions(monkeypatch):
+    import lens_chat
+    found = [{"title": "환율 22원 급등", "date": "12.15", "note": "n", "link": ""}, {"title": "포스코 인사", "date": "12.12", "note": "환율 언급", "link": ""}]
+    monkeypatch.setattr(lens_chat, "retrieve_evidence", lambda *a, **k: found)
+    out = lens_chat.research("환율 동향", [{"title": "A", "date": "12.14", "note": "n", "link": ""}, {"title": "B", "date": "12.13", "note": "n", "link": ""}])
+    assert [e["title"] for e in out] == ["A", "B", "환율 22원 급등"]

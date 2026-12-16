@@ -276,7 +276,12 @@ def research(topic: str, base: Optional[List[Dict[str, Any]]] = None) -> List[Di
     except Exception as e:
         logger.warning("[lens-chat] research 실패: %s", e)
         return base
-    return merge_evidence(base, found, cap=_RESEARCH_CAP)
+    # 제목에 주제어가 든 기사를 먼저 쓴다. 본문에서 잠깐 언급된 기사는 제목 기사가 모자랄 때만 채운다(출처 목록의 잡음 방지).
+    topical = [k for k in kws if k not in _BROAD_WORDS]
+    in_title = [e for e in found if any(k in e["title"] for k in topical)]
+    rest = [e for e in found if e not in in_title]
+    picked = in_title + (rest if len(in_title) + len(base) < 3 else [])
+    return merge_evidence(base, picked, cap=_RESEARCH_CAP)
 
 
 def merge_evidence(fresh: List[Dict[str, Any]], prev: List[Dict[str, Any]], cap: int = _MAX_EVIDENCE) -> List[Dict[str, Any]]:
