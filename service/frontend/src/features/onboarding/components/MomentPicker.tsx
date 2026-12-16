@@ -397,6 +397,8 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
         .mpk-bar2-t b { color: ${INK}; font-weight: 800; letter-spacing: .02em; }
         .mpk-bar2-q { color: #444; }
         .mpk[data-folded='true'] .mpk-bar2 { margin-bottom: 0; }
+        .mpk-ask-link { margin-left: auto; margin-right: 10px; font-size: 12.5px; font-weight: 700; color: #3d70de; text-decoration: none; white-space: nowrap; }
+        .mpk-ask-link:hover { text-decoration: underline; text-underline-offset: 3px; }
         .mpk-fold { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d5dbe6; border-radius: 999px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; }
         .mpk-fold:hover { border-color: #b8c6e4; color: ${INK}; }
                 .mpk-bar2-r { display: flex; align-items: center; gap: 8px; }
@@ -565,6 +567,7 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
           {folded && <span className="mpk-bar2-q"> — 뉴스, 주로 언제 보게 되나요?</span>}
         </span>
         <div className="mpk-bar2-r">
+          <Link href="/chat" className="mpk-ask-link">질문하기 →</Link>
           <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>
             {folded ? '펼치기' : '접기'}
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ transform: folded ? 'none' : 'rotate(180deg)', transition: 'transform .2s ease' }}><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
