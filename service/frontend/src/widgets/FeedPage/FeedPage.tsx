@@ -11,6 +11,9 @@ import { Header } from "@/widgets/Header";
 
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
+import { MomentPicker } from "@/features/onboarding";
+import { pickTopArticle } from "@/shared/lib/content/topArticle";
+import { lensPath } from "@ailens/domain";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
 
 interface Props {
@@ -88,6 +91,11 @@ export function FeedPage({
         {/* 피드 - NewsFeedTab 컴포넌트 */}
         {(
           <NewsFeedTab
+            homeIntro={(() => {
+              // 소개 영역의 형태 카드는 오늘의 1면 기사를 그 형태(?v=1~4)로 바로 연다.
+              const top = initialLensPosts ? pickTopArticle(initialLensPosts) : null;
+              return <MomentPicker formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined} />;
+            })()}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
             initialWebtoons={initialWebtoons}

@@ -10,6 +10,7 @@ import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
+import { readFormat } from '@/shared/lib/onboardingStorage';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -131,7 +132,7 @@ import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/pape
 import { PaperTimeMachine } from './PaperTimeMachine';
 import { PaperTuner, PAPER_TUNE_CREAM, PAPER_TUNE_DEFAULTS, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
-export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction }: { initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
+export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro }: { /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
   const items = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
   // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
@@ -151,6 +152,13 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 마운트 1회만
   }, []);
   const PAPER: PaperColors = { ...PAPER_BASE, ...LOOKS[look].paper };
+  // /start에서 고른 형식이 있으면 지면 기사 링크를 그 형식 탭(?v=1~4)으로 연다. 서버 HTML과 어긋나지 않게 마운트 후에 읽는다.
+  const [savedFormat, setSavedFormat] = useState<number | null>(null);
+  useEffect(() => {
+    const f = readFormat();
+    if (f !== null) void Promise.resolve().then(() => setSavedFormat(f));
+  }, []);
+  const articleHref = (l: CmsLens) => (savedFormat === null ? lensPath(l) : `${lensPath(l)}?v=${savedFormat + 1}`);
   const effTune = tune;
   // 조절 패널에서 시안을 고르면 그 시안의 질감값으로 슬라이더를 맞추고, 주소(?look=)도 바꿔 새로고침·공유해도 유지되게 한다.
   const pickLook = (k: LookKey) => {
@@ -236,7 +244,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const pageBody = (sa: CmsLens[]) => {
     const h = sa[0];
     if (!h) return null;
-    const hHref = lensPath(h);
+    const hHref = articleHref(h);
     // 사진은 반드시 그 기사 자신의 사진만 쓴다. 다른 기사 사진을 톱기사 옆에 두면 그 기사 사진으로 오해된다(2026-12-16, 산업면에서 확인).
     const photo = pickLensPhoto(h);
     const seconds = sa.slice(1, 3);
@@ -282,7 +290,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               {seconds.map((second) => {
                 const sp = pickLensPhoto(second);
                 return (
-                  <Link key={second.id} href={lensPath(second)} prefetch className="sp-second">
+                  <Link key={second.id} href={articleHref(second)} prefetch className="sp-second">
                     <span className="sp-second-h">{paperHeadline(second.headline)}</span>
                     {sp && (
                       <span className="sp-second-img sp-ht">
@@ -307,7 +315,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         <div className="sp-side">
           {/* ④ 오른쪽 톱 — 명조 제목 */}
           {sideTop && (
-            <Link href={lensPath(sideTop)} prefetch className="sp-side-top">
+            <Link href={articleHref(sideTop)} prefetch className="sp-side-top">
               <span className="sp-side-h">{paperHeadline(sideTop.headline)}</span>
               {sidePhoto && (
                 <span className="sp-side-img sp-ht">
@@ -543,32 +551,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       `}</style>
 
       {variant === 'home' && (
-        <div style={{ marginBottom: 'clamp(28px, 4vw, 40px)' }}>
-        {/* 소개 문구 영역 */}
-        {/* 카피 구성: 페인포인트와 해결을 말하는 한 줄(큰 글씨) → 해결 방법(읽고·듣고·보는 네 가지). 제작 방식 고지는 기사 하단 AiDisclaimer·푸터에 있다. */}
-        {/* 질문(큰 세리프)과 답(작은 고딕)을 한 줄에 — 넓은 화면에선 기준선을 맞춰 나란히, 좁은 화면에선 자연스럽게 아래로 줄바꿈. */}
-        {/* 소개 영역 — 왼쪽 문구 두 줄, 오른쪽 형식 칩. */}
-        <div className="lz-intro">
-        <div className="lz-intro-text">
-        <div className="lz-head">
-        <p className="lz-lead">
-          뉴스 챙겨보기{' '}
-          <span className="lz-mark">
-            어려우시죠?
-            <svg className="lz-mark-line" viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden>
-              <path d="M2 6 C22 2, 44 8, 64 5 S104 3, 118 6" fill="none" stroke="#FFB020" strokeWidth={4} strokeLinecap="round" pathLength={1} />
-            </svg>
-          </span>
-        </p>
-        <p className="lz-sub">당신의 일상에 맞춘 뉴스를 준비했어요.</p>
-        </div>
-        {/* "내 일상이 뭐지?" 질문에 이어 하루의 틈 장면을 고르는 /start로 진입시킨다. */}
-        <Link href="/start" className="lz-find">
-          내 일상이 뭔지 모르겠다면, 하루를 같이 떠올려볼까요 <span aria-hidden>→</span>
-        </Link>
-        </div>
-        </div>
-        </div>
+        // 소개 영역 — /start의 "하루의 틈" 장면 카드(2026-12-16). 없으면 비운다.
+        intro ?? null
       )}
 
       {variant === 'home' && (
@@ -605,7 +589,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>
           </span>
           <span className="lz-ear lz-ear-r">
-            <span className="lz-ear-k">네 가지로 보기</span>
+            <span className="lz-ear-k">하루의 틈에 맞춰</span>
             <span className="lz-ear-v">읽기 · 웹툰 · 듣기 · 영상</span>
           </span>
         </div>

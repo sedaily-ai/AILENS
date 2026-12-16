@@ -59,6 +59,8 @@ interface Props {
   // 우측 사이드바(HomeSideBar) — features 레이어는 widgets를 직접 import할 수 없으므로(FSD 단방향 규칙) 렌더된 엘리먼트를 받는다.
   // 조립은 호출부(widgets/FeedPage/FeedPage.tsx)가 담당한다.
   sidebar?: ReactNode;
+  // 홈 지면 위 소개 영역. features 간 import 금지라 onboarding의 장면 카드를 FeedPage가 조립해 넘긴다.
+  homeIntro?: ReactNode;
   // 오디오 섹션(AudioPreviewSection) 서버 프리페치 — home_player 채널(TodayNewsPlayer.tsx와 같은 소스).
   initialHomePlayerPosts?: HomePlayerPost[];
   // 본문 칼럼(gridColumn:1) 맨 위, 히어로 캐러셀 위에 얹는 배너 슬롯. sidebar와 같은 이유로 렌더된 엘리먼트를 받는다.
@@ -83,6 +85,7 @@ export function NewsFeedTab({
   initialArchiveItems,
   initialHomePlayerPosts,
   sidebar,
+  homeIntro,
   topBanner,
 }: Props) {
   const archiveItems = initialArchiveItems ?? [];
@@ -115,7 +118,7 @@ export function NewsFeedTab({
              */}
             <LatestGridSection
               items={archiveItems}
-              heroSlot={initialLensPosts?.length ? <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} /> : undefined}
+              heroSlot={initialLensPosts?.length ? <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={homeIntro} /> : undefined}
             />
 
             {/*

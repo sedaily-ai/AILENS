@@ -139,7 +139,7 @@ export function MomentResult({
 
       <div style={{ textAlign: 'center', padding: '24px 0 32px' }}>
         <button type="button" onClick={onLater} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#3d70de' }}>
-          홈에서 더 보기 →
+          이 형태로 오늘 지면 보기 →
         </button>
       </div>
     </div>

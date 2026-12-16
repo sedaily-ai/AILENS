@@ -49,7 +49,7 @@ export function OnboardingHeader({
           )}
           <Link href="/" aria-label="홈으로" style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: '"Noto Serif KR", serif', fontSize: 13, fontWeight: 700, color: '#0f172a', textDecoration: 'none' }}>
             <Home size={16} strokeWidth={2.1} color="#475569" aria-hidden />
-            AI LENS
+            LENS
           </Link>
         </div>
         {onSkip && (

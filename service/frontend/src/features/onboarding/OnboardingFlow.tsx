@@ -12,10 +12,10 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fetchLensPosts, fetchLensBySlug, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
-import { saveFormat, markOnboardingCompleted } from '@/shared/lib/onboardingStorage';
+import { saveFormat, saveChoice, markOnboardingCompleted } from '@/shared/lib/onboardingStorage';
 import { MomentStep } from './components/MomentStep';
 import { MomentResult } from './components/MomentResult';
-import { resolveFormat, type Glance, type Moment } from './lib/moments';
+import { MOMENTS, resolveFormat, type Glance, type Moment } from './lib/moments';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { GlanceStep } from './components/GlanceStep';
 import { pickTopArticle } from '@/shared/lib/content/topArticle';
@@ -46,6 +46,13 @@ export function OnboardingFlow() {
     };
   }, []);
 
+  // 홈 장면 카드(MomentPicker)에서 들어오면 ?m=장면 id로 첫 질문을 건너뛰고 두 번째 질문부터 보여 준다.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('m');
+    const picked = MOMENTS.find((x) => x.id === id);
+    if (picked) void Promise.resolve().then(() => setMoment(picked));
+  }, []);
+
   // "나중에 할게요" — 온보딩을 그만두고 홈으로. 다시 안 뜨게 완료로 기록하되, 홈 헤더 링크로 언제든 다시 올 수 있다.
   const exitToHome = () => {
     markOnboardingCompleted();
@@ -65,6 +72,7 @@ export function OnboardingFlow() {
           setGlance(g);
           setFormatIndex(r.formatIndex);
           saveFormat(r.formatIndex);
+          saveChoice({ moment: moment.id, glance: g.id }); // 홈이 다음 방문부터 내 유형 카드·형식으로 열리게 한다.
           markOnboardingCompleted(); // 두 질문에 답했으면 온보딩은 끝난 것 — 결과 화면에서 바로 체험한다.
           trackEvent('onboarding_result', { moment: moment.id, glance: g.id, format: r.formatIndex, adjusted: r.reason !== null });
           // 선택을 집계에 더하고 그 결과로 분포 카드를 채운다. 기기 식별자를 못 만들면 저장 없이 분포만 본다.
