@@ -82,11 +82,12 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-lead-h, .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; color: ${P.ink}; }
       .sp-lead-h { font-weight: 800; letter-spacing: -.055em; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.2; border-bottom: none; padding-bottom: 8px; }
       /* 종이 한 장 — 뒤에 한 장 더 깔린 듯한 겹침, 가장자리 살짝 어두움, 바닥에 닿는 넓고 옅은 그림자 */
+      /* 2026-12-16 그림자가 깊다는 피드백 — 겹침 3px·가장자리 어두움·바닥 그림자 모두 절반 이하로 */
       .lz-paper { box-shadow:
-          inset 0 0 90px rgba(110,100,80,.07),
-          0 1px 1px rgba(0,0,0,.06),
-          5px 5px 0 -1px #f4f3ef, 5px 5px 0 0 ${P.edge},
-          0 22px 44px -24px rgba(30,25,15,.38) !important; border-color: ${P.edge} !important; }
+          inset 0 0 60px rgba(110,100,80,.03),
+          0 1px 2px rgba(0,0,0,.04),
+          3px 3px 0 -1px #f7f6f2, 3px 3px 0 0 #e6e4de,
+          0 14px 28px -22px rgba(30,25,15,.16) !important; border-color: ${P.edge} !important; }
       /* 사진 — 인쇄 잉크처럼 채도 약간 낮추고, 종이에 찍힌 경계(안쪽 1px 선) */
       .sp-ht img { filter: saturate(.9) contrast(1.03) !important; }
       .sp-ht::after { display: block !important; background: none !important; opacity: 1 !important; mix-blend-mode: normal; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
