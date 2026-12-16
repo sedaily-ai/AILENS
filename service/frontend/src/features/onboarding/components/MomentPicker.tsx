@@ -130,7 +130,7 @@ const QUICK: { hour: number; scene: string }[] = [
 ];
 const hourLabel = (h: number) => (h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : `오후 ${h - 12}시`);
 
-// 받는 시각 직접 입력 — 오전/오후 토글 + 숫자 직접 입력(−/+ 와 키보드 ↑↓도). 메일 API가 정시·8~20시만 받으므로 그 범위로 맞춘다.
+// 희망 시각 직접 입력(지금 발송은 레터 발행 시점이라 시각은 저장만 됨 — 시각 맞춤 발송은 준비 중) — 오전/오후 토글 + 숫자 직접 입력(−/+ 와 키보드 ↑↓도). 메일 API가 정시·8~20시만 받으므로 그 범위로 맞춘다.
 function TimeField({ hour, active, onChange }: { hour: number; active: boolean; onChange: (h: number) => void }) {
   const pm = hour >= 12;
   const h12 = hour > 12 ? hour - 12 : hour;
@@ -174,7 +174,7 @@ function TimeField({ hour, active, onChange }: { hour: number; active: boolean; 
         <span className="mpk-step-u">시</span>
         <button type="button" aria-label="한 시간 뒤로" onClick={() => step(1)} disabled={hour >= 20}>+</button>
       </div>
-      <p className="mpk-tf-sum" aria-live="polite">{warn || <>매일 <b>{hourLabel(hour)}</b>에 보내요</>}</p>
+      <p className="mpk-tf-sum" aria-live="polite">{warn || <>희망 시간 <b>{hourLabel(hour)}</b></>}</p>
     </div>
   );
 }
@@ -200,7 +200,7 @@ function MailBox({ momentId, onSubscribe, onPreview }: { momentId: string; onSub
     return (
       <div className="mpk-mail" role="status">
         <p className="mpk-mail-h">확인 메일을 보냈어요</p>
-        <p className="mpk-mail-d">{email.trim()} 메일함에서 확인 버튼을 누르면, 매일 {hourLabel(hour)}에 오늘의 레터가 도착해요.</p>
+        <p className="mpk-mail-d">{email.trim()} 메일함에서 확인 버튼을 누르면, 새 레터가 나올 때마다 보내 드려요. 고른 시간({hourLabel(hour)})에 맞춰 보내는 기능은 준비 중이에요.</p>
       </div>
     );
   }
@@ -219,7 +219,7 @@ function MailBox({ momentId, onSubscribe, onPreview }: { momentId: string; onSub
       {/* 오른쪽 칸: 받을지 묻고, 시각(기본은 내 장면 시각 — 눌러야 바꾸는 칸이 열림)·이메일·동의. */}
       <div className="mpk-ask-col">
         <div className="mpk-ask-h">
-          <p className="mpk-ask">이 시간에 메일로 받아 보실래요?</p>
+          <p className="mpk-ask">새 레터, 메일로 받아 보실래요?</p>
           {onPreview && mail !== null && (
             <button type="button" className="mpk-pv-btn" disabled={!mail} onClick={() => { dlgRef.current?.showModal(); trackEvent('home_mail_preview', { moment: momentId }); }}>
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M2.4 4.2L8 8.6l5.6-4.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
@@ -229,7 +229,7 @@ function MailBox({ momentId, onSubscribe, onPreview }: { momentId: string; onSub
         </div>
         <button type="button" className={`mpk-when${timeOpen ? ' on' : ''}`} aria-expanded={timeOpen} onClick={() => setTimeOpen(!timeOpen)}>
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-          매일 <b>{hourLabel(hour)}</b>
+          희망 시간 <b>{hourLabel(hour)}</b>
           <span className="mpk-when-x">{timeOpen ? '닫기' : '시간 바꾸기'}</span>
         </button>
         {timeOpen && (
@@ -253,7 +253,7 @@ function MailBox({ momentId, onSubscribe, onPreview }: { momentId: string; onSub
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span><b>[필수]</b> 레터 메일 수신 동의 · <Link href="/privacy" target="_blank">개인정보처리방침</Link></span>
         </label>
-        <p className="mpk-mail-n">{state.kind === 'error' ? state.message : '오늘의 레터(읽기)로 보내요 · 언제든 수신 해지'}</p>
+        <p className="mpk-mail-n">{state.kind === 'error' ? state.message : '지금은 새 레터가 나오면 바로 보내요 · 희망 시간 맞춤은 준비 중 · 언제든 수신 해지'}</p>
       </div>
       {/* 메일 미리보기 모달 — 화면 가운데. <dialog>가 포커스 가두기·Esc 닫기를 맡는다. 바깥을 눌러도 닫힌다. */}
       <dialog ref={dlgRef} className="mpk-dlg" aria-label="메일 미리보기" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
@@ -262,7 +262,7 @@ function MailBox({ momentId, onSubscribe, onPreview }: { momentId: string; onSub
             <div className="mpk-dlg-head">
               <span className="mpk-pv-av" aria-hidden>L</span>
               <span className="mpk-pv-m">
-                <span className="mpk-pv-top"><b>LENS 레터</b><span>매일 {hourLabel(hour)}</span></span>
+                <span className="mpk-pv-top"><b>LENS 레터</b><span>새 레터가 나오면</span></span>
                 <span className="mpk-pv-s">{mail.subject.replace(/^\[테스트\]\s*/, '').replace(/^\[AI LENS 레터\]\s*/, '')}</span>
               </span>
               <button type="button" className="mpk-dlg-x" aria-label="닫기" onClick={() => dlgRef.current?.close()}>×</button>
