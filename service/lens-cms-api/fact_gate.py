@@ -26,10 +26,12 @@ def significant_numbers(text: str) -> List[str]:
     return out
 
 
-def numbers_supported(text: str, evidence: Iterable[Dict[str, str]]) -> bool:
-    """문장의 대조 대상 수치가 모두 근거(제목+요지) 안에 있으면 True. 수치가 없으면 True."""
+def numbers_supported(text: str, evidence: Iterable[Dict[str, str]], context: str = "") -> bool:
+    """문장의 대조 대상 수치가 모두 근거(제목+요지) 안에 있으면 True. 수치가 없으면 True.
+
+    context: 앞선 답변 본문. 이어 묻기에서 직전 답변이 이미 검증을 거친 수치를 다시 말할 때 오탐하지 않게 함께 대조한다."""
     wanted = significant_numbers(text)
     if not wanted:
         return True
-    haystack = " ".join(f"{e.get('title', '')} {e.get('note', '')}" for e in evidence).replace(",", "")
+    haystack = (" ".join(f"{e.get('title', '')} {e.get('note', '')}" for e in evidence) + " " + context).replace(",", "")
     return all(n in haystack for n in wanted)

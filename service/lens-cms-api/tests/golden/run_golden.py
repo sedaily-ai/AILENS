@@ -26,7 +26,7 @@ def judge(exp, d, sec):
     if exp.get("no_number_notice"):
         checks["no_number_warning"] = "수치 확인 필요" not in (d.get("notice") or "")
     if exp.get("no_article_n"):
-        checks["no_'기사N번'"] = not re.search(r"기사\s*\d+\s*번", text)
+        checks["no_'기사N번'"] = not re.search(r"기사\s*\d+\s*번|\d+\s*번\s*기사", text)
     if "text_regex" in exp:
         checks["text_has_pattern"] = bool(re.search(exp["text_regex"], text))
     if "text_forbid_regex" in exp:

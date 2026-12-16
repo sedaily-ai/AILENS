@@ -205,3 +205,20 @@ def test_plan_queries_is_bounded_and_cleaned(monkeypatch):
 def test_expand_plan_adds_words_so_phrases_still_match_by_substring():
     out = lens_chat.expand_plan(["산업 성장", "소비 위축"])
     assert out[:2] == ["산업 성장", "소비 위축"] and "성장" in out and "위축" in out and len(out) <= lens_chat._MAX_PLAN_SEARCHES
+
+
+def test_strip_article_numbers_in_both_word_orders():
+    out = lens_chat.strip_article_numbers("3번 기사에 따르면, 기사 2번에서는")
+    assert "번" not in out and out.count("해당 기사") == 2
+
+
+def test_reply_strips_numbers_from_text():
+    ev = [{"title": "A", "date": "", "note": "환율", "link": ""}]
+    assert "1번 기사" not in lens_chat.build_reply({"text": "1번 기사에 따르면 환율이 올랐어요", "used": [1]}, ev)["text"]
+
+
+def test_followup_may_repeat_numbers_already_in_previous_answer():
+    ev = [{"title": "날짜 기사", "date": "12.15", "note": "환율이 올랐다", "link": ""}]
+    parsed = {"text": "환율은 1344.4원이었어요", "used": [1]}
+    assert lens_chat.build_reply(parsed, ev)["notice"] == lens_chat.NUMBER_UNVERIFIED_NOTICE
+    assert "notice" not in lens_chat.build_reply(parsed, ev, context="앞서 환율은 1,344.4원에 마감했다고 했어요")

@@ -48,7 +48,8 @@ _SYSTEM = (
     "- 아래 [근거 기사]에 있는 내용만 사용합니다. 기사에 없는 수치·사실·전망은 쓰지 않습니다. 날짜·수치는 기사 그대로 씁니다.\n"
     "- 이전 대화가 있으면 이어서 답합니다. 앞서 한 답을 쉽게 풀거나 더 설명해 달라는 요청은 그 답의 근거 기사로 다시 설명합니다.\n"
     "- 한국어 해요체 3~5문장. 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않습니다.\n"
-    "- 근거 기사를 '기사 3번'처럼 번호로 부르지 않습니다. '기사에 따르면'처럼 자연스럽게 씁니다.\n"
+    "- 근거 기사를 '기사 3번', '3번 기사'처럼 번호로 부르지 않습니다. '기사에 따르면', '12월 15일 보도에 따르면'처럼 씁니다. 기사 제목 뒤의 날짜 표기((12.15) 등)를 언급하지 않습니다.\n"
+    "- 기사에 없는 일반 상식·인과·시점 서술(예: '환율이 오르면 수입 물가가 오른다', '지난달은 호황이었다')은 쓰지 않습니다. 기사에 쓰인 말만 옮기고, 기사에 없는 비교 대상은 '기사에서는 확인되지 않는다'고 씁니다.\n"
     "- 근거 기사가 어떻게 제공됐는지(번호, 목록, 일부만 제공 등)는 말하지 않습니다. 사용자는 그 구조를 모릅니다.\n"
     "- 기사가 여럿이면 과거 보도 → 오늘 보도 흐름으로 이어 설명하고, 보도 날짜가 다르면 날짜를 밝힙니다.\n"
     "[상황별 규칙]\n"
@@ -56,7 +57,7 @@ _SYSTEM = (
     "- 비교·인과 질문은 단정하지 않고 기사 속 찬성·반대, 기회·위험 근거를 나란히 놓습니다.\n"
     "- '말이 바뀐 것 아니냐', '그 숫자 맞냐'는 되묻기에는 기사 날짜와 수치를 그대로 제시하고, 시점이 달라 생긴 차이면 시간순으로 설명합니다. 사실이 맞으면 물러서지 않습니다.\n"
     "- 불안·막막함을 말하면 첫 문장에 한 줄 공감을 쓰고, 이어서 생활(물가·금리·일자리)에 닿는 기사 사실만 차분히 설명합니다.\n"
-    "- 질문이 너무 넓으면(예: '요즘 어때') 근거 기사 중 가장 큰 변화 2가지로 좁혀 답하고 어느 쪽이 궁금한지 되묻습니다.\n"
+    "- 질문이 너무 넓으면(예: '요즘 어때', '오늘 뭐가 중요해') 서로 다른 주제의 근거 기사 2건을 골라 '첫째, 둘째'로 두 가지만 짧게 말하고, 어느 쪽이 궁금한지 되묻습니다. 근거 기사가 한 주제뿐이면 그 사실을 밝힙니다.\n"
     "- 사용자가 기사에 없는 수치를 사실처럼 주장하면 동의하지 말고 기사에 확인된 수치만 말합니다.\n"
     "- 근거 기사에 질문과 직접 관련된 내용이 없으면 다른 기사를 끌어오지 않고 본문에 그 사실만 짧게 씁니다.\n"
     "[출력 형식]\n"
@@ -236,13 +237,21 @@ def parse_model_text(raw: str) -> Dict[str, Any]:
     return {"text": text[: m.start()].strip(), "used": used}
 
 
-def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]]) -> Dict[str, Any]:
+_ARTICLE_NO = re.compile(r"(?:기사\s*\d+\s*번|\d+\s*번\s*기사)")
+
+
+def strip_article_numbers(text: str) -> str:
+    """모델이 근거를 '3번 기사'처럼 번호로 부르면 사용자는 번호를 모르므로 '해당 기사'로 바꾼다(프롬프트가 지켜지지 않을 때의 코드 가드)."""
+    return _ARTICLE_NO.sub("해당 기사", text)
+
+
+def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context: str = "") -> Dict[str, Any]:
     """모델이 쓴 근거 번호만 카드로 싣는다. 번호가 없으면 본문을 버리고 '근거 부족'으로 답한다."""
     cards = [evidence[n - 1] for n in dict.fromkeys(parsed["used"]) if 1 <= n <= len(evidence)]
     if not cards:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
-    reply: Dict[str, Any] = {"text": parsed["text"], "evidence": cards, "chips": FOLLOWUP_CHIPS}
-    if not numbers_supported(parsed["text"], cards):
+    reply: Dict[str, Any] = {"text": strip_article_numbers(parsed["text"]), "evidence": cards, "chips": FOLLOWUP_CHIPS}
+    if not numbers_supported(parsed["text"], cards, context):
         reply["notice"] = NUMBER_UNVERIFIED_NOTICE
     return reply
 
@@ -312,4 +321,5 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d", kws, planned, len(fresh), len(evidence))
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
-    return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence)
+    context = " ".join(m["content"] for m in hist if m["role"] == "assistant")
+    return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence, context)
