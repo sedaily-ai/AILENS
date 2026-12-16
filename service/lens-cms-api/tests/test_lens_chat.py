@@ -400,3 +400,7 @@ def test_timeline_question_pulls_more_articles_over_two_weeks_in_date_order(monk
 
 def test_is_timeline_detects_flow_requests_only():
     assert lens_chat.is_timeline("환율 흐름을 날짜순으로 정리해줘") and not lens_chat.is_timeline("환율 왜 올랐어?")
+
+
+def test_timeline_words_are_not_search_keywords():
+    assert lens_chat.extract_keywords("최근 환율 흐름을 날짜순으로 정리해줘") == ["환율"]
