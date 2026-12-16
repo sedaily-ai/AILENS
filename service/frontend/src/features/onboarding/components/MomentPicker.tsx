@@ -303,6 +303,8 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
     }
   };
   const [pickG, setPickG] = useState<GlanceId | null>(null);
+  // 질문은 한 번에 하나씩 보여 주고 화살표·점으로 넘긴다(정보량을 줄이려고). 0 = 질문 1, 1 = 질문 2.
+  const [qStep, setQStep] = useState<0 | 1 | 2>(0);
   // 두 질문에 모두 답하면 /start 결과와 같은 처리 — 투표 집계에 더하고(기기당 최신 1건), 내 선택·형식을 저장해 다음 방문 개인화에 쓴다.
   useEffect(() => {
     const m = MOMENTS.find((x) => x.id === pickM);
@@ -380,16 +382,22 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
   return (
     <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded}>
       <style>{`
-        .mpk { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
+        .mpk { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: minmax(0, 1fr); }
+        .mpk-qnav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+        .mpk-qbtn { width: 36px; height: 36px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d5dbe6; border-radius: 50%; background: #fff; color: #4b5563; cursor: pointer; transition: border-color .15s ease, color .15s ease, opacity .15s ease; }
+        .mpk-qbtn:hover:not(:disabled) { border-color: #5b8def; color: #3d70de; }
+        .mpk-qbtn:disabled { opacity: .35; cursor: default; }
+        .mpk-qdots { display: flex; align-items: center; gap: 8px; }
+        .mpk-qdot { width: 8px; height: 8px; padding: 0; border: none; border-radius: 999px; background: #d5dbe6; cursor: pointer; transition: width .2s ease, background .2s ease; }
+        .mpk-qdot[aria-current='true'] { width: 22px; background: #5b8def; }
+        .mpk-qlabel { font-size: 12px; font-weight: 700; color: #6b7280; white-space: nowrap; }
         .mpk-bar2 { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 8px 4px 8px 0; border-bottom: 1px solid ${HAIR}; font-size: 12.5px; color: ${META}; }
         .mpk-bar2-t b { color: ${INK}; font-weight: 800; letter-spacing: .02em; }
         .mpk-bar2-q { color: #444; }
         .mpk[data-folded='true'] .mpk-bar2 { margin-bottom: 0; }
         .mpk-fold { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d5dbe6; border-radius: 999px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; }
         .mpk-fold:hover { border-color: #b8c6e4; color: ${INK}; }
-        .mpk-col + .mpk-col { position: relative; }
-        .mpk-col + .mpk-col::before { content: ''; position: absolute; left: -14px; top: 0; bottom: 0; border-left: 1px solid ${HAIR}; }
-        .mpk-head { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid ${HAIR}; }
+                .mpk-head { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid ${HAIR}; }
         .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: ${META}; }
         .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -489,8 +497,7 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
         @media (prefers-reduced-motion: reduce) { .dc-bar { animation: none; } }
         @media (max-width: 1000px) {
           .mpk { grid-template-columns: 1fr; row-gap: 22px; }
-          .mpk-col + .mpk-col::before { display: none; }
-          .mpk-res { grid-template-columns: 1fr; margin-top: 0; }
+            .mpk-res { grid-template-columns: 1fr; margin-top: 0; }
           .mpk-mail { padding-left: 0; border-left: none; padding-top: 14px; border-top: 1px solid #eef1f6; }
           .mpk-ask-col { margin-top: 14px; }
         }
@@ -513,6 +520,21 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
       </div>
       {!folded && (
       <>
+      <nav className="mpk-qnav" aria-label="질문 넘기기">
+        <button type="button" className="mpk-qbtn" aria-label="이전 질문" disabled={qStep === 0} onClick={() => setQStep(0)}>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        <div className="mpk-qdots">
+          {[0, 1, 2].map((i) => (
+            <button key={i} type="button" className="mpk-qdot" aria-label={i < 2 ? `질문 ${i + 1}로 이동` : '결과 보기'} aria-current={qStep === i} disabled={i === 2 && !both} onClick={() => setQStep(i as 0 | 1 | 2)} />
+          ))}
+          <span className="mpk-qlabel">{qStep < 2 ? `질문 ${qStep + 1} / 2` : '결과'}</span>
+        </div>
+        <button type="button" className="mpk-qbtn" aria-label="다음" disabled={qStep === 2 || (qStep === 1 && !both)} onClick={() => setQStep((qStep + 1) as 1 | 2)}>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      </nav>
+      {qStep === 0 && (
       <div className="mpk-col">
         <div className="mpk-head">
           <span className="mpk-k">질문 1 · 언제</span>
@@ -528,6 +550,8 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
               desc={m.scene}
               onPick={() => {
                 setPickM(m.id);
+                // 답하면 다음으로: 질문 2가 비었으면 질문 2, 둘 다 찼으면 결과.
+                setQStep(pickG ? 2 : 1);
                 trackEvent('home_moment_select', { moment: m.id });
               }}
             />
@@ -536,6 +560,8 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
         <VoteCard title="다들 언제 뉴스를 볼까요" rows={MOMENTS.map((m) => ({ id: m.id, label: m.short, pct: dist?.shares.situation[m.id] }))} mine={pickM} total={dist?.total} tail="가 나처럼 이때 봐요" />
       </div>
 
+      )}
+      {qStep === 1 && (
       <div className="mpk-col">
         <div className="mpk-head">
           <span className="mpk-k">질문 2 · 무엇부터</span>
@@ -551,6 +577,8 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
               desc={g.hint}
               onPick={() => {
                 setPickG(g.id);
+                // 질문 2를 고르면 질문 1이 찼으면 결과, 아니면 질문 1로.
+                setQStep(pickM ? 2 : 0);
                 trackEvent('home_glance_select', { glance: g.id });
               }}
             />
@@ -558,9 +586,10 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
         </ul>
         <VoteCard title="다들 무엇부터 볼까요" rows={GLANCES.map((g) => ({ id: g.id, label: FIRST[g.id], pct: dist?.shares.glance[g.id] }))} mine={pickG} total={dist?.total} tail={pickG ? `가 나처럼 ${FIRST[pickG]} 봐요` : ''} />
       </div>
+      )}
 
       {/* 내 결과 — 두 질문에 모두 답하면 한 줄 띠로: 왼쪽 유형·설명, 오른쪽 '이 시간에 메일로 받기'. 답하기 전엔 안내 한 줄만. */}
-      {both ? (() => {
+      {qStep === 2 && both ? (() => {
         const r = resolveFormat(both.m, both.g);
         const name = FORMATS[r.formatIndex].name;
         return (
@@ -574,7 +603,7 @@ export function MomentPicker({ formatHref, onSubscribe, onPreview }: { /** '이�
           </div>
         );
       })() : (
-        <p className="mpk-hint" aria-live="polite">{pickM || pickG ? '남은 질문 하나만 고르면, 나에게 맞는 형태와 메일 받기가 여기에 나와요.' : '두 질문에 답하면, 나에게 맞는 형태와 메일 받기가 여기에 나와요. 정답은 없어요.'}</p>
+        <p className="mpk-hint" aria-live="polite">{qStep === 2 && !both ? '두 질문에 모두 답하면 여기에 결과가 나와요.' : pickM || pickG ? '남은 질문 하나만 고르면, 나에게 맞는 형태와 메일 받기가 여기에 나와요.' : '두 질문에 답하면, 나에게 맞는 형태와 메일 받기가 여기에 나와요. 정답은 없어요.'}</p>
       )}
       </>
       )}
