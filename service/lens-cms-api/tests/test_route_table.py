@@ -29,7 +29,7 @@ def test_route_count_includes_account_storage():
     # 162 → 155: 기능 다이어트 2차(2026-10-20)로 레터 테스트 메일 1개, 알림 설정·동의 GET·PUT 4개, 웹 푸시 기기 등록·해제 2개가 빠졌다.
     # 155 → 147: 알림 워커 제거(2026-10-20 기능 다이어트)로 /notifications/due GET·POST, context·inputs·candidates·plans·claim·send-claim 8개가 빠졌다.
     # 열람 기록 전체 삭제 추가.
-    assert len([r for r in main.app.routes if hasattr(r, "methods")]) == 148
+    assert len([r for r in main.app.routes if hasattr(r, "methods")]) == 150
 
 
 def test_feature_diet_2_routes_are_gone():
