@@ -48,7 +48,7 @@ type PaperColors = { -readonly [K in keyof typeof PAPER_BASE]: string };
 
 // 디자인 시안 비교용 룩(2026-12-16) — 홈 주소에 ?look=ft|economist|retro 를 붙이면 지면 색·질감·제목 서체만 바꿔 같은 기사로 비교한다.
 // 기본(base)은 지금 시안 B. 다른 룩은 레퍼런스의 "방향"만 빌린 것이며 각 매체의 로고·서체·이름은 쓰지 않는다.
-type LookKey = 'base' | 'ft' | 'economist' | 'retro';
+type LookKey = 'base' | 'ft' | 'economist' | 'retro' | 'real';
 const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune?: PaperTune; css?: (P: PaperColors) => string }> = {
   base: { label: '기본 — 미색 종이 + 은은한 질감' },
   ft: {
@@ -66,6 +66,35 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-side-h, .sp-body { font-family: inherit; } .sp-side-h { font-weight: 800; }
       .lz-mast { border-top-color: ${P.accent}; } .lz-mast::before { display: none; }
       .sp-deck-box { background: ${P.accent}; color: #fff; } .lz-tab.is-active::after { background: ${P.accent}; }`,
+  },
+  real: {
+    label: '실사형 — 실제 종이 지면(e-Paper)처럼: 흰 신문 용지, 굵은 고딕 제목, 작고 촘촘한 본문, 컬러 사진',
+    paper: { bg: '#fbfaf6', edge: '#d9d7d0', ink: '#111111', inkSoft: '#262626', meta: '#666666', rule: '#111111', hair: '#b9b9b9', accent: '#111111', brand: '#1a5fb4', photoBg: '#dddddd' },
+    tune: { grain: 0.25, fold: 0, age: 0.03, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 },
+    css: (P) => `
+      .lz-paper { box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 10px 30px -12px rgba(0,0,0,.28) !important; border-color: ${P.edge} !important; }
+      .lz-np-title { font-family: inherit; font-weight: 900; letter-spacing: -.02em; font-size: clamp(40px, 5.6vw, 64px); }
+      .lz-np-sub { letter-spacing: .1em; }
+      .lz-orn { display: none; }
+      .lz-ear { border: 1px solid ${P.rule}; padding: 6px 9px; } .lz-ear-r { border-right: 1px solid ${P.rule}; padding: 6px 9px; }
+      .lz-ear-k { color: ${P.ink}; }
+      .sp-lead-h { font-weight: 800; letter-spacing: -.065em; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.15; border-bottom: none; padding-bottom: 8px; }
+      .sp-lead-row { border-bottom: 1px solid ${P.rule}; padding-top: 6px; }
+      .sp-deck-box { background: transparent; color: ${P.ink}; border-top: 1px solid ${P.rule}; border-bottom: 1px solid ${P.rule}; padding: 3px 0; align-self: stretch; text-align: center; font-size: 12px; }
+      .sp-deck-line { padding-left: 0; font-size: 14px; font-weight: 800; letter-spacing: -.05em; line-height: 1.5; }
+      .sp-deck-line::before { content: none; }
+      .sp-body { font-size: 12.5px; line-height: 1.62; letter-spacing: -.03em; color: #1a1a1a; text-shadow: none; }
+      .sp-p { text-indent: .5em; }
+      .sp-more { display: none; }
+      .sp-byline { text-align: right; font-size: 11px; color: #444; }
+      .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; font-weight: 700; letter-spacing: -.05em; text-align: center; }
+      .sp-second-h { font-size: clamp(19px, 1.9vw, 23px); }
+      .sp-side-h { font-size: clamp(21px, 2vw, 26px); }
+      .sp-second-line { color: ${P.ink} !important; font-weight: 700 !important; }
+      .sp-side-deck { border-left: none; padding-left: 0; font-size: 13.5px; font-weight: 800; }
+      .sp-ht::after { display: none; }
+      .lz-tab.is-active::after { height: 2px; }
+    `,
   },
   retro: {
     label: '옛 신문형 — 누런 용지, 망점 사진, 진한 질감',
