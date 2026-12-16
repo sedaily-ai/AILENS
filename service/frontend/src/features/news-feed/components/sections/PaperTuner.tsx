@@ -16,8 +16,10 @@ export type PaperTune = {
   dot: number; // 사진 망점
 };
 
-// 기본값 — 사진은 색을 대부분 살리고(흑백 0.25·갈색 0.12) 망점은 아주 옅게. 종이는 결·바램만 은은하게, 접힌 자국은 거의 안 보이게.
-export const PAPER_TUNE_DEFAULTS: PaperTune = { grain: 0.55, fold: 0.03, age: 0.1, ink: 0.3, gray: 0.25, sepia: 0.12, contrast: 1.04, dot: 0.1 };
+// 기본값 = 실사형(2026-12-16 확정) — 사진은 원래 색, 종이 결·바램·잉크 번짐만 아주 옅게.
+export const PAPER_TUNE_DEFAULTS: PaperTune = { grain: 0.25, fold: 0, age: 0.03, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 };
+// 미색 시안(옛 기본값) — 사진 흑백 0.25·갈색 0.12, 망점 아주 옅게, 종이 결·바램 은은하게.
+export const PAPER_TUNE_CREAM: PaperTune = { grain: 0.55, fold: 0.03, age: 0.1, ink: 0.3, gray: 0.25, sepia: 0.12, contrast: 1.04, dot: 0.1 };
 
 export function paperTuneVars(t: PaperTune): CSSProperties {
   return {

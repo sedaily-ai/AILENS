@@ -50,7 +50,7 @@ type PaperColors = { -readonly [K in keyof typeof PAPER_BASE]: string };
 // 기본(base)은 지금 시안 B. 다른 룩은 레퍼런스의 "방향"만 빌린 것이며 각 매체의 로고·서체·이름은 쓰지 않는다.
 type LookKey = 'base' | 'ft' | 'economist' | 'retro' | 'real';
 const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune?: PaperTune; css?: (P: PaperColors) => string }> = {
-  base: { label: '기본 — 미색 종이 + 은은한 질감' },
+  base: { label: '미색 — 미색 종이 + 은은한 질감(옛 기본)', tune: PAPER_TUNE_CREAM },
   ft: {
     label: '경제지형 — 연분홍 용지색, 질감 없음, 명조 제목',
     paper: { bg: '#fff1e0', edge: '#ecd9c6', ink: '#33302e', inkSoft: '#4d4845', meta: '#807973', rule: '#33302e', hair: '#e9d6c4', accent: '#990f3d', brand: '#0d7680', photoBg: '#f2dfce' },
@@ -148,7 +148,7 @@ function fullPaperDate(iso?: string): string {
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
 import { PaperTimeMachine } from './PaperTimeMachine';
-import { PaperTuner, PAPER_TUNE_DEFAULTS, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
+import { PaperTuner, PAPER_TUNE_CREAM, PAPER_TUNE_DEFAULTS, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction }: { initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
@@ -157,7 +157,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
   const [tune, setTune] = usePaperTune();
   // 시안 비교 룩 — 주소의 ?look= 값(마운트 후 1회). 기본 외 룩은 정해진 질감값을 쓴다.
-  const [look, setLook] = useState<LookKey>('base');
+  // 기본 시안은 실사형(2026-12-16 확정). 다른 시안은 ?look= 로 비교용.
+  const [look, setLook] = useState<LookKey>('real');
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('look');
     if (q && q in LOOKS) {
@@ -176,7 +177,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     setLook(k);
     setTune(LOOKS[k].tune ?? PAPER_TUNE_DEFAULTS);
     const url = new URL(window.location.href);
-    if (k === 'base') url.searchParams.delete('look'); else url.searchParams.set('look', k);
+    if (k === 'real') url.searchParams.delete('look'); else url.searchParams.set('look', k);
     window.history.replaceState(null, '', url);
   };
   const [guideIndex, setGuideIndex] = useState(0);
@@ -635,6 +636,22 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         @media (max-width: 420px) { .lz-ways-hint { flex-basis: 100%; margin: 2px 0 0 2px; } }
         @media (prefers-reduced-motion: reduce) { .lz-way[data-new='true']::before { animation: none; } .lz-way { transition: none; } }
 
+        /* 지면 위 소개 영역 톤 정리(2026-12-16) — 파랑 알약 버튼·노란 물결 밑줄·흐르는 불빛을 걷어내고 지면과 같은 먹색·회색 선·직각으로.
+           (위의 2026-10-04 칩 규칙을 덮어쓴다. 마크업·링크·안내 열기 동작은 그대로) */
+        .lz-lead { color: #111; }
+        .lz-mark-line { display: none; }
+        .lz-sub { color: #444; font-weight: 500; }
+        .lz-find { color: #111; font-weight: 600; border-bottom-color: #999; }
+        .lz-find:hover { color: #111; border-bottom-color: #111; }
+        .lz-way, .lz-way::after, .lz-way-arrow-flow { animation: none !important; }
+        .lz-way::after, .lz-way-arrow-flow { display: none; }
+        .lz-way { height: 34px; border: 1px solid #666; border-radius: 0; background: transparent; color: #111; box-shadow: none; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+        .lz-way:hover { background: #111; border-color: #111; color: #fbfaf6; transform: none; }
+        .lz-way:active { transform: none; box-shadow: none; }
+        .lz-way:focus-visible { outline: 1px solid #111; outline-offset: 2px; }
+        .lz-way[data-new='true']::before { border-radius: 0; border: 1px solid #111; }
+        .lz-way-arrow-p { stroke: #999; stroke-width: 1.2; }
+        .lz-ways-hint { color: #888; font-weight: 500; }
         .lz-issue .lz-h { transition: color .18s ease; }
         .lz-issue:hover .lz-h { color: ${PAPER.accent}; }
         .lz-issue [data-hero-img] img { transition: transform .5s cubic-bezier(.22,.8,.22,1); }

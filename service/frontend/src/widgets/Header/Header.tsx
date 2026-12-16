@@ -57,8 +57,8 @@ const HEADER_INK = '#1c1a17';
 const HEADER_ACCENT = '#1f3a5f';
 // 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선, 활성 항목은 남색 굵은 밑줄, 마우스를 올리면 가는 먹색 밑줄이 가운데서 퍼진다.
 const HEADER_CSS = `
-  .hdr-paper { background: #faf8f3; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #faf8f3, 0 3px 0 #cfc6b3; }
-  .hdr-paper.is-frosted { background: rgba(250,248,243,.94); backdrop-filter: blur(10px); }
+  .hdr-paper { background: #f3f2ee; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #f3f2ee, 0 3px 0 #c9c6bd; }
+  .hdr-paper.is-frosted { background: rgba(243,242,238,.94); backdrop-filter: blur(10px); }
   .hdr-nav .hdr-tab { letter-spacing: -.01em; }
   .hdr-nav .hdr-tab + .hdr-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d3cbb9; }
   .hdr-nav .hdr-tab::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: 1px; height: 1px; background: ${HEADER_INK}; transition: left .2s ease, right .2s ease; }

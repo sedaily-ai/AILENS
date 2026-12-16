@@ -89,7 +89,7 @@ export function NewsFeedTab({
 
   // 홈 배경 — 흰색 대신 아주 옅은 미색(2026-12-16 시안 B). 지면(#f5f1e8)과 같은 색온도로 이어지게 한다.
   return (
-    <div className="min-h-screen" style={{ background: '#faf8f3' }}>
+    <div className="min-h-screen" style={{ background: '#f3f2ee' }}>
       {/* Noto Serif KR 로딩은 layout.tsx <head>의 <link> 하나로 통합했으므로 여기서 @import하지 않는다. */}
       <style>{`
         .editorial-title {
