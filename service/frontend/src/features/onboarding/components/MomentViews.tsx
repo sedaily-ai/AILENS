@@ -37,6 +37,8 @@ const keyPick = (fn: () => void) => (e: KeyboardEvent) => {
 export function PeopleDots({ pct }: { pct?: number }) {
   const lit = pct === undefined ? 0 : Math.max(pct > 0 ? 1 : 0, Math.round(pct / 5));
   return (
+    <>
+    <style>{CSS}</style>
     <div className="mv-dots" aria-hidden>
       {Array.from({ length: 20 }, (_, i) => (
         <svg key={i} viewBox="0 0 16 24" width="15" height="22" className={i < lit ? 'on' : ''} style={{ animationDelay: `${i * 0.03}s` }}>
@@ -45,6 +47,7 @@ export function PeopleDots({ pct }: { pct?: number }) {
         </svg>
       ))}
     </div>
+    </>
   );
 }
 

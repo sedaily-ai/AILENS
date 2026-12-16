@@ -130,7 +130,7 @@ function fullPaperDate(iso?: string): string {
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
 import { PaperTimeMachine } from './PaperTimeMachine';
-import { PaperTuner, PAPER_TUNE_CREAM, PAPER_TUNE_DEFAULTS, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
+import { PAPER_TUNE_CREAM, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro }: { /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
@@ -160,14 +160,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   }, []);
   const articleHref = (l: CmsLens) => (savedFormat === null ? lensPath(l) : `${lensPath(l)}?v=${savedFormat + 1}`);
   const effTune = tune;
-  // 조절 패널에서 시안을 고르면 그 시안의 질감값으로 슬라이더를 맞추고, 주소(?look=)도 바꿔 새로고침·공유해도 유지되게 한다.
-  const pickLook = (k: LookKey) => {
-    setLook(k);
-    setTune(LOOKS[k].tune ?? PAPER_TUNE_DEFAULTS);
-    const url = new URL(window.location.href);
-    if (k === 'real') url.searchParams.delete('look'); else url.searchParams.set('look', k);
-    window.history.replaceState(null, '', url);
-  };
   // 탭으로 지면을 고르면 고른 지면 안의 기사 4건(히어로 1 + 작은 카드 3)이 신문 1면처럼 동시에 보인다.
   const [activeTab, setActiveTab] = useState(0);
   const [turnDir, setTurnDir] = useState<1 | -1>(1);
@@ -654,11 +646,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         )}
       </div>
 
-      {variant === 'home' && (
-        <PaperTuner tune={tune} onChange={setTune}
-          looks={(Object.keys(LOOKS) as LookKey[]).map((k) => ({ key: k, label: LOOKS[k].label.split(' — ')[0] }))}
-          look={look} onLook={(k) => pickLook(k as LookKey)} />
-      )}
     </section>
   );
 }
