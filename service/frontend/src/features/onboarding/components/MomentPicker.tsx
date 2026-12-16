@@ -120,7 +120,6 @@ type SubscribeFn = (email: string, hour: number) => Promise<{ ok: true } | { ok:
 
 // 장면별 기본 받는 시각. 메일 구독 API가 8~20시만 받으므로 그 범위로 맞춘다(출근길 7시대 → 8시, 자기 전 → 20시).
 const DEFAULT_HOUR: Record<string, number> = { walk: 8, lunch: 12, 'commute-home': 18, bed: 20 };
-const HOURS = Array.from({ length: 13 }, (_, i) => 8 + i);
 // 빠른 선택 — 네 장면의 대표 시각. 내 장면 시각이 기본으로 골라져 있고, 그 밖의 시각은 '다른 시간'에서 고른다.
 const QUICK: { hour: number; scene: string }[] = [
   { hour: 8, scene: '출근길' },
@@ -129,6 +128,55 @@ const QUICK: { hour: number; scene: string }[] = [
   { hour: 20, scene: '자기 전' },
 ];
 const hourLabel = (h: number) => (h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : `오후 ${h - 12}시`);
+
+// 받는 시각 직접 입력 — 오전/오후 토글 + 숫자 직접 입력(−/+ 와 키보드 ↑↓도). 메일 API가 정시·8~20시만 받으므로 그 범위로 맞춘다.
+function TimeField({ hour, active, onChange }: { hour: number; active: boolean; onChange: (h: number) => void }) {
+  const pm = hour >= 12;
+  const h12 = hour > 12 ? hour - 12 : hour;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [warn, setWarn] = useState('');
+  const clamp = (h: number) => Math.min(20, Math.max(8, h));
+  const commit = (raw: string, isPm = pm) => {
+    const n = parseInt(raw, 10);
+    setDraft(null);
+    if (Number.isNaN(n) || n < 1 || n > 12) { setWarn('1~12 사이 숫자로 적어 주세요'); return; }
+    const h24 = isPm ? (n === 12 ? 12 : n + 12) : n === 12 ? 12 : n;
+    const c = clamp(h24);
+    setWarn(c !== h24 ? `${hourLabel(c)}로 맞췄어요 · 오전 8시~오후 8시 사이에 보낼 수 있어요` : '');
+    onChange(c);
+  };
+  const step = (d: number) => { setWarn(''); onChange(clamp(hour + d)); };
+  return (
+    <div className={`mpk-tf${active ? ' on' : ''}`}>
+      <span className="mpk-tf-k">직접 입력</span>
+      <div className="mpk-seg" role="radiogroup" aria-label="오전 오후">
+        <button type="button" role="radio" aria-checked={!pm} onClick={() => commit(String(h12 === 12 ? 11 : h12), false)}>오전</button>
+        <button type="button" role="radio" aria-checked={pm} onClick={() => commit(String(h12), true)}>오후</button>
+      </div>
+      <div className="mpk-step">
+        <button type="button" aria-label="한 시간 앞으로" onClick={() => step(-1)} disabled={hour <= 8}>−</button>
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={2}
+          aria-label="받는 시(1~12)"
+          value={draft ?? String(h12)}
+          onFocus={(e) => { setDraft(String(h12)); e.currentTarget.select(); }}
+          onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+          onBlur={(e) => commit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); setDraft(null); step(1); }
+            if (e.key === 'ArrowDown') { e.preventDefault(); setDraft(null); step(-1); }
+          }}
+        />
+        <span className="mpk-step-u">시</span>
+        <button type="button" aria-label="한 시간 뒤로" onClick={() => step(1)} disabled={hour >= 20}>+</button>
+      </div>
+      <p className="mpk-tf-sum" aria-live="polite">{warn || <>매일 <b>{hourLabel(hour)}</b>에 보내요</>}</p>
+    </div>
+  );
+}
 
 // 투표 결과 아래 '이 시간에 메일로 받기' — 이메일·시각·동의(미리 체크하지 않음). 신청하면 확인 메일이 가고, 확인해야 발송이 시작된다.
 function MailBox({ momentId, onSubscribe }: { momentId: string; onSubscribe: SubscribeFn }) {
@@ -159,26 +207,15 @@ function MailBox({ momentId, onSubscribe }: { momentId: string; onSubscribe: Sub
       }}
     >
       <p className="mpk-mail-h">이 시간에 맞춰 메일로 받아 보기</p>
-      <div className="mpk-time" role="radiogroup" aria-label="받는 시각">
+      <div className="mpk-time" role="radiogroup" aria-label="자주 쓰는 시각">
         {QUICK.map((q) => (
           <button key={q.hour} type="button" role="radio" aria-checked={!custom && hour === q.hour} className="mpk-tc" onClick={() => { setCustom(false); setHour(q.hour); }}>
             <b>{hourLabel(q.hour)}</b>
             <span>{q.scene}</span>
           </button>
         ))}
-        {custom ? (
-          <select className="mpk-tsel" aria-label="다른 시각" value={hour} onChange={(e) => setHour(Number(e.target.value))} autoFocus>
-            {HOURS.map((h) => (
-              <option key={h} value={h}>{hourLabel(h)}</option>
-            ))}
-          </select>
-        ) : (
-          <button type="button" className="mpk-tc mpk-tc-more" onClick={() => setCustom(true)}>
-            <b>다른 시간</b>
-            <span>8~20시</span>
-          </button>
-        )}
       </div>
+      <TimeField hour={hour} active={custom} onChange={(h) => { setCustom(true); setHour(h); }} />
       <div className="mpk-mail-row">
         <input type="email" inputMode="email" autoComplete="email" placeholder="이메일 주소" aria-label="이메일 주소" value={email} onChange={(e) => setEmail(e.target.value)} />
         <button type="submit" disabled={!valid || !consent || state.kind === 'busy'}>{state.kind === 'busy' ? '신청 중…' : '받아 보기'}</button>
@@ -187,7 +224,7 @@ function MailBox({ momentId, onSubscribe }: { momentId: string; onSubscribe: Sub
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
         <span><b>[필수]</b> 레터 메일 수신에 동의해요 · <Link href="/privacy" target="_blank">개인정보처리방침</Link></span>
       </label>
-      <p className="mpk-mail-n">{state.kind === 'error' ? state.message : '오늘의 레터(읽기)로 보내요 · 오전 8시~오후 8시 · 언제든 수신 해지'}</p>
+      <p className="mpk-mail-n">{state.kind === 'error' ? state.message : '오늘의 레터(읽기)로 보내요 · 언제든 수신 해지'}</p>
     </form>
   );
 }
@@ -326,7 +363,7 @@ export function MomentPicker({ formatHref, onSubscribe }: { /** 형태 i(0~3)로
         .mpk-mail { padding-left: 32px; border-left: 1px solid #eef1f6; }
         .mpk-mail-h { margin: 0; font-size: 14px; font-weight: 800; color: ${INK}; }
         .mpk-mail-d { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #444; word-break: keep-all; }
-        .mpk-time { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+        .mpk-time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
         .mpk-tc { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px; border: 1px solid #d5dbe6; border-radius: 10px; background: #fff; font: inherit; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
         .mpk-tc b { font-size: 13px; font-weight: 700; color: ${INK}; white-space: nowrap; }
         .mpk-tc span { font-size: 11px; color: #8b95a5; }
@@ -334,7 +371,30 @@ export function MomentPicker({ formatHref, onSubscribe }: { /** 형태 i(0~3)로
         .mpk-tc[aria-checked='true'] { border-color: #5b8def; background: #f4f7fe; box-shadow: 0 0 0 3px rgba(91,141,239,.12); }
         .mpk-tc[aria-checked='true'] b { color: #3d70de; }
         .mpk-tc-more b { color: #4b5563; }
-        .mpk-tsel { height: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #5b8def; border-radius: 10px; background: #f4f7fe; font: inherit; font-size: 13px; font-weight: 700; color: #3d70de; }
+        .mpk-tc-in { gap: 2px; padding: 5px 4px; cursor: text; }
+        .mpk-tc-in span { order: -1; }
+        .mpk-tc-in input { width: 100%; max-width: 104px; border: none; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: ${INK}; text-align: center; }
+        .mpk-tc-in input:focus { outline: none; }
+        .mpk-tc-in.on, .mpk-tc-in:focus-within { border-color: #5b8def; background: #f4f7fe; box-shadow: 0 0 0 3px rgba(91,141,239,.12); }
+        .mpk-tc-in.on input { color: #3d70de; }
+        .mpk-tf { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 8px; padding: 8px 10px; border: 1px dashed #d5dbe6; border-radius: 12px; background: #fbfcfe; transition: border-color .15s ease, background .15s ease; }
+        .mpk-tf.on { border-style: solid; border-color: #5b8def; background: #f4f7fe; }
+        .mpk-tf-k { font-size: 12px; font-weight: 700; color: #4b5563; }
+        .mpk-seg { display: inline-flex; padding: 2px; border-radius: 9px; background: #eef1f6; }
+        .mpk-seg button { padding: 4px 10px; border: none; border-radius: 7px; background: transparent; font: inherit; font-size: 12.5px; font-weight: 700; color: #6b7280; cursor: pointer; }
+        .mpk-seg button[aria-checked='true'] { background: #fff; color: #3d70de; box-shadow: 0 1px 2px rgba(17,24,39,.12); }
+        .mpk-step { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid #d5dbe6; border-radius: 9px; background: #fff; }
+        .mpk-step button { width: 26px; height: 26px; border: none; border-radius: 7px; background: transparent; font: inherit; font-size: 16px; line-height: 1; color: #4b5563; cursor: pointer; }
+        .mpk-step button:hover:not(:disabled) { background: #eef1f6; }
+        .mpk-step button:disabled { color: #c7ccd6; cursor: default; }
+        .mpk-step input { width: 30px; height: 26px; border: none; background: transparent; font: inherit; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; color: ${INK}; text-align: right; }
+        .mpk-step input:focus { outline: none; color: #3d70de; }
+        .mpk-step-u { padding-right: 4px; font-size: 13px; color: #4b5563; }
+        .mpk-tf-sum { flex: 1; min-width: 150px; margin: 0; text-align: right; font-size: 12.5px; color: #374151; }
+        .mpk-tf-sum b { color: #3d70de; }
+        .mpk-sum { margin: 8px 0 0; font-size: 12.5px; color: #374151; }
+        .mpk-sum b { color: #3d70de; }
+        .mpk-tsel-unused { height: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #5b8def; border-radius: 10px; background: #f4f7fe; font: inherit; font-size: 13px; font-weight: 700; color: #3d70de; }
         .mpk-mail-row { display: flex; gap: 6px; margin-top: 8px; }
         .mpk-mail-row select, .mpk-mail-row input { height: 38px; padding: 0 10px; border: 1px solid #d5dbe6; border-radius: 10px; background: #fff; font: inherit; font-size: 13.5px; color: ${INK}; }
         .mpk-mail-row input { flex: 1; min-width: 0; }
@@ -344,7 +404,7 @@ export function MomentPicker({ formatHref, onSubscribe }: { /** 형태 i(0~3)로
         .mpk-mail-c { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: #555; cursor: pointer; }
         .mpk-mail-c a { color: #555; }
         .mpk-mail-n { margin: 6px 0 0; font-size: 11.5px; line-height: 1.55; color: #8b95a5; word-break: keep-all; }
-        @media (max-width: 480px) { .mpk-time { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 480px) { .mpk-time { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mpk-tf-sum { text-align: left; } }
         @keyframes dc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
         .dc-bar { transform-origin: left center; animation: dc-grow .7s cubic-bezier(.22,.8,.22,1) both; }
         @media (prefers-reduced-motion: reduce) { .dc-bar { animation: none; } }
