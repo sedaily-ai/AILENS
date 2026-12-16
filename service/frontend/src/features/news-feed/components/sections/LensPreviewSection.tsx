@@ -45,11 +45,12 @@ const PAPER = {
   photoBg: '#e6e0d3',
 } as const;
 // 종이 결 — 아주 옅은 노이즈(SVG feTurbulence). 이미지 파일 없이 데이터 URI로 깐다.
-const PAPER_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
+const PAPER_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
 // 인쇄물 톤 — 사진 채도를 살짝 낮추고 따뜻하게(원본 이미지는 그대로, 표시만).
-// 레트로(2026-12-16 B-4) — 종이 접힌 자국(가로 가운데) + 가장자리 누렇게 바램. 종이 결(PAPER_GRAIN) 위에 겹친다.
-const PAPER_FOLD = 'linear-gradient(to bottom, transparent calc(50% - 1px), rgba(70,55,30,.08) 50%, rgba(255,252,240,.45) calc(50% + 1px), transparent calc(50% + 3px))';
-const PAPER_AGE = 'radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, rgba(176,142,82,.14) 100%)';
+// 레트로(2026-12-16 B-4) — 종이 접힌 자국(가로 가운데) + 가장자리 누렇게 바램 + 종이 결.
+// 세기는 모두 CSS 변수(--pt-*)로 받는다. 기본값은 PAPER_TUNE_DEFAULTS, 로컬에서 ?tune=1 로 열면 조절 패널(PaperTuner)이 값을 바꾼다.
+const PAPER_FOLD = 'linear-gradient(to bottom, transparent calc(50% - 1px), rgba(70,55,30,var(--pt-fold)) 50%, rgba(255,252,240,calc(var(--pt-fold) * 5)) calc(50% + 1px), transparent calc(50% + 3px))';
+const PAPER_AGE = 'radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, rgba(176,142,82,var(--pt-age)) 100%)';
 // 부제 줄 — context의 "■" 표시를 줄 나눔으로 쓴다(실제 지면 부제처럼 굵은 줄 여러 개). ■가 없으면 한 덩어리.
 function deckLines(context?: string | null): string[] {
   if (!context) return [];
@@ -78,11 +79,14 @@ function fullPaperDate(iso?: string): string {
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
 import { PaperTimeMachine } from './PaperTimeMachine';
+import { PaperTuner, paperTuneVars, usePaperTune } from './PaperTuner';
 
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction }: { initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
   const items = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
   const [showGuide, setShowGuide] = useState(false);
+  // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
+  const [tune, setTune] = usePaperTune();
   const [guideIndex, setGuideIndex] = useState(0);
   function openGuide(i: number) {
     setGuideIndex(i);
@@ -379,14 +383,17 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-second-line { padding-left: 0 !important; }
         .sp-second-line::before { content: none; }
         /* 망점 인쇄 사진(약하게) — 갈색 단색 + 3px 점무늬. 기사에 마우스를 올리면 원래 색으로 돌아온다. */
-        .sp-ht img { filter: grayscale(1) sepia(.38) contrast(1.1) brightness(1.03); transition: filter .35s ease, transform .5s cubic-bezier(.22,.8,.22,1); }
-        .sp-ht::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .32; transition: opacity .35s ease;
+        .sp-ht img { filter: grayscale(var(--pt-gray)) sepia(var(--pt-sepia)) contrast(var(--pt-contrast)); transition: filter .35s ease, transform .5s cubic-bezier(.22,.8,.22,1); }
+        .sp-ht::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: var(--pt-dot); transition: opacity .35s ease;
           background-image: radial-gradient(circle at center, rgba(40,30,18,.9) .55px, transparent 1.15px); background-size: 3px 3px; }
         a:hover .sp-ht img, a:focus-visible .sp-ht img { filter: none; }
         a:hover .sp-ht::after, a:focus-visible .sp-ht::after { opacity: 0; }
         @media (prefers-reduced-motion: reduce) { .sp-ht img, .sp-ht::after { transition: none; } }
         /* 잉크 번짐 — 본문 글자 가장자리를 아주 살짝 */
-        .sp-body { text-shadow: 0 0 .35px rgba(28,26,23,.45); }
+        .sp-body { text-shadow: 0 0 .35px rgba(28,26,23,var(--pt-ink)); }
+        /* 종이 결 — 지면 전체 위에 곱하기로 얹는 오버레이(글자 위에도 살짝 묻어 인쇄물처럼). */
+        .lz-paper { position: relative; }
+        .lz-paper::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: var(--pt-grain); background-image: ${PAPER_GRAIN}; }
         /* 신문 본문 — 명조, 양끝 맞춤, 문단 첫 줄 들여쓰기. 2단 본문은 단 사이 가는 괘선. */
         .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: justify; word-break: break-all; line-break: strict; }
         .sp-p { display: block; text-indent: .7em; }
@@ -609,7 +616,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         style={{
           // 지면 — 미색 신문 용지 + 옅은 종이 결. 웹 카드처럼 보이던 둥근 모서리·떠 있는 그림자는 없애고, 바닥에 닿은 얇은 그림자 한 겹만 둔다.
           backgroundColor: PAPER.bg,
-          backgroundImage: `${PAPER_FOLD}, ${PAPER_AGE}, ${PAPER_GRAIN}`,
+          backgroundImage: `${PAPER_FOLD}, ${PAPER_AGE}`,
+          ...paperTuneVars(tune),
           boxShadow: '0 1px 0 rgba(60,50,35,.05), 0 2px 6px -4px rgba(60,50,35,.18)',
           border: `1px solid ${PAPER.edge}`,
           borderRadius: 0,
@@ -701,6 +709,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         )}
       </div>
 
+      {variant === 'home' && <PaperTuner tune={tune} onChange={setTune} />}
       {showGuide && <LensFormatGuide initialIndex={guideIndex} onClose={closeGuide} onGo={heroHref ? goToFormat : undefined} />}
     </section>
   );
