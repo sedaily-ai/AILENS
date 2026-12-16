@@ -12,7 +12,7 @@ import { Header } from "@/widgets/Header";
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
 import { MomentPicker } from "@/features/onboarding";
-import { EDITORS, subscribeByEmail } from "@/features/letter";
+import { EDITORS, fetchMailPreview, subscribeByEmail } from "@/features/letter";
 import { pickTopArticle } from "@/shared/lib/content/topArticle";
 import { lensPath } from "@ailens/domain";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
@@ -99,6 +99,7 @@ export function FeedPage({
                 <MomentPicker
                   formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined}
                   // 메일 받기는 기존 레터 구독(이중 확인·수신거부)을 그대로 쓴다. 에디터는 전원으로 신청한다.
+                  onPreview={fetchMailPreview}
                   onSubscribe={(email, hour) => subscribeByEmail({ email, editors: EDITORS.map((e) => e.id), frequency: 'daily', sendHour: hour })}
                 />
               );

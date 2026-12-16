@@ -11,7 +11,7 @@ export { useFollowedEditors } from './lib/useFollowedEditors';
 export { fetchLetterListResult } from './data/letterApi';
 export { SubscribeDialog } from './components/dialog/SubscribeDialog';
 // 홈 투표 결과의 '이 시간에 메일로 받기'(FeedPage가 조립)에서 같은 구독 API를 쓴다.
-export { subscribeByEmail, type SubscribeResult } from './data/interestApi';
+export { subscribeByEmail, fetchMailPreview, type SubscribeResult } from './data/interestApi';
 export { LETTER_CSS } from './components/letterStyles';
 
 export { LetterShelfStatus } from './components/LetterShelfStatus';
