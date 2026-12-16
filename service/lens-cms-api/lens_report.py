@@ -2,16 +2,15 @@
 
 입력은 대화 화면의 '근거 서랍'에 담긴 기사들이며, 모델은 이 기사 밖의 사실·수치를 쓰지 않는다.
 근거 번호가 없는 문장은 그대로 돌려보내 화면이 '근거 없음'으로 표시하게 한다(해석·전망 문장이 여기에 해당).
-모델 호출은 챗봇과 같은 inference profile(`BEDROCK_MODEL_ID_CHATBOT`)을 경유한다.
+모델 호출은 `lens_bedrock` 의 application inference profile(`lens-report-haiku-5-5`)을 경유한다.
 """
 import json
 import logging
 import re
 from typing import Any, Dict, List, Optional
 
-from config.constants import BEDROCK_MODEL_ID_CHATBOT
-from services.chat.engine import get_bedrock_client
-from services.chat.fact_gate import numbers_supported
+import lens_bedrock
+from fact_gate import numbers_supported
 
 logger = logging.getLogger(__name__)
 
@@ -90,19 +89,7 @@ def parse_model_json(raw: str) -> Any:
 
 
 def _call_model(prompt: str) -> str:
-    resp = get_bedrock_client().invoke_model(
-        modelId=BEDROCK_MODEL_ID_CHATBOT,
-        contentType="application/json",
-        accept="application/json",
-        body=json.dumps({
-            "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": 1800,
-            "system": _SYSTEM,
-            "messages": [{"role": "user", "content": prompt}],
-        }),
-    )
-    body = json.loads(resp['body'].read())
-    return "".join(b.get('text', '') for b in body.get('content', []) if b.get('type') == 'text')
+    return lens_bedrock.invoke(lens_bedrock.REPORT_MODEL_ID, _SYSTEM, [{"role": "user", "content": prompt}], 1800)
 
 
 def generate_report(raw_evidence: Any, topic: Optional[str] = None) -> Optional[Dict[str, Any]]:

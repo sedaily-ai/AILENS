@@ -1,6 +1,6 @@
 """AI LENS 대화 응답 구성 단위 테스트 (AWS·DB 미접속).
 
-실행: cd service/backend && python3 -m pytest tests/test_lens_chat.py -v
+실행: cd service/lens-cms-api && python3 -m pytest tests/test_lens_chat.py -v
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ _BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from services.chat import lens_chat  # noqa: E402
+import lens_chat  # noqa: E402
 
 EV = [
     {"title": "A", "date": "12.15", "note": "a", "link": "u1"},
@@ -48,5 +48,22 @@ def test_no_evidence_skips_the_model(monkeypatch):
 
 
 def test_to_evidence_formats_date_and_trims_note():
-    e = lens_chat.to_evidence({"title_ko": "제목", "published_at": "2026-12-15T09:00:00+09:00", "body": "가 " * 400, "original_link": "x"})
+    e = lens_chat.to_evidence({"title_ko": "제목", "published_at": "2026-12-15T09:00:00+09:00", "content_ko": "가 " * 400, "original_link": "x"})
     assert e["date"] == "12.15" and len(e["note"]) <= lens_chat._SNIPPET_CHARS and e["link"] == "x"
+
+
+def test_snippet_starts_near_the_first_keyword():
+    body = "서론 " * 60 + "달러 환율이 1,344.4원에 마감했다. " + "뒷부분 " * 80
+    snip = lens_chat.make_snippet(body, ["환율"])
+    assert "1,344.4원" in snip and len(snip) <= lens_chat._SNIPPET_CHARS
+
+
+def test_retrieve_ranks_articles_hit_by_more_keywords_first(monkeypatch):
+    def fake_search(kw):
+        return {
+            "환율": [{"news_id": "a", "title_ko": "A", "content_ko": "환율", "published_at": "2026-12-01T00:00:00"}, {"news_id": "b", "title_ko": "B", "content_ko": "환율 금리", "published_at": "2026-11-30T00:00:00"}],
+            "금리": [{"news_id": "b", "title_ko": "B", "content_ko": "환율 금리", "published_at": "2026-11-30T00:00:00"}],
+        }[kw]
+    monkeypatch.setattr(lens_chat, "_search", fake_search)
+    out = lens_chat.retrieve_evidence("환율 금리")
+    assert [e["title"] for e in out] == ["B", "A"]

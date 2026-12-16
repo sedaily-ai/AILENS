@@ -1,6 +1,6 @@
 """AI LENS 보고서 초안 정리 단위 테스트 (AWS 미접속).
 
-실행: cd service/backend && python3 -m pytest tests/test_lens_report.py -v
+실행: cd service/lens-cms-api && python3 -m pytest tests/test_lens_report.py -v
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ _BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from services.chat import lens_report  # noqa: E402
+import lens_report  # noqa: E402
 
 EV = [{"title": "A", "date": "12.15", "note": "a", "link": ""}, {"title": "B", "date": "12.09", "note": "b", "link": ""}]
 

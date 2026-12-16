@@ -1,6 +1,6 @@
 """숫자 검증(Fact Gate) 단위 테스트 (AWS·DB 미접속).
 
-실행: cd service/backend && python3 -m pytest tests/test_fact_gate.py -v
+실행: cd service/lens-cms-api && python3 -m pytest tests/test_fact_gate.py -v
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ _BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from services.chat import fact_gate, lens_chat, lens_report  # noqa: E402
+import fact_gate, lens_chat, lens_report  # noqa: E402
 
 EV = [{"title": "미국 금리 동결, 달러 강세", "date": "12.15", "note": "달러 1,344.4원 마감, 상승률 0.8%", "link": ""}]
 

@@ -108,36 +108,6 @@ async def chat(request: Request):
     }
 
 
-@app.post("/api/lens-chat")
-async def lens_chat(request: Request):
-    """AI LENS 대화 화면 엔드포인트 — 본문·근거 기사·후속 칩·근거 부족 안내를 구조화해 반환한다."""
-    import asyncio
-    from services.chat.lens_chat import generate_lens_reply
-
-    body = await request.json()
-    message = str(body.get("message", "")).strip()
-    if not message:
-        return JSONResponse(status_code=400, content={"error": "메시지를 입력해주세요."})
-    if len(message) > 300:
-        return JSONResponse(status_code=400, content={"error": "질문은 300자 이내로 입력해주세요."})
-    history = body.get("history") if isinstance(body.get("history"), list) else None
-    return await asyncio.to_thread(generate_lens_reply, message, history)
-
-
-@app.post("/api/lens-report")
-async def lens_report(request: Request):
-    """AI LENS 보고서 초안 엔드포인트 — 이용자가 모은 근거 기사로만 문서를 쓰고 문장마다 근거 번호를 단다."""
-    import asyncio
-    from services.chat.lens_report import generate_report
-
-    body = await request.json()
-    topic = body.get("topic") if isinstance(body.get("topic"), str) else None
-    doc = await asyncio.to_thread(generate_report, body.get("evidence"), topic)
-    if doc is None:
-        return JSONResponse(status_code=422, content={"error": "근거 기사가 없거나 초안을 만들지 못했어요."})
-    return doc
-
-
 @app.post("/api/chat/stream")
 async def chat_stream(request: Request):
     """MBTI 챗봇 스트리밍 엔드포인트 (SSE)"""
