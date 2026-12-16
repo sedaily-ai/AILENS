@@ -1,0 +1,5 @@
+Using the penguin mascot in the first reference image EXACTLY as the character (same face shape, same blue striped knit beanie with white pom-pom, same blue and white striped shirt, same big yellow bow tie, same dark gray flippers, same orange feet, same flat 2D vector style with no outlines), draw a new pose.
+
+Pose: the penguin is standing and WATCHING a video on a tablet. It holds a landscape tablet with both flippers in front of its chest; the screen faces the viewer, dark navy with a bright blue bar chart, a big round play-style graphic and a thin progress bar at the bottom, NO readable text. The penguin has wide curious round dark eyes with sparkly white highlights looking at the screen, small open mouth in amazement, pink cheeks, head leaning slightly forward. Three-quarter view facing slightly right, full body visible from the beanie to the feet.
+
+Style: clean flat vector mascot, solid color fills, soft two-tone shading, NO outlines, NO 3D look, NO text or letters anywhere, no purple. Transparent background, no ground shadow, centered with margin.
