@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Header } from '@/widgets/Header';
 import { SearchOverlay } from '@/shared/ui/search/SearchOverlay';
 import { buildHeaderTabs, type HeaderTabKey } from '@/shared/lib/headerTabs';
+import { SkyBackdrop } from '@/features/onboarding';
 
 // Header/검색 오버레이 배선 + "요즘 많이 읽힌 글" 사이드바 그리드를 페이지마다 반복하지 않는다
 // (widgets/StaticPageShell과 같은 이유이며, 이쪽은 사이드바 있는 기사형 페이지용이다).
@@ -25,11 +26,13 @@ export function ArticlePageShell({ sidebar, afterContent, activeTab, children }:
   const [showSearch, setShowSearch] = useState(false);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white sky-shell isolate">
+      {/* 홈에서 고른 시간대의 하늘을 상세에서도 이어 쓴다(고르기 전에는 보이지 않음). */}
+      <SkyBackdrop detail />
       <Header searchOpen={showSearch} onSearch={() => setShowSearch((open) => !open)} tabs={buildHeaderTabs(activeTab)} />
       <SearchOverlay open={showSearch} onClose={() => setShowSearch(false)} />
 
-      <div className="mx-auto" style={{ maxWidth: 1320, padding: 'clamp(8px, 2vw, 16px) clamp(24px, 3.5vw, 44px) 0' }}>
+      <div className="mx-auto sky-panel" style={{ maxWidth: 1320, padding: 'clamp(8px, 2vw, 16px) clamp(24px, 3.5vw, 44px) 0' }}>
         {sidebar ? (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" style={{ columnGap: 64 }}>
             <div style={{ minWidth: 0 }}>{children}</div>

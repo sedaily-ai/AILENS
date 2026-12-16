@@ -11,7 +11,7 @@ import { Header } from "@/widgets/Header";
 
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
-import { MomentPicker } from "@/features/onboarding";
+import { MomentPicker, SkyBackdrop } from "@/features/onboarding";
 import { EDITORS, fetchMailPreview, subscribeByEmail } from "@/features/letter";
 import { pickTopArticle } from "@/shared/lib/content/topArticle";
 import { lensPath } from "@ailens/domain";
@@ -64,7 +64,9 @@ export function FeedPage({
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
+    <div className="min-h-screen bg-[#F8F9FA] flex flex-col isolate">
+      {/* 홈 배경 하늘 — 투표 질문 1의 시간대에 따라 배경색만 바뀐다(isolate: 하늘이 이 박스 배경 위, 내용 아래에 깔리게 한다). */}
+      <SkyBackdrop />
       {/* Header - 1단 통합 */}
       {/* 탭 배열은 headerTabs.ts의 buildHeaderTabs()를 그대로 쓴다. 이 배열의 항목은 모두 href 이동이라 onClick 전환이 없으며,
           별도 사본을 두면 상단 탭 개편 때 옛 링크가 남는다(SiteFooter.tsx CONTENT_LINKS는 아직 별도 사본이므로 주의).

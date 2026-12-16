@@ -2,7 +2,7 @@
 
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { GLANCES, GLANCE_MBTI, type Glance, type Moment } from '../lib/moments';
-import { GlanceArt } from './GlanceArt';
+import { Mascot, POSE_OF_GLANCE } from './Mascot';
 import { OnboardingHeader } from './OnboardingHeader';
 
 // 질문 2 — "그때 뉴스를 열면, 가장 먼저 눈이 가는 건?" 같은 상황에서도 눈이 먼저 가는 곳은 사람마다 다르다(인지 유형).
@@ -42,7 +42,7 @@ export function GlanceStep({ moment, onSelect, onBack, onSkip }: { moment: Momen
               }}
               style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', padding: '14px 16px 14px 12px', textAlign: 'left', cursor: 'pointer', borderRadius: 16, border: '1px solid #e5e7eb', background: '#ffffff', boxShadow: '0 1px 2px rgba(15,23,42,.04)' }}
             >
-              <GlanceArt id={g.id} />
+              <Mascot name={POSE_OF_GLANCE[g.id]} height={96} breathe={false} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>{g.label}</span>
                 <span style={{ display: 'block', marginTop: 4, fontSize: 12.5, lineHeight: 1.55, color: '#6b7280', wordBreak: 'keep-all' }}>{g.hint}</span>

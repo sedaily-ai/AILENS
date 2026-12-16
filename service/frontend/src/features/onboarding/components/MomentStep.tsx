@@ -1,6 +1,6 @@
 'use client';
 
-import { MomentArt } from './MomentArt';
+import { Mascot, SCENE_OF_MOMENT } from './Mascot';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { MOMENTS, MOMENT_MBTI, type Moment } from '../lib/moments';
 import { OnboardingHeader } from './OnboardingHeader';
@@ -54,7 +54,7 @@ export function MomentStep({ onSelect, onSkip }: { onSelect: (moment: Moment) =>
                 boxShadow: '0 1px 2px rgba(15,23,42,.04)',
               }}
             >
-              <MomentArt id={m.id} size={112} />
+              <Mascot name={SCENE_OF_MOMENT[m.id]} height={104} breathe={false} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>{m.tag}</span>
                 <span style={{ display: 'block', marginTop: 4, fontSize: 12.5, lineHeight: 1.55, color: '#6b7280', wordBreak: 'keep-all' }}>{m.scene}</span>

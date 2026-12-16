@@ -41,8 +41,9 @@ export function NewsFeedTab({
   const archiveItems = initialArchiveItems ?? [];
 
   // 홈 배경 — 흰색 대신 아주 옅은 미색(2026-12-16 시안 B). 지면(#f5f1e8)과 같은 색온도로 이어지게 한다.
+  // 색은 FeedPage의 SkyBackdrop이 칠한다(기본 #f3f2ee, 투표에서 시간대를 고르면 하늘색으로 변함). 여기는 투명으로 둔다.
   return (
-    <div className="min-h-screen" style={{ background: '#f3f2ee' }}>
+    <div className="min-h-screen">
       {/* Noto Serif KR 로딩은 layout.tsx <head>의 <link> 하나로 통합했으므로 여기서 @import하지 않는다. */}
       <style>{`
         .editorial-title {

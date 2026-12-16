@@ -1,0 +1,7 @@
+Redraw the penguin mascot from the reference photo as a high-quality flat 2D vector-style mascot illustration for a news app.
+
+Keep the character identical in identity: chubby chibi penguin, very large round head, white face with dark gray rim at the sides, closed happy smiling eyes (curved arcs), soft pink cheeks, small orange beak with open red mouth, light blue knit beanie with white stripes, ribbed cuff and white pom-pom, blue and white horizontal striped shirt, big yellow bow tie, small dark gray flippers.
+
+Style: clean flat vector mascot, smooth solid color fills, subtle soft shading with at most two tones per color, NO outlines, NO heavy gradients, NO 3D render look, NO text. Pastel and friendly, polished like a professional app mascot (Duolingo / Notion-style character quality). Pastel blue, peach and coral accents only, no purple.
+
+Pose: standing facing slightly to the right (three-quarter view), full body visible from head to feet including small orange feet, relaxed happy pose, one flipper slightly raised in greeting. Centered, plenty of margin, transparent background, no ground shadow.
