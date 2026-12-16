@@ -2,11 +2,9 @@ import { FeedPage } from "@/widgets/FeedPage";
 import { fetchVideos, fetchWebtoons, fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, toWebtoonPreviewSummaries, toVideoPreviewSummaries } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
 import { pickLensPostsForHome, trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
-import { fetchFollowingLetters } from "@/shared/lib/api/todayLettersApi";
 import { fetchHomePlayerPosts, toAudioPreviewSummaries } from "@/shared/lib/api/homePlayerApi";
 import type { CmsVideo, CmsWebtoon, CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import type { TodayLetterCardLike } from "@/shared/lib/api/todayLettersApi";
 import type { HomePlayerPost } from "@/shared/lib/api/homePlayerApi";
 
 // 홈은 항상 메인 피드를 보여 준다. FeedPage는 selectedGroup: MbtiGroupId를 필수 prop으로 받지만 내부적으로 거의 쓰지 않으므로 고정 상수만 넘긴다.
@@ -17,7 +15,6 @@ interface HomeContentProps {
   initialVideos: CmsVideo[];
   initialLensPosts: CmsLens[];
   initialArchiveItems: ArchiveItem[];
-  initialHotLetters: TodayLetterCardLike[];
   initialHomePlayerPosts: HomePlayerPost[];
   paperDates?: string[];
 }
@@ -27,7 +24,6 @@ function HomeContent({
   initialVideos,
   initialLensPosts,
   initialArchiveItems,
-  initialHotLetters,
   initialHomePlayerPosts,
   paperDates,
 }: HomeContentProps) {
@@ -38,7 +34,6 @@ function HomeContent({
       initialVideos={initialVideos}
       initialLensPosts={initialLensPosts}
       initialArchiveItems={initialArchiveItems}
-      initialHotLetters={initialHotLetters}
       initialHomePlayerPosts={initialHomePlayerPosts}
       paperDates={paperDates}
     />
@@ -60,7 +55,6 @@ export default async function HomePage() {
     initialVideos,
     initialLensPosts,
     letters,
-    initialHotLetters,
     initialHomePlayerPosts,
   ] = await Promise.all([
     fetchWebtoons(),
@@ -69,9 +63,6 @@ export default async function HomePage() {
     // 100건은 LensPreviewSection의 클라이언트 조회와 같은 캐시 키(lens:100)다.
     fetchLensPosts(100),
     fetchCmsPosts('letters', undefined, 100),
-    // "요즘 가장 많이 읽힌 글"(HotLettersRail) 서버 프리페치. 클라이언트 useEffect로만 불러오면 빈 화면 후 팝인되므로 서버에서 가져온다.
-    // fetchFollowingLetters는 서버(app/page.tsx)와 클라이언트가 같은 로직을 쓰도록 설계되어 있다(todayLettersApi.ts 참조).
-    fetchFollowingLetters(10),
     // 오디오 섹션(AudioPreviewSection) 서버 프리페치.
     fetchHomePlayerPosts(),
   ]);
@@ -111,7 +102,6 @@ export default async function HomePage() {
       initialVideos={videoPreviewItems}
       initialLensPosts={lensPreviewPosts}
       initialArchiveItems={initialArchiveItems}
-      initialHotLetters={initialHotLetters}
       initialHomePlayerPosts={audioPreviewPosts}
       paperDates={paperDates}
     />

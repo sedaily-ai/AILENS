@@ -5,11 +5,9 @@ import { useRouter } from "next/navigation";
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
 import type { CmsVideo, CmsWebtoon, CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import type { TodayLetterCardLike } from "@/shared/lib/api/todayLettersApi";
 import type { HomePlayerPost } from "@/shared/lib/api/homePlayerApi";
 import { SearchOverlay } from "@/shared/ui/search/SearchOverlay";
 import { Header } from "@/widgets/Header";
-import { HomeSideBar } from "@/widgets/HomeSideBar";
 
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
@@ -26,7 +24,6 @@ interface Props {
   initialLensPosts?: CmsLens[];
   paperDates?: string[];
   initialArchiveItems?: ArchiveItem[];
-  initialHotLetters?: TodayLetterCardLike[];
   initialHomePlayerPosts?: HomePlayerPost[];
 }
 
@@ -38,7 +35,6 @@ export function FeedPage({
   initialLensPosts,
   paperDates,
   initialArchiveItems,
-  initialHotLetters,
   initialHomePlayerPosts,
 }: Props) {
   const [showSearch, setShowSearch] = useState(false);
@@ -100,9 +96,6 @@ export function FeedPage({
             paperDates={paperDates}
             initialArchiveItems={initialArchiveItems}
             initialHomePlayerPosts={initialHomePlayerPosts}
-            sidebar={
-              <HomeSideBar className="hidden lg:block" initialHotLetters={initialHotLetters} railLimit={6} style={{ paddingTop: 52 }} />
-            }
           />
         )}
 

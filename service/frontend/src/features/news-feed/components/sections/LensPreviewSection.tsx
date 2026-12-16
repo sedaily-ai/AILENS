@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { BookOpen, ChevronLeft, ChevronRight, Headphones, Image as ImageIcon, Video } from 'lucide-react';
 import { fetchLensPosts, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
-import { LENS_ACCENT, pickLensPhoto } from '@/shared/constants/lensPerspectives';
+import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import dynamic from 'next/dynamic';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
@@ -29,10 +29,24 @@ const WAYS = [
   { label: '영상', full: '영상', icon: Video },
 ] as const;
 
-// 활성 탭 텍스트 전용 accent. LENS_ACCENT(#3b82f6)는 14px 텍스트에서 흰 배경 대비 3.68:1로 WCAG AA(4.5:1)에 미달하므로
-// 한 단계 진한 blue-600(5.17:1)을 쓴다. 인디케이터·배경 틴트는 장식/대형 요소라 LENS_ACCENT를 유지한다.
-// 다른 화면에서도 필요해지면 lensPerspectives.ts의 공용 토큰으로 승격한다.
-const LENS_ACCENT_STRONG = '#2563eb';
+
+// 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
+// 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
+const PAPER = {
+  bg: '#f5f1e8', // 신문 용지(미색)
+  edge: '#dcd4c3', // 지면 테두리
+  ink: '#1c1a17', // 먹색 본문·제목
+  inkSoft: '#4a443b', // 요약문
+  meta: '#8a8172', // 날짜·보조 정보
+  rule: '#2b2823', // 굵은 괘선
+  hair: '#d3cbb9', // 가는 괘선
+  accent: '#1f3a5f', // 남색 강조(지면명·호버)
+  photoBg: '#e6e0d3',
+} as const;
+// 종이 결 — 아주 옅은 노이즈(SVG feTurbulence). 이미지 파일 없이 데이터 URI로 깐다.
+const PAPER_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
+// 인쇄물 톤 — 사진 채도를 살짝 낮추고 따뜻하게(원본 이미지는 그대로, 표시만).
+const PRINT_PHOTO_FILTER = 'saturate(.86) sepia(.08) contrast(1.03)';
 
 // "오늘의 이슈, 4가지 시선" 홈 티저 — 지면 특별 코너(전체·증권·산업·시그널 4탭, 고른 지면의 기사 최대 4건: 히어로 1 + 작은 카드 3).
 // 지면 로직은 ../lib/paperSections.ts.
@@ -156,92 +170,36 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     return (
       <>
         <div className="lz-hero-col">
-            {/* ── 히어로 기사 ── 이 지면의 대표 기사(최대 4건 중 1번). 사진이 위, 헤드라인·요약이 아래인 신문 리드 기사 구성이다. */}
+            {/* ── 1면 톱기사(2026-12-16 시안 B) ── 실제 신문 1면처럼 "큰 제목이 지면 폭 전체 → 아래에 사진(왼쪽 넓게) + 부제·요약 단(오른쪽)" 순서로 조판한다. */}
             <Link href={hHref!} prefetch className="lz-issue block" style={{ textDecoration: 'none' }}>
-              {hPhoto && (
-                <span
-                  data-hero-img
-                  style={{
-                    display: 'block',
-                    position: 'relative',
-                    width: '100%',
-                    aspectRatio: '21 / 9',
-                    overflow: 'hidden',
-                    borderRadius: 3,
-                    background: '#f3f4f6',
-                  }}
-                >
-                  <Image
-                    src={hPhoto}
-                    alt={displayHeadline(h.headline)}
-                    fill
-                    sizes="(max-width: 780px) 100vw, 700px"
-                    style={{ objectFit: 'cover', objectPosition: 'center' }}
-                  />
-                </span>
-              )}
-
-              <span style={{ display: 'block', padding: 'clamp(16px, 2.2vw, 22px) 0 clamp(20px, 2.6vw, 26px)' }}>
-                <span className="flex items-center" style={{ gap: 7, marginBottom: 8 }}>
-                  <span
-                    style={{
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      color: LENS_ACCENT_STRONG,
-                      letterSpacing: '0.02em',
-                      background: 'rgba(37,99,235,0.08)',
-                      padding: '2px 8px',
-                      borderRadius: 999,
-                    }}
-                  >
-                    {activeSection.label}
-                  </span>
-                  <span style={{ fontSize: 13, color: '#9ca3af', fontWeight: 600 }}>
-                    {kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}
-                  </span>
-                </span>
-                <span
-                  className="lz-h"
-                  style={{
-                    display: '-webkit-box',
-                    fontFamily: "'Noto Serif KR', serif",
-                    fontSize: 'clamp(24px, 3.4vw, 34px)',
-                    fontWeight: 800,
-                    color: '#111827',
-                    letterSpacing: '-0.03em',
-                    lineHeight: 1.22,
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                    wordBreak: 'keep-all',
-                  }}
-                >
-                  {displayHeadline(h.headline)}
-                </span>
-                {h.context && (
-                  <span
-                    style={{
-                      display: '-webkit-box',
-                      marginTop: 10,
-                      fontSize: 15,
-                      color: '#6b7280',
-                      lineHeight: 1.65,
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      wordBreak: 'keep-all',
-                    }}
-                  >
-                    {h.context}
+              <span className="lz-top-meta">
+                <span className="lz-top-sec">{activeSection.label}</span>
+                <span className="lz-top-date">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
+              </span>
+              <span className="lz-h lz-top-h">{displayHeadline(h.headline)}</span>
+              <span className={`lz-top-grid${hPhoto ? '' : ' no-photo'}`}>
+                {hPhoto && (
+                  <span data-hero-img className="lz-top-photo">
+                    <Image
+                      src={hPhoto}
+                      alt={displayHeadline(h.headline)}
+                      fill
+                      sizes="(max-width: 780px) 100vw, 760px"
+                      style={{ objectFit: 'cover', objectPosition: 'center', filter: PRINT_PHOTO_FILTER }}
+                    />
                   </span>
                 )}
+                <span className="lz-top-side">
+                  {h.context && <span className="lz-top-deck">{h.context}</span>}
+                  <span className="lz-top-more">기사 전문 읽기 <span aria-hidden>→</span></span>
+                </span>
               </span>
             </Link>
         </div>
 
         {/* ── 같은 지면의 나머지 기사 최대 3건 ── 히어로 아래 가로 3열. 가로 나열이라 헤드라인 크기는 모두 동일하며, 지면명은 탭에 표시되므로 반복하지 않는다. */}
         {minor.length > 0 && (
-          <div className="lz-minor-col" style={{ borderTop: '1px solid #e0e0da', paddingTop: 22, columnGap: 'clamp(16px, 2.4vw, 28px)', rowGap: 20 }}>
+          <div className="lz-minor-col" style={{ paddingTop: 20, rowGap: 20 }}>
             {minor.map((article) => {
               const photo = pickLensPhoto(article);
               return (
@@ -253,10 +211,10 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                         position: 'relative',
                         width: '100%',
                         aspectRatio: '16 / 10',
-                        borderRadius: 3,
+                        borderRadius: 0,
                         overflow: 'hidden',
-                        marginBottom: 10,
-                        background: '#f3f4f6',
+                        marginBottom: 12,
+                        background: PAPER.photoBg,
                       }}
                     >
                       <Image
@@ -265,7 +223,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                         fill
                         sizes="220px"
                         className="lz-minor-thumb-img"
-                        style={{ objectFit: 'cover', transition: 'transform .35s cubic-bezier(.2,.7,.3,1)' }}
+                        style={{ objectFit: 'cover', filter: PRINT_PHOTO_FILTER, transition: 'transform .35s cubic-bezier(.2,.7,.3,1)' }}
                       />
                     </span>
                   )}
@@ -273,11 +231,12 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     className="lz-minor-h"
                     style={{
                       display: '-webkit-box',
-                      fontSize: 14.5,
+                      fontFamily: "'Noto Serif KR', serif",
+                      fontSize: 16,
                       fontWeight: 700,
-                      color: '#1c1917',
-                      letterSpacing: '-0.015em',
-                      lineHeight: 1.4,
+                      color: PAPER.ink,
+                      letterSpacing: '-0.025em',
+                      lineHeight: 1.42,
                       WebkitLineClamp: 2,
                       WebkitBoxOrient: 'vertical',
                       overflow: 'hidden',
@@ -291,9 +250,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     <span
                       style={{
                         display: '-webkit-box',
-                        marginTop: 5,
-                        fontSize: 12.5,
-                        color: '#6b7280',
+                        marginTop: 6,
+                        fontSize: 13,
+                        color: PAPER.inkSoft,
                         lineHeight: 1.55,
                         WebkitLineClamp: 1,
                         WebkitBoxOrient: 'vertical',
@@ -304,7 +263,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                       {article.context}
                     </span>
                   )}
-                  <span style={{ display: 'block', marginTop: 6, fontSize: 11.5, color: '#9ca3af', fontWeight: 600 }}>
+                  <span style={{ display: 'block', marginTop: 8, fontSize: 11.5, color: PAPER.meta, fontWeight: 500, letterSpacing: '0.02em' }}>
                     {kstDateTimeLabel(article.published_at) ?? article.date.replaceAll('-', '.')}
                   </span>
                 </Link>
@@ -322,34 +281,50 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       <style>{`
         /* 지면 탭 — 세리프 라벨 + 잉크색 밑줄, 미끄러지는 인디케이터
            (2026-09-30 최종 정리). */
-        .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #ecece8; color: #374151; transition: background .15s ease, color .15s ease; }
-        .lz-step { border: none; cursor: pointer; padding: 0; }
-        .lz-step:hover:not(:disabled) { background: #e2e8f0; color: #374151; }
+        .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 0; background: transparent; color: ${PAPER.ink}; border: 1px solid ${PAPER.hair}; cursor: pointer; padding: 0; transition: background .15s ease, border-color .15s ease; }
+        .lz-step:hover:not(:disabled) { background: rgba(28,26,23,.05); border-color: ${PAPER.meta}; }
         .lz-step:disabled { opacity: .4; cursor: default; }
-        .lz-tabs { position: relative; display: flex; width: max-content; max-width: 100%; }
         /* 탭·날짜 전환: 가벼운 슬라이드 + 페이드 */
         .lz-turn { animation: lz-fade .16s ease-out both; }
         @keyframes lz-fade { from { opacity: 0; } to { opacity: 1; } }
         @media (prefers-reduced-motion: reduce) { .lz-turn { animation: none !important; } }
-        .lz-mast { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 2px 11px; margin-bottom: 12px; border-top: 1px solid #b8bbc2; border-bottom: none; position: relative; }
+        /* 제호(nameplate) — 가운데 큰 명조 제호 + 한 줄 부제. 그 아래 날짜 띠는 굵은선(3px)+가는선(1px) 이중 괘선으로 위를 막고 가는선으로 아래를 닫는다. */
+        .lz-np { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 16px; text-align: center; padding: 2px 0 12px; }
+        .lz-np-center { grid-column: 2; }
+        .lz-ear { display: flex; flex-direction: column; gap: 3px; max-width: 190px; padding: 7px 10px; border: 1px solid ${PAPER.hair}; text-align: left; }
+        .lz-ear-r { justify-self: end; text-align: right; }
+        .lz-ear-l { justify-self: start; }
+        .lz-ear-k { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; color: ${PAPER.accent}; }
+        .lz-ear-v { font-family: 'Noto Serif KR', serif; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: ${PAPER.inkSoft}; word-break: keep-all; }
+        @media (max-width: 760px) { .lz-ear { display: none; } .lz-np { grid-template-columns: 1fr; } .lz-np-center { grid-column: 1; } }
+        .lz-np-title { display: block; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(30px, 4.6vw, 46px); line-height: 1; letter-spacing: .12em; color: ${PAPER.ink}; }
+        .lz-np-sub { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; letter-spacing: .22em; color: ${PAPER.meta}; }
+        .lz-mast { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0; margin-bottom: 0; position: relative;
+          border-top: 3px solid ${PAPER.rule}; border-bottom: 1px solid ${PAPER.rule}; }
+        .lz-mast::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; border-top: 1px solid ${PAPER.rule}; }
         .lz-mast-l { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-        .lz-mast-brand { font-family: 'Noto Serif KR', serif; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; color: #8a8576; position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
-        @media (max-width: 900px) { .lz-mast-brand { display: none; } }
-        .lz-tab { position: relative; flex: 1 1 auto; min-width: 0; font-family: inherit; }
-        .lz-tab-label { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 2px 4px; line-height: 1.35; }
-        .lz-tab-label span { white-space: nowrap; }
-        @media (max-width: 480px) {
-          .lz-tabs { width: 100%; }
-          .lz-tab { flex: 1 1 0; padding: 8px 6px !important; }
-          .lz-tab-label { flex-direction: column; flex-wrap: nowrap; }
+        .lz-mast-link { color: ${PAPER.ink}; font-size: 13.5px; font-weight: 700; text-decoration: none; margin-left: 6px; border-bottom: 1px solid transparent; }
+        .lz-mast-link:hover { border-bottom-color: ${PAPER.ink}; }
+        /* 지면 탭(2026-12-16 시안 B) — 신문 섹션 색인처럼 4칸 고정 그리드. 칸마다 면 기호(A1…D1) + 섹션명(명조) + 기사 수.
+           선택된 칸은 위쪽 남색 굵은 띠 + 살짝 짙은 종이색, 칸 사이는 세로 가는 괘선. */
+        .lz-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 22px; border-bottom: 1px solid ${PAPER.rule}; }
+        .lz-tab { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px 16px 11px; border: none; border-radius: 0;
+          background: transparent; font-family: inherit; text-align: left; cursor: pointer; color: #6f675a;
+          box-shadow: inset 0 3px 0 transparent; transition: background .18s ease, box-shadow .18s ease, color .18s ease; }
+        .lz-tab + .lz-tab { border-left: 1px solid ${PAPER.hair}; }
+        .lz-tab:hover { background: rgba(28,26,23,.03); color: ${PAPER.ink}; }
+        .lz-tab.is-active { background: rgba(28,26,23,.05); color: ${PAPER.ink}; box-shadow: inset 0 3px 0 ${PAPER.accent}; }
+        .lz-tab:focus-visible { outline: 2px solid ${PAPER.accent}; outline-offset: -2px; }
+        .lz-tab-code { font-family: 'Noto Serif KR', serif; font-size: 11px; font-weight: 700; letter-spacing: .14em; color: ${PAPER.meta}; }
+        .lz-tab.is-active .lz-tab-code { color: ${PAPER.accent}; }
+        .lz-tab-name { font-family: 'Noto Serif KR', serif; font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; white-space: nowrap; }
+        .lz-tab.is-active .lz-tab-name { font-weight: 900; }
+        .lz-tab-meta { font-size: 11.5px; font-weight: 500; color: ${PAPER.meta}; letter-spacing: .02em; }
+        @media (max-width: 560px) {
+          .lz-tab { padding: 10px 8px 9px; align-items: center; text-align: center; }
+          .lz-tab-name { font-size: 15px; }
+          .lz-tab-meta { display: none; }
         }
-        .lz-tab:not(.is-active):hover { color: #111827; }
-        .lz-tab:active { transform: scale(.97); }
-        .lz-tab:focus-visible { outline: 2px solid ${LENS_ACCENT}; outline-offset: -3px; border-radius: 8px; }
-        .lz-tab-ind { position: absolute; bottom: -1px; left: 0; height: 3px;
-          border-radius: 0; background: #5b8def; pointer-events: none;
-          transition: transform .28s cubic-bezier(.4, 0, .2, 1); will-change: transform; }
-        @media (prefers-reduced-motion: reduce) { .lz-tab-ind { transition: none; } }
 
         /* 4차 리디자인(2026-09-30, 사용자 지적 — "카드 세로 길이가.. 지면
            신문이 어떻게 배치돼있나요?"). 실제 신문 지면은 좌우 2단 분할이
@@ -362,27 +337,51 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
            내렸다 — 컬럼 폭이 다른 두 블록이 나란히 있어 높이가 안 맞던
            문제도 이걸로 자연히 해소된다(전부 한 칼럼 폭 기준으로 쌓이므로).
            부기사에도 작은 썸네일을 붙여 3열이 허전해 보이지 않게 했다. */
-        .lz-hero-col { border-bottom: 4px double #b9b9b1; padding-bottom: 10px; }
+        .lz-hero-col { border-bottom: 3px double ${PAPER.rule}; padding-bottom: 6px; }
+        /* 1면 톱기사 조판 */
+        .lz-top-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .lz-top-sec { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: ${PAPER.accent}; padding-right: 8px; border-right: 1px solid ${PAPER.hair}; }
+        .lz-top-date { font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: ${PAPER.meta}; }
+        .lz-top-h { display: block; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(27px, 4vw, 44px); line-height: 1.2; letter-spacing: -.04em;
+          color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; margin-bottom: clamp(14px, 1.8vw, 20px); }
+        .lz-top-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+        @media (min-width: 760px) {
+          .lz-top-grid { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 0; }
+          .lz-top-side { padding-left: clamp(18px, 2.4vw, 28px); margin-left: clamp(18px, 2.4vw, 28px); border-left: 1px solid ${PAPER.hair}; }
+          .lz-top-grid.no-photo { grid-template-columns: minmax(0, 1fr); }
+          .lz-top-grid.no-photo .lz-top-side { border-left: none; margin-left: 0; padding-left: 0; }
+        }
+        .lz-top-photo { display: block; position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: ${PAPER.photoBg}; }
+        .lz-top-side { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding-bottom: 6px; }
+        /* 부제 — 한국 신문 1면의 왼쪽 굵은 세로줄 부제 */
+        .lz-top-deck { display: block; padding-left: 12px; border-left: 4px solid ${PAPER.rule}; font-family: 'Noto Serif KR', serif; font-size: clamp(15px, 1.5vw, 17px); font-weight: 700;
+          line-height: 1.6; letter-spacing: -.02em; color: ${PAPER.inkSoft}; word-break: keep-all; }
+        .lz-top-more { align-self: flex-start; font-size: 13px; font-weight: 700; color: ${PAPER.ink}; border-bottom: 1px solid ${PAPER.ink}; padding-bottom: 1px; }
+        .lz-issue:hover .lz-top-more { color: ${PAPER.accent}; border-color: ${PAPER.accent}; }
         .lz-minor-col { display: grid; grid-template-columns: minmax(0, 1fr); }
         @media (min-width: 640px) {
           .lz-minor-col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
         .lz-minor { display: block; padding: 0 clamp(14px, 2vw, 20px) 8px; text-decoration: none;
-          border-bottom: 1px solid rgba(17,24,39,0.08); transition: background .15s ease; }
+          border-bottom: 1px solid ${PAPER.hair}; transition: background .15s ease; }
         .lz-minor:last-child { border-bottom: none; }
-        .lz-minor { padding-left: 0 !important; padding-right: 0 !important; }
+        @media (max-width: 639px) { .lz-minor { padding-left: 0 !important; padding-right: 0 !important; } }
         @media (min-width: 640px) {
           .lz-minor { border-bottom: none; border-right: none; }
+          /* 신문 단 구분 — 세 단의 폭을 같게 두고(column-gap), 단 사이 가운데에 세로 가는 괘선을 긋는다. */
+          .lz-minor-col { column-gap: clamp(28px, 3.6vw, 44px); }
+          .lz-minor { position: relative; padding-left: 0 !important; padding-right: 0 !important; }
+          .lz-minor + .lz-minor::before { content: ''; position: absolute; top: 0; bottom: 8px; left: calc(clamp(28px, 3.6vw, 44px) / -2); border-left: 1px solid ${PAPER.hair}; }
         }
         .lz-minor:hover { background: transparent; }
         .lz-minor:hover .lz-minor-thumb-img { transform: scale(1.05); }
-        .lz-minor:hover .lz-minor-h { color: #3d70de; }
+        .lz-minor:hover .lz-minor-h { color: ${PAPER.accent}; }
         .lz-minor-h { transition: color .18s ease; }
         .lz-minor:hover .lz-minor-thumb-img { transform: scale(1.045); }
-        .lz-minor:focus-visible { outline: 2px solid ${LENS_ACCENT}; outline-offset: -2px; }
+        .lz-minor:focus-visible { outline: 2px solid ${PAPER.accent}; outline-offset: -2px; }
 
         /* 헤더 타이포(2026-10-04) — 머리글은 작게, 한 줄 카피는 세리프로 크고 차분하게. */
-        .lz-kick { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #111827; }
+        .lz-kick { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .01em; color: ${PAPER.ink}; }
         .lz-date { font-size: 12.5px; font-weight: 600; color: #b7b2a6; }
         .lz-lead { margin: 0; font-family: 'Noto Serif KR', serif; font-size: clamp(21px, 4.6vw, 26px); font-weight: 700; line-height: 1.4; letter-spacing: -0.025em;
           color: #1f2937; word-break: keep-all; text-wrap: balance; animation: lz-lead-in .6s cubic-bezier(.22,.8,.22,1) both; }
@@ -450,7 +449,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         @media (prefers-reduced-motion: reduce) { .lz-way[data-new='true']::before { animation: none; } .lz-way { transition: none; } }
 
         .lz-issue .lz-h { transition: color .18s ease; }
-        .lz-issue:hover .lz-h { color: #3d70de; }
+        .lz-issue:hover .lz-h { color: ${PAPER.accent}; }
         .lz-issue [data-hero-img] img { transition: transform .5s cubic-bezier(.22,.8,.22,1); }
         .lz-issue:hover [data-hero-img] img { transform: scale(1.03); }
       `}</style>
@@ -529,20 +528,34 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       <div
         className="lz-paper"
         style={{
-          // 지면 영역 구분 — 연한 종이색 면 + 얇은 테두리 + 둥근 모서리. 가까운 그림자·넓고 옅은 그림자 조합으로 은은한 입체감을 준다.
-          backgroundColor: '#f8f8f6',
-          boxShadow: '0 1px 2px rgba(60,55,45,.06), 0 8px 24px -14px rgba(60,55,45,.16)',
-          border: '1px solid #e4e4df',
-          borderRadius: 12,
-          padding: 'clamp(22px, 3vw, 34px) clamp(16px, 2.4vw, 26px) clamp(16px, 2.4vw, 26px)',
+          // 지면 — 미색 신문 용지 + 옅은 종이 결. 웹 카드처럼 보이던 둥근 모서리·떠 있는 그림자는 없애고, 바닥에 닿은 얇은 그림자 한 겹만 둔다.
+          backgroundColor: PAPER.bg,
+          backgroundImage: PAPER_GRAIN,
+          boxShadow: '0 1px 0 rgba(60,50,35,.05), 0 2px 6px -4px rgba(60,50,35,.18)',
+          border: `1px solid ${PAPER.edge}`,
+          borderRadius: 0,
+          padding: 'clamp(22px, 3vw, 34px) clamp(18px, 2.8vw, 32px) clamp(18px, 2.6vw, 28px)',
+          color: PAPER.ink,
         }}
       >
         {/* 지면 안의 제호 줄 — 왼쪽 구역 제목(날짜 지면), 가운데 제호, 오른쪽 날짜 이동·전체 보기. */}
-        <div className="lz-mast" style={{ position: 'relative' }}>
-          <svg viewBox="0 0 600 6" preserveAspectRatio="none" aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: -3, width: '100%', height: 6, pointerEvents: 'none' }}>
-            <path d="M0 3.2 C60 1.8, 120 4.4, 180 3 S300 2, 360 3.4 S480 4.2, 540 2.6 S590 3.2, 600 3" fill="none" stroke="#c4c7cd" strokeWidth={1.6} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          </svg>
-          <span className="lz-mast-brand" aria-hidden>AI LENS · 서울경제신문</span>
+        {/* 제호에는 'AI' 표기를 쓰지 않는다(2026-12-16 사용자 결정). */}
+        {/* 제호 양옆 '귀(ear)' — 실제 신문 1면처럼 왼쪽엔 발행일, 오른쪽엔 오늘의 지면 안내를 작은 상자로 둔다. 넓은 화면에서만 보인다. */}
+        <div className="lz-np" aria-hidden>
+          <span className="lz-ear lz-ear-l">
+            <span className="lz-ear-k">발행</span>
+            <span className="lz-ear-v">{paperTitle(viewDay ?? hero?.date).replace(' 지면', '')}</span>
+          </span>
+          <span className="lz-np-center">
+            <span className="lz-np-title">LENS</span>
+            <span className="lz-np-sub">서울경제신문 · 하나의 이슈, 네 가지 시선</span>
+          </span>
+          <span className="lz-ear lz-ear-r">
+            <span className="lz-ear-k">오늘의 지면</span>
+            <span className="lz-ear-v">종합 · 증권 · 산업 · 시그널</span>
+          </span>
+        </div>
+        <div className="lz-mast">
           <div className="lz-mast-l">
             {/* 실제 날짜를 제목으로 사용해 날짜를 넘겨도 제목이 맞도록 한다. */}
             <h2 className="lz-kick">{paperTitle(viewDay ?? hero?.date)}</h2>
@@ -561,44 +574,30 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               </>
             )}
             {variant === 'archive' ? headerAction : (
-              <Link href={viewDay ?? hero?.date ? `/paper/${viewDay ?? hero?.date}` : '/paper'} className="flex-shrink-0 text-gray-600 hover:text-gray-900 transition-colors" style={{ fontSize: 14, fontWeight: 700, marginLeft: 6 }}>
+              <Link href={viewDay ?? hero?.date ? `/paper/${viewDay ?? hero?.date}` : '/paper'} className="lz-mast-link flex-shrink-0">
                 전체 보기 →
               </Link>
             )}
           </div>
         </div>
-        {/* 지면 탭 */}
-        {/* 연한 회색 트랙 안에서 선택된 탭이 흰 알약으로 표시되는 세그먼트 형태. */}
-        <div className="lz-tabs" style={{ display: 'inline-flex', gap: 2, padding: 4, borderRadius: 999, background: 'rgba(17,24,39,0.055)', marginBottom: 16 }}>
+        {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
+        <div className="lz-tabs" role="group" aria-label="지면 고르기">
           {SECTIONS.map((s, i) => {
             const isActive = i === activeTab;
+            const name = s.paperSection === '전체' ? '종합' : s.paperSection;
+            const count = pickSection(allItems, i).length;
             return (
               <button
                 key={s.key}
                 type="button"
                 onClick={() => selectTab(i)}
                 aria-pressed={isActive}
+                aria-label={s.label}
                 className={`lz-tab${isActive ? ' is-active' : ''}`}
-                style={{
-                  minHeight: 38,
-                  padding: '8px 18px',
-                  borderRadius: 999,
-                  border: 'none',
-                  fontSize: 14.5,
-                  fontWeight: isActive ? 700 : 600,
-                  letterSpacing: '-0.01em',
-                  background: isActive ? '#fff' : 'transparent',
-                  boxShadow: isActive ? '0 1px 2px rgba(17,24,39,.08), 0 2px 8px -2px rgba(17,24,39,.12)' : 'none',
-                  // 잉크 #111827 on 흰 알약 ≈ 17:1, 비활성 #6b7280 on 연회색 트랙 ≈ 4.6:1 — AA 통과.
-                  color: isActive ? '#111827' : '#6b7280',
-                  cursor: 'pointer',
-                  transition: 'background .2s ease, box-shadow .2s ease, color .2s ease',
-                }}
               >
-                <span className="lz-tab-label">
-                  <span>{s.label.slice(0, s.label.lastIndexOf(' '))}</span>{' '}
-                  <span>1면</span>
-                </span>
+                <span className="lz-tab-code" aria-hidden>{String.fromCharCode(65 + i)}1</span>
+                <span className="lz-tab-name" aria-hidden>{name}</span>
+                <span className="lz-tab-meta" aria-hidden>{count > 0 ? `1면 · ${count}건` : '준비 중'}</span>
               </button>
             );
           })}
@@ -606,7 +605,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
 
         {!hero ? (
           <div style={{ padding: '48px 20px', textAlign: 'center' }}>
-            <p style={{ fontSize: 14, color: '#9ca3af', fontWeight: 600 }}>
+            <p style={{ fontSize: 14, color: PAPER.meta, fontWeight: 600 }}>
               {activeSection.label}을 준비하고 있어요.
             </p>
           </div>

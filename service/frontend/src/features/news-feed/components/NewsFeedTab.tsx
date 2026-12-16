@@ -87,8 +87,9 @@ export function NewsFeedTab({
 }: Props) {
   const archiveItems = initialArchiveItems ?? [];
 
+  // 홈 배경 — 흰색 대신 아주 옅은 미색(2026-12-16 시안 B). 지면(#f5f1e8)과 같은 색온도로 이어지게 한다.
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen" style={{ background: '#faf8f3' }}>
       {/* Noto Serif KR 로딩은 layout.tsx <head>의 <link> 하나로 통합했으므로 여기서 @import하지 않는다. */}
       <style>{`
         .editorial-title {
@@ -101,9 +102,10 @@ export function NewsFeedTab({
          features 레이어는 widgets를 직접 import할 수 없어 `sidebar` prop으로 받으며, 조립은 widgets/FeedPage/FeedPage.tsx가 한다.
          CSS Grid 2열(본문 1fr + 사이드바 280px)이며 lg 미만에서는 사이드바가 표시되지 않는다(HomeSideBar의 className="hidden lg:block").
          모든 섹션은 본문 칼럼(gridColumn:1)에 두고, 사이드바는 gridColumn:2 하나로 본문 전체 높이만큼 늘어난다.
+         홈은 2026-12-16 '최신 글' 사이드바를 뺐다(FeedPage가 sidebar를 넘기지 않음). sidebar가 없으면 1열로 본문이 전체 폭을 쓴다.
        */}
       <div className="mx-auto" style={{ maxWidth: 1320, padding: 'clamp(8px, 2vw, 16px) clamp(24px, 3.5vw, 44px) 0' }}>
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" style={{ columnGap: 64 }}>
+        <div className={sidebar ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" : "grid grid-cols-1"} style={{ columnGap: 64 }}>
           <div style={{ gridColumn: 1 }}>
             {topBanner}
 
