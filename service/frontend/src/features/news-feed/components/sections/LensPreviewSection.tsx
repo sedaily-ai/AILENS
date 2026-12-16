@@ -58,10 +58,11 @@ function deckLines(context?: string | null): string[] {
 function paperHeadline(headline: string): string {
   return displayHeadline(headline).replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s{2,}/g, ' ').trim();
 }
-// 사진 캡션 띠의 굵은 제목 — 헤드라인의 첫 구절(쉼표·말줄임표 앞)만 짧게.
-function captionTitle(headline: string): string {
-  const t = paperHeadline(headline).split(/[,…]|\.\.\./)[0].trim();
-  return t.length > 28 ? `${t.slice(0, 27)}…` : t;
+// 지면 본문 — 레터 형식의 핵심 문장(bullets)을 신문 본문 문단으로 쓴다(홈 데이터는 toLensPreviewSummaries가 900자까지만 남김).
+// 지면 자체가 서울경제이므로 문장 앞 "서울경제에 따르면"은 떼고 보인다(표시만, 데이터는 그대로).
+function bodySentences(l: CmsLens): string[] {
+  const letter = (l.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
+  return (letter?.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean);
 }
 // 지면 날짜 띠 — "2026년 12월 16일 수요일"
 function fullPaperDate(iso?: string): string {
@@ -185,18 +186,17 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
 
   // 한 면의 내용을 그리는 함수. 날짜 전환 중 두 날짜의 면을 동시에 그려야 해서 분리했다.
   // 2026-12-16 시안 B-2 — 서울경제 종이 지면 1면(e-Paper)과 같은 구성으로 조판한다.
-  //  왼쪽 넓은 단(main): ①톱기사 큰 제목 → ②[부제 단 | 사진 뉴스(사진+캡션 띠)] → ③둘째 기사 제목·부제
-  //  오른쪽 좁은 단(side): ④오른쪽 톱(명조 제목·사진·부제) → ⑤파란 색인 띠(다른 면 톱기사 → 해당 면으로 이동)
-  //  기사 배치: sa[0]=톱기사(사진은 쓰지 않음 — 실제 1면도 톱기사는 글만, 큰 사진은 별도 사진 뉴스), sa[1]=사진 뉴스, sa[2]=둘째 기사, sa[3]=오른쪽 톱.
-  //  sa[1]에 사진이 없으면 톱기사 사진을 대신 쓴다(사진 칸이 비지 않게).
+  //  왼쪽 넓은 단(main): ①톱기사 큰 제목 → [부제 단 | 톱기사 사진] → ②③ 둘째·셋째 기사(가운데 제목 + [부제 | 사진])
+  //  오른쪽 좁은 단(side): ④오른쪽 톱(명조 제목·사진·부제). 한 면 = 기사 4건(①~④)만 담는다.
+  //  지면 맨 아래: ⑤파란 색인 띠(다른 면 톱기사 → 누르면 해당 면으로 이동)
+  //  기사 배치: sa[0]=톱기사, sa[1]·sa[2]=왼쪽 단 아래 기사, sa[3]=오른쪽 톱. 기사마다 자기 사진만 붙인다.
   const pageBody = (sa: CmsLens[]) => {
     const h = sa[0];
     if (!h) return null;
     const hHref = lensPath(h);
-    const photoNews = sa[1] && pickLensPhoto(sa[1]) ? sa[1] : null;
-    const photoArticle = photoNews ?? (pickLensPhoto(h) ? h : null);
-    const photo = photoArticle ? pickLensPhoto(photoArticle) : null;
-    const second = sa[2] ?? null;
+    // 사진은 반드시 그 기사 자신의 사진만 쓴다. 다른 기사 사진을 톱기사 옆에 두면 그 기사 사진으로 오해된다(2026-12-16, 산업면에서 확인).
+    const photo = pickLensPhoto(h);
+    const seconds = sa.slice(1, 3);
     const sideTop = sa[3] ?? null;
     const sidePhoto = sideTop ? pickLensPhoto(sideTop) : null;
     const others = SECTIONS.map((sec, idx) => ({ sec, idx, top: pickSection(allItems, idx)[0] })).filter((o) => o.idx !== activeTab && o.top);
@@ -214,36 +214,51 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                   <span key={k} className="sp-deck-line">{line}</span>
                 ))}
               </span>
+              <span className="sp-body">
+                {bodySentences(h).slice(0, photo ? 2 : 4).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+              </span>
               <span className="sp-byline">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
               <span className="sp-more">기사 전문 <span aria-hidden>→</span></span>
             </Link>
-            {photo && photoArticle && (
-              <Link href={lensPath(photoArticle)} prefetch className="sp-photo">
+            {photo && (
+              <Link href={hHref!} prefetch className="sp-photo">
                 <span data-hero-img className="sp-photo-img">
-                  <Image src={photo} alt={paperHeadline(photoArticle.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
+                  <Image src={photo} alt={paperHeadline(h.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
                     style={{ objectFit: 'cover', objectPosition: 'center', filter: PRINT_PHOTO_FILTER }} />
                 </span>
-                {/* 캡션 띠 — 실제 지면의 회색 사진 설명 줄(굵은 사진 제목 + 짧은 설명) */}
-                <span className="sp-cap">
-                  <strong className="sp-cap-t">{captionTitle(photoArticle.headline)}</strong>
-                  {photoArticle !== h && photoArticle.context && <span className="sp-cap-d">{photoArticle.context.replace(/■/g, ' ').trim()}</span>}
-                </span>
+                {bodySentences(h).length > 2 && (
+                  <span className="sp-body sp-body-2col">
+                    {bodySentences(h).slice(2).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+                  </span>
+                )}
               </Link>
             )}
           </div>
-          {/* ③ 둘째 기사 */}
-          {second && (
-            <Link href={lensPath(second)} prefetch className="sp-second">
-              <span className="sp-second-h">{paperHeadline(second.headline)}</span>
-              <span className="sp-second-row">
-                <span className="sp-second-deck">
-                  {deckLines(second.context).slice(0, 2).map((line, k) => (
-                    <span key={k} className="sp-deck-line">{line}</span>
-                  ))}
-                </span>
-                <span className="sp-byline">{kstDateTimeLabel(second.published_at) ?? second.date.replaceAll('-', '.')}</span>
-              </span>
-            </Link>
+          {/* ②③ 둘째·셋째 기사 — 왼쪽 단 안에서 2단으로 나란히(제목 → 사진 → 부제). 오른쪽 단과 높이를 맞춘다. */}
+          {seconds.length > 0 && (
+            <div className="sp-seconds">
+              {seconds.map((second) => {
+                const sp = pickLensPhoto(second);
+                return (
+                  <Link key={second.id} href={lensPath(second)} prefetch className="sp-second">
+                    <span className="sp-second-h">{paperHeadline(second.headline)}</span>
+                    {sp && (
+                      <span className="sp-second-img">
+                        <Image src={sp} alt={paperHeadline(second.headline)} fill sizes="(max-width: 900px) 100vw, 380px"
+                          style={{ objectFit: 'cover', filter: PRINT_PHOTO_FILTER }} />
+                      </span>
+                    )}
+                    {deckLines(second.context).slice(0, 1).map((line, k) => (
+                      <span key={k} className="sp-deck-line sp-second-line">{line}</span>
+                    ))}
+                    <span className="sp-body">
+                      {bodySentences(second).slice(0, 3).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+                    </span>
+                    <span className="sp-byline">{kstDateTimeLabel(second.published_at) ?? second.date.replaceAll('-', '.')}</span>
+                  </Link>
+                );
+              })}
+            </div>
           )}
         </div>
 
@@ -259,21 +274,25 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 </span>
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
+              <span className="sp-body">
+                {bodySentences(sideTop).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+              </span>
               <span className="sp-byline">{kstDateTimeLabel(sideTop.published_at) ?? sideTop.date.replaceAll('-', '.')}</span>
             </Link>
           )}
-          {/* ⑤ 파란 색인 띠 — 실제 1면의 "○○○ →4면" 띠처럼 다른 면의 톱기사를 안내하고, 누르면 그 면으로 넘긴다. */}
-          {others.length > 0 && (
-            <div className="sp-index">
-              {others.map(({ sec, idx, top }) => (
-                <button key={sec.key} type="button" className="sp-index-bar" onClick={() => selectTab(idx)}>
-                  <span className="sp-index-t">{paperHeadline(top!.headline)}</span>
-                  <span className="sp-index-p">→{String.fromCharCode(65 + idx)}1</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
+        {/* ⑤ 다른 면 색인 — 한 면에는 기사 4건만 두고, 다른 면 톱기사 안내는 지면 맨 아래 파란 띠 한 줄로 분리한다. 누르면 그 면으로 넘긴다. */}
+        {others.length > 0 && (
+          <div className="sp-index" role="group" aria-label="다른 면 톱기사">
+            {others.map(({ sec, idx, top }) => (
+              <button key={sec.key} type="button" className="sp-index-bar" onClick={() => selectTab(idx)}>
+                <span className="sp-index-p">{String.fromCharCode(65 + idx)}1 {sec.paperSection}</span>
+                <span className="sp-index-t">{paperHeadline(top!.headline)}</span>
+                <span className="sp-index-go" aria-hidden>→</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -345,6 +364,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-hero-col { border-bottom: 3px double ${PAPER.rule}; padding-bottom: 6px; }
         /* ── 서울경제 1면 구성(시안 B-2) ── */
         .sp-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+        .sp-page > .sp-index { grid-column: 1 / -1; }
         @media (min-width: 900px) {
           .sp-page { grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); gap: 0; }
           .sp-side { margin-left: clamp(20px, 2.4vw, 28px); padding-left: clamp(20px, 2.4vw, 28px); border-left: 1px solid ${PAPER.rule}; }
@@ -359,32 +379,42 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-deck-box { align-self: flex-start; padding: 3px 10px; border: 1px solid ${PAPER.rule}; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; color: ${PAPER.ink}; }
         .sp-deck-lines { display: flex; flex-direction: column; gap: 6px; }
         .sp-deck-line { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.55; letter-spacing: -.035em; color: ${PAPER.ink}; word-break: keep-all; }
+        /* 신문 본문 — 명조, 양끝 맞춤, 문단 첫 줄 들여쓰기. 2단 본문은 단 사이 가는 괘선. */
+        .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: justify; word-break: break-all; line-break: strict; }
+        .sp-p { display: block; text-indent: .7em; }
+        .sp-p + .sp-p { margin-top: 2px; }
+        .sp-body-2col { margin-top: 12px; }
+        @media (min-width: 640px) { .sp-body-2col { column-count: 2; column-gap: 22px; column-rule: 1px solid ${PAPER.hair}; } .sp-body-2col .sp-p { break-inside: avoid-column; } }
         .sp-byline { display: block; font-size: 11.5px; font-weight: 500; letter-spacing: .02em; color: ${PAPER.meta}; }
         .sp-more { align-self: flex-start; font-size: 12.5px; font-weight: 700; color: ${PAPER.ink}; border-bottom: 1px solid ${PAPER.ink}; }
         .sp-deck-col:hover .sp-more { color: ${PAPER.accent}; border-color: ${PAPER.accent}; }
         .sp-photo { display: block; }
-        .sp-photo-img { display: block; position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: ${PAPER.photoBg}; }
-        .sp-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 10px; background: #3b3833; color: #f3efe6; }
-        .sp-cap-t { font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; }
-        .sp-cap-d { flex: 1 1 200px; min-width: 0; font-size: 11.5px; line-height: 1.5; color: #d9d3c6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .sp-photo:hover .sp-cap-t { text-decoration: underline; }
-        .sp-second { display: block; padding-top: 18px; }
-        .sp-second-h { display: block; text-align: center; font-weight: 900; font-size: clamp(21px, 2.5vw, 28px); line-height: 1.3; letter-spacing: -.045em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
+        .sp-photo-img { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: ${PAPER.photoBg}; }
+        .sp-seconds { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 4px; }
+        @media (min-width: 640px) {
+          .sp-seconds { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(28px, 3vw, 40px); }
+          .sp-second + .sp-second { position: relative; }
+          .sp-second + .sp-second::before { content: ''; position: absolute; top: 18px; bottom: 6px; left: calc(clamp(28px, 3vw, 40px) / -2); border-left: 1px solid ${PAPER.hair}; }
+        }
+        @media (max-width: 639px) { .sp-second + .sp-second { border-top: 1px solid ${PAPER.rule}; } }
+        .sp-second { display: flex; flex-direction: column; gap: 10px; padding: 16px 0 6px; }
+        .sp-second-h { display: block; font-weight: 900; font-size: clamp(19px, 1.8vw, 22px); line-height: 1.34; letter-spacing: -.045em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
         .sp-second:hover .sp-second-h { color: ${PAPER.accent}; }
-        .sp-second-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid ${PAPER.hair}; }
-        .sp-second-deck { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px; }
-        .sp-second-deck .sp-deck-line { font-size: 14.5px; }
+        .sp-second-img { display: block; position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: ${PAPER.photoBg}; }
+        .sp-second-line { font-size: 14px !important; font-weight: 600 !important; color: ${PAPER.inkSoft} !important; display: -webkit-box !important; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
         .sp-side-top { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
-        .sp-side-h { display: block; text-align: center; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(22px, 2.3vw, 30px); line-height: 1.32; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
+        .sp-side-h { display: block; text-align: center; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(20px, 1.9vw, 25px); line-height: 1.36; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
         .sp-side-top:hover .sp-side-h { color: ${PAPER.accent}; }
         .sp-side-img { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: ${PAPER.photoBg}; }
-        .sp-side-deck { font-size: 13.5px; line-height: 1.65; color: ${PAPER.inkSoft}; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-        .sp-index { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
-        .sp-index-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 12px; border: none; background: ${PAPER.brand}; color: #fff; cursor: pointer; text-align: left; font-family: inherit; transition: filter .15s ease; }
+        .sp-side-deck { font-size: 14px; font-weight: 700; line-height: 1.6; letter-spacing: -.03em; color: ${PAPER.ink}; word-break: keep-all; padding-left: 10px; border-left: 3px solid ${PAPER.rule}; }
+        .sp-index { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 4px; padding-top: 16px; border-top: 3px double ${PAPER.rule}; }
+        @media (min-width: 760px) { .sp-index { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
+        .sp-index-bar { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: none; background: ${PAPER.brand}; color: #fff; cursor: pointer; text-align: left; font-family: inherit; transition: filter .15s ease; }
         .sp-index-bar:hover { filter: brightness(1.12); }
         .sp-index-bar:focus-visible { outline: 2px solid ${PAPER.ink}; outline-offset: 2px; }
-        .sp-index-t { min-width: 0; font-size: 13.5px; font-weight: 700; letter-spacing: -.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .sp-index-p { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+        .sp-index-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; letter-spacing: -.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sp-index-p { flex: none; padding-right: 9px; border-right: 1px solid rgba(255,255,255,.4); font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+        .sp-index-go { flex: none; font-weight: 800; }
         /* 1면 톱기사 조판 */
         .lz-top-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
         .lz-top-sec { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: ${PAPER.accent}; padding-right: 8px; border-right: 1px solid ${PAPER.hair}; }
