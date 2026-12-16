@@ -72,7 +72,6 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
     paper: { bg: '#fbfaf6', edge: '#d9d7d0', ink: '#111111', inkSoft: '#262626', meta: '#666666', rule: '#111111', hair: '#b9b9b9', accent: '#111111', brand: '#1a5fb4', photoBg: '#dddddd' },
     tune: { grain: 0.25, fold: 0, age: 0.03, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 },
     css: (P) => `
-      .lz-paper { box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 10px 30px -12px rgba(0,0,0,.28) !important; border-color: ${P.edge} !important; }
       .lz-np-title { font-family: inherit; font-weight: 900; letter-spacing: -.02em; font-size: clamp(40px, 5.6vw, 64px); }
       .lz-np-sub { letter-spacing: .1em; }
       .lz-orn { display: none; }
@@ -90,7 +89,6 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
           0 14px 28px -22px rgba(30,25,15,.16) !important; border-color: ${P.edge} !important; }
       /* 사진 — 인쇄 잉크처럼 채도 약간 낮추고, 종이에 찍힌 경계(안쪽 1px 선) */
       .sp-ht img { filter: saturate(.9) contrast(1.03) !important; }
-      .sp-ht::after { display: block !important; background: none !important; opacity: 1 !important; mix-blend-mode: normal; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
       .sp-photo-cap, .sp-byline { font-family: inherit; }
       .sp-lead-row { border-bottom: 1px solid ${P.rule}; padding-top: 6px; }
       .sp-deck-box { background: transparent; color: ${P.ink}; border-top: 1px solid ${P.rule}; border-bottom: 1px solid ${P.rule}; padding: 3px 0; align-self: stretch; text-align: center; font-size: 12px; }
@@ -105,7 +103,6 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-side-h { font-size: clamp(21px, 2vw, 26px); }
       .sp-second-line { color: ${P.ink} !important; font-weight: 700 !important; }
       .sp-side-deck { border-left: none; padding-left: 0; font-size: 13.5px; font-weight: 800; }
-      .lz-tab.is-active::after { height: 2px; }
     `,
   },
   retro: {
@@ -393,9 +390,16 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       <style>{`
         /* 지면 탭 — 세리프 라벨 + 잉크색 밑줄, 미끄러지는 인디케이터
            (2026-09-30 최종 정리). */
-        .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 0; background: transparent; color: ${PAPER.ink}; border: 1px solid ${PAPER.hair}; cursor: pointer; padding: 0; transition: background .15s ease, border-color .15s ease; }
-        .lz-step:hover:not(:disabled) { background: rgba(28,26,23,.05); border-color: ${PAPER.meta}; }
-        .lz-step:disabled { opacity: .4; cursor: default; }
+        /* 선(스트로크) 체계 — 2026-12-16 정리. 지면 안의 모든 선은 아래 네 가지 중 하나다.
+           ① 굵은 선 2px 먹색: 날짜 띠 윗선(1px과 겹쳐 이중선), 선택된 탭 밑줄, 오른쪽 단 부제 막대, 입력칸 포커스
+           ② 기본 선 1px 먹색: 가로 구획(날짜 띠 아래, 톱 제목 아래, 2~4번 기사 위, 타임머신 위)과 네모 상자·버튼
+           ③ 가는 선 1px 연회색(hair): 세로 단 구분 전부, 기사 안의 가로 구분, 탭 사이 짧은 칸막이
+           ④ 사진 테두리 1px 반투명 먹색(안쪽): 사진·지면 이미지 모두
+           모서리는 지면 안에서 모두 직각(0). 1.5px·3px·4px처럼 이 넷 밖의 굵기는 쓰지 않는다. */
+        .sp-ht::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.09); }
+        .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 0; background: transparent; color: ${PAPER.ink}; border: 1px solid ${PAPER.rule}; cursor: pointer; padding: 0; transition: background .15s ease, border-color .15s ease; }
+        .lz-step:hover:not(:disabled) { background: ${PAPER.ink}; color: ${PAPER.bg}; }
+        .lz-step:disabled { opacity: .3; cursor: default; }
         /* 탭·날짜 전환: 가벼운 슬라이드 + 페이드 */
         .lz-turn { animation: lz-fade .16s ease-out both; }
         @keyframes lz-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -403,8 +407,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         /* 제호(nameplate) — 가운데 큰 명조 제호 + 한 줄 부제. 그 아래 날짜 띠는 굵은선(3px)+가는선(1px) 이중 괘선으로 위를 막고 가는선으로 아래를 닫는다. */
         .lz-np { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 16px; text-align: center; padding: 2px 0 12px; }
         .lz-np-center { grid-column: 2; }
-        .lz-ear { display: flex; flex-direction: column; gap: 3px; max-width: 190px; padding: 2px 0 2px 10px; border-left: 1px solid ${PAPER.rule}; text-align: left; }
-        .lz-ear-r { padding: 2px 10px 2px 0; border-left: none; border-right: 1px solid ${PAPER.rule}; }
+        .lz-ear { display: flex; flex-direction: column; gap: 3px; max-width: 190px; padding: 2px 0 2px 10px; border-left: 1px solid ${PAPER.hair}; text-align: left; }
+        .lz-ear-r { padding: 2px 10px 2px 0; border-left: none; border-right: 1px solid ${PAPER.hair}; }
         .lz-ear-r { justify-self: end; text-align: right; }
         .lz-ear-l { justify-self: start; }
         .lz-ear-k { font-size: 10px; font-weight: 700; letter-spacing: .16em; color: ${PAPER.meta}; }
@@ -434,7 +438,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           font-family: inherit; cursor: pointer; color: ${PAPER.meta}; transition: color .18s ease; }
         .lz-tab:first-child { padding-left: 0; }
         .lz-tab + .lz-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 11px; margin-top: -5px; border-left: 1px solid ${PAPER.hair}; }
-        .lz-tab::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 1.5px; background: ${PAPER.ink}; transform: scaleX(0); transform-origin: left; transition: transform .22s cubic-bezier(.4,0,.2,1); }
+        .lz-tab::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 2px; background: ${PAPER.ink}; transform: scaleX(0); transform-origin: left; transition: transform .22s cubic-bezier(.4,0,.2,1); }
         .lz-tab:first-child::after { left: 0; }
         .lz-tab:hover { color: ${PAPER.ink}; }
         .lz-tab.is-active { color: ${PAPER.ink}; }
@@ -462,7 +466,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         
         @media (min-width: 900px) {
           .sp-page { grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); gap: 0; }
-          .sp-side { margin-left: clamp(20px, 2.4vw, 28px); padding-left: clamp(20px, 2.4vw, 28px); border-left: 1px solid ${PAPER.rule}; }
+          .sp-side { margin-left: clamp(20px, 2.4vw, 28px); padding-left: clamp(20px, 2.4vw, 28px); border-left: 1px solid ${PAPER.hair}; }
         }
         .sp-page a { text-decoration: none; color: inherit; }
         .sp-lead-h { display: block; font-weight: 900; font-size: clamp(28px, 3.7vw, 44px); line-height: 1.22; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance;
@@ -504,7 +508,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         @media (min-width: 640px) {
           .sp-seconds { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(28px, 3vw, 40px); }
           .sp-second + .sp-second { position: relative; }
-          .sp-second + .sp-second::before { content: ''; position: absolute; top: 18px; bottom: 6px; left: calc(clamp(28px, 3vw, 40px) / -2); border-left: 1px solid ${PAPER.hair}; }
+          .sp-second + .sp-second::before { content: ''; position: absolute; top: 16px; bottom: 0; left: calc(clamp(28px, 3vw, 40px) / -2); border-left: 1px solid ${PAPER.hair}; }
         }
         @media (max-width: 639px) { .sp-second + .sp-second { border-top: 1px solid ${PAPER.rule}; } }
         .sp-second { display: flex; flex-direction: column; gap: 10px; padding: 16px 0 6px; }
@@ -518,7 +522,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-side-h { display: block; text-align: center; font-weight: 900; font-size: clamp(20px, 1.9vw, 25px); line-height: 1.36; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
         .sp-side-top:hover .sp-side-h { color: ${PAPER.accent}; }
         .sp-side-img { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: ${PAPER.photoBg}; }
-        .sp-side-deck { font-size: 14px; font-weight: 700; line-height: 1.6; letter-spacing: -.03em; color: ${PAPER.ink}; word-break: keep-all; padding-left: 10px; border-left: 3px solid ${PAPER.rule}; }
+        .sp-side-deck { font-size: 14px; font-weight: 700; line-height: 1.6; letter-spacing: -.03em; color: ${PAPER.ink}; word-break: keep-all; padding-left: 10px; border-left: 2px solid ${PAPER.rule}; }
         /* 1면 톱기사 조판 */
         .lz-top-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
         .lz-top-sec { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: ${PAPER.accent}; padding-right: 8px; border-right: 1px solid ${PAPER.hair}; }

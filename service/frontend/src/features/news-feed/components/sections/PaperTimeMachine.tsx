@@ -30,7 +30,7 @@ function dateLabel(date: string): string {
   return `${y}년 ${m}월 ${d}일 ${wd}요일자`;
 }
 
-export function PaperTimeMachine({ date, colors }: { date: string; colors: { ink: string; inkSoft: string; meta: string; rule: string; hair: string; photoBg: string } }) {
+export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg: string; ink: string; inkSoft: string; meta: string; rule: string; hair: string; photoBg: string } }) {
   const [offset, setOffset] = useState<(typeof OFFSETS)[number]>(10);
   const [custom, setCustom] = useState('');
   const [yy, setYy] = useState('');
@@ -83,9 +83,10 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { ink
         .ptm-tab + .ptm-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 9px; margin-top: -4px; border-left: 1px solid ${colors.hair}; }
         .ptm-tab:last-child { padding-right: 0; }
         .ptm-tab:hover, .ptm-tab[aria-pressed='true'] { color: ${colors.ink}; }
-        .ptm-tab[aria-pressed='true'] { font-weight: 800; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+        .ptm-tab[aria-pressed='true'] { font-weight: 800; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
         .ptm-link { flex: 1 1 auto; display: flex; flex-direction: column; text-decoration: none; color: inherit; }
-        .ptm-img { display: block; position: relative; width: 100%; flex: 1 1 240px; min-height: 240px; overflow: hidden; background: ${colors.photoBg}; border: 1px solid ${colors.hair}; }
+        .ptm-img { display: block; position: relative; width: 100%; flex: 1 1 240px; min-height: 240px; overflow: hidden; background: ${colors.photoBg}; border: none; }
+        .ptm-img::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.09); }
         .ptm-img img { filter: sepia(.18) saturate(.8) contrast(1.02); transition: transform .5s cubic-bezier(.22,.8,.22,1); }
         .ptm-link:hover .ptm-img img { transform: scale(1.03); }
         .ptm-date { display: block; margin-top: 10px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: ${colors.meta}; }
@@ -101,14 +102,14 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { ink
         .ptm-f:focus { border-bottom-width: 2px; padding-bottom: 0; }
         .ptm-u { font-family: 'Noto Serif KR', serif; font-size: 13px; font-weight: 600; color: ${colors.inkSoft}; margin-right: 4px; }
         .ptm-go { margin-left: auto; padding: 4px 10px; border: 1px solid ${colors.ink}; border-radius: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: ${colors.ink}; cursor: pointer; transition: background .15s ease, color .15s ease; }
-        .ptm-go:hover { background: ${colors.ink}; color: #f5f1e8; }
+        .ptm-go:hover { background: ${colors.ink}; color: ${colors.bg}; }
         .ptm-go:focus-visible, .ptm-f:focus-visible { outline: 1px solid ${colors.ink}; outline-offset: 2px; }
         .ptm-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .ptm-err { font-size: 11.5px; font-weight: 600; color: #9b2c1f; }
         .ptm-clear { padding: 0; border: none; background: transparent; font: inherit; font-size: 11.5px; font-weight: 600; color: ${colors.meta}; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
         .ptm-clear:hover { color: ${colors.ink}; }
         .ptm-none { display: flex; align-items: center; justify-content: center; height: 100%; padding: 12px; font-size: 12.5px; color: ${colors.meta}; text-align: center; }
-                .ptm-list { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid ${colors.hair}; }
+        .ptm-list { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid ${colors.hair}; }
         .ptm-li { padding: 6px 0; border-bottom: 1px solid ${colors.hair}; font-family: 'Noto Serif KR', serif; font-size: 13px; font-weight: 600; line-height: 1.45; letter-spacing: -.03em; color: ${colors.inkSoft}; word-break: keep-all;
           display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .ptm-more { align-self: flex-start; display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700; color: ${colors.ink}; border-bottom: 1px solid ${colors.ink}; }
