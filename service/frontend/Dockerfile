@@ -35,8 +35,10 @@ RUN npm run build --workspace @ailens/domain \
     && npm run build --workspace @ailens/auth
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_CMS_API_URL
+ARG NEXT_PUBLIC_LENS_CHAT
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_CMS_API_URL=$NEXT_PUBLIC_CMS_API_URL
+ENV NEXT_PUBLIC_LENS_CHAT=$NEXT_PUBLIC_LENS_CHAT
 RUN --mount=type=cache,target=/repo/service/frontend/.next/cache \
     npm run build --workspace service/frontend
 

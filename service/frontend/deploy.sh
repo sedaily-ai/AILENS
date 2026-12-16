@@ -92,8 +92,10 @@ for value in sys.argv[1:]:
     if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise SystemExit('공개 API URL은 자격증명 없는 HTTPS 주소여야 합니다.')
 PYURL
+# AI LENS 대화(/chat)가 실서버(lens-cms-api)를 쓰게 한다. 시안으로 되돌리려면 NEXT_PUBLIC_LENS_CHAT=demo 로 배포한다.
+export NEXT_PUBLIC_LENS_CHAT="${NEXT_PUBLIC_LENS_CHAT:-live}"
 docker build --platform linux/arm64 -t "${REPO}:latest" \
-  --build-arg NEXT_PUBLIC_API_URL --build-arg NEXT_PUBLIC_CMS_API_URL \
+  --build-arg NEXT_PUBLIC_API_URL --build-arg NEXT_PUBLIC_CMS_API_URL --build-arg NEXT_PUBLIC_LENS_CHAT \
   -f "$SCRIPT_DIR/Dockerfile" "$REPO_ROOT"
 lap "빌드"
 

@@ -73,6 +73,8 @@ jobs:
       # deploy.sh 가 요구하는 공개 주소(비밀값 아님). 사람이 배포할 때 넣던 값과 같다.
       NEXT_PUBLIC_API_URL: https://chzwwtjtgk.execute-api.us-east-1.amazonaws.com/dev
       NEXT_PUBLIC_CMS_API_URL: https://ailens.sedaily.ai
+      # 대화(/chat)가 실서버 API를 쓰게 한다. 시안으로 되돌리려면 demo 로 바꾼다.
+      NEXT_PUBLIC_LENS_CHAT: live
     steps:
       - uses: actions/checkout@v4
 
