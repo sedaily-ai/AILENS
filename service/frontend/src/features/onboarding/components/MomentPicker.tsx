@@ -10,7 +10,6 @@ import { toShares, type Shares } from '../lib/distribution';
 import { fetchOnboardingDistribution, recordOnboardingChoice } from '@/shared/lib/api/onboardingApi';
 import { getVoterId } from '@/shared/lib/device/voterId';
 import { PERSONAS } from '../lib/personas';
-import { ResultCarousel } from './ResultCarousel';
 import { euro } from '../lib/korean';
 import { clearChoice, markOnboardingCompleted, readChoice, saveChoice, saveFormat } from '@/shared/lib/onboardingStorage';
 
@@ -23,9 +22,6 @@ const META = '#666666';
 const HAIR = '#d9d7d0';
 
 // 형태 순서 = 기사 페이지 탭 순서(?v=1~4). 그림은 /start 두 번째 질문의 형태 그림(GlanceArt).
-// /start 결과 화면의 형식 칩과 같은 이름.
-const LABEL = ['읽기', '웹툰', '팟캐스트', '영상'];
-
 const FORMATS: { glance: GlanceId; name: string; desc: string }[] = [
   { glance: 'text', name: '레터', desc: '제목과 글로 결론부터 읽기' },
   { glance: 'comic', name: '웹툰', desc: '컷으로 넘겨 보기' },
@@ -59,6 +55,48 @@ function useSavedChoice() {
     if (moment && glance) void Promise.resolve().then(() => setC({ moment, glance }));
   }, []);
   return [c, () => setC(null)] as const;
+}
+
+// 투표 결과 카드 — /start 결과 화면 DistributionCard와 같은 모양(연한 둥근 카드, 파란 막대, 내 것 강조 + '· 나').
+// 고르기 전에도 막대는 보이고, 고르면 위에 그림 + 큰 퍼센트 한 줄 결론이 붙는다.
+const BLUE = '#5b8def';
+const FIRST: Record<GlanceId, string> = { text: '글부터', comic: '그림부터', sound: '소리부터', video: '영상부터' };
+function VoteCard({ title, rows, mine, total, art, tail }: { title: string; rows: { id: string; label: string; pct?: number }[]; mine: string | null; total?: number; art: ReactNode; tail: string }) {
+  const me = rows.find((r) => r.id === mine);
+  return (
+    <section aria-label={title} style={{ boxSizing: 'border-box', padding: '18px 18px 16px', borderRadius: 18, background: '#f8fafc', border: '1px solid #eef1f6', textAlign: 'left' }}>
+      {me && me.pct !== undefined ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+          <div style={{ flexShrink: 0 }}>{art}</div>
+          <div style={{ minWidth: 0 }}>
+            <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#9ca3af' }}>전체 중</p>
+            <p style={{ margin: '2px 0 0', display: 'flex', alignItems: 'baseline', gap: 3, flexWrap: 'wrap' }}>
+              <span style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 30, fontWeight: 700, color: BLUE, letterSpacing: '-0.02em' }}>{me.pct}%</span>
+              <span style={{ fontSize: 13, color: '#4b5563', wordBreak: 'keep-all' }}>{tail}</span>
+            </p>
+          </div>
+        </div>
+      ) : null}
+      <p style={{ margin: '0 0 2px', fontSize: 12.5, fontWeight: 700, color: '#374151' }}>{title}</p>
+      <p style={{ margin: '0 0 10px', fontSize: 11.5, color: '#9ca3af' }}>{total ? `지금까지 ${total}명 응답` : '응답을 모으는 중이에요'}</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {rows.map((r, i) => {
+          const on = r.id === mine;
+          return (
+            <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ width: 60, fontSize: 12.5, fontWeight: on ? 700 : 500, color: on ? '#0f172a' : '#6b7280' }}>{r.label}</span>
+              <span style={{ flex: 1, height: 9, borderRadius: 5, background: '#e8edf5', overflow: 'hidden' }}>
+                <span className="dc-bar" style={{ display: 'block', width: `${r.pct ?? 0}%`, height: '100%', borderRadius: 5, background: on ? BLUE : '#b8c6e4', animationDelay: `${i * 0.06}s` }} />
+              </span>
+              <span style={{ width: 54, fontSize: 12.5, fontWeight: on ? 700 : 500, color: on ? BLUE : '#8b95a5', textAlign: 'right' }}>
+                {r.pct === undefined ? '—' : `${r.pct}%${on ? ' · 나' : ''}`}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 // 투표판 선택지 하나 — 그림, 이름, 설명. 고르면 먹색 테두리.
@@ -172,12 +210,17 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-t { margin: 10px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; word-break: keep-all; }
         .mpk-d { margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: ${META}; word-break: keep-all; flex: 1; }
         .mpk-n { display: block; margin-top: 4px; font-size: 11.5px; color: ${META}; }
-        .mpk-res { grid-column: 1 / -1; margin-top: 18px; padding-top: 18px; border-top: 1px solid ${INK}; text-align: center; }
-        .mpk-hint { margin: 0; font-size: 13.5px; color: #444; word-break: keep-all; }
+        .mpk-res { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; align-items: start; margin-top: 18px; padding-top: 18px; border-top: 1px solid ${INK}; }
+        .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
+        .mpk-rl { margin: 6px 0 0; font-size: 13.5px; line-height: 1.65; color: #333; word-break: keep-all; }
+        .mpk-rx { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: ${META}; word-break: keep-all; }
+        @keyframes dc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .dc-bar { transform-origin: left center; animation: dc-grow .7s cubic-bezier(.22,.8,.22,1) both; }
+        @media (prefers-reduced-motion: reduce) { .dc-bar { animation: none; } }
         @media (max-width: 1000px) {
           .mpk { grid-template-columns: 1fr; row-gap: 22px; }
           .mpk-col + .mpk-col::before { display: none; }
-          .mpk-res { margin-top: 0; }
+          .mpk-res { grid-template-columns: 1fr; margin-top: 0; }
         }
         @media (max-width: 560px) {
           .mpk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -228,36 +271,44 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         </ul>
       </div>
 
-      {/* 투표 결과 — /start 결과 화면과 같은 디자인(ResultCarousel·형식 칩)을 그대로 쓴다. 두 질문에 모두 답하면 이 자리에 나온다. */}
+      {/* 투표 결과 — 질문 아래에 항상 보인다. 막대는 /start 결과 화면(DistributionCard)과 같은 디자인. 둘 다 답하면 왼쪽에 내 유형이 나온다. */}
       <div className="mpk-res" aria-live="polite">
-        {both ? (() => {
-          const r = resolveFormat(both.m, both.g);
-          const name = FORMATS[r.formatIndex].name;
-          const line = r.reason ? `${both.g.hook} 다만 ${r.reason} ${name}${euro(name)} 보여드릴게요.` : `${both.g.hook} ${name}${euro(name)} 보여드릴게요.`;
-          return (
+        <div className="mpk-me2">
+          {both ? (() => {
+            const r = resolveFormat(both.m, both.g);
+            const name = FORMATS[r.formatIndex].name;
+            return (
+              <>
+                <span className="mpk-k">내 결과 · {both.m.tag}</span>
+                <p className="mpk-rt">{resultTitle(both.m, both.g)}</p>
+                <p className="mpk-rl">{PERSONAS[both.m.id][both.g.id].life}</p>
+                <p className="mpk-rx">{r.reason ? `${both.g.hook} 다만 ${r.reason} ${name}${euro(name)} 보여드릴게요.` : `${both.g.hook} ${name}${euro(name)} 보여드릴게요.`}</p>
+              </>
+            );
+          })() : (
             <>
-              <ResultCarousel moment={both.m} glance={both.g} persona={PERSONAS[both.m.id][both.g.id]} title={resultTitle(both.m, both.g)} line={line} shares={dist?.shares ?? null} />
-              <p style={{ margin: '30px 0 0', fontSize: 13, fontWeight: 700, color: '#374151' }}>오늘 1면, 이렇게 볼 수 있어요</p>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 10 }}>
-                {FORMATS.map((f, i) => {
-                  const on = i === r.formatIndex;
-                  return (
-                    <Link
-                      key={f.glance}
-                      href={formatHref ? formatHref(i) : '/start'}
-                      onClick={() => trackEvent('home_format_select', { format: i, recommended: on })}
-                      style={{ padding: '7px 14px', borderRadius: 999, fontSize: 13, fontWeight: 600, textDecoration: 'none', border: `1px solid ${on ? '#5b8def' : '#e5e7eb'}`, background: on ? '#f4f7fe' : '#ffffff', color: on ? '#3d70de' : '#6b7280' }}
-                    >
-                      {LABEL[i]}
-                    </Link>
-                  );
-                })}
-              </div>
+              <span className="mpk-k">투표 결과</span>
+              <p className="mpk-rt">{pickM || pickG ? '남은 질문 하나만 골라 주세요' : '두 질문에 답해 보세요'}</p>
+              <p className="mpk-rl">답하면 나와 같은 사람이 얼마나 되는지, 나에게 맞는 뉴스 형태가 무엇인지 바로 보여 드려요. 정답은 없어요.</p>
             </>
-          );
-        })() : (
-          <p className="mpk-hint">{pickM || pickG ? '남은 질문 하나만 골라 주세요. 결과가 바로 여기에 나와요.' : '두 질문에 답하면, 나와 같은 사람이 얼마나 되는지와 나에게 맞는 형태를 바로 보여 드려요.'}</p>
-        )}
+          )}
+        </div>
+        <VoteCard
+          title="다들 언제 뉴스를 볼까요"
+          rows={MOMENTS.map((m) => ({ id: m.id, label: m.short, pct: dist?.shares.situation[m.id] }))}
+          mine={pickM}
+          total={dist?.total}
+          art={pickM ? <MomentArt id={pickM as Moment['id']} size={84} /> : null}
+          tail="가 이 시간에 뉴스를 봐요"
+        />
+        <VoteCard
+          title="다들 무엇부터 볼까요"
+          rows={GLANCES.map((g) => ({ id: g.id, label: FIRST[g.id], pct: dist?.shares.glance[g.id] }))}
+          mine={pickG}
+          total={dist?.total}
+          art={pickG ? <GlanceArt id={pickG} size={96} /> : null}
+          tail={pickG ? `가 나처럼 ${FIRST[pickG]} 봐요` : ''}
+        />
       </div>
     </section>
   );
