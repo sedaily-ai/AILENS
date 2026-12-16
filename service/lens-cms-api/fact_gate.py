@@ -33,5 +33,5 @@ def numbers_supported(text: str, evidence: Iterable[Dict[str, str]], context: st
     wanted = significant_numbers(text)
     if not wanted:
         return True
-    haystack = (" ".join(f"{e.get('title', '')} {e.get('note', '')}" for e in evidence) + " " + context).replace(",", "")
+    haystack = (" ".join(f"{e.get('title', '')} {e.get('note', '')} {e.get('date', '')}" for e in evidence) + " " + context).replace(",", "")
     return all(n in haystack for n in wanted)

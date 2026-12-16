@@ -49,3 +49,8 @@ def test_chat_reply_warns_when_answer_number_is_not_in_cited_cards():
 
 def test_year_notation_is_not_a_checked_number():
     assert fact_gate.significant_numbers("2026년 12월 15일 보도") == []
+
+
+def test_evidence_date_counts_as_support_for_date_notation():
+    ev = [{"title": "환율", "date": "12.15", "note": "환율이 올랐다"}]
+    assert fact_gate.numbers_supported("12.15 보도에서 환율이 올랐어요", ev)

@@ -222,3 +222,14 @@ def test_followup_may_repeat_numbers_already_in_previous_answer():
     parsed = {"text": "환율은 1344.4원이었어요", "used": [1]}
     assert lens_chat.build_reply(parsed, ev)["notice"] == lens_chat.NUMBER_UNVERIFIED_NOTICE
     assert "notice" not in lens_chat.build_reply(parsed, ev, context="앞서 환율은 1,344.4원에 마감했다고 했어요")
+
+
+def test_prompt_gives_dates_as_spoken_form_not_parenthesized_tags():
+    p = lens_chat.build_prompt("q", [{"title": "제목", "date": "12.15", "note": "요지", "link": ""}])
+    assert "12월 15일 보도" in p and "(12.15)" not in p
+
+
+def test_article_number_guard_covers_other_nouns_and_ordinals():
+    out = lens_chat.strip_article_numbers("3번 보도(12월 14일)에서는, 보도 2번, 두 번째가 아닌 1번째 기사, 근거 4번")
+    assert "번" not in out.replace("두 번째", "")
+

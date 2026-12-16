@@ -38,24 +38,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=URL)
     ap.add_argument("--out", default="")
+    ap.add_argument("--repeat", type=int, default=1, help="문항당 반복 횟수 — 모델 응답 변동을 보려면 3")
     a = ap.parse_args()
     cases = json.loads((Path(__file__).parent / "lens_chat_golden.json").read_text())["cases"]
     results, passed = [], 0
     for c in cases:
-        history, prev = [], []
-        for s in c["setup"]:
-            d, _ = ask(a.url, s, history, prev)
-            history += [{"role": "user", "content": s}, {"role": "assistant", "content": d["text"]}]
-            prev = d.get("evidence") or prev
+        runs = []
+        for _ in range(a.repeat):
+            history, prev = [], []
+            for s in c["setup"]:
+                d, _ = ask(a.url, s, history, prev)
+                history += [{"role": "user", "content": s}, {"role": "assistant", "content": d["text"]}]
+                prev = d.get("evidence") or prev
+                time.sleep(1)
+            d, sec = ask(a.url, c["q"], history, prev)
+            checks = judge(c["expect"], d, sec)
+            runs.append({"ok": all(checks.values()), "sec": round(sec, 1), "checks": checks, "reply": d})
             time.sleep(1)
-        d, sec = ask(a.url, c["q"], history, prev)
-        checks = judge(c["expect"], d, sec)
-        ok = all(checks.values())
-        passed += ok
-        results.append({"id": c["id"], "q": c["q"], "ok": ok, "sec": round(sec, 1), "checks": checks, "review": c["review"], "reply": d})
-        print(f"[{'PASS' if ok else 'FAIL'}] {c['id']} {sec:.1f}s 근거{len(d.get('evidence', []))}건 " + ("" if ok else str([k for k, v in checks.items() if not v])))
-        time.sleep(1)
-    print(f"자동 판정 {passed}/{len(cases)}")
+        ok_n = sum(r_["ok"] for r_ in runs)
+        stable = ok_n == len(runs)
+        passed += stable
+        failed = sorted({k for r_ in runs for k, v in r_["checks"].items() if not v})
+        results.append({"id": c["id"], "q": c["q"], "pass_rate": f"{ok_n}/{len(runs)}", "review": c["review"], "runs": runs})
+        print(f"[{'PASS' if stable else 'FAIL'}] {c['id']} {ok_n}/{len(runs)} 최대{max(r_['sec'] for r_ in runs):.1f}s " + ("" if stable else str(failed)))
+    print(f"자동 판정(전 회차 통과 기준) {passed}/{len(cases)}")
     if a.out:
         Path(a.out).write_text(json.dumps(results, ensure_ascii=False, indent=1))
 

@@ -48,7 +48,7 @@ _SYSTEM = (
     "- 아래 [근거 기사]에 있는 내용만 사용합니다. 기사에 없는 수치·사실·전망은 쓰지 않습니다. 날짜·수치는 기사 그대로 씁니다.\n"
     "- 이전 대화가 있으면 이어서 답합니다. 앞서 한 답을 쉽게 풀거나 더 설명해 달라는 요청은 그 답의 근거 기사로 다시 설명합니다.\n"
     "- 한국어 해요체 3~5문장. 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않습니다.\n"
-    "- 근거 기사를 '기사 3번', '3번 기사'처럼 번호로 부르지 않습니다. '기사에 따르면', '12월 15일 보도에 따르면'처럼 씁니다. 기사 제목 뒤의 날짜 표기((12.15) 등)를 언급하지 않습니다.\n"
+    "- 근거 기사를 '기사 3번', '3번 기사'처럼 번호로 부르지 않습니다. '기사에 따르면', '12월 15일 보도에 따르면'처럼 씁니다. 근거 목록의 [번호] 표기나 목록 형식은 언급하지 않습니다.\n"
     "- 기사에 없는 일반 상식·인과·시점 서술(예: '환율이 오르면 수입 물가가 오른다', '지난달은 호황이었다')은 쓰지 않습니다. 기사에 쓰인 말만 옮기고, 기사에 없는 비교 대상은 '기사에서는 확인되지 않는다'고 씁니다.\n"
     "- 근거 기사가 어떻게 제공됐는지(번호, 목록, 일부만 제공 등)는 말하지 않습니다. 사용자는 그 구조를 모릅니다.\n"
     "- 기사가 여럿이면 과거 보도 → 오늘 보도 흐름으로 이어 설명하고, 보도 날짜가 다르면 날짜를 밝힙니다.\n"
@@ -218,9 +218,15 @@ def merge_evidence(fresh: List[Dict[str, Any]], prev: List[Dict[str, Any]]) -> L
     return (fresh + [e for e in prev if e["title"] not in seen])[:_MAX_EVIDENCE]
 
 
+def _spoken_date(date: str) -> str:
+    """'12.15' → '12월 15일'. 모델에 날짜를 말하는 형태로 줘야 '(12.15)로 표시된' 같은 입력 형식 언급이 나오지 않는다."""
+    m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})", date or "")
+    return f"{int(m.group(1))}월 {int(m.group(2))}일 보도" if m else (date or "날짜 미상")
+
+
 def build_prompt(message: str, evidence: List[Dict[str, Any]]) -> str:
     today = datetime.now(_KST).strftime("%Y-%m-%d")
-    lines = [f"{i + 1}. {e['title']} ({e['date']}) — {e['note']}" for i, e in enumerate(evidence)]
+    lines = [f"[{i + 1}] {_spoken_date(e['date'])} · {e['title']} — {e['note']}" for i, e in enumerate(evidence)]
     return f"[오늘] {today}\n[근거 기사]\n" + "\n".join(lines) + f"\n\n[질문]\n{message}"
 
 
@@ -237,7 +243,7 @@ def parse_model_text(raw: str) -> Dict[str, Any]:
     return {"text": text[: m.start()].strip(), "used": used}
 
 
-_ARTICLE_NO = re.compile(r"(?:기사\s*\d+\s*번|\d+\s*번\s*기사)")
+_ARTICLE_NO = re.compile(r"(?:(?:기사|보도|근거|자료)\s*\d+\s*번|\d+\s*번째?\s*(?:기사|보도|근거|자료))")
 
 
 def strip_article_numbers(text: str) -> str:
