@@ -200,7 +200,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
         .mpk-col + .mpk-col { position: relative; }
         .mpk-col + .mpk-col::before { content: ''; position: absolute; left: -14px; top: 0; bottom: 0; border-left: 1px solid ${HAIR}; }
-        .mpk-head { padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2px solid ${INK}; }
+        .mpk-head { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid ${HAIR}; }
         .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: ${META}; }
         .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -217,7 +217,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-t { margin: 10px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; word-break: keep-all; }
         .mpk-d { margin: 4px 2px 0; font-size: 12px; line-height: 1.5; color: ${META}; word-break: keep-all; flex: 1; }
         .mpk-n { display: block; margin-top: 4px; font-size: 11.5px; color: ${META}; }
-        .mpk-res { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; align-items: start; margin-top: 18px; padding-top: 18px; border-top: 1px solid ${INK}; }
+        .mpk-res { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px 20px; align-items: start; margin-top: 22px; }
         .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-rl { margin: 6px 0 0; font-size: 13.5px; line-height: 1.65; color: #333; word-break: keep-all; }
         .mpk-rx { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: ${META}; word-break: keep-all; }
