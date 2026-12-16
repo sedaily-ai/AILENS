@@ -75,7 +75,7 @@ export function usePaperTune(): [PaperTune, (t: PaperTune) => void] {
   return [tune, update];
 }
 
-export function PaperTuner({ tune, onChange }: { tune: PaperTune; onChange: (t: PaperTune) => void }) {
+export function PaperTuner({ tune, onChange, looks, look, onLook }: { tune: PaperTune; onChange: (t: PaperTune) => void; /** 시안(룩) 선택 — 기본·경제지형·주간지형·실사형·옛 신문형 */ looks?: { key: string; label: string }[]; look?: string; onLook?: (key: string) => void }) {
   const [open, setOpen] = useState(true);
   const [copied, setCopied] = useState(false);
   if (process.env.NODE_ENV !== 'development') return null;
@@ -101,7 +101,7 @@ export function PaperTuner({ tune, onChange }: { tune: PaperTune; onChange: (t: 
         .ptn-row output { text-align: right; font-variant-numeric: tabular-nums; color: #4a443b; }
         .ptn-ps { display: flex; gap: 4px; flex-wrap: wrap; }
         .ptn-ps button, .ptn-copy { padding: 3px 8px; border: 1px solid #2b2823; background: transparent; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
-        .ptn-ps button:hover, .ptn-copy:hover { background: #1c1a17; color: #fbf9f4; }
+        .ptn-ps button.is-on, .ptn-ps button:hover, .ptn-copy:hover { background: #1c1a17; color: #fbf9f4; }
         .ptn-copy { margin-top: 6px; width: 100%; }
       `}</style>
       <div className="ptn-h">
@@ -110,6 +110,17 @@ export function PaperTuner({ tune, onChange }: { tune: PaperTune; onChange: (t: 
       </div>
       {open && (
         <div className="ptn-b">
+          {looks && onLook && (
+            <>
+              <span className="ptn-g">디자인 시안</span>
+              <div className="ptn-ps">
+                {looks.map((l) => (
+                  <button key={l.key} type="button" aria-pressed={look === l.key} className={look === l.key ? 'is-on' : undefined} onClick={() => onLook(l.key)}>{l.label}</button>
+                ))}
+              </div>
+              <span className="ptn-g">질감 프리셋</span>
+            </>
+          )}
           <div className="ptn-ps">
             {PRESETS.map((p) => (
               <button key={p.label} type="button" onClick={() => onChange(p.value)}>{p.label}</button>

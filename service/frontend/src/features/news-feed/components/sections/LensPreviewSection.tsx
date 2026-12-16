@@ -55,7 +55,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
     label: '경제지형 — 연분홍 용지색, 질감 없음, 명조 제목',
     paper: { bg: '#fff1e0', edge: '#ecd9c6', ink: '#33302e', inkSoft: '#4d4845', meta: '#807973', rule: '#33302e', hair: '#e9d6c4', accent: '#990f3d', brand: '#0d7680', photoBg: '#f2dfce' },
     tune: { grain: 0, fold: 0, age: 0, ink: 0, gray: 0, sepia: 0, contrast: 1, dot: 0 },
-    css: (P) => `.sp-lead-h, .sp-second-h { font-family: 'Noto Serif KR', serif; font-weight: 800; letter-spacing: -.035em; }
+    css: (P) => `.sp-lead-h, .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; font-weight: 800; letter-spacing: -.035em; }
       .sp-deck-box { background: ${P.accent}; color: #fff; } .lz-tab.is-active::after { background: ${P.accent}; }`,
   },
   economist: {
@@ -78,21 +78,32 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .lz-orn { display: none; }
       .lz-ear { border: 1px solid ${P.rule}; padding: 6px 9px; } .lz-ear-r { border-right: 1px solid ${P.rule}; padding: 6px 9px; }
       .lz-ear-k { color: ${P.ink}; }
-      .sp-lead-h { font-weight: 800; letter-spacing: -.065em; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.15; border-bottom: none; padding-bottom: 8px; }
+      /* 제목 서체는 톱·2~4번·오른쪽 단 모두 같은 명조 한 가지로(2026-12-16 사용자 지적: 좌상단만 달라 보임) */
+      .sp-lead-h, .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; color: ${P.ink}; }
+      .sp-lead-h { font-weight: 800; letter-spacing: -.055em; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.2; border-bottom: none; padding-bottom: 8px; }
+      /* 종이 한 장 — 뒤에 한 장 더 깔린 듯한 겹침, 가장자리 살짝 어두움, 바닥에 닿는 넓고 옅은 그림자 */
+      .lz-paper { box-shadow:
+          inset 0 0 90px rgba(110,100,80,.07),
+          0 1px 1px rgba(0,0,0,.06),
+          5px 5px 0 -1px #f4f3ef, 5px 5px 0 0 ${P.edge},
+          0 22px 44px -24px rgba(30,25,15,.38) !important; border-color: ${P.edge} !important; }
+      /* 사진 — 인쇄 잉크처럼 채도 약간 낮추고, 종이에 찍힌 경계(안쪽 1px 선) */
+      .sp-ht img { filter: saturate(.9) contrast(1.03) !important; }
+      .sp-ht::after { display: block !important; background: none !important; opacity: 1 !important; mix-blend-mode: normal; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+      .sp-photo-cap, .sp-byline { font-family: inherit; }
       .sp-lead-row { border-bottom: 1px solid ${P.rule}; padding-top: 6px; }
       .sp-deck-box { background: transparent; color: ${P.ink}; border-top: 1px solid ${P.rule}; border-bottom: 1px solid ${P.rule}; padding: 3px 0; align-self: stretch; text-align: center; font-size: 12px; }
       .sp-deck-line { padding-left: 0; font-size: 14px; font-weight: 800; letter-spacing: -.05em; line-height: 1.5; }
       .sp-deck-line::before { content: none; }
-      .sp-body { font-size: 12.5px; line-height: 1.62; letter-spacing: -.03em; color: #1a1a1a; text-shadow: none; }
+      .sp-body { font-size: 12.5px; line-height: 1.62; letter-spacing: -.03em; color: #1a1a1a; }
       .sp-p { text-indent: .5em; }
       .sp-more { display: none; }
       .sp-byline { text-align: right; font-size: 11px; color: #444; }
-      .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; font-weight: 700; letter-spacing: -.05em; text-align: center; }
+      .sp-second-h, .sp-side-h { font-weight: 700; letter-spacing: -.05em; text-align: center; }
       .sp-second-h { font-size: clamp(19px, 1.9vw, 23px); }
       .sp-side-h { font-size: clamp(21px, 2vw, 26px); }
       .sp-second-line { color: ${P.ink} !important; font-weight: 700 !important; }
       .sp-side-deck { border-left: none; padding-left: 0; font-size: 13.5px; font-weight: 800; }
-      .sp-ht::after { display: none; }
       .lz-tab.is-active::after { height: 2px; }
     `,
   },
@@ -100,7 +111,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
     label: '옛 신문형 — 누런 용지, 망점 사진, 진한 질감',
     paper: { bg: '#efe5cf', edge: '#d6c7a6', ink: '#1e1a14', inkSoft: '#3f382c', meta: '#7d715c', rule: '#1e1a14', hair: '#cdbf9f', accent: '#7a1f12', brand: '#1e1a14', photoBg: '#e0d4b8' },
     tune: { grain: 1, fold: 0.06, age: 0.22, ink: 0.5, gray: 1, sepia: 0.38, contrast: 1.1, dot: 0.32 },
-    css: () => `.sp-lead-h, .sp-second-h { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: -.04em; }
+    css: () => `.sp-lead-h, .sp-second-h, .sp-side-h { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: -.04em; }
       .lz-np-title { font-size: clamp(36px, 5.4vw, 56px); letter-spacing: .18em; }`,
   },
 };
@@ -139,7 +150,7 @@ function fullPaperDate(iso?: string): string {
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
 import { PaperTimeMachine } from './PaperTimeMachine';
-import { PaperTuner, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
+import { PaperTuner, PAPER_TUNE_DEFAULTS, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction }: { initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
@@ -151,11 +162,25 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const [look, setLook] = useState<LookKey>('base');
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('look');
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소 쿼리는 클라이언트에서만 읽을 수 있다(정적 캐시 HTML은 기본 룩)
-    if (q && q in LOOKS) setLook(q as LookKey);
+    if (q && q in LOOKS) {
+      // 주소 쿼리는 클라이언트에서만 읽을 수 있다(정적 캐시 HTML은 기본 룩) — 마운트 후 1회 반영.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLook(q as LookKey);
+      const t = LOOKS[q as LookKey].tune;
+      if (t) setTune(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 마운트 1회만
   }, []);
   const PAPER: PaperColors = { ...PAPER_BASE, ...LOOKS[look].paper };
-  const effTune = LOOKS[look].tune ?? tune;
+  const effTune = tune;
+  // 조절 패널에서 시안을 고르면 그 시안의 질감값으로 슬라이더를 맞추고, 주소(?look=)도 바꿔 새로고침·공유해도 유지되게 한다.
+  const pickLook = (k: LookKey) => {
+    setLook(k);
+    setTune(LOOKS[k].tune ?? PAPER_TUNE_DEFAULTS);
+    const url = new URL(window.location.href);
+    if (k === 'base') url.searchParams.delete('look'); else url.searchParams.set('look', k);
+    window.history.replaceState(null, '', url);
+  };
   const [guideIndex, setGuideIndex] = useState(0);
   function openGuide(i: number) {
     setGuideIndex(i);
@@ -489,7 +514,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         /* 오른쪽 단은 세로 flex — 아래 타임머신 상자가 남는 높이를 채워 왼쪽 단과 바닥선을 맞춘다. */
         .sp-side { display: flex; flex-direction: column; }
         .sp-side-top { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
-        .sp-side-h { display: block; text-align: center; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(20px, 1.9vw, 25px); line-height: 1.36; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
+        .sp-side-h { display: block; text-align: center; font-weight: 900; font-size: clamp(20px, 1.9vw, 25px); line-height: 1.36; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
         .sp-side-top:hover .sp-side-h { color: ${PAPER.accent}; }
         .sp-side-img { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: ${PAPER.photoBg}; }
         .sp-side-deck { font-size: 14px; font-weight: 700; line-height: 1.6; letter-spacing: -.03em; color: ${PAPER.ink}; word-break: keep-all; padding-left: 10px; border-left: 3px solid ${PAPER.rule}; }
@@ -779,7 +804,11 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         )}
       </div>
 
-      {variant === 'home' && look === 'base' && <PaperTuner tune={tune} onChange={setTune} />}
+      {variant === 'home' && (
+        <PaperTuner tune={tune} onChange={setTune}
+          looks={(Object.keys(LOOKS) as LookKey[]).map((k) => ({ key: k, label: LOOKS[k].label.split(' — ')[0] }))}
+          look={look} onLook={(k) => pickLook(k as LookKey)} />
+      )}
       {showGuide && <LensFormatGuide initialIndex={guideIndex} onClose={closeGuide} onGo={heroHref ? goToFormat : undefined} />}
     </section>
   );
