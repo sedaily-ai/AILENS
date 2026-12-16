@@ -121,7 +121,7 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
     setBusy(true);
     // 이어 묻기를 위해 직전 대화와 직전 근거를 함께 보낸다(홈 투표 질문 기록은 뉴스 대화가 아니므로 뺀다).
     const talk = msgs.filter((m) => m.text && m.id >= (seed ? VOTE_HISTORY_IDS : 0));
-    const history = talk.slice(-6).map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('assistant' as const), content: m.text }));
+    const history = talk.slice(-10).map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('assistant' as const), content: m.text }));
     const prevEvidence = [...msgs].reverse().find((m) => m.role === 'ai' && m.reply?.evidence?.length)?.reply?.evidence;
     void client.send({ text, replyId, history, prevEvidence }).then((reply) => {
       const aiId = nextId.current++;

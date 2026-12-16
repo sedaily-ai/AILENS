@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 _SNIPPET_CHARS = 280
 _KST = timezone(timedelta(hours=9))
 _MAX_KEYWORDS = 3
-_MAX_HISTORY = 6
+_MAX_HISTORY = 10  # 5번 오간 대화까지 기억한다
 _HISTORY_CHARS = 600
 _MAX_EVIDENCE = 6
 
@@ -57,14 +57,16 @@ KOREAN_STOPWORDS = {
     '있는', '없는', '대한', '위한', '통한', '그', '저', '것', '해줘',
     '수', '등', '및', '또', '더', '좀', '뭐', '어떤', '오늘', '최근',
     '알려줘', '설명해줘', '분석해줘', '추천해줘', '어때', '뭐야',
-    '왜', '어떻게', '이렇게', '그렇게', '요즘', '지금', '그럼', '그러면', '그리고', '그래서', '쉽게', '풀어서', '자세히',
+    '회사', '내용', '부분', '사건', '종목', '제품', '왜', '어떻게', '이렇게', '그렇게', '요즘', '지금', '그럼', '그러면', '그리고', '그래서', '쉽게', '풀어서', '자세히',
 }
 # 조사가 붙은 말('환율이', '삼성전자는')도 검색에 걸리도록 흔한 끝 조사를 뗀다.
 _PARTICLES = ('으로', '에서', '이랑', '에게', '까지', '부터', '이', '가', '은', '는', '을', '를', '에', '의', '로', '와', '과', '도', '만')
 # 서술어로 끝나는 말('올랐어요', '알려줘')은 검색어가 아니다.
-_VERBISH = ('어요', '아요', '나요', '가요', '까요', '니다', '했어', '됐어', '랐어', '렀어', '였어', '는지', '을까', '해줘', '줘', '네요')
+_VERBISH = ('어요', '아요', '나요', '가요', '까요', '니다', '했어', '됐어', '랐어', '렀어', '였어', '는지', '을까', '해줘', '줘', '네요', '하면')
 # 앞 질문에 이어 묻는 말투 — 검색어에 직전 질문의 키워드를 보탠다.
 _FOLLOWUP_MARKERS = ('그럼', '그러면', '그건', '그거', '그게', '이건', '이거', '그리고', '그래서', '그때', '아까', '방금', '지난', '더 ', '쉽게', '자세히', '풀어서', '배경', '비교')
+_REFERENTIAL = re.compile(r"(^|\s)(그|이|해당)\s?(회사|기업|사람|분|종목|내용|기사|부분|사건|나라|제품)|그것|이것|거기|여기|아까|위에")
+_THANKS = re.compile(r"^\s*(고마워|고맙|감사|땡큐|thanks?|ㄳ|수고|잘 ?가|안녕|ㅎㅇ|하이)[^?]*$", re.I)
 # 특정 키워드 없이 '오늘 뉴스'를 묻는 넓은 질문
 _BROAD_MARKERS = ('주요 뉴스', '중요한', '헤드라인', '브리핑', '오늘 뉴스', '오늘의 뉴스', '무슨 일', '뭐 있어')
 
@@ -92,22 +94,33 @@ def extract_keywords(message: str) -> List[str]:
 def is_followup(message: str, history: List[Dict[str, str]]) -> bool:
     if not history:
         return False
-    return not extract_keywords(message) or any(m in message for m in _FOLLOWUP_MARKERS)
+    return not extract_keywords(message) or any(m in message for m in _FOLLOWUP_MARKERS) or bool(_REFERENTIAL.search(message))
 
 
 def is_broad(message: str) -> bool:
     return any(m in message for m in _BROAD_MARKERS)
 
 
+def _looks_like_followup(text: str) -> bool:
+    return any(m in text for m in _FOLLOWUP_MARKERS) or bool(_REFERENTIAL.search(text))
+
+
 def search_keywords(message: str, history: List[Dict[str, str]]) -> List[str]:
-    """이번 질문의 키워드. 이어 묻는 질문이면 직전 사용자 질문의 키워드를 뒤에 보탠다."""
+    """이번 질문의 키워드. 이어 묻는 질문이면 앞선 질문의 주제 키워드를 한두 개 보탠다.
+    이어 묻기가 여러 번 이어져도 처음 주제가 남도록, 이어 묻는 말투가 아닌 질문(주제를 꺼낸 질문)을 먼저 찾는다."""
     kws = extract_keywords(message)
-    if is_followup(message, history):
-        prev = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
-        for k in extract_keywords(prev):
-            if k not in kws:
-                kws.append(k)
-    return kws[:_MAX_KEYWORDS]
+    if not is_followup(message, history):
+        return kws
+    users = [m["content"] for m in history if m["role"] == "user"][-4:]
+    topic: List[str] = []
+    for pool in ([u for u in reversed(users) if not _looks_like_followup(u)], list(reversed(users))):
+        for u in pool:
+            for k in extract_keywords(u):
+                if k not in kws and k not in topic:
+                    topic.append(k)
+        if topic:
+            break
+    return (kws[:2] + topic)[:_MAX_KEYWORDS] if topic else kws
 
 
 def make_snippet(body: str, keywords: List[str]) -> str:
@@ -144,7 +157,7 @@ def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]
             continue
         for a in rows:
             entry = hits.setdefault(a["news_id"], {"article": a, "score": 0})
-            entry["score"] += 1
+            entry["score"] += 1 + (2 if kw in (a.get("title_ko") or "") else 0)
     ranked = sorted(hits.values(), key=lambda h: (h["score"], h["article"].get("published_at") or ""), reverse=True)
     return [to_evidence(h["article"], kws) for h in ranked[:limit]]
 
@@ -232,6 +245,8 @@ def _call_model(prompt: str, history: List[Dict[str, str]]) -> str:
 
 def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None) -> Dict[str, Any]:
     hist = clean_history(history)
+    if _THANKS.match(message):
+        return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
     fresh = retrieve_evidence(message, keywords=search_keywords(message, hist))
     evidence = merge_evidence(fresh, clean_prev_evidence(prev_evidence) if is_followup(message, hist) else [])
     if not evidence:

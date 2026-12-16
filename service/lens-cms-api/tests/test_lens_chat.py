@@ -139,3 +139,35 @@ def test_retrieve_ranks_articles_hit_by_more_keywords_first(monkeypatch):
     table = {"환율": [{**FX, "news_id": "a", "title_ko": "A"}, {**RATE, "news_id": "b", "title_ko": "B"}], "금리": [{**RATE, "news_id": "b", "title_ko": "B"}]}
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory(table))
     assert [e["title"] for e in lens_chat.retrieve_evidence("환율 금리")] == ["B", "A"]
+
+
+def test_scenario_referential_followup_reuses_previous_evidence(monkeypatch):
+    """'그 회사 직원 보수는?' 처럼 대상을 가리키는 말은 직전 근거와 직전 주제를 잇는다."""
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "직원 특별성과급은 1인당 평균 6억 원 안팎이래요.\n근거: 1")
+    hist = [{"role": "user", "content": "삼성전자 요즘 어때?"}, {"role": "assistant", "content": "역대급 실적이에요."}]
+    prev = [{"title": "삼성전자 성과급", "date": "12.15", "note": "직원 1인당 평균 6억 원 안팎의 성과급을 받는다.", "link": ""}]
+    assert "삼성전자" in lens_chat.search_keywords("그 회사 직원 보수는 얼마야?", hist)
+    assert lens_chat.generate_lens_reply("그 회사 직원 보수는 얼마야?", hist, prev)["evidence"]
+
+
+def test_topic_survives_a_chain_of_followups():
+    hist = [
+        {"role": "user", "content": "환율 왜 올랐어?"}, {"role": "assistant", "content": "…"},
+        {"role": "user", "content": "그럼 지난달이랑 비교하면?"}, {"role": "assistant", "content": "…"},
+    ]
+    assert "환율" in lens_chat.search_keywords("그럼 외국인 매도는?", hist)
+
+
+def test_thanks_gets_a_friendly_reply_without_search_or_model(monkeypatch):
+    monkeypatch.setattr(lens_chat, "_search", lambda *a, **k: (_ for _ in ()).throw(AssertionError("검색 금지")))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda *a: (_ for _ in ()).throw(AssertionError("모델 호출 금지")))
+    r = lens_chat.generate_lens_reply("고마워")
+    assert "notice" not in r and r["evidence"] == []
+
+
+def test_title_match_outranks_body_only_match(monkeypatch):
+    body_only = {**RATE, "news_id": "b", "title_ko": "다른 제목", "content_ko": "삼성전자 언급", "published_at": "2026-12-15T10:00:00"}
+    title_hit = {**FX, "news_id": "t", "title_ko": "삼성전자 실적", "published_at": "2026-12-01T10:00:00"}
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"삼성전자": [body_only, title_hit]}))
+    assert lens_chat.retrieve_evidence("삼성전자")[0]["title"] == "삼성전자 실적"
