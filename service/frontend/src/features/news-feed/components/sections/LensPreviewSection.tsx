@@ -45,9 +45,11 @@ const PAPER = {
   photoBg: '#e6e0d3',
 } as const;
 // 종이 결 — 아주 옅은 노이즈(SVG feTurbulence). 이미지 파일 없이 데이터 URI로 깐다.
-const PAPER_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
+const PAPER_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
 // 인쇄물 톤 — 사진 채도를 살짝 낮추고 따뜻하게(원본 이미지는 그대로, 표시만).
-const PRINT_PHOTO_FILTER = 'saturate(.86) sepia(.08) contrast(1.03)';
+// 레트로(2026-12-16 B-4) — 종이 접힌 자국(가로 가운데) + 가장자리 누렇게 바램. 종이 결(PAPER_GRAIN) 위에 겹친다.
+const PAPER_FOLD = 'linear-gradient(to bottom, transparent calc(50% - 1px), rgba(70,55,30,.08) 50%, rgba(255,252,240,.45) calc(50% + 1px), transparent calc(50% + 3px))';
+const PAPER_AGE = 'radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, rgba(176,142,82,.14) 100%)';
 // 부제 줄 — context의 "■" 표시를 줄 나눔으로 쓴다(실제 지면 부제처럼 굵은 줄 여러 개). ■가 없으면 한 덩어리.
 function deckLines(context?: string | null): string[] {
   if (!context) return [];
@@ -222,9 +224,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             </Link>
             {photo && (
               <Link href={hHref!} prefetch className="sp-photo">
-                <span data-hero-img className="sp-photo-img">
+                <span data-hero-img className="sp-photo-img sp-ht">
                   <Image src={photo} alt={paperHeadline(h.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
-                    style={{ objectFit: 'cover', objectPosition: 'center', filter: PRINT_PHOTO_FILTER }} />
+                    style={{ objectFit: 'cover', objectPosition: 'center' }} />
                 </span>
                 {bodySentences(h).length > 2 && (
                   <span className="sp-body sp-body-2col">
@@ -243,9 +245,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                   <Link key={second.id} href={lensPath(second)} prefetch className="sp-second">
                     <span className="sp-second-h">{paperHeadline(second.headline)}</span>
                     {sp && (
-                      <span className="sp-second-img">
+                      <span className="sp-second-img sp-ht">
                         <Image src={sp} alt={paperHeadline(second.headline)} fill sizes="(max-width: 900px) 100vw, 380px"
-                          style={{ objectFit: 'cover', filter: PRINT_PHOTO_FILTER }} />
+                          style={{ objectFit: 'cover' }} />
                       </span>
                     )}
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
@@ -268,9 +270,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             <Link href={lensPath(sideTop)} prefetch className="sp-side-top">
               <span className="sp-side-h">{paperHeadline(sideTop.headline)}</span>
               {sidePhoto && (
-                <span className="sp-side-img">
+                <span className="sp-side-img sp-ht">
                   <Image src={sidePhoto} alt={paperHeadline(sideTop.headline)} fill sizes="(max-width: 900px) 100vw, 360px"
-                    style={{ objectFit: 'cover', filter: PRINT_PHOTO_FILTER }} />
+                    style={{ objectFit: 'cover' }} />
                 </span>
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
@@ -310,6 +312,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-ear-v { font-family: 'Noto Serif KR', serif; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: ${PAPER.inkSoft}; word-break: keep-all; }
         @media (max-width: 760px) { .lz-ear { display: none; } .lz-np { grid-template-columns: 1fr; } .lz-np-center { grid-column: 1; } }
         .lz-np-title { display: block; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(30px, 4.6vw, 46px); line-height: 1; letter-spacing: .12em; color: ${PAPER.ink}; }
+        .lz-orn { display: inline-block; margin: 0 .8em; font-size: 8px; vertical-align: 2px; letter-spacing: 0; color: ${PAPER.meta}; }
         .lz-np-sub { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; letter-spacing: .22em; color: ${PAPER.meta}; }
         .lz-mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 0; margin-bottom: 0; position: relative;
           border-top: 2px solid ${PAPER.rule}; border-bottom: 1px solid ${PAPER.rule}; }
@@ -318,6 +321,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-mast > :last-child { justify-self: end; }
         .lz-mast-bar { justify-self: center; min-width: min(320px, 28vw); padding: 2px 18px; background: ${PAPER.brand}; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-align: center; }
         @media (max-width: 760px) { .lz-mast { grid-template-columns: 1fr auto; } .lz-mast-bar { display: none; } }
+        .lz-founded { margin-right: 10px; padding-right: 12px; border-right: 1px solid ${PAPER.hair}; font-size: 11.5px; font-weight: 500; letter-spacing: .02em; color: ${PAPER.meta}; white-space: nowrap; }
+        @media (max-width: 1100px) { .lz-founded { display: none; } }
         .lz-mast-link { color: ${PAPER.ink}; font-size: 13.5px; font-weight: 700; text-decoration: none; margin-left: 6px; border-bottom: 1px solid transparent; }
         .lz-mast-link:hover { border-bottom-color: ${PAPER.ink}; }
         /* 지면 탭(2026-12-16 시안 B) — 신문 섹션 색인처럼 4칸 고정 그리드. 칸마다 면 기호(A1…D1) + 섹션명(명조) + 기사 수.
@@ -367,9 +372,21 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-lead-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 0 18px; border-bottom: 1px solid ${PAPER.hair}; }
         @media (min-width: 640px) { .sp-lead-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 20px; } .sp-lead-row.no-photo { grid-template-columns: minmax(0, 1fr); } }
         .sp-deck-col { display: flex; flex-direction: column; gap: 12px; }
-        .sp-deck-box { align-self: flex-start; padding: 3px 10px; border: 1px solid ${PAPER.rule}; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; color: ${PAPER.ink}; }
+        .sp-deck-box { align-self: flex-start; padding: 3px 10px 2px; background: ${PAPER.ink}; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; color: ${PAPER.bg}; }
         .sp-deck-lines { display: flex; flex-direction: column; gap: 6px; }
-        .sp-deck-line { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.55; letter-spacing: -.035em; color: ${PAPER.ink}; word-break: keep-all; }
+        .sp-deck-line { display: block; position: relative; padding-left: 1.05em; font-size: 15.5px; font-weight: 700; line-height: 1.55; letter-spacing: -.035em; color: ${PAPER.ink}; word-break: keep-all; }
+        .sp-deck-line::before { content: '■'; position: absolute; left: 0; top: .12em; font-size: .62em; }
+        .sp-second-line { padding-left: 0 !important; }
+        .sp-second-line::before { content: none; }
+        /* 망점 인쇄 사진(약하게) — 갈색 단색 + 3px 점무늬. 기사에 마우스를 올리면 원래 색으로 돌아온다. */
+        .sp-ht img { filter: grayscale(1) sepia(.38) contrast(1.1) brightness(1.03); transition: filter .35s ease, transform .5s cubic-bezier(.22,.8,.22,1); }
+        .sp-ht::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .32; transition: opacity .35s ease;
+          background-image: radial-gradient(circle at center, rgba(40,30,18,.9) .55px, transparent 1.15px); background-size: 3px 3px; }
+        a:hover .sp-ht img, a:focus-visible .sp-ht img { filter: none; }
+        a:hover .sp-ht::after, a:focus-visible .sp-ht::after { opacity: 0; }
+        @media (prefers-reduced-motion: reduce) { .sp-ht img, .sp-ht::after { transition: none; } }
+        /* 잉크 번짐 — 본문 글자 가장자리를 아주 살짝 */
+        .sp-body { text-shadow: 0 0 .35px rgba(28,26,23,.45); }
         /* 신문 본문 — 명조, 양끝 맞춤, 문단 첫 줄 들여쓰기. 2단 본문은 단 사이 가는 괘선. */
         .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: justify; word-break: break-all; line-break: strict; }
         .sp-p { display: block; text-indent: .7em; }
@@ -592,7 +609,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         style={{
           // 지면 — 미색 신문 용지 + 옅은 종이 결. 웹 카드처럼 보이던 둥근 모서리·떠 있는 그림자는 없애고, 바닥에 닿은 얇은 그림자 한 겹만 둔다.
           backgroundColor: PAPER.bg,
-          backgroundImage: PAPER_GRAIN,
+          backgroundImage: `${PAPER_FOLD}, ${PAPER_AGE}, ${PAPER_GRAIN}`,
           boxShadow: '0 1px 0 rgba(60,50,35,.05), 0 2px 6px -4px rgba(60,50,35,.18)',
           border: `1px solid ${PAPER.edge}`,
           borderRadius: 0,
@@ -610,7 +627,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           </span>
           <span className="lz-np-center">
             <span className="lz-np-title">LENS</span>
-            <span className="lz-np-sub">서울경제신문이 만드는 오늘의 지면</span>
+            <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>
           </span>
           <span className="lz-ear lz-ear-r">
             <span className="lz-ear-k">네 가지로 보기</span>
@@ -626,6 +643,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           <span className="lz-mast-bar" aria-hidden>sedaily.com</span>
           {/* 지난 지면 목록 페이지로 이동하는 "전체 보기 →" 링크. /paper는 리다이렉트라 전환 중 빈 화면이 비치므로 지면 날짜로 직접 이동한다. 날짜 이동은 해당 페이지에서 한다. */}
           <div className="flex items-center flex-shrink-0" style={{ gap: 6 }}>
+            {/* 실제 서울경제 지면의 날짜 띠 오른쪽 창간일 표기 */}
+            <span className="lz-founded" aria-hidden>1960년 8월 1일 창간</span>
             {/* ◀ 어제 · ▶ 다음 날 — 지면이 있는 날만 오가고(주말 등은 건너뜀) 홈에서 바로 갈아 끼운다. 가장 최근이면 ▶, 가장 오래됐으면 ◀가 비활성. */}
             {days.length > 1 && (
               <>
