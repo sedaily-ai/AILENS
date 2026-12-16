@@ -465,13 +465,16 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     kws = search_keywords(message, hist)
     timeline = is_timeline(message)
     fresh = retrieve_evidence(message, limit=6 if timeline else 4, keywords=kws, days=14 if timeline else 7, chronological=timeline)
-    evidence = merge_evidence(fresh, clean_prev_evidence(prev_evidence) if is_followup(message, hist) else [], cap=6 if timeline else _MAX_EVIDENCE)
+    cap = 6 if timeline else _MAX_EVIDENCE
+    # 이어 묻기는 방금 보여 준 근거가 대화의 중심이다 — 새 검색 결과(낱말 매칭 잡음 포함)가 그 자리를 밀어내지 않도록 이전 카드를 앞에 둔다.
+    prev_cards = clean_prev_evidence(prev_evidence) if is_followup(message, hist) else []
+    evidence = merge_evidence(prev_cards, fresh, cap=cap)
     planned: List[str] = []
     if len(evidence) < _THIN:
         planned = plan_queries(message, hist)
         if planned:
             more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned))
-            evidence = merge_evidence(fresh + more, evidence[len(fresh):])
+            evidence = merge_evidence(prev_cards, fresh + more, cap=cap)
     # 질문 원문은 남기지 않고 검색 경로(키워드·플래너 검색어·근거 수)만 남긴다 — 골든셋 실패 원인 추적용
     logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d titles=%s", kws, planned, len(fresh), len(evidence), [e["title"][:24] for e in evidence])
     if not evidence:
