@@ -21,12 +21,12 @@ from reply_cache import TTLCache, normalize, reply_key
 
 logger = logging.getLogger(__name__)
 
-_SNIPPET_CHARS = 280
+_SNIPPET_CHARS = 200  # 근거 요지 길이. 한글은 글자 수 ≈ 토큰 수라 근거 건수 x 이 값이 입력 비용의 대부분 — 골든셋으로 품질을 확인하며 조정
 _KST = timezone(timedelta(hours=9))
 _MAX_KEYWORDS = 3
 _MAX_HISTORY = 10  # 5번 오간 대화까지 기억한다
 _HISTORY_CHARS = 600
-_MAX_EVIDENCE = 6
+_MAX_EVIDENCE = 5
 
 NUMBER_UNVERIFIED_NOTICE = "수치 확인 필요 · 답변의 일부 수치를 근거 기사에서 찾지 못했어요. 기사 원문을 확인해 주세요."
 NO_EVIDENCE_NOTICE = "근거 부족 · 이 질문을 직접 다룬 최근 기사를 찾지 못했어요. 키워드를 바꿔 다시 물어봐 주세요."
@@ -76,7 +76,7 @@ _SYSTEM_TEMPLATE = (
 # 페르소나는 문체(style)와 다음 질문의 어조(chip_style)만 바꾼다. 새 페르소나는 이 표에 추가한다.
 PERSONAS: Dict[str, Dict[str, str]] = {
     "default": {
-        "style": "- 한국어 해요체 3~5문장. 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않아 언론사의 신뢰감을 지킵니다.",
+        "style": "- 한국어 해요체 3~4문장(핵심만, 같은 말을 되풀이하지 않음). 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않아 언론사의 신뢰감을 지킵니다.",
         "chip_style": "- 사용자가 이어서 물을 법한 12~24자의 질문. 본문과 같은 신뢰감 있는 어조를 유지합니다. 상투적인 '더 알려줘', '쉽게 설명해줘'는 쓰지 않습니다.",
     },
 }
