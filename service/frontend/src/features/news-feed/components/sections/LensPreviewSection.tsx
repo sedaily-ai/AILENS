@@ -361,7 +361,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           .sp-side { margin-left: clamp(20px, 2.4vw, 28px); padding-left: clamp(20px, 2.4vw, 28px); border-left: 1px solid ${PAPER.rule}; }
         }
         .sp-page a { text-decoration: none; color: inherit; }
-        .sp-lead-h { display: block; font-weight: 900; font-size: clamp(28px, 3.9vw, 46px); line-height: 1.18; letter-spacing: -.055em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance;
+        .sp-lead-h { display: block; font-weight: 900; font-size: clamp(28px, 3.7vw, 44px); line-height: 1.22; letter-spacing: -.04em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance;
           padding-bottom: clamp(12px, 1.4vw, 16px); border-bottom: 1px solid ${PAPER.rule}; transition: color .18s ease; }
         .sp-lead-h:hover { color: ${PAPER.accent}; }
         .sp-lead-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 0 18px; border-bottom: 1px solid ${PAPER.hair}; }
@@ -392,7 +392,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-second-h { display: block; font-weight: 900; font-size: clamp(19px, 1.8vw, 22px); line-height: 1.34; letter-spacing: -.045em; color: ${PAPER.ink}; word-break: keep-all; text-wrap: balance; transition: color .18s ease; }
         .sp-second:hover .sp-second-h { color: ${PAPER.accent}; }
         .sp-second-img { display: block; position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: ${PAPER.photoBg}; }
-        .sp-second-line { font-size: 14px !important; font-weight: 600 !important; color: ${PAPER.inkSoft} !important; display: -webkit-box !important; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .sp-second-line { font-size: 13.5px !important; font-weight: 600 !important; color: ${PAPER.inkSoft} !important; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         /* 오른쪽 단은 세로 flex — 아래 타임머신 상자가 남는 높이를 채워 왼쪽 단과 바닥선을 맞춘다. */
         .sp-side { display: flex; flex-direction: column; }
         .sp-side-top { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
