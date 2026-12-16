@@ -171,3 +171,37 @@ def test_title_match_outranks_body_only_match(monkeypatch):
     title_hit = {**FX, "news_id": "t", "title_ko": "삼성전자 실적", "published_at": "2026-12-01T10:00:00"}
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"삼성전자": [body_only, title_hit]}))
     assert lens_chat.retrieve_evidence("삼성전자")[0]["title"] == "삼성전자 실적"
+
+
+def test_planner_rescues_abstract_question_with_no_keyword_hits(monkeypatch):
+    """'경기 막막' 같은 추상 질문은 규칙 검색에 안 걸려도, 검색어를 풀어쓴 재검색으로 근거를 찾는다."""
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"소비 위축": [FX], "경기 둔화": [RATE]}))
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: '{"queries": ["경기 둔화", "소비 위축", "고용"]}')
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "경기 둔화 흐름이 보도됐어요.\n근거: 1, 2")
+    r = lens_chat.generate_lens_reply("요즘 경기 너무 안 좋아서 막막하네.")
+    assert len(r["evidence"]) == 2
+
+
+def test_planner_is_skipped_when_rule_search_is_enough(monkeypatch):
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX, RATE]}))
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: (_ for _ in ()).throw(AssertionError("플래너 호출 금지")))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h: "답.\n근거: 1")
+    assert lens_chat.generate_lens_reply("환율 알려줘")["evidence"]
+
+
+def test_planner_failure_falls_back_to_no_evidence(monkeypatch):
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: "JSON 아님")
+    monkeypatch.setattr(lens_chat, "_call_model", lambda *a: (_ for _ in ()).throw(AssertionError("모델 호출 금지")))
+    r = lens_chat.generate_lens_reply("요즘 경기 너무 안 좋아서 막막하네.")
+    assert r["evidence"] == [] and r["notice"]
+
+
+def test_plan_queries_is_bounded_and_cleaned(monkeypatch):
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: '{"queries": ["a", "환율", "환율", "금리", "물가", "고용", "성장률", 3]}')
+    assert lens_chat.plan_queries("x", []) == ["환율", "금리", "물가", "고용"]
+
+
+def test_expand_plan_adds_words_so_phrases_still_match_by_substring():
+    out = lens_chat.expand_plan(["산업 성장", "소비 위축"])
+    assert out[:2] == ["산업 성장", "소비 위축"] and "성장" in out and "위축" in out and len(out) <= lens_chat._MAX_PLAN_SEARCHES

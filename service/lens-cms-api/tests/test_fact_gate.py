@@ -45,3 +45,7 @@ def test_chat_reply_warns_when_answer_number_is_not_in_cited_cards():
     assert r["notice"] == lens_chat.NUMBER_UNVERIFIED_NOTICE
     ok = lens_chat.build_reply({"text": "달러가 1,344.4원에 마감했어요", "used": [1]}, EV)
     assert "notice" not in ok
+
+
+def test_year_notation_is_not_a_checked_number():
+    assert fact_gate.significant_numbers("2026년 12월 15일 보도") == []

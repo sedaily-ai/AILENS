@@ -19,6 +19,8 @@ def significant_numbers(text: str) -> List[str]:
     for m in _NUMBER.finditer(text):
         n = _normalize(m.group(0))
         followed_by_pct = text[m.end():m.end() + 1] == "%"
+        if re.fullmatch(r"(19|20)\d\d", n) and text[m.end():m.end() + 1] == "년":
+            continue  # '2026년' 같은 연도 표기는 보도 날짜에서 오는 값이라 대조하지 않는다
         if "." in n or len(n) >= 3 or followed_by_pct:
             out.append(n)
     return out

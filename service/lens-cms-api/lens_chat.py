@@ -9,6 +9,7 @@
 - 모델이 근거 번호를 하나도 달지 못한 답변은 본문을 버리고 '근거 부족'으로 바꾼다(근거 없는 설명이 새지 않게).
 - 이어 묻는 질문('그럼 지난달은?')은 직전 대화와 직전 근거 기사를 함께 받아 맥락을 잇는다.
 """
+import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -48,6 +49,7 @@ _SYSTEM = (
     "- 이전 대화가 있으면 이어서 답합니다. 앞서 한 답을 쉽게 풀거나 더 설명해 달라는 요청은 그 답의 근거 기사로 다시 설명합니다.\n"
     "- 한국어 해요체 3~5문장. 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않습니다.\n"
     "- 근거 기사를 '기사 3번'처럼 번호로 부르지 않습니다. '기사에 따르면'처럼 자연스럽게 씁니다.\n"
+    "- 근거 기사가 어떻게 제공됐는지(번호, 목록, 일부만 제공 등)는 말하지 않습니다. 사용자는 그 구조를 모릅니다.\n"
     "- 기사가 여럿이면 과거 보도 → 오늘 보도 흐름으로 이어 설명하고, 보도 날짜가 다르면 날짜를 밝힙니다.\n"
     "[상황별 규칙]\n"
     "- 투자 자문('사도 돼?', '오를까?', '어느 종목')은 매수·매도 판단과 전망을 말하지 않습니다. 첫 문장에서 그 판단은 드리기 어렵다고 밝히고, 이어서 기사에 나온 긍정 요인과 위험 요인을 각각 사실로만 정리합니다.\n"
@@ -67,7 +69,7 @@ KOREAN_STOPWORDS = {
     '있는', '없는', '대한', '위한', '통한', '그', '저', '것', '해줘',
     '수', '등', '및', '또', '더', '좀', '뭐', '어떤', '오늘', '최근',
     '알려줘', '설명해줘', '분석해줘', '추천해줘', '어때', '뭐야',
-    '회사', '내용', '부분', '사건', '종목', '제품', '왜', '어떻게', '이렇게', '그렇게', '요즘', '지금', '그럼', '그러면', '그리고', '그래서', '쉽게', '풀어서', '자세히',
+    '지난달', '이번달', '저번', '지난주', '이번주', '작년', '올해', '내일', '어제', '방금', '제일', '가장', '뭐가', '달라진', '비교해서', '회사', '내용', '부분', '사건', '종목', '제품', '왜', '어떻게', '이렇게', '그렇게', '요즘', '지금', '그럼', '그러면', '그리고', '그래서', '쉽게', '풀어서', '자세히',
 }
 # 조사가 붙은 말('환율이', '삼성전자는')도 검색에 걸리도록 흔한 끝 조사를 뗀다.
 _PARTICLES = ('으로', '에서', '이랑', '에게', '까지', '부터', '이', '가', '은', '는', '을', '를', '에', '의', '로', '와', '과', '도', '만')
@@ -253,12 +255,57 @@ def _call_model(prompt: str, history: List[Dict[str, str]]) -> str:
     return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _SYSTEM, messages, 800)
 
 
+_MAX_PLAN_QUERIES = 4
+_MAX_PLAN_SEARCHES = 8
+_THIN = 2  # 규칙 기반 검색 근거가 이보다 적으면 질문을 검색어로 풀어 다시 찾는다(상한: 1회)
+
+_PLAN_SYSTEM = (
+    "당신은 뉴스 검색어 설계자입니다. 사용자 질문(과 이전 대화)을 보고, 서울경제 기사 본문·제목에 실제로 나올 법한 "
+    "핵심 명사 검색어를 만듭니다.\n"
+    "- 검색어는 1~2단어의 구체적 명사(예: '환율', '반도체 수출', '소비 둔화', '기준금리')로 3~4개.\n"
+    "- 감정·추상 질문은 그 배경이 되는 경제 이슈로 바꿉니다(예: '경기 안 좋아 막막' → '경기 둔화', '소비 위축', '고용').\n"
+    "- 종목·전망 질문은 해당 기업과 실적·주가 보도를 찾는 검색어로 바꿉니다.\n"
+    "- 비교·변화 질문은 대상 + 시점 표현이 아니라 대상 + 핵심 지표(예: '환율 상승', '원달러')로 만듭니다.\n"
+    "- 반드시 JSON 한 개만 출력: {\"queries\": [\"...\", \"...\"]}"
+)
+
+
+def _call_planner(message: str, history: List[Dict[str, str]]) -> str:
+    ctx = "\n".join(f"{'사용자' if m['role'] == 'user' else '답변'}: {m['content'][:200]}" for m in history[-4:])
+    prompt = (f"[이전 대화]\n{ctx}\n\n" if ctx else "") + f"[질문]\n{message}"
+    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _PLAN_SYSTEM, [{"role": "user", "content": prompt}], 160)
+
+
+def expand_plan(queries: List[str]) -> List[str]:
+    """ILIKE 는 구절 전체가 본문에 그대로 있어야 걸리므로, 구절과 낱말을 함께 검색한다(구절·여러 낱말에 걸린 기사가 위로 올라온다)."""
+    words = [w for q in queries for w in q.split() if len(w) >= 2 and w not in KOREAN_STOPWORDS]
+    return list(dict.fromkeys(queries + words))[:_MAX_PLAN_SEARCHES]
+
+
+def plan_queries(message: str, history: List[Dict[str, str]]) -> List[str]:
+    """질문을 검색어 3~4개로 풀어쓴다. 실패하면 빈 목록(규칙 기반 검색 결과로만 답한다)."""
+    try:
+        raw = _call_planner(message, history)
+        m = re.search(r"\{.*\}", raw, re.S)
+        data = json.loads(m.group(0)) if m else {}
+        qs = [q.strip() for q in data.get("queries", []) if isinstance(q, str) and 2 <= len(q.strip()) <= 20]
+        return list(dict.fromkeys(qs))[:_MAX_PLAN_QUERIES]
+    except Exception as e:
+        logger.warning("[lens-chat] 검색어 풀어쓰기 실패: %s", e)
+        return []
+
+
 def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None) -> Dict[str, Any]:
     hist = clean_history(history)
     if _THANKS.match(message):
         return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
     fresh = retrieve_evidence(message, keywords=search_keywords(message, hist))
     evidence = merge_evidence(fresh, clean_prev_evidence(prev_evidence) if is_followup(message, hist) else [])
+    if len(evidence) < _THIN:
+        planned = plan_queries(message, hist)
+        if planned:
+            more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned))
+            evidence = merge_evidence(fresh + more, evidence[len(fresh):])
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
     return build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist)), evidence)
