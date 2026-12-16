@@ -46,3 +46,25 @@ def test_parse_model_json_handles_wrapped_and_broken_text():
 def test_generate_skips_model_without_evidence(monkeypatch):
     monkeypatch.setattr(lens_report, "_call_model", lambda *_: (_ for _ in ()).throw(AssertionError("모델 호출 금지")))
     assert lens_report.generate_report([]) is None
+
+
+def test_topic_triggers_research_and_merges_found_articles(monkeypatch):
+    import lens_chat
+    seen = {}
+    extra = {"title": "환율 1차 보도", "date": "12.10", "note": "환율 1321.2원", "link": ""}
+
+    def fake_research(topic, base):
+        seen["topic"] = topic
+        return list(base) + [extra]
+
+    monkeypatch.setattr(lens_chat, "research", fake_research)
+    monkeypatch.setattr(lens_report, "_call_model", lambda p: '{"title":"t","sections":[{"heading":"h","lines":[{"text":"환율은 1321.2원이었음.","refs":[2]}]}]}')
+    doc = lens_report.generate_report([{"title": "환율 급등", "date": "12.15", "note": "1340원"}], "환율 동향")
+    assert seen["topic"] == "환율 동향" and len(doc["sources"]) == 2 and not doc["sections"][0]["lines"][0].get("unverified")
+
+
+def test_research_keeps_base_and_adds_found(monkeypatch):
+    import lens_chat
+    monkeypatch.setattr(lens_chat, "retrieve_evidence", lambda *a, **k: [{"title": "B", "date": "12.10", "note": "n", "link": ""}])
+    out = lens_chat.research("환율 동향", [{"title": "A", "date": "12.15", "note": "n", "link": ""}, {"title": "C", "date": "12.14", "note": "n", "link": ""}])
+    assert [e["title"] for e in out] == ["A", "C", "B"]

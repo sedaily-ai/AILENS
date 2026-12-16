@@ -257,6 +257,28 @@ def clean_prev_evidence(raw: Any) -> List[Dict[str, Any]]:
     return out
 
 
+_RESEARCH_CAP = 8
+
+
+def research(topic: str, base: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """보고서용 연구 단계 — 답변이 인용한 카드(base)와 별개로 주제 기사를 14일에서 넓게 모아 합친다.
+    모델 호출 없이 규칙 기반 검색만 쓰고(비용 0), 근거가 부족할 때만 기존 플래너를 쓴다. 상한: 검색어 8개, 근거 8건."""
+    base = list(base or [])
+    topic = (topic or "").strip()[:100]
+    if not topic:
+        return base
+    try:
+        kws = extract_keywords(topic)
+        found = retrieve_evidence(topic, limit=_RESEARCH_CAP, keywords=kws, days=14, chronological=True)
+        if len(found) + len(base) < 3:
+            planned = expand_plan(plan_queries(topic, []))
+            found += retrieve_evidence(topic, limit=_RESEARCH_CAP, keywords=planned, days=14, chronological=True)
+    except Exception as e:
+        logger.warning("[lens-chat] research 실패: %s", e)
+        return base
+    return merge_evidence(base, found, cap=_RESEARCH_CAP)
+
+
 def merge_evidence(fresh: List[Dict[str, Any]], prev: List[Dict[str, Any]], cap: int = _MAX_EVIDENCE) -> List[Dict[str, Any]]:
     seen = {e["title"] for e in fresh}
     return (fresh + [e for e in prev if e["title"] not in seen])[:cap]

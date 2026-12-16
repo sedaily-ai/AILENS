@@ -95,6 +95,9 @@ def _call_model(prompt: str) -> str:
 def generate_report(raw_evidence: Any, topic: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """근거가 없거나 모델 출력이 깨지면 None 을 돌려준다(호출 쪽이 오류로 처리)."""
     evidence = clean_evidence(raw_evidence)
+    if topic and topic.strip():
+        import lens_chat  # 늦게 불러온다(DB 풀을 만드는 모듈을 단위 테스트에서 피하려고)
+        evidence = clean_evidence(lens_chat.research(topic, evidence))
     if not evidence:
         return None
     return sanitize_doc(parse_model_json(_call_model(build_prompt(evidence, topic))), evidence)
