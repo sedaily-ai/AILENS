@@ -471,7 +471,7 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
             more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned))
             evidence = merge_evidence(fresh + more, evidence[len(fresh):])
     # 질문 원문은 남기지 않고 검색 경로(키워드·플래너 검색어·근거 수)만 남긴다 — 골든셋 실패 원인 추적용
-    logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d", kws, planned, len(fresh), len(evidence))
+    logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d titles=%s", kws, planned, len(fresh), len(evidence), [e["title"][:24] for e in evidence])
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
     context = " ".join(m["content"] for m in hist if m["role"] == "assistant")
