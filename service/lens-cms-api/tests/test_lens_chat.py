@@ -129,7 +129,7 @@ def test_scenario_broad_question_uses_todays_articles(monkeypatch):
     monkeypatch.setattr(lens_chat, "_search", fake)
     monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "오늘은 환율과 금리가 주요 뉴스예요.\n근거: 1, 2")
     r = lens_chat.generate_lens_reply("오늘 주요 뉴스 알려줘")
-    assert calls == [(None, 1)] and len(r["evidence"]) == 2
+    assert calls == [(None, 1), (None, 3)] and len(r["evidence"]) == 2
 
 
 def test_scenario_model_ignores_evidence_then_text_is_replaced(monkeypatch):
@@ -404,3 +404,14 @@ def test_is_timeline_detects_flow_requests_only():
 
 def test_timeline_words_are_not_search_keywords():
     assert lens_chat.extract_keywords("최근 환율 흐름을 날짜순으로 정리해줘") == ["환율"]
+
+
+def test_broad_today_question_widens_to_three_days_when_few_articles(monkeypatch):
+    calls = []
+
+    def fake(keyword, days=7, limit=10):
+        calls.append(days)
+        return [FX] if days == 1 else [FX, RATE, {**FX, "news_id": "x3", "title_ko": "세 번째"}]
+
+    monkeypatch.setattr(lens_chat, "_search", fake)
+    assert len(lens_chat.retrieve_evidence("오늘 주요 뉴스 알려줘")) == 3 and calls == [1, 3]

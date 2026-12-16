@@ -198,7 +198,10 @@ def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]
         if not is_broad(message):
             return []
         try:
-            return [to_evidence(a, []) for a in _search(None, days=1, limit=limit)]
+            rows = _search(None, days=1, limit=limit)
+            if len(rows) < 3:  # 하루치가 적으면(새벽·주말) 사흘로 넓혀 '오늘의 주요 뉴스'가 비지 않게 한다
+                rows = _search(None, days=3, limit=limit)
+            return [to_evidence(a, []) for a in rows]
         except Exception as e:
             logger.warning("[lens-chat] 최신 기사 조회 실패: %s", e)
             return []
@@ -280,7 +283,7 @@ def research(topic: str, base: Optional[List[Dict[str, Any]]] = None) -> List[Di
     topical = [k for k in kws if k not in _BROAD_WORDS]
     in_title = [e for e in found if any(k in e["title"] for k in topical)]
     rest = [e for e in found if e not in in_title]
-    picked = in_title + (rest if len(in_title) + len(base) < 3 else [])
+    picked = in_title + (rest if len(in_title) + len(base) < 2 else [])
     return merge_evidence(base, picked, cap=_RESEARCH_CAP)
 
 

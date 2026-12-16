@@ -65,9 +65,9 @@ def test_topic_triggers_research_and_merges_found_articles(monkeypatch):
 
 def test_research_keeps_base_and_adds_found(monkeypatch):
     import lens_chat
-    monkeypatch.setattr(lens_chat, "retrieve_evidence", lambda *a, **k: [{"title": "B", "date": "12.10", "note": "n", "link": ""}])
+    monkeypatch.setattr(lens_chat, "retrieve_evidence", lambda *a, **k: [{"title": "환율 B", "date": "12.10", "note": "n", "link": ""}])
     out = lens_chat.research("환율 동향", [{"title": "A", "date": "12.15", "note": "n", "link": ""}, {"title": "C", "date": "12.14", "note": "n", "link": ""}])
-    assert [e["title"] for e in out] == ["A", "C", "B"]
+    assert [e["title"] for e in out] == ["A", "C", "환율 B"]
 
 
 def test_research_prefers_title_matches_and_drops_passing_mentions(monkeypatch):
