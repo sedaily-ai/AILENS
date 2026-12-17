@@ -12,6 +12,7 @@ import { ArticlePageShell } from '@/widgets/ArticlePageShell';
 import { ArchiveDiscovery } from './components/ArchiveDiscovery';
 import { DrawerPanel } from './components/DrawerPanel';
 import { DashboardLetter } from './components/DashboardLetter';
+import { KnownAboutMe } from './components/KnownAboutMe';
 import { PersonalNews } from './components/PersonalNews';
 import { useDashboardArchive } from './lib/news/useDashboardArchive';
 import { useArticleShelf } from './lib/news/useArticleShelf';
@@ -117,7 +118,8 @@ function MyLensDashboard() {
         <div className={`ml-layout${tab === 'archive' ? ' ml-layout-drawer' : ''}`}>
           <div className="ml-main">
             {tab === 'home' && <>
-            <PersonalNews owner={user?.userId} recommendations={newsRecommendations} categories={profile.categories} loading={news.loading} available={news.available} historyAvailable={server.data?.profile.status === 'ready'} unmatched={rawProfile?.coverage.legacy_unmatched ?? 0} onRetry={news.retry} />
+            <KnownAboutMe owner={user?.userId} categories={profile.categories} viewedNews={rawProfile?.viewed_news_count ?? 0} viewedLetters={rawProfile?.viewed_letter_count ?? 0} followedCount={follow.ready && follow.available ? follow.ids.length : null} loading={server.loading} available={server.data?.profile.status === 'ready'} />
+            <PersonalNews recommendations={newsRecommendations} loading={news.loading} available={news.available} historyAvailable={server.data?.profile.status === 'ready'} unmatched={rawProfile?.coverage.legacy_unmatched ?? 0} onRetry={news.retry} />
             <section id="ml-today" className="ml-today" aria-labelledby="ml-today-title" aria-busy={busy}>
               <div className="ml-section-title"><div><h2 id="ml-today-title">오늘, 나를 위한 레터</h2><p className="ml-helper">팔로우한 에디터의 최신 레터예요. 팔로우가 없으면 최근 발행된 레터를 보여드려요.</p></div></div>
               {busy ? <div className="ml-loading" role="status">나에게 맞는 레터를 불러오고 있어요.</div> : recommended.length ? <div className="ml-recommend-grid">{recommended.map((letter, index) => <DashboardLetter key={letter.slug} letter={letter} featured={index === 0} saved={shelf.isSaved(letter.slug)} onSave={() => toggleSaved(letter.slug)} />)}</div> : <div className="ml-empty"><BookOpen size={25} aria-hidden /><h3>{server.data?.letters.status === 'error' ? '레터를 불러오지 못했어요' : '아직 새 레터가 없어요'}</h3><p>{server.data?.letters.status === 'error' ? '연결을 확인한 뒤 다시 불러와 주세요.' : '팔로우한 에디터의 새 레터를 기다리거나 전체 레터를 둘러보세요.'}</p>{server.data?.letters.status === 'error' ? <button className="ml-button" onClick={server.retry}>레터 다시 불러오기</button> : <Link className="ml-button ml-button-quiet" href="/letter">레터 둘러보기</Link>}</div>}
