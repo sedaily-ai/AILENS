@@ -295,3 +295,209 @@
   .printOnly .seal { animation: none; }
   .printOnly, .printOnly * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* 발행 전 편집 화면에만 적용 */
+.edition {display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--ink);padding-bottom:24px;margin-bottom:28px}
+.edition small,.proofLabel {font:bold 13px var(--mono);letter-spacing:.06em}
+.edition h1 {font:900 clamp(30px,4vw,48px)/1.35 var(--serif);letter-spacing:-.05em;margin:6px 0}
+.edition p {font-size:14px;color:var(--muted);word-break:keep-all}
+.edition span,.proofLabel span {color:var(--stamp);font-weight:900;transform:rotate(-6deg);border:3px double;padding:4px 10px}
+.edition span {flex:none;font:900 21px/1.3 var(--serif);text-align:center;border-width:5px;margin-right:12px}
+.maker,.makerSide {scroll-margin-top:100px}
+.maker .chip {gap:8px;border-radius:3px;padding:0 12px}
+.maker .chip[aria-pressed=true] {background:var(--ink);color:var(--paper)}
+.maker .chip[aria-pressed=true] span {color:var(--rule)}
+.maker .dateBox {background:#fffcf2}
+.maker .dateError:empty,.maker .uploadError:empty {display:none}
+.maker .upload {min-height:156px;border:1px dashed var(--muted)}
+.maker .divider {margin:24px 0}
+.maker .makerSide {min-width:0;gap:14px}
+.proofLabel {display:flex;align-items:center;justify-content:space-between}
+.makerSide .front {padding:16px;overflow-wrap:anywhere}
+.makerSide .frontBox,.makerSide .column p {display:none}
+.makerSide .frontTop {display:block}
+.makerSide .masthead {font-size:38px}
+.makerSide .frontDate,.makerSide .more {font-size:12px}
+.makerSide .headline {font-size:24px}
+.makerSide .photoEmpty {background:center/cover url('/edition-seoul.svg');color:transparent}
+.makerSide .columns {display:block}
+.makerSide .column {display:flex;flex-direction:row;align-items:center;justify-content:space-between;text-align:left;padding:2px 0;border-left:none;border-bottom:1px solid var(--rule)}
+.makerSide .column h3 {font-size:14px}
+.makerSide .more {flex:none;align-self:center}
+.jumpEdition {display:none}
+@media(min-width:901px){
+ .maker {grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:32px}
+ .maker .makerSide {position:sticky;top:82px;align-self:start;max-height:calc(100dvh - 94px);overflow:auto;padding:4px 10px 12px 30px}
+}
+@media(max-width:900px){
+ .edition span {display:none}
+ .jumpEdition {display:block;text-align:center;margin-top:16px;padding:10px;border:1px solid;font-weight:bold}
+}
+.makerSide .front .headline {margin:10px 0}
+.makerSide .front .subline {margin-bottom:10px;overflow-wrap:anywhere}
+
+/* 타임머신 발행대 */
+.root:has(.press){background:var(--grain),#faf7f0;color:#28231b;min-height:100vh}
+.page:has(.press){max-width:1540px;padding:2.1vw 3vw 80px}
+.pressHeader,.pressHeader nav,.pressActions,.extraLinks,.pressTabs{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.pressHeader nav{gap:clamp(16px,4vw,64px)}
+.pressHeader nav button,.press .outline,.pressActions button,.press .storeButton,.brand b{display:inline-flex;gap:9px;align-items:center;justify-content:center}
+.pressHeader nav button{color:#786f60;font-size:15px}
+.pressHeader i{border:1px solid;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-style:normal}
+.pressHeader [aria-current]{font-weight:800;color:var(--ink)}
+.pressHeader [aria-current] i,.press .storeButton{background:#28231b;color:white}
+.brand{display:grid;text-align:center;font-weight:700;line-height:1.3}
+.brand b{font-size:27px;letter-spacing:-1px}
+.brand small{font-size:11px;letter-spacing:.09em}
+.brand small:last-child{font-size:9px}
+.press .outline,.press .storeButton{padding:9px 18px;border:1px solid #a89f90;border-radius:6px;min-height:44px}
+.pressActions svg,.outline svg{width:19px;height:19px}
+.spread{margin:18px 2.4% 26px;display:grid;grid-template-columns:minmax(0,2.3fr) minmax(304px,1fr);gap:3.4%}
+.leftSheet{display:flex;flex-direction:column;container-type:inline-size}
+.pressTabs{justify-content:center;gap:0}
+.pressTabs button{font-size:clamp(13px,1.14vw,18px);border:1px solid #cfc6b7;border-bottom:0;border-radius:9px 9px 0 0;width:36%;height:40px;color:#847968}
+.pressTabs button[aria-pressed=true]{color:#211e19;border-color:currentColor;font-weight:800}
+.leftSheet .front,.newsList{flex:1;padding:2.6% 4.2% 1.5%;border:1px solid #65523c;border-radius:7px;background:var(--grain),#f8f0e1;box-shadow:inset 0 0 13px #824b1938,4px 6px 10px #38200944;overflow-wrap:anywhere}
+.leftSheet .masthead{font-size:8.5cqw;letter-spacing:.14em}
+.leftSheet .frontBox{padding:1.3cqw .6cqw;font-size:1.48cqw}
+.leftSheet .frontDate{font-size:1.95cqw}
+.leftSheet .frontRule{margin-top:2px}
+.leftSheet .headline{margin:1.2cqw 0 .2cqw;font-size:6.25cqw;letter-spacing:-.049em;line-height:1.24;text-wrap:balance}
+.leftSheet .subline{font-size:2.15cqw;color:#221e17;font-weight:bold;letter-spacing:.06em}
+.leftSheet .photo{aspect-ratio:2.44;margin:4px 0 10px;border:0}
+.leftSheet .photo img{mix-blend-mode:multiply}
+.leftSheet .photoEdit{position:absolute;right:8px;bottom:8px;background:#16120bc9;color:white;padding:5px 10px;font-size:12px}
+.leftSheet .column{padding:1cqw 1.65cqw 0;gap:5px}
+.leftSheet .column h3,.leftSheet .column p{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.leftSheet .column h3{font-size:clamp(14px,2cqw,19px);-webkit-line-clamp:2}
+.leftSheet .column p{font:clamp(12px,1.58cqw,15px)/1.45 var(--serif);-webkit-line-clamp:3}
+.leftSheet .more{margin-top:auto;font-size:14px;min-height:30px;text-decoration:none}
+.newsList h2{margin-bottom:16px;font:800 26px var(--serif)}
+.stubPaper{margin-top:28px;filter:drop-shadow(4px 5px 4px #3a2a1644);display:flex}
+.stubPaper .receipt{max-width:none;padding:10% 9% 5%;display:flex;flex-direction:column;justify-content:space-between;background:var(--grain),#fffcf7;font-size:clamp(12px,1vw,15px)}
+.stubPaper .receiptTitle{font:800 clamp(16px,1.45vw,23px) var(--mono)}
+.stubPaper .receiptEn{font-size:12px;letter-spacing:0}
+.stubPaper .receiptPhoto{max-height:88px;object-fit:contain;border:none}
+.stubPaper .dash{border-color:#544c40;margin:9px 0}
+.stubPaper .seal{margin:16px auto 12px;padding:10px 16px;opacity:.92;border-width:5px;border-radius:12px}
+.stubPaper .seal span{font-size:clamp(16px,1.57vw,24px)}
+.stubPaper .seal b{font:bold clamp(32px,3.3vw,52px) var(--mono)}
+.stubPaper .barcode{height:38px;margin:8px 10px}
+.stubPaper .thanks{text-align:left;color:inherit;font-size:13px}
+.pressActions{flex-wrap:wrap;font-size:15px}
+.pressActions>*{min-height:42px}
+.pressActions span{display:flex;align-items:center}
+.pressActions .outline{margin-right:auto}
+.pressActions .storeButton{margin-left:auto}
+.press button:hover,.press a:hover{text-decoration:underline;text-underline-offset:4px}
+.press button:disabled{opacity:.6;cursor:default}
+.extraLinks{justify-content:center;color:var(--muted);font-size:13px}
+.editor{margin:auto;width:min(1120px,96vw);max-height:92dvh;background:var(--grain),var(--paper);padding:16px 3vw 32px;overscroll-behavior:contain}
+.editor::backdrop{background:#18150ee0}
+.editor .closeEditor{position:sticky;top:0;display:block;margin-left:auto;background:var(--paper);padding:8px;border:1px solid;z-index:3}
+body:has(.editor[open]){overflow:hidden}
+@media(max-width:1000px){
+.pressHeader nav{gap:12px}
+.pressHeader nav button,.pressHeader .outline{font-size:13px}
+.spread{margin-inline:0;gap:16px}
+.pressActions span{display:none}
+}
+@media(max-width:820px){
+.page:has(.press){padding:18px 14px 64px}
+.pressHeader{flex-wrap:wrap}
+.pressHeader nav{order:3;width:100%;justify-content:space-around;gap:4px}
+.pressHeader nav button{gap:4px;font-size:12px}
+.pressHeader i{width:21px;height:21px}
+.brand b{font-size:20px}
+.brand small{font-size:9px}
+.pressHeader .outline{padding:6px 9px}
+.spread{display:block}
+.stubPaper{max-width:390px;margin:22px auto}
+.stubPaper .receipt{min-height:610px}
+.pressTabs button{width:50%;font-size:12px}
+.leftSheet .frontDate,.leftSheet .subline{font-size:13px}
+.leftSheet .frontBox{font-size:10px;padding:4px}
+.leftSheet .photo{aspect-ratio:2}
+.pressActions{justify-content:center;font-size:13px;gap:9px 14px}
+.pressActions .outline,.pressActions .storeButton{margin:0}
+.pressActions .storeButton{width:100%}
+.leftSheet .columns{grid-template-columns:1fr}
+.leftSheet .column+.column{border-left:none;border-top:1px solid var(--rule-strong)}
+.leftSheet .column{padding:10px 2px}
+}
+.leftSheet .frontBox button{text-decoration:underline;text-underline-offset:3px}
+.leftSheet .frontBox button:hover{color:var(--stamp)}
+.stubPaper .indicator small{word-break:keep-all}
+.pressHeader nav button[aria-current]{opacity:1}
+.pressHeader nav button[aria-current] i{color:white}
+.pressActions button:not(.storeButton,.outline){padding-inline:4px}
+@media(max-width:820px){
+ .leftSheet .frontTop{display:grid;grid-template-columns:1fr auto 1fr;gap:4px}
+ .leftSheet .frontBox{justify-self:stretch;word-break:keep-all}
+ .leftSheet .frontBoxLeft{justify-self:stretch}
+ .leftSheet .masthead{white-space:nowrap}
+ .pressHeader nav{flex-wrap:wrap}
+ .pressActions{gap:5px 10px}
+ .pressActions .outline{padding:4px 8px}
+ .pressHeader .outline{font-size:12px}
+ .pressHeader{gap:10px}
+ .pressTabs button{font-size:clamp(10px,3vw,13px)}
+}
+.stubPaper .receipt{overflow:clip}
+.press .actionStatus{overflow-wrap:anywhere;text-align:center}
+.editor .maker{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+@media(max-width:900px){.editor .maker{grid-template-columns:minmax(0,1fr)}}
+
+.pressHome,.pressBack {display:flex;align-items:center}
+.pressHome {gap:18px}
+.pressHome .pressBack {gap:5px;min-height:44px;padding-right:16px;border-right:1px solid #bcb1a1;font-size:14px;font-weight:700}
+@media(max-width:1120px){
+ .pressHeader nav {gap:14px}
+ .pressHeader nav button {font-size:13px}
+ .pressHome {gap:9px}
+ .pressHome .pressBack {padding-right:9px;font-size:12px}
+ .pressHome .brand b {font-size:20px}
+ .pressHome .brand small {display:none}
+}
+@media(max-width:520px){
+ .pressHeader .outline {padding:6px;font-size:11px;gap:4px}
+ .pressHome .brand b {font-size:17px}
+ .pressHome .brand svg,.pressHeader .outline svg {display:none}
+ .pressHeader .pressHome {gap:7px}
+}
+
+/* 신문 오른쪽의 감열지 프린터 */
+.spread .stubPaper {
+  flex-direction:column;
+  margin-top:8px;
+  min-width:0;
+  filter:drop-shadow(3px 5px 4px #36250e33);
+}
+.machine {
+  position:relative;
+  z-index:1;
+  padding:9px 12px 13px;
+  border:1px solid #786d58;
+  border-radius:16px 16px 8px 8px;
+  background:var(--grain),#dad1bb;
+  box-shadow:inset 0 3px 1px #fff9e9, inset 0 -6px 0 #958a72,inset 0 -8px 1px #bfb49e,0 3px 1px #615742;
+}
+.machineTop,.machineTop span,.machineTop button{display:flex;align-items:center}
+.machineTop{justify-content:space-between;gap:5px;margin:0 2% 10px;color:#423e31;font-size:12px}
+.machineTop b{font:900 clamp(10px,.89vw,14px) var(--mono);letter-spacing:.04em}
+.machineTop span{gap:5px;font-weight:700}
+.machineTop span:before{content:'';width:9px;height:9px;border-radius:50%;background:#487344;border:1px solid #314932;box-shadow:inset 1px 1px 2px #fff9,0 1px 1px #fff}
+.stubPaper:not([data-phase=ready]) .machineTop span:before{background:#f1a23b;border-color:#946324}
+.machineTop button{background:#fff8e8;border:1px solid #877b63;border-radius:5px;padding:7px 9px;gap:5px;font-weight:800;box-shadow:0 2px 0 #756950}
+.machineTop button:active{transform:translateY(2px);box-shadow:none}
+.paperSlot{height:15px;border-radius:5px;background:#211e18;box-shadow:inset 0 4px 2px #090805,0 1px 1px #fff}
+.paperFeed{position:relative;z-index:2;flex:1;display:flex;overflow:clip;margin:-21px 5% 0;pointer-events:none}
+.paperFeed::after{content:'';position:absolute;inset:0 0 auto;height:14px;box-shadow:inset 0 8px 7px -6px #241808aa}
+.paperFeed .receipt{pointer-events:auto;padding:26px 7% 20px;mask-position:center,top,bottom}
+.stubPaper[data-phase=waiting] .receipt{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+.stubPaper[data-phase=printing] .machineTop span:before{animation:paperLight .24s steps(2) infinite alternate}
+}
+@keyframes paperLight{to{background:#ffde7d;box-shadow:0 0 6px #ffaf13}}
+@media(max-width:820px){.spread .stubPaper{margin-top:24px;width:100%}}
+@media(max-width:365px){.machineTop b{letter-spacing:0;font-size:9px}.machineTop button{padding:6px}.machineTop{font-size:11px}}
