@@ -86,7 +86,8 @@ export function LoginClient() {
       return;
     }
     // 신규가입은 온보딩(/start)으로 보낸다. 새 계정 생성을 아는 유일한 지점이라 여기서 분기한다(로그인 후에는 신규/기존 구분 신호가 없다).
-    if (result.signedIn) return router.replace("/start");
+    // 다만 대화·저장처럼 하던 일이 있어 돌아갈 화면을 기억해 둔 경우(rememberReturnTo)에는 온보딩보다 그 일을 이어 가게 한다.
+    if (result.signedIn) return router.replace(takeReturnTo() ?? "/start");
     switchMode("login");
     setSuccessMessage("가입이 완료됐어요. 로그인해주세요.");
   };
@@ -102,8 +103,8 @@ export function LoginClient() {
       return;
     }
     setVerificationCode("");
-    // 인증이 끝나면 바로 로그인된 상태로 진입시킨다(비밀번호 재입력 방지). 신규가입 완료 지점이므로 /start로 보낸다.
-    if (result.signedIn) return router.replace("/start");
+    // 인증이 끝나면 바로 로그인된 상태로 진입시킨다(비밀번호 재입력 방지). 신규가입 완료 지점이므로 /start로 보내되, 돌아갈 화면을 기억해 둔 경우에는 그 화면으로 간다.
+    if (result.signedIn) return router.replace(takeReturnTo() ?? "/start");
     // autoSignIn 이 실패한 경우(가입 도중 새로고침 등)만 로그인 폼으로.
     switchMode("login");
     setSuccessMessage("이메일 인증이 완료됐어요. 로그인해주세요.");
