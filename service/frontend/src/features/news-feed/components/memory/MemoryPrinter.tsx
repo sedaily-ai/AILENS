@@ -160,7 +160,9 @@ export function MemoryPrinter() {
     </div></div>
 
     {printed && showMaker && <section ref={makerRef} className={styles.makerBlock} aria-label="사진 얹어 1면 만들기">
-      <MemoryMaker initialDate={printed.date} onBack={() => { setShowMaker(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+      {/* main의 입력 화면은 초안(MemoryDraft)을 받는다 — 프린터가 뽑은 날짜로 빈 초안을 만들어 넘기고, 끝나면 맨 위로 돌아온다. */}
+      <MemoryMaker initial={{ date: printed.date, headline: '', story: '', visibility: 'private', photo: null, createdAt: new Date().toISOString() }}
+        done={() => { setShowMaker(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
     </section>}
   </div>;
 }

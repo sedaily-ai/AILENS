@@ -17,6 +17,7 @@ export interface MemoryPhoto {
 }
 
 export interface MemoryDraft {
+  original?: true;
   date: string;
   headline: string;
   story: string;
@@ -28,6 +29,7 @@ export interface MemoryDraft {
 
 /** 내 서랍에 저장한 기록. 큰 사진은 두지 않고 작은 사본만 둔다(저장소 용량). */
 export interface DrawerItem {
+  original?: true;
   id: string;
   serial: string;
   date: string;
@@ -105,7 +107,7 @@ export function parseDrawer(raw: string | null): DrawerItem[] {
       const validPhoto = photo && isString(photo.thumb) && isString(photo.receipt) && typeof photo.ratio === 'number' && photo.ratio > 0
         ? { thumb: photo.thumb, receipt: photo.receipt, ratio: photo.ratio } : null;
       seen.add(item.id);
-      items.push({ id: item.id, serial: item.serial, date: item.date, headline: item.headline.slice(0, HEADLINE_MAX), story: item.story.slice(0, STORY_MAX), visibility: item.visibility, photo: validPhoto, savedAt: item.savedAt });
+      items.push({ ...(item.original === true ? { original: true as const } : {}), id: item.id, serial: item.serial, date: item.date, headline: item.headline.slice(0, HEADLINE_MAX), story: item.story.slice(0, STORY_MAX), visibility: item.visibility, photo: validPhoto, savedAt: item.savedAt });
     }
     return items.slice(0, DRAWER_LIMIT);
   } catch {
@@ -118,7 +120,7 @@ export function saveToDrawer(items: readonly DrawerItem[], draft: MemoryDraft, s
   const serial = serialOf(draft.date, draft.createdAt);
   if (items.some(item => item.serial === serial) || items.length >= DRAWER_LIMIT) return { items: [...items], added: null };
   const added: DrawerItem = {
-    id: serial, serial, date: draft.date, headline: headlineOf(draft.headline), story: draft.story.trim().slice(0, STORY_MAX), visibility: draft.visibility,
+    ...(draft.original ? {original:true as const}:{}), id: serial, serial, date: draft.date, headline: headlineOf(draft.headline), story: draft.story.trim().slice(0, STORY_MAX), visibility: draft.visibility,
     photo: draft.photo ? { thumb: draft.photo.thumb, receipt: draft.photo.receipt, ratio: draft.photo.ratio } : null, savedAt,
   };
   return { items: [added, ...items], added };
@@ -134,7 +136,7 @@ export function parseDraft(raw: string | null): MemoryDraft | null {
     const photo = value.photo as Record<string, unknown> | null | undefined;
     const validPhoto = photo && isString(photo.news) && isString(photo.receipt) && isString(photo.thumb) && typeof photo.ratio === 'number' && photo.ratio > 0
       ? { news: photo.news, receipt: photo.receipt, thumb: photo.thumb, ratio: photo.ratio } : null;
-    return { date: value.date, headline: isString(value.headline) ? value.headline.slice(0, HEADLINE_MAX) : '', story: isString(value.story) ? value.story.slice(0, STORY_MAX) : '', visibility: value.visibility, photo: validPhoto, createdAt: value.createdAt };
+    return { ...(value.original === true ? {original:true as const}:{}), date: value.date, headline: isString(value.headline) ? value.headline.slice(0, HEADLINE_MAX) : '', story: isString(value.story) ? value.story.slice(0, STORY_MAX) : '', visibility: value.visibility, photo: validPhoto, createdAt: value.createdAt };
   } catch {
     return null;
   }

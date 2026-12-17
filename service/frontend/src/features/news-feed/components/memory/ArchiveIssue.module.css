@@ -1,0 +1,128 @@
+.scan {
+  background: #fffdf7;
+  box-shadow: 2px 3px 10px #35271333;
+}
+.scan > p {
+  padding: 28px 18px;
+  text-align: center;
+}
+.scan > p button {
+  text-decoration: underline;
+}
+.scan figure > p {
+  font-size: 13px;
+  margin: 0 !important;
+  padding: 9px;
+}
+.scan figure > button img {
+  width: 100%;
+  height: auto;
+}
+.archive {
+  min-width: 0;
+}
+.top,
+.recordTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.top {
+  padding: 8px 0 15px;
+  border-bottom: 3px double #43382b;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.top h2,
+.recordTitle h2 {
+  font: 900 clamp(19px, 2vw, 26px) var(--serif);
+}
+.top button,
+.recordTitle button,
+.notes button {
+  border: 1px solid;
+  padding: 8px 13px;
+  font-size: 14px;
+}
+.top .make,
+.notes .make {
+  background: #263f35;
+  color: #fff8e7;
+  border-color: #263f35;
+}
+.top div {
+  display: flex;
+  gap: 6px;
+}
+.recordTitle {
+  margin: 22px 0 12px;
+}
+.notes {
+  border-block: 3px double #493e2e;
+  margin: 18px 0;
+  padding: 15px 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.notes h3 {
+  font: 800 19px var(--serif);
+}
+.notes p {
+  font-size: 14px;
+  margin: 7px 0;
+}
+.notes img {
+  width: 100%;
+  max-height: 210px;
+  object-fit: contain;
+  margin: 8px auto;
+}
+.notes .make {
+  width: 100%;
+  margin-top: 8px;
+}
+.rail {
+  min-width: 0;
+}
+.rail > div:first-child {
+  margin-top: 4px;
+}
+@media (max-width: 820px) {
+  .rail {
+    display: contents;
+  }
+  .rail > div:first-child {
+    grid-row: 2;
+    width: min(100%, 390px);
+    margin: 0 auto;
+  }
+  .notes {
+    grid-row: 3;
+  }
+}
+@media (max-width: 820px) {
+  [data-original='true']:has(.rail) {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  [data-original='true']:has(.rail) > div:first-child,
+  .archive {
+    display: contents;
+    container-type: normal;
+  }
+  .top {
+    margin: 0;
+    justify-content: center;
+  }
+  .stories {
+    order: 1;
+  }
+  .rail > div:first-child {
+    margin-top: 0;
+  }
+  .notes {
+    margin: 0;
+  }
+}

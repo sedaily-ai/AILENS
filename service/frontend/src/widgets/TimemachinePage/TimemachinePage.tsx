@@ -1,67 +1,278 @@
 'use client';
 
-import { ArchiveMap } from './ArchiveMap';
-import { MemoryPrinter } from '@/features/news-feed';
-import { MemoryShell } from './MemoryShell';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Archive, ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
+import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
+import { newspaperPreviewUrl, newspaperImageUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
+import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
 import { TIMEMACHINE_CONTENTS } from './contents';
+import s from './Chronicle.module.css';
 
-const RECENT_DAYS = 7;
+const issues = [
+  [
+    '1960-08-01',
+    '창간',
+    '첫 신문이 나오던 아침',
+    '서울경제가 첫 호를 냈습니다. 한 장의 신문에 담긴 그날의 경제와 사람들을 만나보세요.',
+  ],
+  [
+    '1970-07-07',
+    '경부고속도로',
+    '서울에서 부산까지',
+    '경부고속도로가 완전히 열린 날. 더 가까워진 두 도시 사이로 사람과 물자가 오가기 시작했습니다.',
+  ],
+  [
+    '1988-08-01',
+    '복간',
+    '다시, 서울경제',
+    '1980년 11월 25일을 끝으로 멈췄던 윤전기가 다시 돌기 시작했습니다. 서울올림픽을 앞둔 여름이었습니다.',
+  ],
+  [
+    '1997-12-04',
+    '외환위기',
+    '신문에 새겨진 세 글자, IMF',
+    '국제통화기금과 구제금융 협상이 타결된 이튿날. 일터와 가계 앞에 놓인 변화를 지면에서 읽어보세요.',
+  ],
+  [
+    '2002-05-31',
+    '한일 월드컵',
+    '거리로 나온 응원',
+    '한일 월드컵이 막을 올렸습니다. 붉은 물결이 거리를 채우던 여름, 당신은 누구와 함께했나요?',
+  ],
+  [
+    '2009-11-28',
+    '아이폰 출시',
+    '손안에 들어온 세상',
+    '아이폰이 국내에 출시된 토요일. 그날 서울경제 1면을 장식한 소식은 따로 있었습니다.',
+  ],
+  [
+    '2018-02-09',
+    '평창 동계올림픽',
+    '평창의 겨울',
+    '겨울 올림픽이 강원도에서 막을 올렸습니다. 개막식이 열리기 전, 아침 신문은 어떤 소식을 전했을까요?',
+  ],
+  [
+    '2020-03-12',
+    '세계적 대유행',
+    '멈춰 선 일상',
+    '코로나19가 세계적 대유행으로 번진 봄. 출근길과 학교, 우리 동네 가게의 풍경도 달라졌습니다.',
+  ],
+  [
+    '2025-08-01',
+    '창간 65주년',
+    '예순다섯 해의 기록',
+    '첫 신문이 나온 지 65년. 창간호와 같은 8월 1일, 다시 서울경제의 첫 장을 펼칩니다.',
+  ],
+] as const;
+const issueLink = (date: string) => '/timemachine/result#date=' + date;
 
-// 사건 발생일 기준 경과일(KST 날짜 단위). 오늘이면 0.
-function daysSince(date: string): number {
-  const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-  const d = new Date(`${date}T00:00:00`);
-  today.setHours(0, 0, 0, 0);
-  return Math.round((today.getTime() - d.getTime()) / 86400000);
-}
-
-// 타임머신 탭: 추억 지도, 영수증, 발행된 인터랙티브 콘텐츠 순서로 보여 준다.
-// 콘텐츠의 버튼을 누르면 해당 HTML(public/timemachine/<slug>/index.html)이 열린다.
 export function TimemachinePage() {
+  const [index, setIndex] = useState(0);
+  const [playing, play] = useState(false);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState(false);
+  const [date, tag, title, copy] = issues[index];
+  const today = useBirthdayToday();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function restore() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const legacy = params.get('date');
+      if (legacy && parseDate(legacy)) {
+        location.replace(issueLink(legacy));
+        return;
+      }
+      const found = issues.findIndex(([id]) => id === params.get('year'));
+      if (found >= 0) setIndex(found);
+    }
+    restore();
+    window.addEventListener('hashchange', restore);
+    return () => window.removeEventListener('hashchange', restore);
+  }, []);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setTimeout(() => {
+      if (index === issues.length - 1) play(false);
+      else {
+        setIndex(index + 1);
+        history.replaceState(history.state, '', '#year=' + issues[index + 1][0]);
+      }
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [playing, index]);
+  useEffect(() => {
+    const rail = track.current;
+    if (!rail) return;
+    const selected = rail.children[index] as HTMLElement;
+    rail.scrollTo({
+      left: selected.offsetLeft - (rail.clientWidth - selected.offsetWidth) / 2,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }, [index]);
+  function select(i: number) {
+    play(false);
+    const next = (i + issues.length) % issues.length;
+    setIndex(next);
+    history.replaceState(history.state, '', '#year=' + issues[next][0]);
+  }
+  function calendar() {
+    play(false);
+    setError(false);
+    setValue(date);
+    dialog.current?.showModal();
+  }
   return (
-    <MemoryShell current="map">
-      <ArchiveMap />
-      <div id="printer" style={{ scrollMarginTop: 100 }} />
-      <MemoryPrinter />
-
-      <section aria-labelledby="timemachine-contents" style={{ marginTop: 72, paddingTop: 28, borderTop: '4px double #1a1a1a' }}>
-        <h2 id="timemachine-contents" style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}>사건 콘텐츠</h2>
-        <p style={{ marginTop: 6, fontSize: 14, color: '#6b665a' }}>과거의 사건을 인터랙티브로 다시 읽는 콘텐츠 모음.</p>
-
-        <ul style={{ marginTop: 24, display: 'grid', gap: 16, listStyle: 'none', padding: 0 }}>
-          {TIMEMACHINE_CONTENTS.map((c) => {
-            const elapsed = daysSince(c.eventDate);
-            const recent = elapsed >= 0 && elapsed <= RECENT_DAYS;
-            return (
-              <li key={c.slug} style={{ border: '1px solid #1a1a1a', background: '#fbf9f3' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.thumbnail} alt="" style={{ width: '100%', aspectRatio: '1200 / 630', objectFit: 'cover', display: 'block', borderBottom: '1px solid #1a1a1a' }} />
-                <div style={{ padding: '20px 22px 22px' }}>
-                  <p style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, color: '#6b665a' }}>
-                    {recent && (
-                      <span style={{ padding: '2px 8px', background: '#b91c1c', color: '#fff', fontWeight: 700 }}>
-                        {elapsed === 0 ? '오늘 발생' : `발생 D+${elapsed}`}
-                      </span>
-                    )}
-                    <span style={{ fontWeight: 700, color: '#1a1a1a' }}>{c.event}</span>
-                    <span>{c.period}</span>
-                  </p>
-                  <p style={{ marginTop: 6, fontSize: 12, color: '#6b665a' }}>{c.date} 발행 · {c.kind}</p>
-                  <h3 style={{ marginTop: 6, fontFamily: '"Noto Serif KR", serif', fontSize: 20, fontWeight: 800, color: '#1a1a1a' }}>{c.title}</h3>
-                  <p style={{ marginTop: 6, fontSize: 14.5, lineHeight: 1.7, color: '#3a3830' }}>{c.description}</p>
-                  {/* 정적 HTML 파일이라 next/link 대신 일반 a 로 문서 전체를 이동한다. */}
-                  <a
-                    href={c.href}
-                    style={{ display: 'inline-block', marginTop: 16, padding: '10px 18px', border: '1px solid #1a1a1a', background: '#1a1a1a', color: '#f4f1ea', fontSize: 14, fontWeight: 700 }}
-                  >
-                    콘텐츠 보기
-                  </a>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+    <main id="main-content" className={s.root}>
+      <div className={s.hero}>
+        <div className={s.city} aria-hidden="true">
+          <div
+            key={date}
+            className={s.scene}
+            style={{
+              backgroundImage: 'url(/timemachine/eras/' + date.slice(0, 4) + '.webp)',
+              backgroundPosition: index === 0 ? 'left center' : 'center',
+            }}
+          />
+          {date === '2018-02-09' && <div className={s.snow} />}
+        </div>
+        <header className={s.head}>
+          <Link href="/" className={s.brand}>
+            <ArrowLeft size={17} />
+            서울경제 <small>타임머신</small>
+          </Link>
+          <nav>
+            <button onClick={calendar}>
+              <CalendarDays />
+              날짜로 찾기
+            </button>
+            <Link href="/timemachine/drawer">
+              <Archive />내 아카이브
+            </Link>
+          </nav>
+        </header>
+        <section className={s.stage}>
+          <div className={s.lead}>
+            <p className={s.kicker}>THE SEOUL ECONOMIC DAILY　 /　 SINCE 1960</p>
+            <h1>
+              서울경제가
+              <br />
+              기록한 시간<span>.</span>
+            </h1>
+            <div key={date} className={s.story} aria-live={playing ? 'off' : 'polite'}>
+              <div className={s.dateline}>
+                <time>{date.replaceAll('-', '.')}</time>　{tag}
+              </div>
+              <h2>{title}</h2>
+              <p>{copy}</p>
+              <a className={s.open} href={issueLink(date)}>
+                그날의 1면과 영수증 <ArrowRight />
+              </a>
+            </div>
+          </div>
+          <a href={issueLink(date)} key={'paper' + date} className={s.paper} aria-label={date + ' 서울경제 지면 열기'}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={newspaperPreviewUrl(date)}
+              alt={date + ' 서울경제 1면'}
+              onError={(event) => {
+                const img = event.currentTarget;
+                if (img.getAttribute('src') !== newspaperImageUrl(date)) img.src = newspaperImageUrl(date);
+              }}
+            />
+          </a>
+        </section>
+        <section className={s.timeline} aria-label="서울경제 연표">
+          <div className={s.controls}>
+            <button
+              onClick={() => {
+                if (!playing && index === issues.length - 1) setIndex(0);
+                play(!playing);
+              }}
+            >
+              {playing ? <Pause /> : <Play />}
+              {playing ? '일시 정지' : '연표 재생'}
+            </button>
+            <small>배경 · 시대별 AI 재현 이미지</small>
+            <button aria-label="이전 지면" onClick={() => select(index - 1)}>
+              <ChevronLeft />
+            </button>
+            <span>
+              {String(index + 1).padStart(2, '0')} / {String(issues.length).padStart(2, '0')}
+            </span>
+            <button aria-label="다음 지면" onClick={() => select(index + 1)}>
+              <ChevronRight />
+            </button>
+          </div>
+          <div
+            ref={track}
+            className={s.track}
+            onKeyDown={(e) => {
+              if (!['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+              e.preventDefault();
+              const next = (index + (e.key === 'ArrowRight' ? 1 : -1) + issues.length) % issues.length;
+              select(next);
+              (track.current?.children[next] as HTMLElement)?.focus({ preventScroll: true });
+            }}
+          >
+            {issues.map(([id, label], i) => (
+              <button key={id} aria-pressed={index === i} onClick={() => select(i)}>
+                <b>{id.slice(0, 4)}</b>
+                <small>{label}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+      <section className={s.features}>
+        <h2>서울경제 기획전</h2>
+        <div>
+          {TIMEMACHINE_CONTENTS.map((c) => (
+            <a
+              key={c.slug}
+              href={c.href}
+              style={{ backgroundImage: 'linear-gradient(transparent,#140f0aee),url(' + c.thumbnail + ')' }}
+            >
+              <small>{c.period}</small>
+              <strong>{c.title} ↗</strong>
+            </a>
+          ))}
+        </div>
+        <Link href="/timemachine/collections">사람들의 컬렉션 →</Link>
       </section>
-    </MemoryShell>
+      <dialog ref={dialog} className={s.calendar} aria-label="날짜로 찾기">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!parseDate(value, today)) {
+              setError(true);
+              return;
+            }
+            location.assign(issueLink(value));
+          }}
+          noValidate
+        >
+          <button type="button" aria-label="닫기" onClick={() => dialog.current?.close()}>
+            <X />
+          </button>
+          <label>
+            어느 날로 돌아갈까요?
+            <input
+              type="date"
+              min="1900-01-01"
+              max={today}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setError(false);
+              }}
+            />
+          </label>
+          {error && <p role="alert">1900년 1월 1일부터 오늘까지의 날짜를 입력해 주세요.</p>}
+          <button type="submit">신문과 영수증 펼치기 →</button>
+        </form>
+      </dialog>
+    </main>
   );
 }
