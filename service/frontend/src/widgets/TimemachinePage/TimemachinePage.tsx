@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Header } from '@/widgets/Header';
 import { SearchOverlay } from '@/shared/ui/search/SearchOverlay';
 import { buildHeaderTabs } from '@/shared/lib/headerTabs';
+import { TimemachineReceipts } from '@/features/news-feed';
 import { TIMEMACHINE_CONTENTS } from './contents';
 
 const RECENT_DAYS = 7;
@@ -16,7 +17,8 @@ function daysSince(date: string): number {
   return Math.round((today.getTime() - d.getTime()) / 86400000);
 }
 
-// 타임머신 탭: 발행된 인터랙티브 콘텐츠 목록. 버튼을 누르면 해당 HTML(public/timemachine/<slug>/index.html)이 열린다.
+// 타임머신 탭: 맨 위는 날짜를 골라 영수증을 뽑아 모으는 발급기와 수첩, 그 아래는 발행된 인터랙티브 콘텐츠 목록.
+// 콘텐츠의 버튼을 누르면 해당 HTML(public/timemachine/<slug>/index.html)이 열린다.
 export function TimemachinePage() {
   const [showSearch, setShowSearch] = useState(false);
 
@@ -29,9 +31,14 @@ export function TimemachinePage() {
         <h1 className="font-medium text-gray-900" style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 'clamp(24px, 4.5vw, 30px)', letterSpacing: '-0.02em' }}>
           타임머신
         </h1>
-        <p style={{ marginTop: 10, fontSize: 14.5, color: '#6b7280' }}>과거의 사건을 인터랙티브로 다시 읽는 콘텐츠 모음.</p>
+        <p style={{ marginTop: 10, fontSize: 14.5, color: '#6b7280' }}>날짜를 골라 그날의 영수증을 뽑고, 과거의 사건을 인터랙티브로 다시 읽어요.</p>
 
-        <ul style={{ marginTop: 32, display: 'grid', gap: 16, listStyle: 'none', padding: 0 }}>
+        <div style={{ marginTop: 28 }}><TimemachineReceipts /></div>
+
+        <h2 className="font-medium text-gray-900" style={{ marginTop: 64, fontFamily: '"Noto Serif KR", serif', fontSize: 'clamp(20px, 3.6vw, 24px)', letterSpacing: '-0.02em' }}>사건 콘텐츠</h2>
+        <p style={{ marginTop: 8, fontSize: 14.5, color: '#6b7280' }}>과거의 사건을 인터랙티브로 다시 읽는 콘텐츠 모음.</p>
+
+        <ul style={{ marginTop: 24, display: 'grid', gap: 16, listStyle: 'none', padding: 0 }}>
           {TIMEMACHINE_CONTENTS.map((c) => {
             const elapsed = daysSince(c.eventDate);
             const recent = elapsed >= 0 && elapsed <= RECENT_DAYS;

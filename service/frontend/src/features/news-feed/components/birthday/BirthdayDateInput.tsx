@@ -4,18 +4,24 @@ import { dateFromDigits, FIRST_YEAR } from './lib/birthdayDial';
 import { parseDate } from './lib/birthdayModel';
 import styles from './birthdayMarket.module.css';
 
+/** subject — 'birthday'는 내 생일 타임머신, 'day'는 아무 날짜나 고르는 타임머신 영수증. */
+export type DateSubject = 'birthday' | 'day';
+export const SUBJECT_COPY: Record<DateSubject, { legend: string; typing: string; dial: string; wheel: [string, string, string]; direct: string }> = {
+  birthday: { legend: '생년월일', typing: '한 칸씩, 내 생일을 적어요', dial: '시간을 돌려, 내 생일로', wheel: ['태어난 연도', '태어난 월', '태어난 일'], direct: '생일을 숫자로 적어주세요.' },
+  day: { legend: '날짜', typing: '한 칸씩, 날짜를 적어요', dial: '시간을 돌려, 그날로', wheel: ['연도', '월', '일'], direct: '날짜를 숫자로 적어주세요.' },
+};
 const FIELDS = [
-  { label: '연도', name: '태어난 연도', placeholder: 'YYYY', length: 4 },
-  { label: '월', name: '태어난 월', placeholder: 'MM', length: 2 },
-  { label: '일', name: '태어난 일', placeholder: 'DD', length: 2 },
+  { label: '연도', placeholder: 'YYYY', length: 4 },
+  { label: '월', placeholder: 'MM', length: 2 },
+  { label: '일', placeholder: 'DD', length: 2 },
 ];
 
 function toDate(parts: string[]) {
   return parts.map((part, index) => part && index > 0 ? part.padStart(2, '0') : part).join('-');
 }
 
-export function BirthdayDateInput({ initialValue, today, onChange, errorId, hintId }: {
-  initialValue: string; today: string; onChange: (value: string) => void; errorId: string; hintId: string;
+export function BirthdayDateInput({ initialValue, today, onChange, errorId, hintId, subject = 'birthday' }: {
+  subject?: DateSubject; initialValue: string; today: string; onChange: (value: string) => void; errorId: string; hintId: string;
 }) {
   const id = useId();
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
@@ -46,12 +52,12 @@ export function BirthdayDateInput({ initialValue, today, onChange, errorId, hint
   }
 
   return <div className={styles.directDate}>
-    <p className={styles.directTitle}>생일을 숫자로 적어주세요.</p>
+    <p className={styles.directTitle}>{SUBJECT_COPY[subject].direct}</p>
     <div className={styles.dateSegments}>
       {FIELDS.map((field, index) => <label key={field.label} className={styles.dateSegment} data-invalid={invalid || undefined}>
         <span>{field.label}</span>
         <input ref={element => { inputs.current[index] = element; }} type="text" inputMode="numeric" autoComplete="off"
-          aria-label={field.name} aria-describedby={`${hintId} ${errorId}${invalid ? ` ${id}-invalid` : ''}`} aria-invalid={invalid || undefined}
+          aria-label={SUBJECT_COPY[subject].wheel[index]} aria-describedby={`${hintId} ${errorId}${invalid ? ` ${id}-invalid` : ''}`} aria-invalid={invalid || undefined}
           required pattern={index === 0 ? '[0-9]{4}' : '[0-9]{1,2}'} maxLength={field.length} placeholder={field.placeholder} value={parts[index]}
           onFocus={event => event.currentTarget.select()} onChange={event => update(index, event.target.value)} onPaste={paste}
           onBlur={() => {

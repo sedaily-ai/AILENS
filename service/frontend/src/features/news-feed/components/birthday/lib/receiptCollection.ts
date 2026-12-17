@@ -1,12 +1,13 @@
 import { parseDate } from './birthdayModel';
 
 /** 수첩에 모은 영수증 한 장. 숫자는 저장하지 않고 날짜만 둔다 — 영수증 내용은 번들 자료로 다시 계산한다. */
-export interface CollectedReceipt { date: string; issuedAt: string; no: number }
+export interface CollectedReceipt { date: string; issuedAt: string; no: number; /** 발급할 때 받아 온 그날 서울경제 제목. 못 받았으면 없음. */ headline?: string }
 
 // 영수증 수첩은 이 브라우저의 localStorage에만 둔다. 서버로 보내지 않고, 계정과도 묶지 않는다(생일이 들어갈 수 있는 값이라서).
 // 생일 입력값(sessionStorage, 탭을 닫으면 지워짐)과 달리 수첩은 다시 와서 이어 모으는 것이 목적이라 남는다.
 export const COLLECTION_KEY = 'lens-receipt-collection';
 export const COLLECTION_LIMIT = 500;
+const HEADLINE_MAX = 120;
 
 /** 도장 칸의 첫 칸은 1950년대와 그 이전 전체. 그 뒤로 10년 단위. */
 export const FIRST_DECADE = 1950;
@@ -21,11 +22,11 @@ export function parseCollection(raw: string | null): CollectedReceipt[] {
     const list: CollectedReceipt[] = [];
     for (const item of value) {
       if (!item || typeof item !== 'object') continue;
-      const { date, issuedAt, no } = item as Record<string, unknown>;
+      const { date, issuedAt, no, headline } = item as Record<string, unknown>;
       if (typeof date !== 'string' || !parseDate(date) || seen.has(date)) continue;
       if (typeof issuedAt !== 'string' || typeof no !== 'number' || !Number.isInteger(no) || no < 1) continue;
       seen.add(date);
-      list.push({ date, issuedAt, no });
+      list.push({ date, issuedAt, no, ...(typeof headline === 'string' && headline.trim() ? { headline: headline.trim().slice(0, HEADLINE_MAX) } : {}) });
     }
     return list.slice(0, COLLECTION_LIMIT);
   } catch {
@@ -34,10 +35,10 @@ export function parseCollection(raw: string | null): CollectedReceipt[] {
 }
 
 /** 새로 한 장 모은다. 이미 있는 날짜면 그대로 두고 added=false. 번호는 지금까지 가장 큰 번호 다음이라 한 장을 빼도 다른 번호가 바뀌지 않는다. */
-export function addReceipt(list: CollectedReceipt[], date: string, issuedAt: string): { list: CollectedReceipt[]; added: CollectedReceipt | null } {
+export function addReceipt(list: CollectedReceipt[], date: string, issuedAt: string, headline?: string | null): { list: CollectedReceipt[]; added: CollectedReceipt | null } {
   if (list.some(receipt => receipt.date === date)) return { list, added: null };
   if (list.length >= COLLECTION_LIMIT) return { list, added: null };
-  const added = { date, issuedAt, no: list.reduce((max, receipt) => Math.max(max, receipt.no), 0) + 1 };
+  const added: CollectedReceipt = { date, issuedAt, no: list.reduce((max, receipt) => Math.max(max, receipt.no), 0) + 1, ...(headline?.trim() ? { headline: headline.trim().slice(0, HEADLINE_MAX) } : {}) };
   return { list: [...list, added], added };
 }
 

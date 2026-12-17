@@ -3,21 +3,20 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BIRTHDAY_DATA } from './data/birthdayData';
 import { BIRTHDAY_MARKET_PATH } from './data/birthdayRoutes';
-import { calculate } from './lib/birthdayModel';
 import { rememberBirthdaySelection } from './lib/birthdaySession';
-import { receiptLines } from './lib/birthdayShare';
+import { weekdayOf } from './lib/birthdayFrontPage';
+import { dayReceiptContent } from './lib/dayReceipt';
 import { newestFirst, stampBoard, type CollectedReceipt } from './lib/receiptCollection';
 import { useBirthdayToday } from './lib/useBirthdayToday';
 import { useReceiptCollection } from './lib/useReceiptCollection';
 import styles from './birthdayCollection.module.css';
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
-
-/** 영수증 수첩 — 모은 영수증과 연대별 도장판. 저장된 것은 날짜뿐이라 카드의 숫자는 번들 자료로 지금 계산한다. */
-export function BirthdayCollection() {
+/**
+ * 영수증 수첩 — 모은 영수증과 연대별 도장판. 저장된 것은 날짜·번호·그날 제목뿐이라 카드의 숫자는 번들 자료로 지금 계산한다.
+ * embedded는 타임머신 페이지 안에 놓일 때(발급기가 바로 위에 있어 '뽑으러 가기' 링크가 필요 없고, 카드는 그 발급기에서 다시 꺼낸다).
+ */
+export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: boolean; onOpen?: (date: string) => void }) {
   const router = useRouter();
   const today = useBirthdayToday();
   const { list, remove } = useReceiptCollection();
@@ -26,15 +25,18 @@ export function BirthdayCollection() {
   const receipts = useMemo(() => newestFirst(list), [list]);
 
   function open(date: string) {
+    if (onOpen) { onOpen(date); return; }
     rememberBirthdaySelection({ date, mode: 'personal' });
     router.push(BIRTHDAY_MARKET_PATH);
   }
 
-  return <div className={styles.book} data-clarity-mask="true">
+  return <div className={styles.book} data-embedded={embedded || undefined} data-clarity-mask="true">
     <header className={styles.head}>
       <p className={styles.eyebrow}>내 영수증 수첩</p>
       <h2 className={styles.heading}>{list.length ? `${list.length}장 모았어요` : '아직 모은 영수증이 없어요'}</h2>
-      {list.length > 0 && <p className={styles.sub}>연대 도장 {stamped}/{board.length}</p>}
+      {list.length > 0
+        ? <p className={styles.sub}>연대 도장 {stamped}/{board.length}</p>
+        : embedded && <p className={styles.sub}>위에서 날짜를 골라 첫 영수증을 뽑아 보세요.</p>}
     </header>
 
     <ol className={styles.board} aria-label="연대별 도장">
@@ -45,25 +47,28 @@ export function BirthdayCollection() {
     </ol>
 
     {receipts.length === 0
-      ? <Link className={styles.start} href={BIRTHDAY_MARKET_PATH}>영수증 뽑으러 가기</Link>
+      ? !embedded && <Link className={styles.start} href={BIRTHDAY_MARKET_PATH}>영수증 뽑으러 가기</Link>
       : <>
         <ul className={styles.receipts}>
-          {receipts.map(receipt => <ReceiptCard key={receipt.date} receipt={receipt} onOpen={open} onRemove={remove} />)}
+          {receipts.map(receipt => <ReceiptCard key={receipt.date} receipt={receipt} today={today} onOpen={open} onRemove={remove} />)}
         </ul>
-        <Link className={styles.more} href={BIRTHDAY_MARKET_PATH}>다른 날 영수증 뽑기</Link>
+        {!embedded && <Link className={styles.more} href={BIRTHDAY_MARKET_PATH}>다른 날 영수증 뽑기</Link>}
       </>}
   </div>;
 }
 
-function ReceiptCard({ receipt, onOpen, onRemove }: { receipt: CollectedReceipt; onOpen: (date: string) => void; onRemove: (date: string) => void }) {
-  const lines = useMemo(() => receiptLines(calculate(receipt.date, BIRTHDAY_DATA, 'personal'), 'personal').slice(0, 2), [receipt.date]);
+function ReceiptCard({ receipt, today, onOpen, onRemove }: { receipt: CollectedReceipt; today: string; onOpen: (date: string) => void; onRemove: (date: string) => void }) {
+  // 카드에는 숫자 두 줄과 그날 제목만 — 전체는 '다시 보기'로 꺼낸다.
+  const { lines } = useMemo(() => dayReceiptContent(receipt.date, receipt.headline ?? null, today), [receipt.date, receipt.headline, today]);
+  const numbers = lines.filter(line => !line.wide).slice(0, 2);
   const label = receipt.date.replaceAll('-', '.');
   return <li className={styles.receipt}>
     <p className={styles.no}>No.{String(receipt.no).padStart(3, '0')}</p>
     <h3 className={styles.date}>{label} <span>{weekdayOf(receipt.date)}</span></h3>
     <dl className={styles.lines}>
-      {lines.map(line => <div key={line.label}><dt>{line.label}</dt><dd>{line.value}</dd></div>)}
+      {numbers.map(line => <div key={line.label}><dt>{line.label}</dt><dd>{line.value}</dd></div>)}
     </dl>
+    {receipt.headline && <p className={styles.headline}>{receipt.headline}</p>}
     <div className={styles.actions}>
       <button type="button" className={styles.open} onClick={() => onOpen(receipt.date)}>다시 보기</button>
       <button type="button" className={styles.remove} onClick={() => onRemove(receipt.date)} aria-label={`${label} 영수증 빼기`}>빼기</button>

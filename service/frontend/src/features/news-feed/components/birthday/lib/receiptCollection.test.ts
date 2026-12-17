@@ -45,6 +45,17 @@ describe('addReceipt', () => {
   });
 });
 
+describe('제목', () => {
+  it('발급할 때 받은 제목을 담고, 빈 값은 담지 않으며, 저장된 값을 되살릴 때 길이를 자른다', () => {
+    const { added } = addReceipt([], '2002-06-05', at, '  월드컵 16강  ');
+    expect(added?.headline).toBe('월드컵 16강');
+    expect(addReceipt([], '2002-06-05', at, '   ').added).not.toHaveProperty('headline');
+    expect(addReceipt([], '2002-06-05', at, null).added).not.toHaveProperty('headline');
+    const raw = JSON.stringify([{ date: '2002-06-05', issuedAt: at, no: 1, headline: '가'.repeat(300) }]);
+    expect(parseCollection(raw)[0].headline).toHaveLength(120);
+  });
+});
+
 describe('도장판', () => {
   it('1950년대 이전은 한 칸으로 묶는다', () => {
     expect(decadeOf('1923-03-01')).toBe(1950);

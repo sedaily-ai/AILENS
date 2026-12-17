@@ -1,0 +1,54 @@
+/* 타임머신 영수증 발급기 — 납작한 면과 글자로만 구분한다(테두리·그림자 없음). 바탕은 영수증 카드와 같은 금빛 노랑, 포인트는 서비스 파랑 하나. */
+.studio { color: #111827; }
+.studio * { box-sizing: border-box; }
+.machine { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px 40px; padding: 36px 32px; background: #ffd84d; border-radius: 16px 16px 0 0; }
+.machine h2, .machine h3, .machine p, .machine dl, .machine dd, .machine dt { margin: 0; padding: 0; }
+.controls { display: flex; flex-direction: column; min-width: 0; }
+.eyebrow { font-size: 13px; font-weight: 600; color: #854d0e; }
+.title { margin-top: 6px !important; font-size: clamp(24px, 4vw, 30px); font-weight: 800; letter-spacing: -.03em; line-height: 1.3; word-break: keep-all; }
+.sub { margin-top: 10px !important; font-size: 14.5px; line-height: 1.7; color: #422006; word-break: keep-all; }
+.dial { margin-top: 20px; }
+.error { min-height: 22px; margin-top: 8px !important; font-size: 13px; color: #b91c1c; }
+.print { align-self: flex-start; min-height: 52px; padding: 0 28px; border: 0; border-radius: 999px; background: #1d4ed8; color: #fff; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+.print:hover:not(:disabled) { background: #1a44bd; }
+.print:disabled { opacity: .6; cursor: progress; }
+.print:focus-visible { outline: 2px solid #111827; outline-offset: 3px; }
+
+/* 발급기 — 위쪽 투입구(어두운 막대) 아래로 영수증이 밀려 나온다. */
+.stage { display: flex; flex-direction: column; min-width: 0; min-height: 440px; }
+.slot { height: 14px; border-radius: 7px; background: #422006; position: relative; z-index: 1; }
+.slot[data-busy] { animation: slotBusy .5s ease-in-out infinite alternate; }
+.paper { display: flex; justify-content: center; margin: -4px 12px 0; overflow: clip; flex: 1; }
+.waiting { align-self: center; font-size: 14px; color: #854d0e; text-align: center; word-break: keep-all; }
+
+.receipt { width: 100%; max-width: 320px; align-self: flex-start; display: flex; flex-direction: column; gap: 8px; padding: 22px 20px 34px; background: #fff;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 8px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 8px repeat-x; }
+.brand { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #1d4ed8; text-align: center; }
+.no { font-size: 12px; color: #6b7280; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.date { font-size: 26px; font-weight: 800; letter-spacing: -.02em; text-align: center; font-variant-numeric: tabular-nums; }
+.date span { font-size: 14px; font-weight: 600; color: #6b7280; }
+.lines { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; background: linear-gradient(90deg, #9ca3af 50%, transparent 0) top / 10px 2px repeat-x, linear-gradient(90deg, #9ca3af 50%, transparent 0) bottom / 10px 2px repeat-x; }
+.lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.lines dt { color: #4b5563; word-break: keep-all; }
+.lines dt small { display: block; font-size: 11px; color: #9ca3af; font-variant-numeric: tabular-nums; }
+.lines dd { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.lines > div[data-wide] { flex-direction: column; gap: 2px; }
+.lines > div[data-wide] dd { white-space: normal; text-align: left; font-family: "Noto Serif KR", serif; font-weight: 700; line-height: 1.5; word-break: keep-all; }
+.empty { padding: 12px 0; font-size: 13px; color: #6b7280; text-align: center; }
+.total { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; }
+.total strong { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.source { font-size: 11px; color: #9ca3af; line-height: 1.5; }
+.thanks { margin-top: 4px !important; font-size: 12px; font-weight: 700; color: #1d4ed8; text-align: center; }
+
+@media (max-width: 760px) {
+  .machine { grid-template-columns: minmax(0, 1fr); padding: 28px 20px; }
+  .stage { min-height: 0; }
+  .paper { min-height: 120px; }
+  .print { align-self: stretch; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .receipt[data-printing] { animation: printOut 1.1s cubic-bezier(.25, .7, .2, 1) backwards; }
+}
+@keyframes printOut { from { transform: translateY(-100%); } }
+@keyframes slotBusy { from { opacity: 1; } to { opacity: .45; } }

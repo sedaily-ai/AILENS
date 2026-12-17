@@ -37,8 +37,8 @@ function subscribe(listener: () => void) {
 /** 영수증 수첩 — 이 브라우저에 모은 영수증. collect는 새로 모았을 때만 그 한 장을, 이미 있는 날짜면 null을 돌려준다. */
 export function useReceiptCollection() {
   const list = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const collect = useCallback((date: string) => {
-    const { list: next, added } = addReceipt(getSnapshot(), date, new Date().toISOString());
+  const collect = useCallback((date: string, headline?: string | null) => {
+    const { list: next, added } = addReceipt(getSnapshot(), date, new Date().toISOString(), headline);
     if (added) write(next);
     return added;
   }, []);

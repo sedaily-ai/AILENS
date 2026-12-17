@@ -33,6 +33,8 @@
 .lines > div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .lines dt { color: #4b5563; word-break: keep-all; }
 .lines dd { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.headline { font-family: "Noto Serif KR", serif; font-size: 13px; font-weight: 700; line-height: 1.5; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.book[data-embedded] { padding-top: 40px; }
 .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
 .open { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #1d4ed8; color: #fff; font-size: 13px; font-weight: 700; }
 .open:hover { background: #1a44bd; }
