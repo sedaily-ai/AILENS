@@ -7,6 +7,7 @@
 // 사진이 없는 날은 안내 문구를 보인다.
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { SITE_URL } from '@/shared/constants/site';
 import { frontRequestDate, loadSedailyNewspaperMonth, newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
 
@@ -147,8 +148,8 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
         )}
       </form>
       <span id="ptm-date-hint" className="sr-only">1960년 8월 1일 창간호부터 오늘까지 고를 수 있습니다.</span>
-      {/* 누르면 홈 아래 타임머신(내 생일 신문) 구역으로 이동한다. */}
-      <a href="#birthday-market" className="ptm-link">
+      {/* 누르면 내 생일 타임머신(/birthday-market)으로 이동한다. 예전에는 홈 아래 구역(#birthday-market)이었으나 2026-12-16 홈 개편에서 그 구역이 없어졌다. */}
+      <Link href="/birthday-market" className="ptm-link">
         <span className="ptm-img">
           {brokenImg === target ? (
             <span className="ptm-none">이 날짜의 1면 사진이 아직 없어요.</span>
@@ -172,7 +173,7 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
           </span>
         )}
         <span className="ptm-more">{validCustom ? '이날 신문 자세히 보기' : '내 생일 신문 만들기'} <span aria-hidden>→</span></span>
-      </a>
+      </Link>
     </section>
   );
 }
