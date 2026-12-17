@@ -1,4 +1,6 @@
 'use client';
+import { ArchiveIssue } from './ArchiveIssue';
+import { SnackShop } from "./SnackShop";
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -61,13 +63,14 @@ export function MemoryDrawer() {
       <h1>내 서랍</h1>
       <p className={styles.sectionSub}>저장한 신문과 영수증이 이 기기에 모여요. 기록이 쌓일수록 수집가 레벨이 올라가요.</p>
     </header>
+    <SnackShop drawer />
     <div className={styles.drawerSummary}>
       <span className={styles.wax} aria-label={level ? `수집가 Lv.${level}` : '아직 인장 없음'}>{level ? `Lv.${level}` : '—'}</span>
       <p><b>{items.length}장</b> 모았어요{next !== null ? ` · 다음 레벨(Lv.${level + 1})까지 ${next}장` : ' · 최고 레벨이에요'}</p>
     </div>
     {items.length === 0
       ? <div className={styles.drawerEmpty}>
-        <p>아직 저장한 기록이 없어요.</p>
+        <p>아직 저장한 신문이 없어요.</p>
         <Link className={styles.action} data-primary href={MEMORY_PATHS.maker}>나만의 1면 만들기</Link>
       </div>
       : <ul className={styles.deckGrid}>
@@ -129,7 +132,7 @@ function Drawer({ open, level, onClose, onRemove }: { open: Open; level: number;
   }, [date]);
   useEffect(() => {
     close.current?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !article) onClose(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !article && !document.querySelector('dialog[open]')) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, article]);
@@ -147,7 +150,7 @@ function Drawer({ open, level, onClose, onRemove }: { open: Open; level: number;
       <div className={styles.sheetBody}>
         <div>
           <p className={styles.sheetLabel}>신문 1면</p>
-          <MemoryFrontPage date={date} headline={headline} photo={open.kind === 'mine' ? open.item.photo?.thumb ?? null : null} articles={articles} onOpenArticle={setArticle} onPickDate={() => undefined} />
+          {open.kind==='mine' && open.item.original ? <ArchiveIssue date={date}/> : <MemoryFrontPage date={date} headline={headline} photo={open.kind === 'mine' ? open.item.photo?.thumb ?? null : null} articles={articles} onOpenArticle={setArticle} onPickDate={() => undefined} />}
         </div>
         <div>
           <p className={styles.sheetLabel}>영수증</p>

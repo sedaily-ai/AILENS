@@ -1,0 +1,343 @@
+button.entry,
+.shop header,
+.shop button,
+.controls,
+.controls a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+button.entry[type="button"], button.entry:not([type]) {
+  width: 100%;
+  padding: 11px 16px;
+  color: #fff5dd;
+  background: #85301d;
+  box-shadow:
+    inset 0 0 0 3px #85301d,
+    inset 0 0 0 4px #efcf9f99;
+  margin-bottom: 14px;
+  font: 16px var(--serif);
+}
+.entry span {
+  font-size: 13px;
+}
+.entry strong {
+  margin-left: auto;
+  font-size: 14px;
+}
+.shop {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  color: #fff3cf;
+  background: #28150b url(/snack-shop.png) center/cover;
+  overscroll-behavior: contain;
+  font-family: var(--serif);
+}
+body:has(.shop[open]) {
+  overflow: hidden;
+}
+.shop header {
+  height: 64px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--grain), #26160df5;
+  padding: 0 4%;
+  border-bottom: 1px solid #ffe6b672;
+  gap: 20px;
+}
+.shop header b {
+  margin-right: auto;
+  font-size: 21px;
+}
+.shop header button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.shop header button:hover {
+  text-decoration: underline;
+}
+.shelf,
+.counter {
+  min-height: calc(100dvh - 64px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4vh;
+  padding: 32px 14px;
+}
+.shelf {
+  flex-direction: column;
+  text-align: center;
+  position: relative;
+  padding-bottom: 62px;
+}
+.shelf section {
+  text-shadow:
+    1px 2px 6px #180a00,
+    0 0 18px #1d0b02;
+  font-weight: bold;
+}
+.shelf section small {
+  letter-spacing: 0.24em;
+}
+.shelf section h2 {
+  font-size: clamp(32px, 5vw, 60px);
+  line-height: 1.4;
+  letter-spacing: -0.06em;
+}
+.shelf > div {
+  display: flex;
+  gap: clamp(18px, 4vw, 64px);
+}
+.shelf button {
+  flex-direction: column;
+  width: min(39vw, 30vh, 300px);
+  filter: drop-shadow(4px 10px 9px #190f0ada);
+  transition: transform 0.25s;
+}
+.shelf button:hover,
+.shelf button:focus-visible {
+  transform: translateY(-10px) rotate(-2deg);
+}
+.shelf button b {
+  background: var(--grain), #ffedc5;
+  color: #3c220e;
+  padding: 5px 15px;
+  border: 3px double;
+  font-size: clamp(13px, 1.4vw, 18px);
+}
+.shelf footer {
+  position: absolute;
+  bottom: 8px;
+  padding: 6px 10px;
+  background: #251309c9;
+  font: 12px sans-serif;
+}
+.pack {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.7;
+  background: url(/snack-1971.png) 8.2% 49%/228% auto no-repeat;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    94% 14%,
+    97% 37%,
+    94% 70%,
+    100% 92%,
+    100% 100%,
+    0 100%,
+    0 93%,
+    6% 74%,
+    3% 43%,
+    6% 16%,
+    0 5%
+  );
+}
+.pack[data-id='biscuit'] {
+  background: url(/snack-biscuit.png) 9.4% 51%/236% auto no-repeat;
+  clip-path: polygon(5% 0, 95% 0, 100% 3%, 97% 95%, 94% 98%, 50% 100%, 6% 98%, 3% 95%, 0 3%);
+}
+.counter {
+  background: #190d069c;
+  gap: 5vw;
+}
+.product {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+}
+.wrapper {
+  width: min(70vw, 41vh, 370px);
+  filter: drop-shadow(5px 10px 10px #160700a6);
+}
+.back,
+.paper {
+  background: var(--grain), #faebcb;
+  color: #2c1a0b;
+  word-break: keep-all;
+  box-shadow: 3px 7px 20px #1b0e097a;
+}
+.back {
+  aspect-ratio: 0.7;
+  padding: 10% 8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  outline: 4px double;
+  outline-offset: -16px;
+  animation: turn 0.3s;
+}
+.back h3,
+.back strong,
+.back b {
+  text-align: center;
+}
+.back h3 {
+  background: #322112;
+  color: #fff0cc;
+  padding: 6px;
+}
+.back b {
+  font-size: 20px;
+  color: #862312;
+}
+.back p {
+  border-top: 1px solid;
+  padding: 7px 0;
+  font-size: 14px;
+}
+.controls {
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.controls button,
+.controls a {
+  background: #fff4d8;
+  color: #432716;
+  min-height: 44px;
+  border: 1px solid #896548;
+  padding: 8px 16px;
+  font-weight: bold;
+}
+.controls button:last-child,
+.paper .controls button:first-child {
+  background: #922d18;
+  color: white;
+}
+.wrapper[data-open='true'] .pack {
+  clip-path: polygon(0 13%, 21% 10%, 32% 12%, 58% 9%, 62% 11%, 100% 8%, 97% 98%, 2% 99%);
+  transform: rotate(-6deg);
+}
+.paper {
+  width: min(94vw, 535px);
+  padding: clamp(18px, 3vw, 40px);
+  animation: unfold 0.48s ease-out;
+  background-color: #fffaed;
+}
+.paper h2 {
+  border-top: 4px double;
+  margin: 9px 0;
+  padding-top: 14px;
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.3;
+  font-weight: 900;
+}
+.paper p {
+  margin: 12px 0;
+}
+.paper b,
+.paper p[role='status'] {
+  font-size: 13px;
+  color: #8b301e;
+}
+.paper a,
+.back a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.paper label {
+  display: block;
+  font-weight: bold;
+  border-top: 1px dashed;
+  margin-top: 18px;
+  padding-top: 16px;
+}
+.paper textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid #b6a78e;
+  padding: 9px;
+  margin: 9px 0 16px;
+  font-weight: 400;
+}
+.album {
+  margin: 18px 0;
+  padding: 16px 0;
+  border-block: 3px double;
+}
+.album h2 {
+  font: 800 19px var(--serif);
+}
+.album button {
+  display: inline-grid;
+  justify-items: center;
+  gap: 5px;
+  width: 46%;
+  max-width: 168px;
+  padding: 15px 0;
+}
+.album .pack {
+  width: 88px;
+  filter: drop-shadow(2px 3px 4px #24170b50);
+}
+@keyframes turn {
+  from {
+    transform: rotateY(90deg);
+  }
+}
+@keyframes unfold {
+  from {
+    transform: translateY(30px) scaleY(0.15);
+    opacity: 0.4;
+  }
+}
+@media (max-width: 760px) {
+  .shop header {
+    gap: 12px;
+  }
+  .shop header b {
+    font-size: 16px;
+  }
+  .shop header button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .shelf section {
+    padding: 12px;
+    background: #271209bc;
+    font-size: 13px;
+  }
+  .counter:has(.paper) {
+    flex-direction: column;
+    justify-content: flex-start;
+    padding-top: 12px;
+  }
+  .wrapper[data-open='true'] {
+    width: 70px;
+  }
+  .controls button,
+  .controls a {
+    padding: 7px 12px;
+  }
+  button.entry {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .entry span {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .back,
+  .paper {
+    animation: none;
+  }
+  .shelf button {
+    transition: none;
+  }
+}
+.shop .controls button:first-child:not(:last-child){color:#432716}
+.shop .paper .controls button:first-child{color:white}
+.shop .paper p{margin:12px 0}
+.shop .paper h2{margin:10px 0}
+.shop .back p{padding:9px 0}
+.wrapper[data-open=true] .pack{clip-path:polygon(2% 8%,23% 6%,36% 8%,58% 5%,70% 7%,98% 5%,94% 15%,97% 42%,94% 75%,99% 98%,3% 98%,5% 74%,3% 43%,6% 16%)}
+@media(max-width:760px){.shop{background-position:88% center}}

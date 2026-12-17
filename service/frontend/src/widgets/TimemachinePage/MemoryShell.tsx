@@ -13,6 +13,7 @@ import { MemoryNav, memoryPageClass, memoryRootClass } from '@/features/news-fee
  */
 export function MemoryShell({ current, children }: { current: 'maker' | 'collections' | 'drawer'; children: ReactNode }) {
   const [showSearch, setShowSearch] = useState(false);
+  if (current === 'maker') return <div className={memoryRootClass}><main id="main-content" className={memoryPageClass}>{children}</main></div>;
   return (
     <div className="min-h-screen bg-white">
       <Header searchOpen={showSearch} onSearch={() => setShowSearch(open => !open)} tabs={buildHeaderTabs('timemachine')} frosted />
