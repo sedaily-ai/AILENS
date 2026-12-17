@@ -12,8 +12,7 @@
 // prompts.py::TEXT_MODELS/DEFAULT_TEXT_MODEL과 반드시 같은 키를 유지할 것).
 export const TEXT_MODELS: { id: string; label: string }[] = [
   { id: "sonnet-5", label: "Claude Sonnet 5" },
-  // 2026-10-23 — Haiku 5.5(application inference profile은 prompts.py에 등록).
-  { id: "haiku-5-5", label: "Claude Haiku 5.5" },
+  // 2026-12-12 — Haiku 5.5 선택지를 뺐다: 이 프로필(lens-prism-haiku-5-5)은 콘텐츠 허브로 이관돼 AI LENS가 호출하지 않는다.
 ];
 // 2026-10-22 비용 최적화 — Opus 5를 목록에서 빼고 기본값을 sonnet-5로(prompts.py와 같은 키 유지).
 // 2026-10-23 — Opus 5.5도 목록에서 뺐다(프롬프트 랩 테스트는 Sonnet 5 기준, prompts.py와 같은 키 유지).

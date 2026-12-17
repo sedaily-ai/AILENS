@@ -158,7 +158,6 @@ _CATEGORY_BEDROCK = {
 # 참고, 그 가정에 기대던 동작을 같이 고쳤다).
 TEXT_MODELS: dict[str, str] = {
     "sonnet-5": "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/dy1fhtb04pon",  # lens-webtoon-script-sonnet-5
-    "haiku-5-5": "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/njzeyj54dn12",  # lens-prism-haiku-5-5 (2026-10-23)
 }
 DEFAULT_TEXT_MODEL = "sonnet-5"
 # 2026-10-22 비용 최적화 — Opus 5를 선택 목록·기본값에서 뺐다(파이프라인은 10/11 Sonnet 5 전환 완료,
@@ -193,7 +192,7 @@ def resolve_text_model(model_id: str | None) -> str:
 # 풀었는데, 여기(chat_ws.py의 스트리밍 경로)는 기존 호출부가
 # temperature=0.7을 무조건 넣고 있어서 같은 방식으로 model_id 기준
 # on/off를 판단하는 헬퍼가 필요했다.
-_MODELS_WITHOUT_TEMPERATURE = {"opus-5", "sonnet-5", "opus-5-5", "haiku-5-5"}
+_MODELS_WITHOUT_TEMPERATURE = {"opus-5", "sonnet-5", "opus-5-5"}
 # 2026-09-24 — opus-5-5도 opus-5/sonnet-5와 같은 이유로 거부(직접 호출로 재현 확인).
 
 
@@ -230,7 +229,6 @@ _THINKING_CONFIG: dict[str, dict] = {
     "opus-5": {"thinking": {"type": "disabled"}},  # 옛 프런트가 보내는 키 — Sonnet 5로 폴백되며 같은 설정을 받는다
     "sonnet-5": {"thinking": {"type": "disabled"}},
     "opus-5-5": {"thinking": {"type": "disabled"}},  # 옛 프런트가 보내는 키 — Sonnet 5로 폴백되며 같은 설정을 받는다
-    "haiku-5-5": {"thinking": {"type": "disabled"}},  # 기본 effort(medium)에서는 disabled 허용
 }
 
 
