@@ -12,8 +12,13 @@ export { default as BirthdayMarket } from './components/birthday/BirthdayMarket'
 export { BIRTHDAY_MARKET_PATH, RECEIPT_COLLECTION_PATH } from './components/birthday/data/birthdayRoutes';
 // 영수증 수첩(/birthday-market/collection) — 모은 영수증과 연대별 도장판.
 export { BirthdayCollection } from './components/birthday/BirthdayCollection';
-// 타임머신 영수증 — /timemachine 맨 위. 날짜를 골라 영수증을 뽑고 수첩에 모은다.
-export { TimemachineReceipts } from './components/birthday/TimemachineReceipts';
+// 서울경제 타임머신: 나만의 1면 × 추억 영수증(PR #333 스펙 Phase 1) — 입력 /timemachine, 결과 /timemachine/result, 컬렉션·서랍.
+export { MemoryMaker } from './components/memory/MemoryMaker';
+export { MemoryResult } from './components/memory/MemoryResult';
+export { MemoryCollections, MemoryDrawer } from './components/memory/MemoryCollections';
+export { MemoryNav } from './components/memory/MemoryNav';
+export { MEMORY_PATHS } from './components/memory/data/memoryRoutes';
+export { memoryRootClass, memoryPageClass } from './components/memory/memoryTheme';
 // 그날 신문 카드의 QR이 여는 도착 페이지(/birthday-market/날짜). 주소 검증·제목은 서버 라우트도 쓰므로 훅이 없는 파일에서만 내보낸다.
 export { BirthdayArrival } from './components/birthday/BirthdayArrival';
 export { ARRIVAL_DESCRIPTION, arrivalTitle, parseArrivalDate } from './components/birthday/lib/birthdayArrival';

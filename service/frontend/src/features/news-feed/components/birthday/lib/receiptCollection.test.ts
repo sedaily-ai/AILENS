@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLLECTION_LIMIT, RANDOM_FROM, STAMP_COMPLETE, addReceipt, decadeOf, newestFirst, parseCollection, completedStamp, randomDay, removeReceipt, stampBoard } from './receiptCollection';
+import { COLLECTION_LIMIT, STAMP_COMPLETE, addReceipt, decadeOf, newestFirst, parseCollection, removeReceipt, stampBoard } from './receiptCollection';
 
 const at = '2026-12-17T00:00:00.000Z';
 
@@ -86,38 +86,5 @@ describe('도장 완성', () => {
     expect(stampBoard(list, '2026-12-17').find(stamp => stamp.decade === 1990)?.done).toBe(false);
     list = addReceipt(list, '1992-01-01', at).list;
     expect(stampBoard(list, '2026-12-17').find(stamp => stamp.decade === 1990)?.done).toBe(true);
-  });
-});
-
-describe('randomDay', () => {
-  const today = '2026-12-17';
-  it('첫 날과 오늘 사이의 실제 날짜를 낸다', () => {
-    expect(randomDay(today, [], () => 0)).toBe(RANDOM_FROM);
-    expect(randomDay(today, [], () => 0.999999999)).toBe(today);
-  });
-  it('이미 모은 날은 피해 다시 뽑는다', () => {
-    const values = [0, 0, 0.5];
-    expect(randomDay(today, [RANDOM_FROM], () => values.shift() ?? 0.5)).not.toBe(RANDOM_FROM);
-  });
-  it('계속 겹쳐도 멈추고 날짜를 돌려준다', () => {
-    expect(randomDay(today, [RANDOM_FROM], () => 0)).toBe(RANDOM_FROM);
-  });
-});
-
-describe('completedStamp', () => {
-  const today = '2026-12-17';
-  it('연대의 3장째를 모으는 순간에만 그 연대 도장을 돌려준다', () => {
-    let list = addReceipt([], '1990-01-01', at).list;
-    expect(completedStamp(list, '1991-01-01', today)).toBeNull();
-    list = addReceipt(list, '1991-01-01', at).list;
-    expect(completedStamp(list, '1992-01-01', today)).toMatchObject({ decade: 1990, label: '1990s', count: 3, done: true });
-  });
-  it('이미 모은 날짜, 다른 연대, 이미 완성된 연대는 해당 없다', () => {
-    let list = addReceipt([], '1990-01-01', at).list;
-    list = addReceipt(list, '1991-01-01', at).list;
-    expect(completedStamp(list, '1991-01-01', today)).toBeNull();
-    expect(completedStamp(list, '2002-06-04', today)).toBeNull();
-    list = addReceipt(list, '1992-01-01', at).list;
-    expect(completedStamp(list, '1993-01-01', today)).toBeNull();
   });
 });

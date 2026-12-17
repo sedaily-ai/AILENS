@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barcodeBackground, barcodeBars, dayReceiptContent, issuedDate, yearsAgo } from './dayReceipt';
+import { barcodeBackground, barcodeBars, dayReceiptContent, issuedDate } from './dayReceipt';
 
 const today = '2026-12-17';
 
@@ -53,12 +53,5 @@ describe('issuedDate', () => {
     expect(issuedDate(undefined, today)).toBe(today);
     expect(issuedDate('', today)).toBe(today);
     expect(issuedDate('깨진 값', today)).toBe(today);
-  });
-});
-
-describe('yearsAgo', () => {
-  it('같은 월·일의 몇 년 전, 윤년 2월 29일은 28일로 맞춘다', () => {
-    expect(yearsAgo('2026-12-17', 10)).toBe('2016-12-17');
-    expect(yearsAgo('2028-02-29', 1)).toBe('2027-02-28');
   });
 });

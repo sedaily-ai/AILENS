@@ -1,6 +1,5 @@
 import { BIRTHDAY_DATA } from '../data/birthdayData';
 import { calculate, elapsedLabel, hundredMillionNow, manwon, number, times, WAGE_NOW } from './birthdayModel';
-import { frontPageNotice, loadFrontScene, shareableFront } from './birthdayFrontPage';
 
 /** 영수증 한 줄. 값이 길면(그날 서울경제 제목) wide로 한 줄을 통째로 쓴다. */
 export interface DayReceiptLine { label: string; value: string; detail?: string; wide?: boolean }
@@ -39,14 +38,6 @@ export function issuedDate(issuedAt: string | undefined, today: string) {
   return new Date(time + 9 * 3_600_000).toISOString().slice(0, 10);
 }
 
-/** 오늘에서 years년 전 같은 월·일. 윤년의 2월 29일은 2월 28일로 맞춘다. */
-export function yearsAgo(today: string, years: number) {
-  const [year, month, day] = today.split('-').map(Number);
-  const target = year - years;
-  const last = new Date(Date.UTC(target, month, 0)).getUTCDate();
-  return `${target}-${String(month).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
-}
-
 /** 바코드 막대 하나 — x부터 w칸(px)만큼이 검정이다. */
 export interface BarcodeBar { x: number; w: number }
 
@@ -76,17 +67,4 @@ export function barcodeBackground(date: string) {
     return [`#111827 ${bar.x}px ${bar.x + bar.w}px`, `#fff ${bar.x + bar.w}px ${end}px`];
   });
   return `repeating-linear-gradient(90deg, ${stops.join(', ')})`;
-}
-
-const HEADLINE_WAIT_MS = 4000;
-
-/**
- * 그날 서울경제 대표 제목 하나 — 영수증을 뽑는 순간에 한 번 받아 영수증에 담는다.
- * 창간 전·지면 공백·보관본 전 날짜는 서버에 묻지 않고, 실패하거나 오래 걸려도 영수증은 막지 않는다(제목 줄만 빠진다).
- */
-export async function loadDayHeadline(date: string): Promise<string | null> {
-  if (frontPageNotice(date)) return null;
-  const timeout = new Promise<null>(resolve => { setTimeout(() => resolve(null), HEADLINE_WAIT_MS); });
-  const load = loadFrontScene(date).then(scene => scene ? shareableFront({ status: 'ok', date, data: scene.data })[0]?.title?.trim() || null : null).catch(() => null);
-  return Promise.race([load, timeout]);
 }

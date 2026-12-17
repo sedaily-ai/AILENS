@@ -20,7 +20,7 @@ export async function loadImageFonts(sample: string) {
 }
 
 /** 같은 시드면 같은 값 — 도장 잉크 얼룩이 다시 그려도 바뀌지 않게 한다. */
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -34,7 +34,7 @@ function seeded(seed: number) {
 type Align = 'left' | 'center' | 'right';
 
 /** 글자 사이를 벌려 쓴다(canvas letterSpacing은 브라우저마다 지원이 달라 직접 그린다). */
-function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: Align = 'left') {
+export function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: Align = 'left') {
   const chars = [...text];
   const widths = chars.map(char => ctx.measureText(char).width);
   const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (chars.length - 1);
@@ -44,7 +44,7 @@ function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
 }
 
 /** 글자 단위 줄바꿈 — lines줄까지, 넘치면 말줄임표. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, lines: number) {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, lines: number) {
   const rows: string[] = [];
   let current = '';
   for (const char of text) {
@@ -56,7 +56,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, lin
   return shown;
 }
 
-function dashedLine(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number) {
+export function dashedLine(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number) {
   ctx.save();
   ctx.strokeStyle = DASH; ctx.lineWidth = 3; ctx.setLineDash([12, 9]);
   ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();

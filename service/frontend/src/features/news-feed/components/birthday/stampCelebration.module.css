@@ -1,20 +1,20 @@
-/* 연대 도장 완성 연출 — 그라데이션 없이 먹색 막, 큰 도장, 납작한 색종이. */
-.overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; background: rgba(28, 26, 22, .86); cursor: pointer; }
+/* 인장 연출 — 종이·잉크·붉은 인장 네 색만 쓴다. 그라데이션 없이 먹색 막, 큰 인장, 납작한 색종이. */
+.overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; background: rgba(26, 26, 26, .88); cursor: pointer; }
 .stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; text-align: center; cursor: default; }
 .stage p { margin: 0; }
 
-.stamp { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(62vw, 270px); aspect-ratio: 1; border-radius: 50%; background: #fffdf6; color: #1d4ed8; border: 9px double #1d4ed8; box-shadow: 0 0 0 9px #fffdf6, 0 0 0 14px #1d4ed8; transform: rotate(-8deg); }
-.stamp small { font-size: clamp(16px, 4vw, 22px); font-weight: 800; letter-spacing: .08em; }
-.stamp b { font-family: "Noto Serif KR", "Apple Myungjo", serif; font-size: clamp(64px, 17vw, 96px); font-weight: 900; line-height: 1; }
+.stamp { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(62vw, 270px); aspect-ratio: 1; border-radius: 50%; background: #f4f1ea; color: #b91c1c; border: 9px double #b91c1c; box-shadow: 0 0 0 9px #f4f1ea, 0 0 0 14px #b91c1c; transform: rotate(-8deg); filter: url(#lens-ink); }
+.stamp small { font-size: clamp(14px, 3.6vw, 20px); font-weight: 800; letter-spacing: .14em; text-indent: .14em; }
+.stamp b { font-family: "Noto Serif KR", "Apple Myungjo", serif; font-size: clamp(60px, 16vw, 92px); font-weight: 900; line-height: 1.05; }
 .stamp span { font-size: clamp(14px, 3.4vw, 18px); font-weight: 800; letter-spacing: .3em; text-indent: .3em; }
-.title { margin-top: 26px !important; font-family: "Noto Serif KR", "Apple Myungjo", serif; font-size: clamp(28px, 7vw, 42px); font-weight: 900; letter-spacing: -.02em; color: #ffd84d; }
-.sub { font-size: 16px; font-weight: 600; color: #f4efe2; }
-.close { margin-top: 18px; min-height: 52px; padding: 0 28px; border: 0; border-radius: 999px; background: #ffd84d; color: #1c1a16; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 5px 0 #8a6a00; }
-.close:active { transform: translateY(4px); box-shadow: 0 1px 0 #8a6a00; }
-.close:focus-visible { outline: 3px solid #fffdf6; outline-offset: 3px; }
+.title { margin-top: 26px !important; font-family: "Noto Serif KR", "Apple Myungjo", serif; font-size: clamp(26px, 6.5vw, 40px); font-weight: 900; letter-spacing: -.02em; color: #f4f1ea; word-break: keep-all; }
+.sub { font-size: 16px; font-weight: 600; color: #d9d4c7; word-break: keep-all; }
+.close { margin-top: 18px; min-height: 52px; padding: 0 30px; border: 1px solid #f4f1ea; background: #f4f1ea; color: #1a1a1a; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+.close:hover { background: #fff; }
+.close:focus-visible { outline: 3px solid #f4f1ea; outline-offset: 3px; }
 
 .confetti { position: absolute; inset: 0; pointer-events: none; }
-.confetti i { position: absolute; top: -8%; border-radius: 2px; opacity: 0; }
+.confetti i { position: absolute; top: -8%; border-radius: 1px; opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .overlay { animation: fadeIn .2s ease-out backwards; }
