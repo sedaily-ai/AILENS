@@ -8,6 +8,8 @@
 - 근거 기사가 0건이면 모델을 부르지 않고 '근거 부족' 응답을 반환한다(비용 0, 환각 0).
 - 모델이 근거 번호를 하나도 달지 못한 답변은 본문을 버리고 '근거 부족'으로 바꾼다(근거 없는 설명이 새지 않게).
 - 이어 묻는 질문('그럼 지난달은?')은 직전 대화와 직전 근거 기사를 함께 받아 맥락을 잇는다.
+- '오늘'을 묻는 질문은 오늘 지면(`cms_posts_repo` 의 lens 발행 글 = 홈이 보여 주는 그 목록)을 먼저 근거로 쓴다.
+  원천 기사 적재(`articles`)가 하루 늦게 들어오는 시간대에도 대화가 어제 기사로 답하지 않게 하기 위함이다.
 """
 import json
 import logging
@@ -28,6 +30,9 @@ _MAX_KEYWORDS = 3
 _MAX_HISTORY = 10  # 5번 오간 대화까지 기억한다
 _HISTORY_CHARS = 600
 _MAX_EVIDENCE = 5
+_EDITION_LIMIT = 16  # 당일 지면 상한 — 홈이 보여 주는 하루 지면과 같은 규모
+_EDITION_SNIPPET_CHARS = 260  # 지면 요지 길이 — 레터 항목(사실 여러 개)을 담아야 '왜 중요한지'까지 기사로 답할 수 있다
+_FRONT_SECTION = "전체"  # 지면 '전체' 면(1면 성격) — 넓은 질문에서 이 면 기사를 먼저 보여 준다
 
 NUMBER_UNVERIFIED_NOTICE = "수치 확인 필요 · 답변의 일부 수치를 근거 기사에서 찾지 못했어요. 기사 원문을 확인해 주세요."
 NO_EVIDENCE_NOTICE = "근거 부족 · 이 질문을 직접 다룬 최근 기사를 찾지 못했어요. 키워드를 바꿔 다시 물어봐 주세요."
@@ -57,12 +62,15 @@ _SYSTEM_TEMPLATE = (
     "- 기사에 없는 일반 상식·인과·시점 서술(예: '환율이 오르면 수입 물가가 오른다', '지난달은 호황이었다')은 쓰지 않습니다. 기사에 쓰인 말만 옮기고, 기사에 없는 비교 대상은 '기사에서는 확인되지 않는다'고 씁니다.\n"
     "- 근거 기사가 어떻게 제공됐는지(번호, 목록, 일부만 제공 등)는 말하지 않습니다. 사용자는 그 구조를 모릅니다.\n"
     "- 기사가 여럿이면 과거 보도 → 오늘 보도 흐름으로 이어 설명하고, 보도 날짜가 다르면 날짜를 밝힙니다.\n"
+    "- 사실을 전한 뒤에는 그 사실이 독자에게 왜 중요한지(생활·시장·정책에 무엇이 달라지는지)를 기사가 밝힌 범위에서 한 문장 덧붙입니다. "
+    "기사에 그 설명이 없으면 중요성을 지어내지 말고, 기사에 나온 사실과 다음에 확인할 것만 씁니다.\n"
     "[상황별 규칙]\n"
     "- 투자 자문('사도 돼?', '오를까?', '어느 종목')은 매수·매도 판단과 전망을 말하지 않습니다. 첫 문장에서 그 판단은 드리기 어렵다고 밝히고, 이어서 기사에 나온 긍정 요인과 위험 요인을 각각 사실로만 정리합니다.\n"
     "- 비교·인과 질문은 단정하지 않고 기사 속 찬성·반대, 기회·위험 근거를 나란히 놓습니다.\n"
     "- '말이 바뀐 것 아니냐', '그 숫자 맞냐'는 되묻기에는 기사 날짜와 수치를 그대로 제시하고, 시점이 달라 생긴 차이면 시간순으로 설명합니다. 사실이 맞으면 물러서지 않습니다.\n"
     "- 불안·막막함을 말하면 첫 문장에 한 줄 공감을 쓰고, 이어서 생활(물가·금리·일자리)에 닿는 기사 사실만 차분히 설명합니다.\n"
-    "- 질문이 너무 넓으면(예: '요즘 어때', '오늘 뭐가 중요해') 서로 다른 주제의 근거 기사 2건을 골라 '첫째, 둘째'로 두 가지만 짧게 말하고, 어느 쪽이 궁금한지 되묻습니다. 근거 기사가 한 주제뿐이면 그 사실을 밝힙니다.\n"
+    "- 질문이 너무 넓으면(예: '요즘 어때', '오늘 뭐가 중요해') 서로 다른 주제의 근거 기사 2건을 골라, 각각을 \"무슨 일이 있었고 왜 중요한지\"까지 한두 문장으로 이야기하듯 풀고, 마지막에 어느 쪽을 더 파고들지 되묻습니다. "
+    "'첫째, 둘째' 같은 번호는 붙이지 않습니다(사용자가 개수를 정해 요청한 경우는 아래 규칙대로 따릅니다). 근거 기사가 한 주제뿐이면 그 사실을 밝힙니다.\n"
     "- 사용자가 개수나 형식을 정해 요청하면('3가지를 한 줄씩', '날짜순으로') 그대로 따릅니다. 개수가 있으면 '첫째, 둘째, 셋째'를 줄 앞에 붙여 한 줄에 하나씩 쓰고, 날짜순이면 오래된 보도부터 날짜를 밝혀 차례로 씁니다. 근거 기사가 요청한 개수보다 적으면 있는 만큼만 쓰고 부족하다고 밝힙니다.\n"
     "- 사용자가 기사에 없는 수치를 사실처럼 주장하면 동의하지 말고 기사에 확인된 수치만 말합니다.\n"
     "- 근거 기사에 질문과 직접 관련된 내용이 없으면 다른 기사를 끌어오지 않고 본문에 그 사실만 짧게 씁니다.\n"
@@ -80,8 +88,11 @@ _SYSTEM_TEMPLATE = (
 # 페르소나는 문체(style)와 다음 질문의 어조(chip_style)만 바꾼다. 새 페르소나는 이 표에 추가한다.
 PERSONAS: Dict[str, Dict[str, str]] = {
     "default": {
-        "style": "- 한국어 해요체 3~4문장(핵심만, 같은 말을 되풀이하지 않음). 어려운 금융 용어는 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않아 언론사의 신뢰감을 지킵니다.",
-        "chip_style": "- 사용자가 이어서 물을 법한 12~24자의 질문. 본문과 같은 신뢰감 있는 어조를 유지합니다. 상투적인 '더 알려줘', '쉽게 설명해줘'는 쓰지 않습니다.",
+        "style": "- 한국어 해요체 3~5문장. 첫 문장에서 질문에 대한 답을 자연스러운 한 문장으로 말하고, 이어서 기사에 나온 근거로 '왜 그런지'와 '무엇이 달라지는지'를 풀어 씁니다. "
+        "같은 말을 되풀이하지 않고, 숫자는 나열하지 말고 그 숫자가 뜻하는 바와 함께 씁니다. 어려운 금융 용어는 한 번 풀어 쓰고, '잘나가서' 같은 가벼운 구어체는 쓰지 않아 언론사의 신뢰감을 지킵니다. "
+        "독자에게 말을 건네는 자연스러운 문장으로 쓰고, 목록·개조식으로 끊지 않습니다(사용자가 개수·형식을 정해 요청했을 때만 번호를 붙입니다).",
+        "chip_style": "- 방금 답한 기사 속 대상·수치·쟁점을 그대로 이용해, 사용자가 이어서 누를 12~24자 질문을 만듭니다. 하나는 원인·배경을 더 파고드는 질문, 다른 하나는 영향·다른 주제로 넓히는 질문입니다. "
+        "방금 쓴 기사 제목을 그대로 베끼지 않고, 상투적인 '더 알려줘', '쉽게 설명해줘'는 쓰지 않습니다.",
     },
 }
 
@@ -115,7 +126,7 @@ KOREAN_STOPWORDS = {
 # 조사가 붙은 말('환율이', '삼성전자는')도 검색에 걸리도록 흔한 끝 조사를 뗀다.
 _PARTICLES = ('으로', '에서', '이랑', '에게', '까지', '부터', '이', '가', '은', '는', '을', '를', '에', '의', '로', '와', '과', '도', '만')
 # 서술어로 끝나는 말('올랐어요', '알려줘')은 검색어가 아니다.
-_VERBISH = ('어요', '아요', '나요', '가요', '까요', '니다', '했어', '됐어', '랐어', '렀어', '였어', '는지', '을까', '해줘', '줘', '네요', '하면', '잖아', '라고', '다고', '는데', '니까', '아니야', '땠어', '었어')
+_VERBISH = ('어요', '아요', '나요', '가요', '까요', '니다', '했어', '됐어', '랐어', '렀어', '였어', '는지', '을까', '해줘', '줘', '네요', '하면', '잖아', '라고', '다고', '는데', '니까', '아니야', '땠어', '었어', '되고', '되어', '이며', '하며')
 # 앞 질문에 이어 묻는 말투 — 검색어에 직전 질문의 키워드를 보탠다.
 _FOLLOWUP_MARKERS = ('그럼', '그러면', '그건', '그거', '그게', '이건', '이거', '그리고', '그래서', '그때', '아까', '방금', '지난', '더 ', '쉽게', '자세히', '풀어서', '배경', '비교')
 _REFERENTIAL = re.compile(r"(^|\s)(그|이|해당)\s?(회사|기업|사람|분|종목|내용|기사|부분|사건|나라|제품)|그것|이것|거기|여기|아까|위에")
@@ -189,12 +200,12 @@ def search_keywords(message: str, history: List[Dict[str, str]]) -> List[str]:
     return (kws[:2] + topic)[:_MAX_KEYWORDS] if topic else kws
 
 
-def make_snippet(body: str, keywords: List[str]) -> str:
+def make_snippet(body: str, keywords: List[str], chars: int = _SNIPPET_CHARS) -> str:
     """본문에서 키워드가 처음 나오는 대목을 잘라 근거 요지로 쓴다. 키워드가 없으면 첫머리."""
     text = re.sub(r"\s+", " ", body or "").strip()
     hit = min((i for i in (text.find(k) for k in keywords) if i >= 0), default=-1)
     start = max(0, hit - 60) if hit >= 0 else 0
-    return text[start:start + _SNIPPET_CHARS]
+    return text[start:start + chars]
 
 
 def _search(keyword: Optional[str], days: int = 7, limit: int = 10, title_only: bool = False) -> List[Dict[str, Any]]:
@@ -202,21 +213,139 @@ def _search(keyword: Optional[str], days: int = 7, limit: int = 10, title_only: 
     return articles_repo.search_articles(None, keyword, days=days, limit=limit, title_only=title_only)
 
 
-def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]] = None, days: int = 7, chronological: bool = False) -> List[Dict[str, Any]]:
-    """질문과 맞는 최근 기사를 근거 후보로 돌려준다. 넓은 질문은 오늘 기사, 아니면 키워드 매칭(여러 키워드에 걸린 기사 우선)."""
+def _kst_today() -> str:
+    return datetime.now(_KST).strftime("%Y-%m-%d")
+
+
+def _short_date(value: str) -> str:
+    """'2026-12-17'·'2026-12-17T00:27:43+00:00' → '12.17'. 근거 카드의 날짜 표기(articles 와 같은 형식)에 맞춘다."""
+    m = re.match(r"^\d{4}-(\d{2})-(\d{2})", value or "")
+    return f"{m.group(1)}.{m.group(2)}" if m else ""
+
+
+def _post_extra(post: Dict[str, Any], key: str) -> str:
+    body = post.get("body_inline")
+    return (body.get(key) or "") if isinstance(body, dict) else ""
+
+
+def _edition_sort_key(row: Dict[str, Any]):
+    """'전체' 면(1면 성격) → 면 안 순서(위에서부터) 순. 면 정보가 없으면 뒤로 보내고 최신순을 유지한다."""
+    front = 0 if (row.get("section") or "") == _FRONT_SECTION else 1
+    order = row.get("order")
+    return (front, order if isinstance(order, int) else 999)
+
+
+def _edition_text(post: Dict[str, Any]) -> str:
+    """지면 글에서 근거로 쓸 사실을 모은다 — 부제(핵심 수치가 있는 줄) + 레터 항목들."""
+    body = post.get("body_inline")
+    body = body if isinstance(body, dict) else {}
+    parts = [post.get("subtitle") or ""]
+    for lens in body.get("lenses") or []:
+        if isinstance(lens, dict):
+            parts.extend(b for b in (lens.get("bullets") or []) if isinstance(b, str))
+    return re.sub(r"\s+", " ", " ".join(p for p in parts if isinstance(p, str) and p)).strip()
+
+
+_EDITION_CACHE = TTLCache(max_items=8, ttl_seconds=120)  # 한 지면을 여러 질문이 나눠 쓰므로 짧게 캐시한다
+
+
+def edition_posts(date: Optional[str] = None) -> List[Dict[str, Any]]:
+    """그날 지면(lens 발행 글)을 근거 후보로 돌려준다.
+
+    홈 화면의 '지면' 카드와 같은 목록(`list_published_posts('lens', 날짜)`)이다. 대화의 근거 기사 풀(`articles`)은
+    원천 기사 수집 시점에 따라 당일 지면보다 늦게 채워지므로, 당일 지면이 이미 발행됐는데도 '오늘' 질문에 어제 기사로
+    답하던 문제를 이 경로로 보완한다. 실패하면 빈 목록(기존 기사 검색만으로 답한다).
+    """
+    day = date or _kst_today()
+    if (hit := _EDITION_CACHE.get(day)) is not None:
+        return hit
+    rows: List[Dict[str, Any]] = []
+    try:
+        import cms_posts_repo  # 늦게 불러온다 — 불러오는 순간 DB 풀을 만든다(단위 테스트에서는 이 함수를 대체한다)
+        posts = cms_posts_repo.list_published_posts("lens", day, limit=_EDITION_LIMIT)
+        rows = [
+            {
+                "title": post.get("headline") or "",
+                "date": _short_date(post.get("publish_date") or post.get("published_at") or ""),
+                "text": _edition_text(post),
+                "link": post.get("source_url") or "",
+                "category": _post_extra(post, "category"),
+                "section": _post_extra(post, "paper_section"),
+                "order": post.get("display_order"),
+            }
+            for post in posts
+            if (post.get("headline") or "").strip()
+        ]
+        rows.sort(key=_edition_sort_key)  # 안정 정렬 — 같은 순위끼리는 DB 순서(최신) 그대로
+    except Exception as e:  # 지면 조회·해석 실패가 대화를 막지 않게 — 기존 기사 검색만으로 답한다
+        logger.warning("[lens-chat] 당일 지면 조회 실패: %s", e)
+        rows = []
+    _EDITION_CACHE.set(day, rows)
+    return rows
+
+
+def edition_evidence(keywords: Optional[List[str]] = None, date: Optional[str] = None, diversify: bool = False) -> List[Dict[str, Any]]:
+    """당일 지면을 근거 카드 형태로. 요지는 질문 키워드가 처음 나오는 대목을 잘라 쓴다(키워드가 없으면 첫머리).
+
+    diversify=True('오늘 중요한 것' 같은 넓은 질문)이면 같은 분류 글을 한 건씩만 앞에 놓아 후보가 한 주제로 몰리지 않게 한다.
+    배경: 2026-12-17 실측에서 하루 지면 상위 4건 중 2건이 같은 기업 매각 기사였고, 넓은 질문의 '서로 다른 주제 2건' 규칙을
+    모델이 지킬 수 없었다.
+    """
+    rows = edition_posts(date)
+    if diversify:
+        head: List[Dict[str, Any]] = []
+        rest: List[Dict[str, Any]] = []
+        seen = set()
+        for row in rows:
+            cat = row.get("category") or ""
+            if cat and cat in seen:
+                rest.append(row)
+            else:
+                seen.add(cat)
+                head.append(row)
+        rows = head + rest
+    return [
+        {"title": row["title"], "date": row["date"], "note": make_snippet(row["text"], keywords or [], chars=_EDITION_SNIPPET_CHARS), "link": row["link"]}
+        for row in rows
+    ]
+
+
+def _rank_edition(edition: List[Dict[str, Any]], topical: List[str]) -> List[tuple]:
+    """지면 글 중 질문 키워드가 걸린 것을 (점수, 글)로. 점수 = 걸린 키워드 수 + 제목에서 걸린 키워드 수 x 2.
+    동점이면 지면 순서(1면·최신) 그대로 — sort 가 안정 정렬이다."""
+    scored = []
+    for e in edition:
+        text = f"{e['title']} {e['note']}"
+        hits = [k for k in topical if k in text]
+        if hits:
+            scored.append((len(hits) + sum(2 for k in hits if k in e["title"]), e))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return scored
+
+
+def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]] = None, days: int = 7, chronological: bool = False, edition: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """질문과 맞는 최근 기사를 근거 후보로 돌려준다. 넓은 질문은 오늘 지면·오늘 기사, 아니면 키워드 매칭(여러 키워드에 걸린 기사 우선).
+
+    edition: 그날 지면 근거(호출부가 한 번만 조회해 넘긴다). 넘기지 않으면 직접 조회한다.
+    당일 지면이 있으면 그것을 먼저 쓰고, 원천 기사 검색 결과를 뒤에 붙인다(같은 기사는 링크로 한 번만).
+    """
     kws = keywords if keywords is not None else extract_keywords(message)
     topical = [k for k in kws if k not in _BROAD_WORDS and not re.fullmatch(r"\d+가지", k)]
+    if edition is None:
+        edition = [] if chronological else edition_evidence(kws, diversify=is_broad(message))
     if not topical:
         if not is_broad(message):
             return []
+        if len(edition) >= limit:  # 오늘 지면이 넉넉하면 원천 기사는 더 보지 않는다(어제 기사가 '오늘'로 섞이지 않게)
+            return edition[:limit]
         try:
             rows = _search(None, days=1, limit=limit)
             if len(rows) < 3:  # 하루치가 적으면(새벽·주말) 사흘로 넓혀 '오늘의 주요 뉴스'가 비지 않게 한다
                 rows = _search(None, days=3, limit=limit)
-            return [to_evidence(a, []) for a in rows]
         except Exception as e:
             logger.warning("[lens-chat] 최신 기사 조회 실패: %s", e)
-            return []
+            rows = []
+        return merge_evidence(edition, [to_evidence(a, []) for a in rows], cap=limit)
     hits: Dict[str, Dict[str, Any]] = {}
     for kw in kws:
         try:
@@ -231,9 +360,15 @@ def retrieve_evidence(message: str, limit: int = 4, keywords: Optional[List[str]
             entry["score"] += 1 + (2 if kw in (a.get("title_ko") or "") else 0)
     ranked = sorted(hits.values(), key=lambda h: (h["score"], h["article"].get("published_at") or ""), reverse=True)
     picked = [h["article"] for h in ranked[:limit]]
-    if chronological:
+    if chronological:  # 날짜순 정리는 원문 발행시각 순서라 지면 글을 섞지 않는다(호출부가 edition 을 비워 넘긴다)
         picked.sort(key=lambda a: str(a.get("published_at") or ""))
-    return [to_evidence(a, kws) for a in picked]
+        return [to_evidence(a, kws) for a in picked]
+    # 오늘 지면에서 이 질문의 키워드가 걸린 글을 먼저 쓴다(오늘 보도가 가장 최신 근거) — 다만 낱말 하나만 스친 약한 일치는
+    # 원천 기사 뒤로 보낸다(오늘 기사라는 이유만으로 무관한 글이 앞서면 답이 어긋난다 — 2026-12-17 실측).
+    scored = _rank_edition(edition, topical)
+    strong = [e for score, e in scored if score >= 3]
+    weak = [e for score, e in scored if score < 3]
+    return merge_evidence(strong + [to_evidence(a, kws) for a in picked], weak, cap=limit)
 
 
 def to_evidence(article: Dict[str, Any], keywords: Optional[List[str]] = None) -> Dict[str, Any]:
@@ -301,9 +436,15 @@ def research(topic: str, base: Optional[List[Dict[str, Any]]] = None) -> List[Di
     return merge_evidence(base, picked, cap=_RESEARCH_CAP)
 
 
+def _evidence_key(evidence: Dict[str, Any]) -> str:
+    """같은 기사인지 가리는 키 — 원문 링크가 있으면 링크, 없으면 제목.
+    지면 글의 제목(LENS 머리글)과 원천 기사 제목이 달라도 같은 기사면 한 번만 싣기 위함이다."""
+    return (evidence.get("link") or "").strip() or (evidence.get("title") or "")
+
+
 def merge_evidence(fresh: List[Dict[str, Any]], prev: List[Dict[str, Any]], cap: int = _MAX_EVIDENCE) -> List[Dict[str, Any]]:
-    seen = {e["title"] for e in fresh}
-    return (fresh + [e for e in prev if e["title"] not in seen])[:cap]
+    seen = {_evidence_key(e) for e in fresh}
+    return (fresh + [e for e in prev if _evidence_key(e) not in seen])[:cap]
 
 
 def _spoken_date(date: str) -> str:
@@ -432,14 +573,20 @@ _PLAN_SYSTEM = (
     "- 감정·추상 질문은 그 배경이 되는 경제 이슈로 바꿉니다(예: '경기 안 좋아 막막' → '경기 둔화', '소비 위축', '고용').\n"
     "- 종목·전망 질문은 해당 기업과 실적·주가 보도를 찾는 검색어로 바꿉니다.\n"
     "- 비교·변화 질문은 대상 + 시점 표현이 아니라 대상 + 핵심 지표(예: '환율 상승', '원달러')로 만듭니다.\n"
+    "- 이어 묻는 질문('그럼 한국은?', '그 회사는 지금 어때?')은 이전 대화의 주제와 직전 근거 기사를 합쳐, 그 자체로 검색되는 독립된 검색어로 바꿉니다"
+    "(예: 앞서 '테슬라 자율주행'을 다뤘고 질문이 '그럼 한국은 왜 안 되고 있다는 거야? 현대차는?' → '현대차 자율주행', '한국 자율주행 규제')."
+    "질문에 없는 주제를 새로 지어내지 않습니다.\n"
     "- 반드시 JSON 한 개만 출력: {\"queries\": [\"...\", \"...\"]}"
 )
 
 
-def _call_planner(message: str, history: List[Dict[str, str]]) -> str:
+def _call_planner(message: str, history: List[Dict[str, str]], prev_evidence: Any = None) -> str:
     ctx = "\n".join(f"{'사용자' if m['role'] == 'user' else '답변'}: {m['content'][:200]}" for m in history[-4:])
-    prompt = (f"[이전 대화]\n{ctx}\n\n" if ctx else "") + f"[질문]\n{message}"
-    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _PLAN_SYSTEM, [{"role": "user", "content": prompt}], 160, kind="plan")
+    # 직전 근거 기사 제목 — 이어 묻는 질문에서 대상과 주제를 되짚는 실마리다(요지는 넣지 않아 비용을 억제한다).
+    cards = [e["title"] for e in clean_prev_evidence(prev_evidence)]
+    prompt = (f"[이전 대화]\n{ctx}\n\n" if ctx else "")
+    prompt += ("[직전 근거 기사]\n" + "\n".join(f"- {t}" for t in cards) + "\n\n") if cards else ""
+    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _PLAN_SYSTEM, [{"role": "user", "content": prompt + f"[질문]\n{message}"}], 160, kind="plan")
 
 
 def expand_plan(queries: List[str]) -> List[str]:
@@ -452,13 +599,13 @@ _PLAN_CACHE = TTLCache(max_items=500, ttl_seconds=3600)
 _REPLY_CACHE = TTLCache(max_items=300, ttl_seconds=600)
 
 
-def plan_queries(message: str, history: List[Dict[str, str]]) -> List[str]:
+def plan_queries(message: str, history: List[Dict[str, str]], prev_evidence: Any = None) -> List[str]:
     """질문을 검색어 3~4개로 풀어쓴다. 실패하면 빈 목록(규칙 기반 검색 결과로만 답한다). 대화 이력이 없는 질문은 같은 질문이 다시 오면 결과를 재사용한다."""
     key = normalize(message) if not history else None
     if key is not None and (hit := _PLAN_CACHE.get(key)) is not None:
         return hit
     try:
-        raw = _call_planner(message, history)
+        raw = _call_planner(message, history, prev_evidence)
         m = re.search(r"\{.*\}", raw, re.S)
         data = json.loads(m.group(0)) if m else {}
         qs = [q.strip() for q in data.get("queries", []) if isinstance(q, str) and 2 <= len(q.strip()) <= 20]
@@ -513,19 +660,22 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
             return r
     kws = search_keywords(message, hist)
     timeline = is_timeline(message)
-    fresh = retrieve_evidence(message, limit=6 if timeline else 4, keywords=kws, days=14 if timeline else 7, chronological=timeline)
+    # 당일 지면을 한 번만 조회해 검색·재검색이 함께 쓴다. 날짜순 정리(timeline)는 원문 발행시각 순서라 지면 글을 뺀다.
+    edition: List[Dict[str, Any]] = [] if timeline else edition_evidence(kws, diversify=is_broad(message))
+    fresh = retrieve_evidence(message, limit=6 if timeline else 4, keywords=kws, days=14 if timeline else 7, chronological=timeline, edition=edition)
     cap = 6 if timeline else _MAX_EVIDENCE
     # 이어 묻기는 방금 보여 준 근거가 대화의 중심이다 — 새 검색 결과(낱말 매칭 잡음 포함)가 그 자리를 밀어내지 않도록 이전 카드를 앞에 둔다.
     prev_cards = clean_prev_evidence(prev_evidence) if is_followup(message, hist) else []
     evidence = merge_evidence(prev_cards, fresh, cap=cap)
     planned: List[str] = []
-    # 빠른 경로의 근거가 빈약하면 에이전트가 다시 찾는다(켜져 있고 아직 안 써 봤을 때). 없으면 지금처럼 플래너로 한 번 더 찾는다.
+    # 빠른 경로의 근거가 빈약하면 에이전트가 다시 찾는다(켜져 있고 아직 안 써 봤을 때). 없으면 아래에서 플래너로 한 번 더 찾는다.
     if len(evidence) < _THIN and not agent_tried and (r := _try_agent(agent_gate, message, hist, prev_evidence, persona)) is not None:
         return r
-    if len(evidence) < _THIN:
-        planned = plan_queries(message, hist)
+    # 판단 기준은 '새로 찾은 근거'다 — 이어 묻기에서 직전 카드가 있어도 새 검색이 얇으면 질문을 독립된 검색어로 다시 써서 한 번 더 찾는다.
+    if len(fresh) < _THIN and len(evidence) < cap:
+        planned = plan_queries(message, hist, prev_cards)
         if planned:
-            more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned))
+            more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned), edition=edition)
             evidence = merge_evidence(prev_cards, fresh + more, cap=cap)
     # 질문 원문은 남기지 않고 검색 경로(키워드·플래너 검색어·근거 수)만 남긴다 — 골든셋 실패 원인 추적용
     logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d titles=%s", kws, planned, len(fresh), len(evidence), [e["title"][:24] for e in evidence])
@@ -541,11 +691,11 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     reply = build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist, persona)), evidence, context, asked_all)
     # 자체 점검: 후보가 있는데도 근거 부족으로 거절됐고 플래너를 아직 안 썼다면, 질문을 검색어로 풀어 새 후보로 한 번만 다시 답한다(상한 1회).
     if not reply["evidence"] and not planned:
-        planned = plan_queries(message, hist)
+        planned = plan_queries(message, hist, prev_cards)
         known = {e["title"] for e in evidence}
         plan_words = [w for q in planned for w in q.split() if len(w) >= 2]
         # 새 후보는 제목이나 요지에 플래너가 푼 낱말이 실제로 든 기사만 쓴다(재시도가 엉뚱한 기사를 근거로 끌어오지 않게).
-        extra = [e for e in retrieve_evidence(message, limit=5, keywords=expand_plan(planned)) if e["title"] not in known and any(w in e["title"] + e["note"] for w in plan_words)] if planned else []
+        extra = [e for e in retrieve_evidence(message, limit=5, keywords=expand_plan(planned), edition=edition) if e["title"] not in known and any(w in e["title"] + e["note"] for w in plan_words)] if planned else []
         logger.warning("[lens-chat] retry planned=%s new=%d titles=%s", planned, len(extra), [e["title"][:24] for e in extra])
         if extra:
             evidence = merge_evidence(extra, evidence)
