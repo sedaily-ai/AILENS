@@ -5,17 +5,20 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { SITE_URL } from '@/shared/constants/site';
 import { printerSound } from '../birthday/lib/printerSound';
-import { deliverImage } from '../birthday/lib/receiptImage';
-import { useRenderedImage } from '../birthday/lib/useRenderedImage';
+import { canvasBlob, deliverImage, loadImageFonts } from '../birthday/lib/receiptImage';
 import { useSoundOn } from '../birthday/lib/useSoundOn';
 import { InkFilter } from '../birthday/InkFilter';
 import { StampCelebration, type CelebrationContent } from '../birthday/StampCelebration';
 import { ArticleModal } from './ArticleModal';
 import { MEMORY_PATHS } from './data/memoryRoutes';
 import { MemoryFrontPage } from './MemoryFrontPage';
+import { StoryCanvas, type SheetData } from './StoryCanvas';
+import { FrontLayer, ReceiptLayer } from './TemplateLayers';
+import { TemplateStage } from './TemplateStage';
 import { MemoryReceipt } from './MemoryReceipt';
 import { loadDayArticles, type ArticlesState, type MemoryArticle } from './lib/dayArticles';
 import { indicatorRows, loadYearFile, type IndicatorRow } from './lib/indicators';
+import { nodeToBlob, useRenderedBlob } from './lib/exportPng';
 import { drawMemoryImage } from './lib/memoryImage';
 import { headlineOf, levelOf, levelUpAt, serialOf, type MemoryDraft } from './lib/memoryModel';
 import { useDraft, useDrawer, writeDraft } from './lib/memoryStore';
@@ -88,12 +91,27 @@ function ResultBody({ draft }: { draft: MemoryDraft }) {
   }, [rows, serial, soundOn]);
   useEffect(() => () => { timers.current.forEach(window.clearTimeout); printerSound.motorOff(); }, []);
 
-  // 9:16 PNG는 미리 그려 둔다 — 공유 창은 버튼을 누른 순간에 열어야 한다.
-  const image = useRenderedImage(rows && articles.status !== 'loading' ? `${serial}-${level}-${savedItem ? 's' : 'p'}-${rows.length}-${articles.status}` : null, canvas => drawMemoryImage(canvas, {
-    date: draft.date, headline, subline, serial, createdAt: draft.createdAt, visibility: draft.visibility, level, preview: !savedItem,
-    newsPhoto: draft.photo?.news ?? null, receiptPhoto: draft.photo?.receipt ?? null,
-    articles: articles.status === 'ok' ? articles.articles : [], rows: rows ?? [],
-  }), `서울경제 나만의 특별판 ${headline} ${subline ?? ''} 영수증 수집가`);
+  // 9:16 PNG는 미리 만들어 둔다 — 공유 창은 버튼을 누른 순간에 열어야 한다. 화면 밖에 원본 크기로 올린 스토리 캔버스를
+  // html-to-image로 찍고(스펙 §2.5), 실패하면(iOS Safari 등) Canvas 2D로 직접 그려 내려간다.
+  const storyNode = useRef<HTMLDivElement>(null);
+  const sheet: SheetData = {
+    date: draft.date, headline, serial, createdAt: draft.createdAt, visibility: draft.visibility, level, preview: !savedItem,
+    newsPhoto: draft.photo?.news ?? null, receiptPhoto: draft.photo?.receipt ?? null, articles, rows,
+  };
+  const exportReady = rows !== null && articles.status !== 'loading';
+  const image = useRenderedBlob(exportReady ? `${serial}-${level}-${savedItem ? 's' : 'p'}-${rows.length}-${articles.status}` : null, async () => {
+    if (storyNode.current) {
+      try { return await nodeToBlob(storyNode.current, 1080, 1920); } catch { /* 아래 Canvas 2D로 */ }
+    }
+    await loadImageFonts(`서울경제 나만의 특별판 ${headline} 영수증 수집가`);
+    const canvas = document.createElement('canvas');
+    await drawMemoryImage(canvas, {
+      date: draft.date, headline, subline, serial, createdAt: draft.createdAt, visibility: draft.visibility, level, preview: !savedItem,
+      newsPhoto: draft.photo?.news ?? null, receiptPhoto: draft.photo?.receipt ?? null,
+      articles: articles.status === 'ok' ? articles.articles : [], rows: rows ?? [],
+    });
+    return canvasBlob(canvas);
+  });
 
   async function downloadPng() {
     if (!image.blob.current) { setStatus('이미지를 만드는 중이에요. 잠시 뒤 다시 눌러 주세요.'); return; }
@@ -125,28 +143,38 @@ function ResultBody({ draft }: { draft: MemoryDraft }) {
   return <div>
     <InkFilter />
     <Link className={styles.back} href={MEMORY_PATHS.maker}>← 처음으로</Link>
-    <div className={styles.result}>
-      <div>
-        <div className={styles.tabs} role="tablist" aria-label="결과 보기">
-          <button type="button" role="tab" id="tab-mine" aria-selected={tab === 'mine'} aria-controls="panel-main" className={styles.tab} onClick={() => setTab('mine')}>나만의 1면 + 영수증</button>
-          <button type="button" role="tab" id="tab-articles" aria-selected={tab === 'articles'} aria-controls="panel-main" className={styles.tab} onClick={() => setTab('articles')}>그날의 실제 서울경제 기사 3건</button>
+    <div className={styles.tabs} role="tablist" aria-label="결과 보기">
+      <button type="button" role="tab" id="tab-mine" aria-selected={tab === 'mine'} aria-controls="panel-main" className={styles.tab} onClick={() => setTab('mine')}>나만의 1면 + 영수증</button>
+      <button type="button" role="tab" id="tab-articles" aria-selected={tab === 'articles'} aria-controls="panel-main" className={styles.tab} onClick={() => setTab('articles')}>그날의 실제 서울경제 기사 3건</button>
+    </div>
+    <div className={styles.panel} id="panel-main" role="tabpanel" aria-labelledby={tab === 'mine' ? 'tab-mine' : 'tab-articles'}>
+      {tab === 'mine' ? <>
+        {/* 넓은 화면 — 빈 템플릿 한 장 위에 1면과 영수증을 얹는다(스펙 §2.5). */}
+        <div className={styles.desktopOnly}>
+          <TemplateStage region="both">
+            <FrontLayer date={draft.date} headline={headline} photo={draft.photo?.news ?? null} articles={articles} onOpenArticle={setOpened} />
+            <ReceiptLayer date={draft.date} serial={serial} createdAt={draft.createdAt} visibility={draft.visibility} photo={draft.photo?.receipt ?? null}
+              rows={rows} level={level} preview={!savedItem} printing={fresh} />
+          </TemplateStage>
         </div>
-        <div className={styles.panel} id="panel-main" role="tabpanel" aria-labelledby={tab === 'mine' ? 'tab-mine' : 'tab-articles'}>
-          {tab === 'mine'
-            ? <MemoryFrontPage date={draft.date} headline={headline} subline={subline} photo={draft.photo?.news ?? null} articles={articles} onOpenArticle={setOpened} onPickDate={pickDate} />
-            : <ArticlesTab date={draft.date} articles={articles} onOpen={setOpened} onPickDate={pickDate} />}
+        {/* 좁은 화면 — 1면 → 영수증 세로 배치(스펙 §7). 글자가 작아지지 않게 템플릿을 줄이지 않고 반응형 컴포넌트를 쓴다. */}
+        <div className={styles.mobileOnly}>
+          <div className={styles.result}>
+          <MemoryFrontPage date={draft.date} headline={headline} subline={subline} photo={draft.photo?.news ?? null} articles={articles} onOpenArticle={setOpened} onPickDate={pickDate} />
+          <div className={styles.receiptColumn}>
+            <div className={styles.slit} aria-hidden="true" />
+            <div className={styles.receiptClip}>
+              {rows === null
+                ? <p className={styles.skeleton} role="status">영수증을 준비하고 있어요.</p>
+                : <MemoryReceipt date={draft.date} serial={serial} createdAt={draft.createdAt} visibility={draft.visibility} photo={draft.photo?.receipt ?? null} rows={rows} level={level} preview={!savedItem} printing={fresh} />}
+            </div>
+          </div>
+          </div>
         </div>
-      </div>
-
-      <div className={styles.receiptColumn}>
-        <div className={styles.slit} aria-hidden="true" />
-        <div className={styles.receiptClip}>
-          {rows === null
-            ? <p className={styles.skeleton} role="status">영수증을 준비하고 있어요.</p>
-            : <MemoryReceipt date={draft.date} serial={serial} createdAt={draft.createdAt} visibility={draft.visibility} photo={draft.photo?.receipt ?? null} rows={rows} level={level} preview={!savedItem} printing={fresh} />}
+        <div className={styles.soundRow}>
+          <button type="button" className={styles.soundToggle} aria-pressed={soundOn} onClick={() => { setSoundOn(!soundOn); if (!soundOn) printerSound.unlock(); }}>소리 {soundOn ? '켜짐' : '꺼짐'}</button>
         </div>
-        <button type="button" className={styles.soundToggle} aria-pressed={soundOn} onClick={() => { setSoundOn(!soundOn); if (!soundOn) printerSound.unlock(); }}>소리 {soundOn ? '켜짐' : '꺼짐'}</button>
-      </div>
+      </> : <ArticlesTab date={draft.date} articles={articles} onOpen={setOpened} onPickDate={pickDate} />}
     </div>
 
     <div className={styles.actions}>
@@ -159,6 +187,7 @@ function ResultBody({ draft }: { draft: MemoryDraft }) {
       <p className={styles.actionStatus} role="status">{status}</p>
     </div>
 
+    {exportReady && <div className={styles.offscreen} aria-hidden="true"><StoryCanvas data={sheet} nodeRef={storyNode} /></div>}
     {rows && <PrintSheet draft={draft} serial={serial} rows={rows} level={level} preview={!savedItem} />}
     {opened && <ArticleModal article={opened} date={draft.date} onClose={() => setOpened(null)} />}
     {celebrate && <StampCelebration content={celebrate} onClose={() => setCelebrate(null)} />}
