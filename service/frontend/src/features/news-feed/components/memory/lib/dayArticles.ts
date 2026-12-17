@@ -56,13 +56,22 @@ export function nearestWeekdays(date: string, today = kstTodayStr()) {
   return [find(-1), find(1)].filter(day => day <= today && !WEEKEND.has(new Date(`${day}T00:00:00Z`).getUTCDay()));
 }
 
-export async function loadDayArticles(date: string): Promise<ArticlesState> {
+export async function loadDayArticles(date: string, priority?: { place: string; topic: RegExp }): Promise<ArticlesState> {
   // 창간 전·지면 공백·보관본 이전 날짜는 서버에 묻지 않아도 답이 정해져 있다.
   if (frontPageNotice(date)) return { status: 'empty', suggestions: nearestWeekdays(date) };
   const scene = await loadFrontScene(date).catch(() => null);
   if (!scene) return { status: 'error' };
-  const articles = scene.data.articles
-    .filter(article => article.title.trim())
+  const candidates = scene.data.articles.filter(article => article.title.trim());
+  // 지도에서만 지명과 사건이 함께 나오는 보도를 우선한다. 같은 점수는 지면 순서를 유지한다.
+  if (priority) {
+    const score = (article: typeof candidates[number]) => {
+      const text = article.title + ' ' + article.content;
+      return Number(text.includes(priority.place)) + 2 * Number(priority.topic.test(text))
+        + 2 * Number(priority.topic.test(article.title));
+    };
+    candidates.sort((a, b) => score(b) - score(a));
+  }
+  const articles = candidates
     .slice(0, ARTICLE_COUNT)
     .map<MemoryArticle>(article => ({
       id: article.news_id, title: article.title.trim(), summary: summarize(article.content, 110), excerpt: summarize(article.content, 320),

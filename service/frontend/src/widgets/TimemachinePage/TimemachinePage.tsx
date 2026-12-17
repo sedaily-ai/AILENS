@@ -1,6 +1,7 @@
 'use client';
 
-import { MemoryMaker } from '@/features/news-feed';
+import { ArchiveMap } from './ArchiveMap';
+import { MemoryPrinter } from '@/features/news-feed';
 import { MemoryShell } from './MemoryShell';
 import { TIMEMACHINE_CONTENTS } from './contents';
 
@@ -14,12 +15,14 @@ function daysSince(date: string): number {
   return Math.round((today.getTime() - d.getTime()) / 86400000);
 }
 
-// 타임머신 탭: 맨 위는 '나만의 1면 × 추억 영수증' 입력 화면(PR #333 스펙), 그 아래는 발행된 인터랙티브 콘텐츠 목록.
+// 타임머신 탭: 추억 지도, 영수증, 발행된 인터랙티브 콘텐츠 순서로 보여 준다.
 // 콘텐츠의 버튼을 누르면 해당 HTML(public/timemachine/<slug>/index.html)이 열린다.
 export function TimemachinePage() {
   return (
-    <MemoryShell current="maker">
-      <MemoryMaker />
+    <MemoryShell current="map">
+      <ArchiveMap />
+      <div id="printer" style={{ scrollMarginTop: 100 }} />
+      <MemoryPrinter />
 
       <section aria-labelledby="timemachine-contents" style={{ marginTop: 72, paddingTop: 28, borderTop: '4px double #1a1a1a' }}>
         <h2 id="timemachine-contents" style={{ fontFamily: '"Noto Serif KR", serif', fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}>사건 콘텐츠</h2>

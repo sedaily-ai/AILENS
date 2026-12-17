@@ -1,0 +1,27 @@
+/* 결과 화면 외곽 틀 — 단계 표시줄과 하단 바(시안: 레트로 뉴스 결과 확인). 토큰은 memory.module.css 의 .root 에서 상속. */
+.steps { display: flex; justify-content: center; gap: clamp(16px, 5vw, 64px); margin: 18px 0 30px; padding: 0; list-style: none; }
+.step { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.num { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--rule-strong); border-radius: 50%; font-size: 13px; font-variant-numeric: tabular-nums; background: transparent; }
+.step[data-state='now'] { color: var(--ink); font-weight: 800; }
+.step[data-state='now'] .num { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.step[data-state='done'] { color: var(--ink); }
+.step[data-state='done'] .num { border-color: var(--ink); }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--rule-strong); }
+.home { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 1px solid var(--rule-strong); border-radius: 6px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--ink); background: transparent; }
+.home:hover { background: rgba(0, 0, 0, .04); }
+.share { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.shareLabel { margin-right: 10px; font-size: 14px; font-weight: 700; }
+.share button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; font-size: 14px; font-weight: 600; color: var(--ink); }
+.share button:hover:not(:disabled) { background: rgba(0, 0, 0, .06); }
+.share button:disabled { opacity: .45; cursor: progress; }
+.save { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 26px; border: 0; border-radius: 6px; background: #1f1e1b; color: #f4f1ea; font-size: 15px; font-weight: 800; text-decoration: none; box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.save:hover { background: #000; }
+.status { min-height: 20px; margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); text-align: center; }
+.status:empty { min-height: 0; }
+@media (max-width: 640px) { .bar { flex-direction: column; align-items: stretch; } .home, .save { justify-content: center; } .step { font-size: 12.5px; } }
+
+/* 상위 .root 의 리셋(margin·color: inherit)보다 먼저 먹도록 한 단계 올린다. */
+.steps.steps { margin: 18px 0 34px; }
+.bar .save { color: #f4f1ea; }
+.bar .home { color: var(--ink); }

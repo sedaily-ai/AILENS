@@ -11,18 +11,18 @@ import { InkFilter } from '../birthday/InkFilter';
 import { StampCelebration, type CelebrationContent } from '../birthday/StampCelebration';
 import { ArticleModal } from './ArticleModal';
 import { MEMORY_PATHS } from './data/memoryRoutes';
-import { MemoryFrontPage } from './MemoryFrontPage';
-import { StoryCanvas, type SheetData } from './StoryCanvas';
-import { FrontLayer, ReceiptLayer } from './TemplateLayers';
-import { TemplateStage } from './TemplateStage';
 import { MemoryReceipt } from './MemoryReceipt';
+import { ResultSheet } from './ResultSheet';
+import { StoryCanvas, type SheetData } from './StoryCanvas';
 import { loadDayArticles, type ArticlesState, type MemoryArticle } from './lib/dayArticles';
 import { indicatorRows, loadYearFile, type IndicatorRow } from './lib/indicators';
 import { nodeToBlob, useRenderedBlob } from './lib/exportPng';
 import { drawMemoryImage } from './lib/memoryImage';
 import { headlineOf, levelOf, levelUpAt, serialOf, type MemoryDraft } from './lib/memoryModel';
 import { useDraft, useDrawer, writeDraft } from './lib/memoryStore';
+import { useStreetStamps } from './street/streetStore';
 import styles from './memory.module.css';
+import frame from './memoryResultFrame.module.css';
 
 /** 영수증이 밀려 나오는 시간(ms)과 칸 수 — memory.module.css의 feedOut 애니메이션(1.4s, steps(18))과 같은 값이다. */
 const FEED_MS = 1400;
@@ -44,6 +44,7 @@ export function MemoryResult() {
 
 function ResultBody({ draft }: { draft: MemoryDraft }) {
   const { items, save } = useDrawer();
+  const streetCount = useStreetStamps(draft.date).length;
   const [soundOn, setSoundOn] = useSoundOn();
   const [tab, setTab] = useState<'mine' | 'articles'>('mine');
   const [rows, setRows] = useState<IndicatorRow[] | null>(null);
@@ -113,9 +114,9 @@ function ResultBody({ draft }: { draft: MemoryDraft }) {
     return canvasBlob(canvas);
   });
 
-  async function downloadPng() {
+  async function downloadPng(mode: 'share' | 'save' = 'share') {
     if (!image.blob.current) { setStatus('이미지를 만드는 중이에요. 잠시 뒤 다시 눌러 주세요.'); return; }
-    const done = await deliverImage(image.blob.current, `lens-timemachine-${serial}.png`, 'share', { title: '서울경제 타임머신', text: `${headline} · 서울경제 타임머신`, url: `${SITE_URL}${MEMORY_PATHS.maker}` });
+    const done = await deliverImage(image.blob.current, `lens-timemachine-${serial}.png`, mode, { title: '서울경제 타임머신', text: `${headline} · 서울경제 타임머신`, url: `${SITE_URL}${MEMORY_PATHS.maker}` });
     setStatus(done === 'shared' ? '공유했어요.' : done === 'saved' ? '9:16 이미지로 저장했어요.' : '');
   }
   async function copyLink() {
@@ -142,50 +143,43 @@ function ResultBody({ draft }: { draft: MemoryDraft }) {
 
   return <div>
     <InkFilter />
-    <Link className={styles.back} href={MEMORY_PATHS.maker}>← 처음으로</Link>
+    <ol className={frame.steps} aria-label="진행 단계">
+      {['사진 선택', '결과 확인', '아카이브 저장'].map((label, i) => {
+        const now = savedItem ? 3 : 2;
+        return <li key={label} className={frame.step} data-state={i + 1 < now ? 'done' : i + 1 === now ? 'now' : undefined} aria-current={i + 1 === now ? 'step' : undefined}>
+          <span className={frame.num}>{i + 1 < now ? '✓' : i + 1}</span>{label}
+        </li>;
+      })}
+    </ol>
     <div className={styles.tabs} role="tablist" aria-label="결과 보기">
       <button type="button" role="tab" id="tab-mine" aria-selected={tab === 'mine'} aria-controls="panel-main" className={styles.tab} onClick={() => setTab('mine')}>나만의 1면 + 영수증</button>
       <button type="button" role="tab" id="tab-articles" aria-selected={tab === 'articles'} aria-controls="panel-main" className={styles.tab} onClick={() => setTab('articles')}>그날의 실제 서울경제 기사 3건</button>
     </div>
     <div className={styles.panel} id="panel-main" role="tabpanel" aria-labelledby={tab === 'mine' ? 'tab-mine' : 'tab-articles'}>
       {tab === 'mine' ? <>
-        {/* 넓은 화면 — 빈 템플릿 한 장 위에 1면과 영수증을 얹는다(스펙 §2.5). */}
-        <div className={styles.desktopOnly}>
-          <TemplateStage region="both">
-            <FrontLayer date={draft.date} headline={headline} photo={draft.photo?.news ?? null} articles={articles} onOpenArticle={setOpened} />
-            <ReceiptLayer date={draft.date} serial={serial} createdAt={draft.createdAt} visibility={draft.visibility} photo={draft.photo?.receipt ?? null}
-              rows={rows} level={level} preview={!savedItem} printing={fresh} />
-          </TemplateStage>
-        </div>
-        {/* 좁은 화면 — 1면 → 영수증 세로 배치(스펙 §7). 글자가 작아지지 않게 템플릿을 줄이지 않고 반응형 컴포넌트를 쓴다. */}
-        <div className={styles.mobileOnly}>
-          <div className={styles.result}>
-          <MemoryFrontPage date={draft.date} headline={headline} subline={subline} photo={draft.photo?.news ?? null} articles={articles} onOpenArticle={setOpened} onPickDate={pickDate} />
-          <div className={styles.receiptColumn}>
-            <div className={styles.slit} aria-hidden="true" />
-            <div className={styles.receiptClip}>
-              {rows === null
-                ? <p className={styles.skeleton} role="status">영수증을 준비하고 있어요.</p>
-                : <MemoryReceipt date={draft.date} serial={serial} createdAt={draft.createdAt} visibility={draft.visibility} photo={draft.photo?.receipt ?? null} rows={rows} level={level} preview={!savedItem} printing={fresh} />}
-            </div>
-          </div>
-          </div>
-        </div>
+        <ResultSheet date={draft.date} headline={headline} subline={subline} newsPhoto={draft.photo?.news ?? null} receiptPhoto={draft.photo?.receipt ?? null}
+          articles={articles} rows={rows} serial={serial} createdAt={draft.createdAt} visibility={draft.visibility} level={level} preview={!savedItem}
+          printing={fresh} streetCount={streetCount} onOpenArticle={setOpened} onPickDate={pickDate} />
         <div className={styles.soundRow}>
           <button type="button" className={styles.soundToggle} aria-pressed={soundOn} onClick={() => { setSoundOn(!soundOn); if (!soundOn) printerSound.unlock(); }}>소리 {soundOn ? '켜짐' : '꺼짐'}</button>
         </div>
       </> : <ArticlesTab date={draft.date} articles={articles} onOpen={setOpened} onPickDate={pickDate} />}
     </div>
 
-    <div className={styles.actions}>
-      <button type="button" className={styles.action} data-primary onClick={() => void downloadPng()} disabled={!image.ready}>9:16 인스타 스토리용 PNG 저장</button>
-      <button type="button" className={styles.action} onClick={() => void copyLink()}>링크 복사</button>
+    <div className={frame.bar}>
+      <Link className={frame.home} href={MEMORY_PATHS.maker}>↺ 처음으로</Link>
+      <div className={frame.share} role="group" aria-label="결과 공유">
+        <span className={frame.shareLabel}>결과를 공유해보세요!</span>
+        <button type="button" onClick={() => void downloadPng('share')} disabled={!image.ready}>인스타그램</button>
+        <button type="button" onClick={() => void downloadPng('save')} disabled={!image.ready}>다운로드</button>
+        <button type="button" onClick={() => void copyLink()}>링크 복사</button>
+        <button type="button" onClick={() => window.print()} disabled={rows === null}>인쇄</button>
+      </div>
       {savedItem
-        ? <Link className={styles.action} href={MEMORY_PATHS.drawer}>저장됨 · 내 서랍 보기</Link>
-        : <button type="button" className={styles.action} onClick={saveDrawer}>내 서랍에 저장</button>}
-      <button type="button" className={styles.action} onClick={() => window.print()} disabled={rows === null}>종이로 인쇄</button>
-      <p className={styles.actionStatus} role="status">{status}</p>
+        ? <Link className={frame.save} href={MEMORY_PATHS.drawer}>저장됨 · 내 아카이브 보기</Link>
+        : <button type="button" className={frame.save} onClick={saveDrawer}>아카이브에 저장하기</button>}
     </div>
+    <p className={frame.status} role="status">{status}</p>
 
     {exportReady && <div className={styles.offscreen} aria-hidden="true"><StoryCanvas data={sheet} nodeRef={storyNode} /></div>}
     {rows && <PrintSheet draft={draft} serial={serial} rows={rows} level={level} preview={!savedItem} />}

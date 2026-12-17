@@ -1,0 +1,85 @@
+/* 그날의 거리 — 종이 #F4F1EA · 잉크 #1A1A1A · 스탬프 #B91C1C. 토큰은 memory.module.css 의 .root 에서 상속. */
+.page { width: 100%; max-width: 1040px; margin: 0 auto; padding-bottom: 28px; }
+.bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 4px 0 14px; border-bottom: 1px solid var(--ink); }
+.back { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.title { margin: 0; font-family: var(--serif); font-size: clamp(20px, 3vw, 32px); font-weight: 800; letter-spacing: -.02em; text-align: center; }
+.count { justify-self: end; margin: 0; padding: 7px 16px; width: max-content; border: 2px double var(--ink); border-radius: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.count b { color: var(--stamp); font-size: 18px; }
+
+.stageWrap { position: relative; margin-top: 16px; }
+.scene { position: relative; width: 100%; height: clamp(360px, 62vh, 620px); overflow: hidden; border: 1px solid var(--ink); border-radius: 4px; background: #e9e1cf; touch-action: none; user-select: none; cursor: grab; outline: none; box-shadow: 0 14px 26px -14px rgba(70, 55, 20, .4); }
+.scene:active { cursor: grabbing; }
+.scene:focus-visible { outline: 2px solid var(--stamp); outline-offset: 3px; }
+.canvas { display: block; width: 100%; height: 100%; }
+.sceneLoading { display: grid; place-items: center; width: 100%; height: clamp(360px, 62vh, 620px); border: 1px solid var(--ink); border-radius: 4px; background: #e9e1cf; font-size: 14px; color: var(--muted); }
+.help { margin: 8px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
+.joyBase { position: absolute; display: none; width: 88px; height: 88px; border: 2px solid rgba(26, 26, 26, .55); border-radius: 50%; background: rgba(244, 241, 234, .35); pointer-events: none; }
+.joyKnob { position: absolute; left: 24px; top: 24px; width: 40px; height: 40px; border-radius: 50%; background: rgba(26, 26, 26, .75); }
+
+/* 하단 카드 — 테이프로 붙인 사진, 점선으로 나뉜 스탬프 칸 */
+.card { display: grid; grid-template-columns: 180px minmax(0, 1fr) 220px; gap: clamp(14px, 2vw, 26px); align-items: center; margin-top: 18px; padding: 22px; border: 1px solid #b9ab8a; border-radius: 3px; background: linear-gradient(180deg, #f8f4ea, #f1eadb); box-shadow: 0 1px 0 #fff inset, 0 12px 22px -12px rgba(70, 55, 20, .35); min-height: 190px; }
+.thumb { position: relative; display: grid; place-items: center; aspect-ratio: 1; border: 6px solid #fffdf6; background: repeating-linear-gradient(135deg, #d6ccb0 0 6px, #cfc4a8 6px 12px); box-shadow: 0 3px 8px rgba(60, 48, 26, .3); transform: rotate(-2deg); }
+.thumb span { font-size: 56px; }
+.thumb i { position: absolute; top: -12px; left: 50%; width: 70px; height: 22px; transform: translateX(-50%) rotate(-4deg); background: rgba(214, 196, 150, .85); }
+.body { min-width: 0; }
+.place { margin: 0; font-family: var(--serif); font-size: clamp(18px, 2vw, 24px); font-weight: 800; }
+.chip { display: inline-block; margin: 8px 0 0; padding: 3px 10px; border-radius: 4px; background: #e6dcc3; font-size: 12.5px; font-weight: 600; }
+.headline { margin: 10px 0 0; font-family: var(--serif); font-size: clamp(16px, 1.6vw, 20px); font-weight: 800; line-height: 1.4; }
+.text { margin: 6px 0 0; font-size: 13.5px; line-height: 1.65; color: #3a3426; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.keys { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; font-size: 12.5px; }
+.keys span { padding: 3px 9px; border-radius: 4px; background: #e6dcc3; font-weight: 700; }
+.keys em { font-style: normal; color: var(--muted); }
+.keys em + em::before { content: '|'; margin-right: 8px; color: var(--rule-strong); }
+.stampCol { display: grid; justify-items: center; gap: 10px; padding-left: clamp(14px, 2vw, 26px); border-left: 2px dashed #b9ab8a; text-align: center; }
+.stampBtn { display: grid; place-items: center; width: 132px; height: 132px; border: 4px double var(--stamp); border-radius: 50%; background: #fbf3ea; color: var(--stamp); font-family: var(--serif); font-size: 19px; font-weight: 900; line-height: 1.25; box-shadow: 0 4px 0 #86201c, 0 8px 12px rgba(80, 20, 20, .25); transition: transform .1s ease, box-shadow .1s ease; }
+.stampBtn:hover { transform: translateY(1px); box-shadow: 0 3px 0 #86201c, 0 6px 10px rgba(80, 20, 20, .25); }
+.stampBtn:active { transform: translateY(4px); box-shadow: 0 0 0 #86201c; }
+.stamped { display: grid; place-items: center; width: 132px; height: 132px; border: 4px double var(--stamp); border-radius: 50%; color: var(--stamp); font-family: var(--serif); font-weight: 900; transform: rotate(-8deg); opacity: .9; }
+.stamped b { font-size: 17px; }
+.stamped span { font-size: 15px; }
+.stamped[data-pop] { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes pop { from { transform: scale(1.8) rotate(-18deg); opacity: 0; } to { transform: rotate(-8deg); opacity: .9; } }
+.stampNote { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.idle { grid-column: 1 / -1; padding: 24px 8px; text-align: center; font-size: 15px; color: #3a3426; }
+.idle p { margin: 0; }
+
+.foot { margin: 18px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.done { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; margin-top: 18px; padding: 14px 18px; border: 2px double var(--stamp); border-radius: 4px; color: var(--stamp); }
+.done p { margin: 0; font-size: 14px; }
+.done a { padding: 9px 18px; border-radius: 6px; background: #1f1e1b; color: #f4f1ea; font-size: 14px; font-weight: 800; text-decoration: none; }
+
+@media (max-width: 760px) {
+  .bar { grid-template-columns: 1fr auto; } .title { grid-column: 1 / -1; grid-row: 2; }
+  .card { grid-template-columns: 1fr; } .thumb { width: 120px; justify-self: center; } .stampCol { padding: 14px 0 0; border-left: 0; border-top: 2px dashed #b9ab8a; }
+  .scene, .sceneLoading { height: 62vh; }
+}
+@media (prefers-reduced-motion: reduce) { .stamped[data-pop] { animation: none; } }
+
+/* ── 몰입형: 눌러서 들어오면 화면 전체가 그 거리다. 사이트 헤더 위로 덮고, 위에는 한 줄 바, 아래에는 카드가 얹힌다. ── */
+.page { position: fixed; inset: 0; z-index: 80; display: block; max-width: none; margin: 0; padding: 0; background: #e9e1cf; }
+.bar { position: absolute; z-index: 3; top: 0; left: 0; right: 0; padding: 10px clamp(12px, 3vw, 32px); border-bottom: 1px solid var(--ink); background: rgba(244, 241, 234, .92); }
+.stageWrap { position: absolute; inset: 0; margin: 0; }
+.scene, .sceneLoading { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.help { position: absolute; z-index: 2; left: 50%; top: 74px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 5px 12px; border-radius: 999px; background: rgba(26, 26, 26, .62); color: #f4f1ea; font-size: 12px; }
+.card { position: absolute; z-index: 3; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(1040px, calc(100% - 24px)); margin: 0; background: rgba(248, 244, 234, .96); min-height: 0; padding: 16px 18px; }
+.foot { position: absolute; z-index: 3; left: 50%; bottom: 218px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 4px 12px; border-radius: 999px; background: rgba(244, 241, 234, .92); }
+.done { position: absolute; z-index: 3; left: 50%; bottom: 218px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; background: rgba(251, 243, 234, .97); }
+.idle { padding: 10px 8px; }
+@media (max-width: 760px) {
+  .bar { grid-template-columns: 1fr auto; padding: 8px 12px; } .title { font-size: 17px; }
+  .help { top: 108px; }
+  .card { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; padding: 10px; bottom: 8px; width: calc(100% - 16px); }
+  .thumb { width: 64px; border-width: 4px; } .thumb span { font-size: 28px; } .thumb i { display: none; }
+  .place { font-size: 15px; } .chip { margin-top: 4px; font-size: 11px; } .headline { margin-top: 4px; font-size: 14px; } .text, .keys, .stampNote { display: none; }
+  .stampCol { padding: 0 0 0 10px; border-top: 0; border-left: 2px dashed #b9ab8a; }
+  .stampBtn, .stamped { width: 86px; height: 86px; font-size: 14px; } .stamped b { font-size: 12px; }
+  .foot, .done { bottom: 128px; font-size: 11.5px; }
+}
+/* 사이트 헤더(고정)보다 위에 둔다. 몰입 화면에서는 헤더·내비게이션이 보이지 않는다. */
+.page { z-index: 2147483000; }
+.bar { background: rgba(244, 241, 234, .94); }
+.page .help, .page .foot { padding: 5px 12px; pointer-events: none; }
+.page .count { padding: 5px 10px; }
+.page .done a { color: #fff8e4; }
+.scene .alley {position:absolute;right:14px;top:88px;z-index:2;background:#fff7e5;color:#183628;border:1px solid #183628;font-size:14px;font-weight:700;padding:9px 16px}

@@ -17,6 +17,7 @@
     "@ailens/auth": "*",
     "@ailens/domain": "*",
     "@tailwindcss/typography": "^0.5.19",
+    "@types/three": "^0.187.0",
     "aws-amplify": "^6.16.3",
     "d3-array": "^3.2.4",
     "d3-scale": "^4.0.2",
@@ -27,6 +28,7 @@
     "qrcode-generator": "2.0.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "three": "^0.187.0",
     "web-vitals": "^6.1.1"
   },
   "devDependencies": {

@@ -295,3 +295,8 @@
   .printOnly .seal { animation: none; }
   .printOnly, .printOnly * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+@media (max-width: 540px) {
+  .page .nav { justify-content: space-between; gap: 4px; margin-bottom: 20px; }
+  .page .navLink { font-size: clamp(12px, 3.55vw, 15px); }
+}
