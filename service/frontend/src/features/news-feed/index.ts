@@ -9,7 +9,9 @@ export { NewsletterCTA } from './components/NewsletterCTA';
 export { LensPreviewSection } from './components/sections/LensPreviewSection';
 
 export { default as BirthdayMarket } from './components/birthday/BirthdayMarket';
-export { BIRTHDAY_MARKET_PATH } from './components/birthday/data/birthdayRoutes';
+export { BIRTHDAY_MARKET_PATH, RECEIPT_COLLECTION_PATH } from './components/birthday/data/birthdayRoutes';
+// 영수증 수첩(/birthday-market/collection) — 모은 영수증과 연대별 도장판.
+export { BirthdayCollection } from './components/birthday/BirthdayCollection';
 // 그날 신문 카드의 QR이 여는 도착 페이지(/birthday-market/날짜). 주소 검증·제목은 서버 라우트도 쓰므로 훅이 없는 파일에서만 내보낸다.
 export { BirthdayArrival } from './components/birthday/BirthdayArrival';
 export { ARRIVAL_DESCRIPTION, arrivalTitle, parseArrivalDate } from './components/birthday/lib/birthdayArrival';

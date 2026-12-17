@@ -192,6 +192,16 @@
 .shareActions .friend { border-color: #1d4ed8; color: #1d4ed8; }
 .status { margin-top: 8px !important; min-height: 20px; font-size: 13px; color: #4b5563; }
 .status:empty { min-height: 0; }
+/* 영수증 수첩에 모으기 — 공유 버튼 위. 모으기 전에는 금빛 버튼, 모은 뒤에는 번호 도장(파랑)이 찍힌다. */
+.collect { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
+.collectButton { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: #ffd84d; color: #111827; font-size: 15px; font-weight: 800; }
+.collectButton:hover { background: #f5c400; }
+.collectStamp { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; background: #eff6ff; color: #1d4ed8; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em; transform: rotate(-3deg); }
+.collectLink { color: #1d4ed8; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .collectStamp[data-fresh] { animation: collectStamped .4s ease-out backwards; }
+}
+@keyframes collectStamped { from { opacity: 0; transform: scale(1.8) rotate(-12deg); } }
 
 .story button:focus-visible, .story a:focus-visible, .story input:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 3px; }
 .story button { cursor: pointer; }

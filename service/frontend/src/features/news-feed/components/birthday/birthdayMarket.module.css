@@ -83,6 +83,7 @@
 .secondary { background: #fff; border-color: #6b7280; color: #374151; }
 .secondary:hover { border-color: #1d4ed8; color: #1d4ed8; }
 .note { font-size: 13px; color: #6b7280; line-height: 1.7; margin-top: 10px !important; }
+.market .collectionLink { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: #1d4ed8; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .error { font-size: 13px; color: #b91c1c; }
 .error:empty { display: none; }
 .results { padding: 8px 28px 28px; border-top: 1px solid #e5e7eb; }

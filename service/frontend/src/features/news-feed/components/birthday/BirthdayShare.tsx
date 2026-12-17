@@ -7,6 +7,8 @@ import { shareUrl } from './lib/birthdayModel';
 import { newspaperImageUrl } from './lib/birthdayNewspaper';
 import { DAY_TOGGLE_LABEL, dayToggleShown, drawShare, INCLUDE_DAY_DEFAULT, shareDayNotice, shareText, type ShareVariant } from './lib/birthdayShare';
 import { nb } from './lib/keepTogether';
+import { useReceiptCollection } from './lib/useReceiptCollection';
+import { RECEIPT_COLLECTION_PATH } from './data/birthdayRoutes';
 import styles from './birthdayStory.module.css';
 
 const FONTS = ['800 60px Pretendard', '900 60px Pretendard', '900 64px "Noto Serif KR"', '700 36px "Noto Serif KR"'];
@@ -27,6 +29,23 @@ function useFrontPhoto(date: string | null) {
     return () => { cancelled = true; image.onload = null; image.onerror = null; };
   }, [date]);
   return date && loaded?.date === date ? loaded : null;
+}
+
+/** 영수증 수첩에 모으기 — 날짜만 이 브라우저에 저장한다. 모은 뒤에는 번호 도장과 수첩 링크를 보여 준다. */
+function CollectReceipt({ date }: { date: string }) {
+  const { list, collect } = useReceiptCollection();
+  const [fresh, setFresh] = useState(false);
+  const mine = list.find(receipt => receipt.date === date);
+  if (!mine) {
+    return <div className={styles.collect}>
+      <button type="button" className={styles.collectButton} onClick={() => setFresh(collect(date) !== null)}>영수증 수첩에 모으기</button>
+      {list.length > 0 && <Link className={styles.collectLink} href={RECEIPT_COLLECTION_PATH} prefetch={false}>내 수첩 {list.length}장 보기</Link>}
+    </div>;
+  }
+  return <div className={styles.collect}>
+    <span className={styles.collectStamp} data-fresh={fresh || undefined} role="status">No.{String(mine.no).padStart(3, '0')} 발급 완료</span>
+    <Link className={styles.collectLink} href={RECEIPT_COLLECTION_PATH} prefetch={false}>내 수첩 {list.length}장 보기</Link>
+  </div>;
 }
 
 /** ⑥ 공유 — 결과 맨 아래. 9:16 생일 영수증·그날 신문 카드. 휴대폰은 시스템 공유 창(카톡·인스타)으로 바로 보내고, 안 되면 이미지로 저장한다. */
@@ -94,6 +113,7 @@ export function BirthdayShare({ result, mode, assets, assetBase, front, variant,
     {dayToggleShown(current, mode) && <label className={styles.checkbox}><input type="checkbox" checked={includeDay} onChange={event => { setIncludeDay(event.target.checked); setStatus(''); }} />{DAY_TOGGLE_LABEL}</label>}
     {/* 날짜가 찍힐 때는 공유·이미지 저장 버튼 바로 위에서 늘 알린다. */}
     {dayNotice && <p className={styles.source}>{dayNotice}</p>}
+    {mode !== 'year' && <CollectReceipt date={result.birthDate} />}
     <div className={styles.shareActions}>
       <button type="button" className={styles.primary} onClick={share}>공유하기</button>
       <button type="button" onClick={save}>이미지 저장</button>

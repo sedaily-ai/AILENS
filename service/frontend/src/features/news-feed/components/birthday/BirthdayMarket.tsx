@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { EVENTS } from '@/shared/data/timelineEvents';
-import snapshot from './data/birthdaySnapshot.json';
+import { BIRTHDAY_DATA } from './data/birthdayData';
 import { kstTodayStr } from '@/shared/lib/date/date';
 import { useBirthdayToday } from './lib/useBirthdayToday';
 import type { ViewMode } from './data/birthdayTypes';
-import { BIRTHDAY_MARKET_PATH } from './data/birthdayRoutes';
+import { BIRTHDAY_MARKET_PATH, RECEIPT_COLLECTION_PATH } from './data/birthdayRoutes';
+import { useReceiptCollection } from './lib/useReceiptCollection';
 import { calculate, dateLabel, parseDate, sharedYear } from './lib/birthdayModel';
 import { frontPageReasonLines, frontPageReplacementLine } from './lib/birthdayFrontPage';
 import { prefetchFrontPage } from './lib/birthdayFrontPage';
@@ -26,7 +27,6 @@ function nineteenYearsAgo(today: string) {
   return `${targetYear}-${String(month).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
 }
 
-const data = { ...snapshot, events: EVENTS };
 const readYear = () => sharedYear(window.location.hash) ?? '';
 const serverYear = () => '';
 function subscribeYear(callback: () => void) {
@@ -78,6 +78,7 @@ function BirthdayIntro({ heading: Heading, formId, initialDate, error, onDateCha
 }) {
   const id = useId();
   const today = useBirthdayToday();
+  const collected = useReceiptCollection().list.length;
   const [birthdayOverride, setBirthdayOverride] = useState<string | null>(initialDate ?? null);
   const birthday = birthdayOverride ?? nineteenYearsAgo(today);
   const [substitution, setSubstitution] = useState<BirthdaySubstitution | null>(null);
@@ -97,6 +98,7 @@ function BirthdayIntro({ heading: Heading, formId, initialDate, error, onDateCha
           </> : <span>&nbsp;</span>}
         </p>
         <BirthdayAvailability date={birthday} today={today} onSubstitutionChange={setSubstitution} onCheckingChange={setCheckingNews} alignBottom />
+        {collected > 0 && <Link className={styles.collectionLink} href={RECEIPT_COLLECTION_PATH} prefetch={false}>내 영수증 수첩 {collected}장</Link>}
       </div>
       <div className={styles.departure}>
         <p className={styles.note}>생일은 탭을 닫으면 지워져요.<br />신문을 확인할 때는 선택한 날짜만 서버로 보내요.</p>
@@ -126,7 +128,7 @@ function BirthdayForm({ initialSelection }: { initialSelection: BirthdaySelectio
   const [selection, setSelection] = useState<BirthdaySelection | null>(initialSelection);
   const [editing, setEditing] = useState(!selection);
   const { error, setError, depart } = useDeparture();
-  const result = selection ? calculate(selection.date, data, selection.mode) : null;
+  const result = selection ? calculate(selection.date, BIRTHDAY_DATA, selection.mode) : null;
 
   useEffect(() => {
     if (!editing) resultRef.current?.focus({ preventScroll: true });
