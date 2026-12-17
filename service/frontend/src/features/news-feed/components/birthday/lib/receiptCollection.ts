@@ -71,6 +71,17 @@ export function stampBoard(list: readonly CollectedReceipt[], today: string): St
   return board;
 }
 
+/**
+ * 이 날짜를 새로 모으면 그 연대의 도장이 완성되는가 — 완성되는 연대의 칸(label 포함), 아니면 null.
+ * '3장째'가 되는 바로 그 순간만 해당한다(이미 완성된 연대에 더 모으는 것은 해당 없음). 이미 모은 날짜도 해당 없음.
+ */
+export function completedStamp(list: readonly CollectedReceipt[], date: string, today: string): Stamp | null {
+  if (list.some(receipt => receipt.date === date)) return null;
+  const before = stampBoard(list, today).find(stamp => stamp.decade === decadeOf(date));
+  if (!before || before.count !== STAMP_COMPLETE - 1) return null;
+  return { ...before, count: before.count + 1, done: true };
+}
+
 /** 모은 영수증을 최근에 모은 순으로. */
 export const newestFirst = (list: readonly CollectedReceipt[]) => [...list].sort((a, b) => b.no - a.no);
 

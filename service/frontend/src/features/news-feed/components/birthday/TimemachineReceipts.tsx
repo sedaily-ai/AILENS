@@ -5,14 +5,19 @@ import { BirthdayCollection } from './BirthdayCollection';
 import { BirthdayDateDial } from './BirthdayDateDial';
 import { DayReceipt } from './DayReceipt';
 import { InkFilter } from './InkFilter';
+import { PrintSheet, printReceipt } from './PrintSheet';
+import { StampCelebration } from './StampCelebration';
 import { SAMPLE_PREVIEW } from './data/sampleReceipts';
 import { loadDayHeadline, yearsAgo } from './lib/dayReceipt';
 import { parseDate } from './lib/birthdayModel';
 import { printerSound } from './lib/printerSound';
-import { randomDay } from './lib/receiptCollection';
+import { deliverImage, drawReceiptImage } from './lib/receiptImage';
+import { completedStamp, randomDay, type Stamp } from './lib/receiptCollection';
+import { useRenderedImage } from './lib/useRenderedImage';
 import { useBirthdayToday } from './lib/useBirthdayToday';
 import { useReceiptCollection } from './lib/useReceiptCollection';
 import { useSoundOn } from './lib/useSoundOn';
+import { SITE_URL } from '@/shared/constants/site';
 import market from './birthdayMarket.module.css';
 import styles from './dayReceipt.module.css';
 
@@ -36,9 +41,21 @@ export function TimemachineReceipts() {
   const [printing, setPrinting] = useState(false);
   const [fresh, setFresh] = useState(false);
   const [error, setError] = useState('');
+  const [celebrate, setCelebrate] = useState<Stamp | null>(null);
+  const [toolStatus, setToolStatus] = useState('');
   const stage = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
   const shown = shownDate ? list.find(receipt => receipt.date === shownDate) ?? null : null;
+
+  // 영수증 이미지는 미리 그려 둔다 — 공유 창은 버튼을 누른 순간에 열어야 한다.
+  const image = useRenderedImage(shown ? `${shown.date}-${shown.no}` : null, canvas => {
+    if (shown) drawReceiptImage(canvas, { date: shown.date, no: shown.no, issuedAt: shown.issuedAt, headline: shown.headline, today });
+  }, shown ? `AI LENS 타임머신 영수증 발급 완료 ${shown.headline ?? ''}` : '');
+  async function deliver(mode: 'share' | 'save') {
+    if (!shown || !image.blob.current) { setToolStatus('이미지를 만드는 중이에요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    const done = await deliverImage(image.blob.current, `lens-receipt-${shown.date}.png`, mode, { title: '타임머신 영수증', text: `${shown.date.replaceAll('-', '.')} 영수증 · AI LENS`, url: `${SITE_URL}/timemachine` });
+    setToolStatus(done === 'shared' ? '공유했어요.' : done === 'saved' ? (mode === 'share' ? '이 기기에서는 바로 공유할 수 없어 이미지로 저장했어요.' : '이미지로 저장했어요.') : '');
+  }
 
   // 페이지를 떠나거나 다시 뽑을 때 예약해 둔 소리를 멈춘다.
   const clearTimers = () => { timers.current.forEach(window.clearTimeout); timers.current = []; printerSound.motorOff(); };
@@ -49,6 +66,7 @@ export function TimemachineReceipts() {
   async function print(target: string) {
     if (!parseDate(target, today)) { setError('1900년 1월 1일부터 오늘까지의 날짜를 골라 주세요.'); return; }
     setError('');
+    setToolStatus('');
     clearTimers();
     if (soundOn) printerSound.unlock();
     const known = list.find(receipt => receipt.date === target);
@@ -60,6 +78,7 @@ export function TimemachineReceipts() {
     setPrinting(true);
     setShownDate(null);
     if (soundOn) printerSound.motorOn();
+    const completed = completedStamp(list, target, today);
     const headline = await loadDayHeadline(target);
     collect(target, headline);
     setShownDate(target);
@@ -75,6 +94,10 @@ export function TimemachineReceipts() {
         window.setTimeout(() => printerSound.ding(), feed + 140),
         window.setTimeout(() => printerSound.stamp(), feed + 420),
       );
+    }
+    // 연대 도장이 이번 장으로 완성되면, 영수증에 도장이 찍히고 잠시 뒤 큰 연출을 보여 준다.
+    if (completed) {
+      timers.current.push(window.setTimeout(() => { setCelebrate(completed); if (soundOn) printerSound.fanfare(); }, (reducedMotion() ? 0 : FEED_MS) + 1500));
     }
     requestAnimationFrame(() => stage.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
   }
@@ -126,8 +149,16 @@ export function TimemachineReceipts() {
             : printing ? <p className={styles.waiting}>그날 기사를 찾고 있어요.</p>
               : <DayReceipt date={SAMPLE_PREVIEW.date} no={SAMPLE_PREVIEW.no} today={today} sample />}
         </div>
+        {shown && !printing && <div className={styles.tools}>
+          <button type="button" className={styles.tool} onClick={() => void deliver('save')} disabled={!image.ready}>이미지 저장</button>
+          <button type="button" className={styles.tool} onClick={() => void deliver('share')} disabled={!image.ready}>공유하기</button>
+          <button type="button" className={styles.tool} onClick={printReceipt}>종이로 인쇄</button>
+          <p className={styles.toolStatus} role="status">{toolStatus}</p>
+        </div>}
       </div>
     </div>
     <BirthdayCollection embedded onOpen={reopen} />
+    {shown && <PrintSheet date={shown.date} no={shown.no} headline={shown.headline} issuedAt={shown.issuedAt} today={today} />}
+    {celebrate && <StampCelebration stamp={celebrate} onClose={() => setCelebrate(null)} />}
   </section>;
 }

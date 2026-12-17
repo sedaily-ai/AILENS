@@ -131,6 +131,21 @@ export const printerSound = {
     }
   },
 
+  /** 연대 도장이 완성될 때 — 큰 쿵 하나, 위로 오르는 네 음, 반짝이는 잡음. */
+  fanfare() {
+    const e = ready();
+    if (!e) return;
+    const at = e.ctx.currentTime + 0.02;
+    tone(e, at, { freq: 130, endFreq: 36, length: 0.4, gain: 0.9 });
+    burst(e, at, 0.14, { type: 'lowpass', freq: 500, gain: 0.7 });
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, index) => {
+      const start = at + 0.32 + index * 0.11;
+      tone(e, start, { freq, length: index === 3 ? 0.9 : 0.3, gain: 0.3, type: 'triangle' });
+      tone(e, start, { freq: freq * 2, length: 0.2, gain: 0.06 });
+    });
+    for (let i = 0; i < 9; i++) burst(e, at + 0.7 + i * 0.05, 0.05, { type: 'highpass', freq: 6000 + i * 300, gain: 0.12 });
+  },
+
   /** 도장 찍는 소리 — 둔한 쿵, 종이에 닿는 잡음. */
   stamp() {
     const e = ready();

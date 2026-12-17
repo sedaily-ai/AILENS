@@ -1,9 +1,12 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { InkFilter } from './InkFilter';
+import { SITE_URL } from '@/shared/constants/site';
+import { deliverImage, drawBookImage } from './lib/receiptImage';
+import { useRenderedImage } from './lib/useRenderedImage';
 import { BIRTHDAY_MARKET_PATH } from './data/birthdayRoutes';
 import { SAMPLE_RECEIPTS } from './data/sampleReceipts';
 import { rememberBirthdaySelection } from './lib/birthdaySession';
@@ -30,6 +33,15 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
   const done = board.filter(stamp => stamp.done).length;
   const receipts = useMemo(() => newestFirst(list), [list]);
 
+  // 수첩 이미지는 모은 영수증이 바뀔 때 미리 그려 둔다 — 공유 창은 버튼을 누른 순간에 열어야 한다. 예시 수첩은 공유하지 않는다.
+  const [status, setStatus] = useState('');
+  const image = useRenderedImage(sample || list.length === 0 ? null : `${list.length}-${list.map(receipt => receipt.no).join(',')}`, canvas => drawBookImage(canvas, { list, today }), '내 영수증 수첩 모았어요 연대 도장 완성 최근 영수증 AI LENS 타임머신');
+  async function deliver(mode: 'share' | 'save') {
+    if (!image.blob.current) { setStatus('이미지를 만드는 중이에요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    const done = await deliverImage(image.blob.current, 'lens-receipt-book.png', mode, { title: '내 영수증 수첩', text: `영수증 ${list.length}장을 모았어요 · AI LENS 타임머신`, url: `${SITE_URL}/timemachine` });
+    setStatus(done === 'shared' ? '공유했어요.' : done === 'saved' ? (mode === 'share' ? '이 기기에서는 바로 공유할 수 없어 이미지로 저장했어요.' : '이미지로 저장했어요.') : '');
+  }
+
   function open(date: string) {
     if (onOpen) { onOpen(date); return; }
     rememberBirthdaySelection({ date, mode: 'personal' });
@@ -45,6 +57,11 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
       {sample
         ? <p className={styles.sub}>카드를 누르거나 위에서 날짜를 골라 첫 영수증을 뽑으면 내 수첩이 시작돼요.</p>
         : list.length > 0 && <p className={styles.sub}>연대 도장 {stamped}/{board.length} · 완성 {done}개 <span>({STAMP_COMPLETE}장을 모으면 완성)</span></p>}
+      {!sample && list.length > 0 && <div className={styles.share}>
+        <button type="button" className={styles.shareButton} onClick={() => void deliver('share')} disabled={!image.ready}>수첩 공유하기</button>
+        <button type="button" className={styles.shareButtonQuiet} onClick={() => void deliver('save')} disabled={!image.ready}>이미지 저장</button>
+        <p className={styles.shareStatus} role="status">{status}</p>
+      </div>}
     </header>
 
     <ol className={styles.board} aria-label="연대별 도장" data-sample={sample || undefined}>

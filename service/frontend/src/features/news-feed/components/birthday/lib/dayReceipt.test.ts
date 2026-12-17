@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barcodeBackground, dayReceiptContent, issuedDate, yearsAgo } from './dayReceipt';
+import { barcodeBackground, barcodeBars, dayReceiptContent, issuedDate, yearsAgo } from './dayReceipt';
 
 const today = '2026-12-17';
 
@@ -34,6 +34,15 @@ describe('barcodeBackground', () => {
     const stops = [...barcodeBackground('1988-09-17').matchAll(/(#[0-9a-f]+) (\d+)px (\d+)px/g)];
     expect(stops.length).toBeGreaterThan(10);
     stops.forEach((stop, index) => { if (index > 0) expect(stop[2]).toBe(stops[index - 1][3]); });
+  });
+});
+
+describe('barcodeBars', () => {
+  it('막대가 겹치지 않고 순서대로 이어진다', () => {
+    const { bars, width } = barcodeBars('2002-06-04');
+    expect(bars).toHaveLength(16);
+    bars.forEach((bar, index) => { if (index > 0) expect(bar.x).toBeGreaterThan(bars[index - 1].x + bars[index - 1].w - 1); });
+    expect(bars.at(-1)!.x + bars.at(-1)!.w).toBeLessThanOrEqual(width);
   });
 });
 

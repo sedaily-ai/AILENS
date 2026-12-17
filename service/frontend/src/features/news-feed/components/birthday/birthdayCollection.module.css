@@ -23,6 +23,16 @@
 .sub { margin-top: 8px !important; font-size: 14px; color: #6f5d3a; font-variant-numeric: tabular-nums; word-break: keep-all; }
 .sub span { font-size: 12px; opacity: .8; }
 
+/* 수첩 공유 */
+.share { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.shareButton, .shareButtonQuiet { min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 800; box-shadow: 0 4px 0 #8a6a00; transition: transform .08s, box-shadow .08s; }
+.shareButton { background: #1c1a16; color: #ffd84d; }
+.shareButtonQuiet { background: #ffd84d; color: #1c1a16; }
+.shareButton:active:not(:disabled), .shareButtonQuiet:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #8a6a00; }
+.shareButton:disabled, .shareButtonQuiet:disabled { opacity: .55; cursor: progress; }
+.shareStatus { flex-basis: 100%; min-height: 20px; font-size: 13px; font-weight: 600; color: #6f5d3a; }
+.shareStatus:empty { min-height: 0; }
+
 /* 도장판 */
 .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 18px 8px; margin-bottom: 44px; justify-items: center; }
 .slot { display: flex; flex-direction: column; align-items: center; }

@@ -1,0 +1,33 @@
+/* 연대 도장 완성 연출 — 그라데이션 없이 먹색 막, 큰 도장, 납작한 색종이. */
+.overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; background: rgba(28, 26, 22, .86); cursor: pointer; }
+.stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; text-align: center; cursor: default; }
+.stage p { margin: 0; }
+
+.stamp { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(62vw, 270px); aspect-ratio: 1; border-radius: 50%; background: #fffdf6; color: #1d4ed8; border: 9px double #1d4ed8; box-shadow: 0 0 0 9px #fffdf6, 0 0 0 14px #1d4ed8; transform: rotate(-8deg); }
+.stamp small { font-size: clamp(16px, 4vw, 22px); font-weight: 800; letter-spacing: .08em; }
+.stamp b { font-family: "Noto Serif KR", "Apple Myungjo", serif; font-size: clamp(64px, 17vw, 96px); font-weight: 900; line-height: 1; }
+.stamp span { font-size: clamp(14px, 3.4vw, 18px); font-weight: 800; letter-spacing: .3em; text-indent: .3em; }
+.title { margin-top: 26px !important; font-family: "Noto Serif KR", "Apple Myungjo", serif; font-size: clamp(28px, 7vw, 42px); font-weight: 900; letter-spacing: -.02em; color: #ffd84d; }
+.sub { font-size: 16px; font-weight: 600; color: #f4efe2; }
+.close { margin-top: 18px; min-height: 52px; padding: 0 28px; border: 0; border-radius: 999px; background: #ffd84d; color: #1c1a16; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 5px 0 #8a6a00; }
+.close:active { transform: translateY(4px); box-shadow: 0 1px 0 #8a6a00; }
+.close:focus-visible { outline: 3px solid #fffdf6; outline-offset: 3px; }
+
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -8%; border-radius: 2px; opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay { animation: fadeIn .2s ease-out backwards; }
+  .stamp { animation: slam .6s cubic-bezier(.2, .9, .25, 1.3) backwards .1s; }
+  .stage { animation: shake .45s ease-out .62s; }
+  .title, .sub, .close { animation: rise .4s ease-out backwards .75s; }
+  .confetti i { animation-name: fall; animation-timing-function: linear; animation-fill-mode: backwards; animation-iteration-count: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+}
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes slam { 0% { opacity: 0; transform: rotate(-8deg) scale(3.4); } 60% { opacity: 1; } 100% { transform: rotate(-8deg) scale(1); } }
+@keyframes shake { 0%, 100% { translate: 0 0; } 15% { translate: -9px 5px; } 35% { translate: 8px -6px; } 55% { translate: -5px 3px; } 75% { translate: 3px -2px; } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes fall { 0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0); } 100% { opacity: 1; transform: translate3d(var(--sway), 118vh, 0) rotate(var(--spin)); } }

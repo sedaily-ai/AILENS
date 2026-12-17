@@ -79,7 +79,7 @@
 .total { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 7px; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); font-size: 13px; font-weight: 600; }
 .total strong { font-family: var(--serif); font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .source { font-size: 10.5px; line-height: 1.55; color: #8a8372; text-align: center; word-break: keep-all; }
-.barcode { height: 40px; margin-top: 4px; opacity: .88; mix-blend-mode: multiply; }
+.barcode { height: 40px; margin-top: 4px; opacity: .88; mix-blend-mode: multiply; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .digits { margin-right: -.5em !important; font-family: var(--mono); font-size: 11px; letter-spacing: .5em; text-align: center; color: #6e6759; font-variant-numeric: tabular-nums; }
 .thanks { font-size: 10.5px; letter-spacing: .04em; text-align: center; color: #756e5f; }
 /* 도장 — 잉크가 번지고 군데군데 덜 묻는다. 종이 글자와 겹치도록 multiply. */
@@ -87,6 +87,25 @@
   filter: url(#lens-ink); mix-blend-mode: multiply; opacity: .92; pointer-events: none; }
 .seal b { font-family: var(--serif); font-size: 17px; font-weight: 900; letter-spacing: .1em; text-indent: .1em; line-height: 1.2; }
 .seal i { font-family: var(--mono); font-size: 10px; font-style: normal; letter-spacing: .08em; }
+
+/* 영수증 아래 도구 — 이미지 저장·공유·종이 인쇄. */
+.tools { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.tool { min-height: 42px; padding: 0 18px; border: 0; border-radius: 999px; background: #fffdf6; color: var(--ink); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 0 #8a6a00; transition: transform .08s, box-shadow .08s; }
+.tool:hover:not(:disabled) { background: #fff; }
+.tool:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #8a6a00; }
+.tool:disabled { opacity: .55; cursor: progress; }
+.tool:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.toolStatus { flex-basis: 100%; min-height: 20px; margin: 0; font-size: 13px; font-weight: 600; color: #4a3b0a; }
+.toolStatus:empty { min-height: 0; }
+
+/* 종이 인쇄용 시트 — 화면에는 없고 인쇄할 때만 나온다(PrintSheet). 영수증 폭 80mm, 종이 질감·톱니·그림자는 뺀다. */
+.printSheet { display: none; }
+@media print {
+  .printSheet { display: block; }
+  .printSheet .receipt { width: 80mm; max-width: none; margin: 0 auto; padding: 6mm 5mm 8mm; background: #fff; -webkit-mask: none; mask: none; filter: none; animation: none; }
+  .printSheet .seal { animation: none; }
+  .printSheet, .printSheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 
 @media (max-width: 800px) {
   .machine { grid-template-columns: minmax(0, 1fr); padding: 32px 20px 36px; border-radius: 18px 18px 0 0; }
