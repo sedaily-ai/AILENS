@@ -11,6 +11,7 @@ import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
 import { readFormat } from '@/shared/lib/onboardingStorage';
+import { PaperBundles } from './PaperBundles';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -162,6 +163,18 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const effTune = tune;
   // 탭으로 지면을 고르면 고른 지면 안의 기사 4건(히어로 1 + 작은 카드 3)이 신문 1면처럼 동시에 보인다.
   const [activeTab, setActiveTab] = useState(0);
+  // 지면 보기 방식 — 1건(기존 면별 기사) / 묶음(여러 기사를 한 주제로 묶은 이야기, 시안).
+  const [paperMode, setPaperModeState] = useState<'single' | 'bundle'>('single');
+  // 묶음 이야기를 보고 돌아와도 고른 보기 방식이 유지되게 기억한다(이 기기에서만).
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('lens-paper-mode') === 'bundle') void Promise.resolve().then(() => setPaperModeState('bundle'));
+    } catch { /* 저장소 차단 시 기본값 */ }
+  }, []);
+  function setPaperMode(m: 'single' | 'bundle') {
+    setPaperModeState(m);
+    try { localStorage.setItem('lens-paper-mode', m); } catch { /* 무시 */ }
+  }
   const [turnDir, setTurnDir] = useState<1 | -1>(1);
 
   // 홈에서 날짜를 넘긴다. dayIdx 0 = 서버가 보내 준 오늘의 지면이며, 이전 날짜는 클릭 시 한 번 받아 날짜별로 캐시하고 같은 카드에 갈아 끼운다.
@@ -376,6 +389,17 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
            선택된 칸은 위쪽 남색 굵은 띠 + 살짝 짙은 종이색, 칸 사이는 세로 가는 괘선. */
         /* 면 색인(2026-12-16 B-3) — 큰 4칸 탭 대신 실제 지면의 면 표시처럼 한 줄 글자. 선 두께 체계: 굵은선 2px(제호 아래)만, 나머지는 1px.
            선택된 면 = 먹색 굵은 글자 + 글자 폭만큼 1.5px 밑줄(배경색·굵은 띠 없음). */
+        .lz-tabbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 0 20px; border-bottom: 1px solid ${PAPER.hair}; }
+        .lz-tabbar .lz-tabs { margin: 0; border-bottom: 0; min-width: 0; }
+        .lz-bundle-label { margin: 0; padding: 11px 0 10px; font-size: 14.5px; font-weight: 800; color: ${PAPER.ink}; letter-spacing: -.015em; }
+        .lz-insert { position: relative; animation: lzInsert .55s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 0; }
+        @keyframes lzInsert { from { opacity: 0; transform: translateY(18px) rotate(-.6deg); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .lz-insert { animation: none; } }
+        @media (max-width: 560px) { .lz-bundle-sub { display: none; } }
+        .lz-mode { display: inline-flex; flex: none; margin-bottom: 7px; border: 1px solid ${PAPER.ink}; }
+        .lz-mode button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 4px 12px; border: 0; background: transparent; color: ${PAPER.ink}; cursor: pointer; }
+        .lz-mode button + button { border-left: 1px solid ${PAPER.ink}; }
+        .lz-mode button[aria-pressed='true'] { background: ${PAPER.ink}; color: #f5f1e8; }
         .lz-tabs { display: flex; align-items: stretch; gap: 0; margin: 0 0 20px; border-bottom: 1px solid ${PAPER.hair}; overflow-x: auto; scrollbar-width: none; }
         .lz-tabs::-webkit-scrollbar { display: none; }
         .lz-tab { position: relative; display: inline-flex; align-items: baseline; gap: 7px; flex: none; padding: 11px 18px 10px; border: none; border-radius: 0; background: transparent;
@@ -609,27 +633,41 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           </div>
         </div>
         {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
+        <div className="lz-tabbar">
+        {paperMode === 'single' ? (
         <div className="lz-tabs" role="group" aria-label="지면 고르기">
-          {SECTIONS.map((s, i) => {
-            const isActive = i === activeTab;
-            const name = s.paperSection === '전체' ? '종합' : s.paperSection;
-            return (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => selectTab(i)}
-                aria-pressed={isActive}
-                aria-label={s.label}
-                className={`lz-tab${isActive ? ' is-active' : ''}`}
-              >
-                <span className="lz-tab-code" aria-hidden>{String.fromCharCode(65 + i)}1</span>
-                <span className="lz-tab-name" aria-hidden>{name}</span>
-              </button>
-            );
-          })}
+            {SECTIONS.map((s, i) => {
+              const isActive = i === activeTab;
+              const name = s.paperSection === '전체' ? '종합' : s.paperSection;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => selectTab(i)}
+                  aria-pressed={isActive}
+                  aria-label={s.label}
+                  className={`lz-tab${isActive ? ' is-active' : ''}`}
+                >
+                  <span className="lz-tab-code" aria-hidden>{String.fromCharCode(65 + i)}1</span>
+                  <span className="lz-tab-name" aria-hidden>{name}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="lz-bundle-label">묶음 1면<span className="lz-bundle-sub"> · 여러 기사를 한 주제로 묶은 이야기</span></p>
+        )}
+          <div className="lz-mode" role="group" aria-label="보기 방식">
+            <button type="button" aria-pressed={paperMode === 'single'} onClick={() => setPaperMode('single')}>1건</button>
+            <button type="button" aria-pressed={paperMode === 'bundle'} onClick={() => setPaperMode('bundle')}>묶음</button>
+          </div>
         </div>
 
-        {!hero ? (
+        {paperMode === 'bundle' ? (
+          <div key={`bundle-${dayIdx}`} className="lz-insert">
+            <PaperBundles day={viewDay ?? items[0]?.date} C={PAPER} />
+          </div>
+        ) : !hero ? (
           <div style={{ padding: '48px 20px', textAlign: 'center' }}>
             <p style={{ fontSize: 14, color: PAPER.meta, fontWeight: 600 }}>
               {activeSection.label}을 준비하고 있어요.
