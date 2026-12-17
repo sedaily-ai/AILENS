@@ -14,6 +14,8 @@ export { BIRTHDAY_MARKET_PATH, RECEIPT_COLLECTION_PATH } from './components/birt
 export { BirthdayCollection } from './components/birthday/BirthdayCollection';
 // 서울경제 타임머신: 나만의 1면 × 추억 영수증(PR #333 스펙 Phase 1) — 입력 /timemachine, 결과 /timemachine/result, 컬렉션·서랍.
 export { MemoryMaker } from './components/memory/MemoryMaker';
+export { MemoryPrinter } from './components/memory/MemoryPrinter';
+export { MemoryStreet } from './components/memory/street/MemoryStreet';
 export { MemoryResult } from './components/memory/MemoryResult';
 export { MemoryCollections, MemoryDrawer } from './components/memory/MemoryCollections';
 export { MemoryNav } from './components/memory/MemoryNav';

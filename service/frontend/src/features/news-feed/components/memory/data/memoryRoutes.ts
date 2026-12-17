@@ -4,4 +4,6 @@ export const MEMORY_PATHS = {
   result: '/timemachine/result',
   collections: '/timemachine/collections',
   drawer: '/timemachine/drawer',
+  /** 그날의 거리(2009.11.28 큐레이션 1날짜). */
+  street: '/street',
 } as const;
