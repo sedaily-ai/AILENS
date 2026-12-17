@@ -186,7 +186,7 @@ def test_title_match_outranks_body_only_match(monkeypatch):
 def test_planner_rescues_abstract_question_with_no_keyword_hits(monkeypatch):
     """'경기 막막' 같은 추상 질문은 규칙 검색에 안 걸려도, 검색어를 풀어쓴 재검색으로 근거를 찾는다."""
     monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"소비 위축": [FX], "경기 둔화": [RATE]}))
-    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: '{"queries": ["경기 둔화", "소비 위축", "고용"]}')
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h, prev=None: '{"queries": ["경기 둔화", "소비 위축", "고용"]}')
     monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "경기 둔화 흐름이 보도됐어요.\n근거: 1, 2")
     r = lens_chat.generate_lens_reply("요즘 경기 너무 안 좋아서 막막하네.")
     assert len(r["evidence"]) == 2
@@ -208,7 +208,7 @@ def test_planner_failure_falls_back_to_no_evidence(monkeypatch):
 
 
 def test_plan_queries_is_bounded_and_cleaned(monkeypatch):
-    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h: '{"queries": ["a", "환율", "환율", "금리", "물가", "고용", "성장률", 3]}')
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h, prev=None: '{"queries": ["a", "환율", "환율", "금리", "물가", "고용", "성장률", 3]}')
     assert lens_chat.plan_queries("x", []) == ["환율", "금리", "물가", "고용"]
 
 
@@ -431,7 +431,7 @@ def _retry_setup(monkeypatch, second_reply, planner_queries='{"queries": ["환�
         calls["model"] += 1
         return replies[min(calls["model"] - 1, 1)]
 
-    def fake_planner(m, h):
+    def fake_planner(m, h, prev=None):
         calls["planner"] += 1
         return planner_queries
 
@@ -463,7 +463,7 @@ def test_refusal_is_kept_when_second_answer_is_also_refusal(monkeypatch):
 def test_no_retry_after_planner_was_already_used(monkeypatch):
     calls = {"model": 0, "planner": 0}
 
-    def fake_planner(m, h):
+    def fake_planner(m, h, prev=None):
         calls["planner"] += 1
         return '{"queries": ["환율"]}'
 
@@ -488,3 +488,241 @@ def test_title_matches_are_pulled_even_when_body_matches_fill_the_newest_ten(mon
     monkeypatch.setattr(lens_chat, "_search", fake)
     out = lens_chat.retrieve_evidence("유가가 어떻게 움직이고 있어?")
     assert out and out[0]["title"] == "국제유가 급등"
+
+
+# ---- 당일 지면(cms_posts -> lens 발행 글) --------------------------------------
+# 원천 기사 적재(articles)가 하루 늦게 들어오는 시간대에 '오늘' 질문이 어제 기사로 답하던 문제(2026-12-17 실측).
+EDITION = [
+    {
+        "title": "미국·중국·EU 3대 시장 뚫은 테슬라, 한국은 규제에 막혀 실증만 반복",
+        "date": "12.17",
+        "note": "한국은 데이터·투자·규제에 막혀 자율주행이 실증 단계에 머물러 있고 현대차는 고속도로 완전 자율 차선 변경조차 불가능한 상황입니다.",
+        "link": "u-edition-tesla",
+    },
+    {
+        "title": "한은 세종 이전설, 신현송 총재가 공식 반대에 나선 배경",
+        "date": "12.17",
+        "note": "신 총재는 세종시 이전설에 대해 한국은행은 행정기관이 아니라고 공식 반대 입장을 밝혔습니다.",
+        "link": "u-edition-bok",
+    },
+]
+
+
+def test_short_date_matches_the_card_format():
+    assert lens_chat._short_date("2026-12-17") == "12.17"
+    assert lens_chat._short_date("2026-12-17T00:27:43+00:00") == "12.17"
+    assert lens_chat._short_date("") == ""
+
+
+def test_edition_text_collects_subtitle_and_letter_bullets():
+    post = {
+        "subtitle": "■EU 27개국 허가",
+        "body_inline": {"lenses": [{"label": "레터", "bullets": ["첫째 사실", "둘째 사실"]}, {"label": "웹툰", "bullets": []}]},
+    }
+    assert lens_chat._edition_text(post) == "■EU 27개국 허가 첫째 사실 둘째 사실"
+
+
+def test_edition_lookup_failure_is_not_fatal(monkeypatch):
+    import types
+
+    import sys
+
+    fake = types.SimpleNamespace(list_published_posts=lambda *a, **k: (_ for _ in ()).throw(RuntimeError("db down")))
+    monkeypatch.setitem(sys.modules, "cms_posts_repo", fake)
+    lens_chat._EDITION_CACHE = lens_chat.TTLCache(max_items=4, ttl_seconds=60)
+    assert lens_chat.edition_posts() == []
+
+
+def test_edition_covers_real_posts_from_the_cms_repo(monkeypatch):
+    import sys
+    import types
+
+    def fake_list(channel, date, limit=20):
+        assert channel == "lens" and limit == lens_chat._EDITION_LIMIT
+        return [{
+            "headline": "미국·중국·EU 3대 시장 뚫은 테슬라, 한국은 규제에 막혀 실증만 반복",
+            "subtitle": "韓은 규제 막혀 아직도 실증만",
+            "publish_date": "2026-12-17",
+            "published_at": "2026-12-17T00:13:28+00:00",
+            "source_url": "https://www.sedaily.com/article/20127599",
+            "body_inline": {"lenses": [{"label": "레터", "bullets": ["현대차는 고속도로 완전 자율 차선 변경조차 불가능합니다."]}]},
+        }]
+
+    monkeypatch.setitem(sys.modules, "cms_posts_repo", types.SimpleNamespace(list_published_posts=fake_list))
+    lens_chat._EDITION_CACHE = lens_chat.TTLCache(max_items=4, ttl_seconds=60)
+    out = lens_chat.edition_evidence(["현대차"])
+    assert out == [{
+        "title": "미국·중국·EU 3대 시장 뚫은 테슬라, 한국은 규제에 막혀 실증만 반복",
+        "date": "12.17",
+        "note": out[0]["note"],
+        "link": "https://www.sedaily.com/article/20127599",
+    }]
+    assert "현대차" in out[0]["note"]
+
+
+def test_scenario_today_question_answers_from_todays_edition(monkeypatch):
+    """'오늘 중요한 것'은 오늘 지면을 먼저 쓴다 — 지면이 넉넉하면 어제 기사 풀은 뒤지지 않는다."""
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda kws=None, date=None, diversify=False: EDITION)
+    monkeypatch.setattr(lens_chat, "_search", lambda *a, **k: (_ for _ in ()).throw(AssertionError("지면이 넉넉하면 기사 조회 금지")))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "오늘 지면에서는 두 가지가 눈에 띄어요.\n근거: 1, 2")
+    r = lens_chat.generate_lens_reply("오늘 중요한 것 2가지 알려줘")
+    assert [c["title"] for c in r["evidence"]] == [e["title"] for e in EDITION]
+    assert r["evidence"][0]["date"] == "12.17"
+
+
+def test_scenario_today_keyword_question_prefers_todays_edition(monkeypatch):
+    """'오늘 테슬라 자율주행 규제'는 기사 풀에 오늘 보도가 없어도 오늘 지면에서 근거를 찾는다."""
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda kws=None, date=None, diversify=False: EDITION)
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "EU는 27개국 허가를 받았지만 한국은 실증 단계예요.\n근거: 1")
+    r = lens_chat.generate_lens_reply("오늘 테슬라 자율주행 규제 어떻게 됐어?")
+    assert r["evidence"] and r["evidence"][0]["link"] == "u-edition-tesla"
+
+
+def test_scenario_followup_about_a_new_country_answers_from_todays_edition(monkeypatch):
+    """이어 묻기('그럼 한국은? 현대차는?')가 직전 카드에 없던 사실을 오늘 지면에서 찾아 답한다."""
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda kws=None, date=None, diversify=False: EDITION)
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda m, h, prev=None: '{"queries": []}')
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "현대차는 고속도로 차선 변경도 아직이에요.\n근거: 2")
+    hist = [
+        {"role": "user", "content": "테슬라 EU 자율주행 규제 승인됐다던데?"},
+        {"role": "assistant", "content": "EU가 테슬라 TAD를 27개국에서 허용했어요."},
+    ]
+    prev = [{"title": "테슬라 TAD EU 승인", "date": "12.15", "note": "EU 자동차기술위원회가 가결했다.", "link": "u-prev"}]
+    r = lens_chat.generate_lens_reply("그럼 한국은 왜 안 되고 있다는 거야? 현대차는 지금 어디까지 됐어?", hist, prev)
+    # 근거 후보는 직전 카드가 앞, 오늘 지면이 뒤에 붙고(로그 참조), 모델이 지면 카드를 인용해 답한다.
+    assert [c["link"] for c in r["evidence"]] == ["u-edition-tesla"]
+    assert "현대차" in r["text"]
+
+
+def test_same_article_from_edition_and_articles_is_listed_once(monkeypatch):
+    monkeypatch.setattr(
+        lens_chat, "edition_evidence",
+        lambda kws=None, date=None, diversify=False: [{"title": "지면 머리글", "date": "12.17", "note": "테슬라 자율주행", "link": "u-same"}],
+    )
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({
+        "테슬라": [{**FX, "news_id": "s", "title_ko": "원천 기사 제목", "content_ko": "테슬라 자율주행", "original_link": "u-same"}],
+    }))
+    out = lens_chat.retrieve_evidence("테슬라", limit=4)
+    assert len(out) == 1 and out[0]["link"] == "u-same"
+
+
+def test_followup_with_previous_cards_still_rewrites_when_fresh_is_thin(monkeypatch):
+    """직전 카드가 있어도 새 검색이 얇으면 질문을 독립 검색어로 다시 써서 찾는다(직전 카드가 재검색을 가리지 않게)."""
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda kws=None, date=None, diversify=False: [])
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    seen = {}
+
+    def fake_model(prompt, hist, persona="default"):
+        seen["prompt"] = prompt
+        return "답이에요.\n근거: 1"
+
+    monkeypatch.setattr(lens_chat, "_call_model", fake_model)
+    calls = {"planner": 0}
+
+    def fake_planner(message, hist, prev=None):
+        calls["planner"] += 1
+        seen["prev"] = prev
+        return '{"queries": ["환율"]}'
+
+    monkeypatch.setattr(lens_chat, "_call_planner", fake_planner)
+    hist = [{"role": "user", "content": "환율 왜 올랐어?"}, {"role": "assistant", "content": "외국인 매도가 겹쳤어요."}]
+    prev = [{"title": "원·달러 환율 22원 급등", "date": "12.15", "note": "환율이 1344.4원에 마감했다.", "link": "u-fx"}]
+    r = lens_chat.generate_lens_reply("그럼 외국인은 계속 팔까?", hist, prev)
+    assert calls["planner"] == 1 and r["evidence"][0]["link"] == "u-fx"  # 새 근거가 없으면 직전 카드로 답한다
+    assert seen["prev"] and seen["prev"][0]["title"] == "원·달러 환율 22원 급등"  # 재작성 입력에 직전 근거 제목이 간다
+
+
+def test_planner_is_not_called_when_evidence_is_already_full(monkeypatch):
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda kws=None, date=None, diversify=False: [])
+    many = [{**FX, "news_id": f"k{i}", "title_ko": f"환율 기사 {i}"} for i in range(6)]
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": many}))
+    monkeypatch.setattr(lens_chat, "_call_planner", lambda *a, **k: (_ for _ in ()).throw(AssertionError("플래너 호출 금지")))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "답이에요.\n근거: 1")
+    hist = [{"role": "user", "content": "환율 왜 올랐어?"}, {"role": "assistant", "content": "…"}]
+    lens_chat.generate_lens_reply("쉽게 풀어서 설명해줘", hist)
+    assert True
+
+
+def test_timeline_question_does_not_mix_edition_posts(monkeypatch):
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda kws=None, date=None, diversify=False: EDITION)
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX]}))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "답이에요.\n근거: 1")
+    r = lens_chat.generate_lens_reply("환율 흐름을 날짜순으로 정리해줘")
+    assert r["evidence"] and all(c["title"] != EDITION[0]["title"] for c in r["evidence"])
+
+
+def test_system_prompt_asks_for_story_not_numbered_summary():
+    prompt = lens_chat.system_prompt()
+    assert "왜 중요한지" in prompt
+    assert "'첫째, 둘째' 같은 번호는 붙이지 않습니다" in prompt
+    assert "자연스러운 한 문장" in prompt
+
+
+# ---- 지면 정렬·후보 다양성·키워드 순위 ------------------------------------------
+
+def _repo_post(headline, category, section, order, bullets, link):
+    return {
+        "headline": headline, "subtitle": "", "publish_date": "2026-12-17",
+        "published_at": "2026-12-17T00:00:00+00:00", "source_url": link, "display_order": order,
+        "body_inline": {"lenses": [{"label": "레터", "bullets": bullets}], "category": category, "paper_section": section},
+    }
+
+
+def _use_repo(monkeypatch, posts):
+    import sys
+    import types
+
+    monkeypatch.setitem(sys.modules, "cms_posts_repo", types.SimpleNamespace(list_published_posts=lambda *a, **k: posts))
+    lens_chat._EDITION_CACHE = lens_chat.TTLCache(max_items=4, ttl_seconds=60)
+
+
+def test_edition_puts_the_front_section_first(monkeypatch):
+    """'전체' 면(1면 성격) 기사를 앞에 둔다 — 넓은 질문이 지면 맨 위 기사로 답하게."""
+    posts = [
+        _repo_post("시그널 두번째", "시그널", "시그널", 0, ["사실"], "u1"),
+        _repo_post("1면 기사", "국제", "전체", 0, ["사실"], "u2"),
+        _repo_post("산업 기사", "산업", "산업", 0, ["사실"], "u3"),
+        _repo_post("1면 두번째", "금융", "전체", 1, ["사실"], "u4"),
+    ]
+    _use_repo(monkeypatch, posts)
+    assert [e["title"] for e in lens_chat.edition_evidence()] == ["1면 기사", "1면 두번째", "시그널 두번째", "산업 기사"]
+
+
+def test_edition_diversifies_categories_for_broad_questions(monkeypatch):
+    """'오늘 중요한 것' 후보가 한 주제(같은 분류)로 몰리지 않게 분류별로 하나씩 앞에 놓는다."""
+    posts = [
+        _repo_post("제이시스메디칼 매각", "시그널", "전체", 0, ["사실"], "u1"),
+        _repo_post("아키메드 제이시스메디칼", "시그널", "전체", 1, ["사실"], "u2"),
+        _repo_post("한은 세종 이전", "금융", "전체", 2, ["사실"], "u3"),
+        _repo_post("산업 기사", "산업", "산업", 0, ["사실"], "u4"),
+    ]
+    _use_repo(monkeypatch, posts)
+    assert [e["title"] for e in lens_chat.edition_evidence(diversify=True)][:3] == [
+        "제이시스메디칼 매각", "한은 세종 이전", "산업 기사"
+    ]
+    # 키워드 질문(기본값)은 다양성 필터 없이 지면 순서 그대로 — 두 번째 같은 분류 기사도 후보에 남는다
+    assert [e["title"] for e in lens_chat.edition_evidence()][:2] == ["제이시스메디칼 매각", "아키메드 제이시스메디칼"]
+
+
+def test_edition_hits_are_ranked_by_keyword_match_not_only_recency(monkeypatch):
+    """흔한 낱말('규제')만 걸린 기사보다 제목까지 맞는 기사를 앞에 둔다(2026-12-17 실측: 테슬라 질문에 성장률 기사가 먼저)."""
+    posts = [
+        _repo_post("성장률 1.0%에서 마이너스로, 계단식 규제 해소", "산업", "산업", 0, ["규제가 민간 활력을 꺾는다"], "u1"),
+        _repo_post("트럼프 반도체 수출 규제 강화", "국제", "전체", 0, ["수출 규제를 강화한다"], "u2"),
+        _repo_post("테슬라, 한국은 규제에 막혀 실증만", "국제", "전체", 1, ["한국은 규제로 자율주행이 실증 단계다"], "u3"),
+    ]
+    _use_repo(monkeypatch, posts)
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))  # 원천 기사 쪽은 비어 있는 상황
+    out = lens_chat.retrieve_evidence("오늘 테슬라 자율주행 규제 어떻게 됐어?", limit=4)
+    assert [e["link"] for e in out] == ["u3", "u2", "u1"]  # 제목까지 맞은 기사 > 규제만 스친 기사
+
+
+def test_broad_question_keeps_todays_edition_when_it_is_empty(monkeypatch):
+    """지면 조회가 비어도(발행 전·장애) 기존 기사 검색으로 답한다 — 새 경로가 대화를 막지 않는다."""
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda kws=None, date=None, diversify=False: [])
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "답.\n근거: 1")
+    r = lens_chat.generate_lens_reply("오늘 주요 뉴스 알려줘")
+    assert r["evidence"] == [] and r["notice"]

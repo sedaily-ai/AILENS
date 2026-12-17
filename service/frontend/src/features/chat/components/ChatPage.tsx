@@ -288,7 +288,7 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         @keyframes cp-spin { to { transform: rotate(360deg); } }
         .cp-date { display: none; }
         .cp-reset { background: rgba(255,255,255,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: none; box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 4px 14px rgba(20,20,40,.08); padding: 7px 14px; }
-        .cp-main { max-width: 760px; padding: 18px 24px 130px; gap: 22px; }
+        .cp-main { max-width: 760px; padding: 18px 24px 152px; gap: 22px; }  /* 152px: 입력창·안내줄(약 118px) + 위쪽 페이드(22px)보다 넉넉히 — 마지막 후속 질문 칩이 입력창 뒤로 가리지 않게 */
         .cp-bub { font-size: 16px; line-height: 1.75; letter-spacing: -.011em; }
         .cp-bub.ai { position: relative; background: rgba(255,255,255,.58); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 8px 28px rgba(30,30,60,.07), 0 1px 0 rgba(255,255,255,.8) inset; border-radius: 22px 22px 22px 6px; padding: 13px 18px; }
         .cp-bub.me { background: linear-gradient(180deg, rgba(40,40,52,.92), rgba(24,24,34,.94)); box-shadow: 0 10px 26px rgba(15,15,30,.22); border-radius: 22px 22px 6px 22px; padding: 12px 18px; }
@@ -303,7 +303,10 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         .cp-wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); opacity: .35; animation: cp-dot 1.1s ease-in-out infinite; }
         .cp-wait i:nth-child(2) { animation-delay: .15s; } .cp-wait i:nth-child(3) { animation-delay: .3s; }
         @keyframes cp-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
-        .cp-foot { background: linear-gradient(180deg, transparent, rgba(255,255,255,.18) 40%); backdrop-filter: none; -webkit-backdrop-filter: none; border: none; }
+        /* 입력창 줄은 완전히 불투명하게 깔고, 본문이 지나가는 위쪽 가장자리에만 22px 페이드를 둔다 —
+           입력창 유리 너머로 본문 글자가 비쳐 보이지 않게(후속 칩·본문이 입력창과 겹쳐 보이던 원인). */
+        .cp-foot { background: rgb(243,242,238); backdrop-filter: none; -webkit-backdrop-filter: none; border: none; }
+        .cp-foot::before { content: ''; position: absolute; left: 0; right: 0; top: -22px; height: 22px; background: linear-gradient(180deg, rgba(243,242,238,0), rgb(243,242,238)); pointer-events: none; }
         .cp-form { position: relative; max-width: 760px; padding: 8px 24px 6px; display: block; }
         .cp-input { width: 100%; height: 58px; padding: 0 64px 0 24px; border: 1px solid rgba(255,255,255,.75); border-radius: 29px; background: rgba(255,255,255,.72); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); box-shadow: 0 14px 40px rgba(30,30,60,.14), 0 1px 0 rgba(255,255,255,.9) inset; font-size: 16px; }
         .cp-input::placeholder { color: ${FAINT}; }
@@ -314,8 +317,10 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         .cp-demo { max-width: 760px; padding: 4px 24px 14px; text-align: center; font-size: 11px; color: rgba(43,40,35,.5); }
 
         /* ── 2차 다듬기: 답변은 말풍선 없이 글로, 도형은 한 가지 언어(유리·헤어라인·큰 반경)로 통일 ── */
-        .cp-hdr { background: none; }
-        .cp-hdr::before { content: ''; position: absolute; inset: 0 0 -18px; z-index: -1; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); background: linear-gradient(180deg, color-mix(in srgb, var(--sky-wash, #fff) 55%, rgba(255,255,255,.4)), transparent); -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); pointer-events: none; }
+        /* 상단 바·입력창은 스크롤된 본문이 비쳐 보이지 않게 유리판을 실제로 깐다(투명 배경 + 마스크 페이드는
+           본문 글자가 제목·후속 질문 칩과 겹쳐 읽히던 원인이었다 — 2026-12-17 대화 화면 가독성 수정). */
+        .cp-hdr { background: rgb(243,242,238); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid rgba(43,40,35,.08); }
+        .cp-hdr::before { content: none; }
         .cp-main { gap: 26px; }
         .cp-bub.ai { background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 0 4px; max-width: 92%; font-size: 17.5px; line-height: 1.85; font-weight: 450; letter-spacing: -.018em; color: ${INK}; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
         .cp-bub.me { background: rgba(255,255,255,.72); color: ${INK}; border: 1px solid rgba(255,255,255,.85); box-shadow: 0 6px 20px rgba(30,30,60,.08), 0 1px 0 #fff inset; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-radius: 22px 22px 8px 22px; font-size: 15.5px; font-weight: 600; padding: 11px 18px; }
