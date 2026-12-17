@@ -53,7 +53,9 @@ export function UserMenu() {
         className="flex items-center gap-2 hover:opacity-80 transition-opacity"
       >
         {user.picture ? (
-          <Image src={user.picture} alt="" width={32} height={32} className="rounded-full border border-gray-200" />
+          // 구글 프로필 사진(lh3.googleusercontent.com)은 이미 32px 크기로 내려오므로 이미지 변환 서버(허용 호스트 목록)를 거치지 않고 직접 불러온다.
+          // referrerPolicy: 구글 사진 서버는 사이트 주소(Referer)를 보내면 간혹 403으로 거절한다.
+          <Image src={user.picture} alt="" width={32} height={32} unoptimized referrerPolicy="no-referrer" className="rounded-full border border-gray-200" />
         ) : (
           <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
             <span className="text-[12px] font-medium text-gray-600">
