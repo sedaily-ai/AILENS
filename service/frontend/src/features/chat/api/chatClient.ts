@@ -66,7 +66,7 @@ export const httpChatClient: ChatClient = {
       if (!res.ok) return FAILURE_REPLY;
       const data = (await res.json()) as Partial<DemoReply>;
       if (typeof data.text !== 'string') return FAILURE_REPLY;
-      return { text: data.text, evidence: data.evidence, notice: data.notice, chips: data.chips ?? [] };
+      return { text: data.text, evidence: data.evidence, notice: data.notice, chips: data.chips ?? [], steps: data.steps, angles: data.angles };
     } catch (e) {
       return e instanceof NotSignedInError ? LOGIN_REPLY : FAILURE_REPLY;
     }

@@ -251,6 +251,14 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
         .cp-bub.ai { background: #fff; border: 1px solid ${RULE}; border-bottom-left-radius: 5px; }
         .cp-ev { width: 88%; display: flex; flex-direction: column; gap: 6px; }
         .cp-ev-h { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: ${SOFT}; }
+        /* 에이전트 경로: 살펴본 각도(켜진 것은 ✓)와 일한 과정, 근거 카드의 각도 표시 */
+        .cp-ang { display: flex; flex-wrap: wrap; gap: 6px; }
+        .cp-ang i { font-style: normal; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.55); color: ${SOFT}; }
+        .cp-ang i.on { background: #fff; color: ${INK}; font-weight: 700; }
+        .cp-ang-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(91,141,239,.14); color: #3d70de; font-size: 11px; font-style: normal; font-weight: 700; }
+        .cp-steps { font-size: 12px; color: ${SOFT}; }
+        .cp-steps summary { cursor: pointer; width: fit-content; }
+        .cp-steps ul { margin: 6px 0 0; padding-left: 18px; }
         .cp-card { background: #faf9f5; border: 1px solid ${RULE}; border-left: 3px solid ${INK}; border-radius: 10px; padding: 9px 12px; font-size: 13px; line-height: 1.55; }
         .cp-card b { font-weight: 800; }
         .cp-card span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: ${SOFT}; font-size: 12px; }
@@ -360,9 +368,23 @@ export function ChatPage({ client = demoChatClient, renderChart }: { client?: Ch
             {m.role === 'ai' && m.reply?.evidence && (
               <div className="cp-ev">
                 <span className="cp-ev-h">근거 기사 · {m.reply.evidence.length}건</span>
+                {m.reply.angles && (
+                  <span className="cp-ang" aria-label="살펴본 각도">
+                    {[...m.reply.angles.covered.map((a) => ({ ...a, on: true })), ...m.reply.angles.remaining.map((a) => ({ ...a, on: false }))].map((a) => (
+                      <i key={a.id} className={a.on ? 'on' : undefined}>{a.on ? `${a.label} ✓` : a.label}</i>
+                    ))}
+                  </span>
+                )}
+                {m.reply.steps && m.reply.steps.length > 0 && (
+                  <details className="cp-steps">
+                    <summary>일한 과정</summary>
+                    <ul>{m.reply.steps.map((s) => <li key={s}>{s}</li>)}</ul>
+                  </details>
+                )}
                 {m.reply.evidence.map((e) => (
                   <div key={e.title + e.date} className="cp-card">
                     <b>{e.link ? <a href={e.link} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{e.title}</a> : e.title}</b> <span style={{ display: 'inline', marginLeft: 4 }}>{e.date}</span>
+                    {e.angle && m.reply?.angles && <em className="cp-ang-tag">{m.reply.angles.covered.find((a) => a.id === e.angle)?.label}</em>}
                     <span>{e.note}</span>
                     <button type="button" className={`cp-save${saved.some((x) => evidenceKey(x) === evidenceKey(e)) ? ' on' : ''}`} onClick={() => toggleSave(e)}>
                       {saved.some((x) => evidenceKey(x) === evidenceKey(e)) ? '담음 ✓' : '담기 +'}
