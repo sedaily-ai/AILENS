@@ -61,47 +61,65 @@ function useSavedChoice() {
 }
 
 
+// 투표 결과를 대화 화면에 넘기는 주소 조각 — 홈에서 본 통계도 같이 넘겨 대화 화면이 같은 인포그래픽을 이어서 보여 준다.
+function voteQuery(m: string, g: string, dist: ReturnType<typeof useDistribution>[0]): string {
+  const pm = dist?.shares.situation[m as Moment['id']];
+  const pg = dist?.shares.glance[g as GlanceId];
+  const qs = new URLSearchParams({ m, g });
+  if (dist && pm !== undefined && pg !== undefined) {
+    qs.set('pm', String(pm));
+    qs.set('pg', String(pg));
+    qs.set('n', String(dist.total));
+    qs.set('sm', MOMENTS.map((x) => dist.shares.situation[x.id]).join(','));
+    qs.set('sg', GLANCES.map((x) => dist.shares.glance[x.id]).join(','));
+  }
+  return qs.toString();
+}
+
 const FOLD_KEY = 'home-vote-folded';
 
-const ASK_CHIPS = ['환율 왜 올랐어?', '전세대출 금리 영향', '이번 주말 전시 추천'];
+const ASK_CHIPS = ['환율 왜 올랐어?', '전세대출 금리 영향', '오늘 중요한 것 2가지'];
 
 // 대화 입력 — 범용 AI 서비스의 입력창처럼 큰 둥근 상자(여러 줄) + 추천 질문 칩. 보내면 /chat 에서 이어진다.
-function AskBar({ flow }: { flow?: boolean }) {
+function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
   const router = useRouter();
   const [text, setText] = useState('');
   const go = (q: string) => {
     const v = q.trim();
     if (!v) return;
     trackEvent('home_ask_submit', {});
-    router.push(`/chat?q=${encodeURIComponent(v)}`);
+    router.push(`/chat?${voteQs ? `${voteQs}&` : ''}q=${encodeURIComponent(v)}`);
   };
   return (
-    <div className={flow ? 'mpk-me-ask is-flow' : 'mpk-me-ask'}>
+    <div className={`${flow ? 'mpk-me-ask is-flow' : 'mpk-me-ask'}${voting ? ' is-voting' : ''}`}>
       <style>{`
         .mpk-me-ask { grid-column: 2 / 3; margin-top: 14px; max-width: 720px; display: flex; flex-direction: column; gap: 10px; }
+        /* 저장된 홈(히어로 아래): 입력창을 글 열에 매달지 않고 히어로 양끝(마스코트~버튼)에 맞춘 별도 줄로 둔다. */
+        .mpk-me .mpk-me-ask { grid-column: 1 / -1; max-width: none; margin-top: 8px; padding-top: 14px; border-top: 1px solid rgba(15,23,42,.12); }
         .mpk-me-ask.is-flow { grid-column: auto; margin-left: 62px; }
+        .mpk-me-ask.is-voting .mpk-ask-chips { display: none; }
+        .mpk-me-ask.is-voting .mpk-composer { opacity: .72; }
+        /* 유리(반투명 + 흐림) 질감 — 뒤의 하늘색이 비쳐서 화면 분위기와 한 덩어리로 보이게 한다. */
         .mpk-ask-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-        .mpk-ask-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 14px; border: 1px solid rgba(15,23,42,.1); border-radius: 999px; background: rgba(255,255,255,.7); font: inherit; font-size: 13.5px; color: ${INK}; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
-        .mpk-ask-chip:hover { background: #fff; border-color: rgba(15,23,42,.25); }
-        .mpk-ask-chip i { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; color: #6b7280; }
-        .mpk-composer { display: flex; flex-direction: column; border-radius: 22px; background: #fff; border: 1px solid rgba(15,23,42,.08); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 10px 28px -12px rgba(15,23,42,.22); padding: 14px 14px 10px 18px; transition: box-shadow .2s ease, border-color .2s ease; }
-        .mpk-composer:focus-within { border-color: rgba(91,141,239,.55); box-shadow: 0 0 0 4px rgba(91,141,239,.14), 0 10px 28px -12px rgba(15,23,42,.22); }
-        .mpk-composer textarea { width: 100%; min-height: 48px; border: none; resize: none; background: transparent; font: inherit; font-size: 15px; line-height: 1.55; color: ${INK}; outline: none; padding: 0; }
-        .mpk-composer textarea::placeholder { color: #9aa0a6; }
-        .mpk-composer-row { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
-        .mpk-composer-hint { font-size: 12px; color: #9aa0a6; }
-        .mpk-composer button { flex-shrink: 0; width: 36px; height: 36px; border: none; border-radius: 50%; background: ${INK}; color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .15s ease; }
-        .mpk-composer button:hover:not(:disabled) { transform: scale(1.06); }
-        .mpk-composer button:disabled { background: #e5e7eb; color: #9aa0a6; cursor: default; }
+        .mpk-ask-chip { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 15px 0 12px; border: 1px solid rgba(255,255,255,.7); border-radius: 999px; background: rgba(255,255,255,.42); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); font: inherit; font-size: 13.5px; font-weight: 600; color: ${INK}; cursor: pointer; box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 4px 14px -8px rgba(17,34,58,.35); transition: transform .18s ease, background .18s ease, box-shadow .18s ease; }
+        .mpk-ask-chip svg { color: color-mix(in srgb, var(--sky-ink, ${INK}) 65%, transparent); flex-shrink: 0; }
+        .mpk-ask-chip:hover { background: rgba(255,255,255,.78); transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 18px -8px rgba(17,34,58,.4); }
+        .mpk-composer { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 10px 10px 20px; border-radius: 999px; background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 18px 40px -18px rgba(17,34,58,.45); transition: box-shadow .2s ease, background .2s ease; }
+        .mpk-composer:focus-within { background: rgba(255,255,255,.92); box-shadow: 0 0 0 4px rgba(255,255,255,.45), 0 18px 40px -16px rgba(17,34,58,.5); }
+        .mpk-composer-ic { flex-shrink: 0; display: inline-flex; color: color-mix(in srgb, var(--sky-ink, ${INK}) 70%, transparent); }
+        .mpk-composer textarea { flex: 1; min-width: 0; height: 28px; min-height: 28px; border: none; resize: none; background: transparent; font: inherit; font-size: 16px; line-height: 28px; color: ${INK}; outline: none; padding: 0; overflow: hidden; }
+        .mpk-composer textarea::placeholder { color: #5d6675; }
+        .mpk-composer-hint { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0 8px; font-size: 12.5px; font-weight: 600; color: color-mix(in srgb, var(--sky-ink, ${INK}) 80%, transparent); }
+        .mpk-composer button { flex-shrink: 0; width: 44px; height: 44px; border: none; border-radius: 50%; background: color-mix(in srgb, var(--sky-accent, #4a7fe6) 86%, #0b1530); color: #fff;  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .15s ease, background .15s ease; }
+        .mpk-composer button:hover:not(:disabled) { transform: scale(1.07); }
+        .mpk-composer button:disabled { background: rgba(17,34,58,.12); color: rgba(17,34,58,.38); box-shadow: none; cursor: default; }
         @media (max-width: 760px) { .mpk-me-ask { grid-column: 1 / -1; } .mpk-me-ask.is-flow { margin-left: 0; } }
       `}</style>
       <div className="mpk-ask-chips">
         {ASK_CHIPS.map((c) => (
           <button key={c} type="button" className="mpk-ask-chip" onClick={() => go(c)}>
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
             {c}
-            <i aria-hidden>
-              <svg width="12" height="12" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </i>
           </button>
         ))}
       </div>
@@ -112,8 +130,11 @@ function AskBar({ flow }: { flow?: boolean }) {
           go(text);
         }}
       >
+        <span className="mpk-composer-ic" aria-hidden>
+          <svg width="20" height="20" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
+        </span>
         <textarea
-          rows={2}
+          rows={1}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -122,16 +143,17 @@ function AskBar({ flow }: { flow?: boolean }) {
               go(text);
             }
           }}
-          placeholder="무엇이든 물어보세요. 예) 환율 왜 올랐어?"
+          placeholder={voting ? '투표를 마치면 내 습관에 맞춰 답해 드려요' : '오늘 뉴스에서 궁금한 걸 물어보세요. 예) 환율 왜 올랐어?'}
           aria-label="대화로 질문하기"
         />
-        <div className="mpk-composer-row">
-          <span className="mpk-composer-hint">기사 근거와 함께 답해 드려요</span>
-          <button type="submit" disabled={!text.trim()} aria-label="보내기">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <button type="submit" disabled={!text.trim()} aria-label="보내기">
+            <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
-        </div>
       </form>
+      <span className="mpk-composer-hint">
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        기사 근거와 함께 답해 드려요
+      </span>
     </div>
   );
 }
@@ -203,49 +225,25 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
 
   // 두 번째 질문까지 답하면 마지막 답변을 읽을 시간을 준 뒤, 화면이 부드럽게 사라지며 대화 화면으로 넘어간다(홈 대화가 그대로 이어진다).
   // '지금 이어가기'를 누르면 기다리지 않고 바로 간다.
-  const router = useRouter();
-  const [leaving, setLeaving] = useState(false);
-  const goChat = (m: string, g: string) => {
-    setLeaving(true);
-    // 홈에서 본 통계도 같이 넘긴다 — 대화 화면이 같은 인포그래픽을 이어서 보여 준다.
-    const pm = dist?.shares.situation[m as Moment['id']];
-    const pg = dist?.shares.glance[g as GlanceId];
-    const qs = new URLSearchParams({ m, g });
-    if (dist && pm !== undefined && pg !== undefined) {
-      qs.set('pm', String(pm));
-      qs.set('pg', String(pg));
-      qs.set('n', String(dist.total));
-      qs.set('sm', MOMENTS.map((x) => dist.shares.situation[x.id]).join(','));
-      qs.set('sg', GLANCES.map((x) => dist.shares.glance[x.id]).join(','));
-    }
-    window.setTimeout(() => router.push(`/chat?${qs.toString()}`), 380);
-  };
-  useEffect(() => {
-    if (!pickM || !pickG) return;
-    const t = window.setTimeout(() => goChat(pickM, pickG), 3200);
-    return () => {
-      window.clearTimeout(t);
-      setLeaving(false);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickM, pickG]);
-
   if (saved) {
     const f = resolveFormat(saved.moment, saved.glance).formatIndex;
     const share = dist?.shares.situation[saved.moment.id];
     return (
       <section className="mpk-me" aria-label="내 뉴스 습관">
         <style>{`
-          .mpk-me { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 14px 0; border-top: 2px solid ${INK}; border-bottom: 1px solid ${INK}; }
+          .mpk-me { margin-bottom: clamp(16px, 2.2vw, 24px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 14px 0; border-top: 2px solid ${INK}; }
           .mpk-me-art { display: flex; gap: 8px; }
           .mpk-me-art svg { width: 120px; height: auto; border: 1px solid ${HAIR}; background: #fbfaf6; }
           .mpk-me-k { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: ${META}; }
           .mpk-me-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; }
           .mpk-me-d { margin: 4px 0 0; font-size: 13px; color: #444; word-break: keep-all; }
           .mpk-me-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-        .mpk-me-go { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; background: ${INK}; color: #fbfaf6; font-size: 14px; font-weight: 700; text-decoration: none; }
-          .mpk-me-re { background: none; border: none; padding: 0; font-size: 12.5px; font-weight: 600; color: ${META}; cursor: pointer; border-bottom: 1px solid ${HAIR}; }
-          .mpk-me-re:hover { color: ${INK}; border-bottom-color: ${INK}; }
+        .mpk-me-go { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 999px; background: color-mix(in srgb, var(--sky-accent, #4a7fe6) 86%, #0b1530); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; box-shadow: none; transition: transform .15s ease, filter .15s ease; }
+          .mpk-me-go:hover { filter: brightness(1.06); }
+          .mpk-me-go:hover { transform: translateY(-1px); }
+          /* '다시 고르기'는 습관을 바꾸는 유일한 길이라 밑줄 글씨가 아니라 보조(외곽선) 버튼으로 — 주 버튼(검정) 바로 아래, 같은 폭. */
+          .mpk-me-re { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border-radius: 999px; background: rgba(255,255,255,.42); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.75); font: inherit; font-size: 13px; font-weight: 700; color: ${INK}; cursor: pointer; transition: background .15s ease; }
+          .mpk-me-re:hover { background: rgba(255,255,255,.8); }
           @media (max-width: 760px) { .mpk-me { grid-template-columns: 1fr; } .mpk-me-art svg { width: 96px; } .mpk-me-cta { flex-direction: row; align-items: center; justify-content: space-between; } }
         `}</style>
         <div className="mpk-me-art" aria-hidden>
@@ -272,7 +270,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
               trackEvent('home_saved_reset', {});
             }}
           >
-            다시 고르기
+            <span aria-hidden>↺</span> 다시 고르기
           </button>
         </div>
         <AskBar />
@@ -291,7 +289,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
   };
 
   return (
-    <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded} data-leaving={leaving}>
+    <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded}>
       <style>{`
         .mpk { margin-bottom: clamp(26px, 3.6vw, 38px); display: grid; grid-template-columns: minmax(0, 1fr); }
         .mpk-bar2 { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 8px 4px 8px 0; border-bottom: 1px solid ${HAIR}; font-size: 12.5px; color: color-mix(in srgb, var(--sky-ink, ${META}) 74%, transparent); }
@@ -304,7 +302,6 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-thread { display: flex; flex-direction: column; gap: 12px; padding-bottom: 6px; }
         .mpk-me-btn { border: none; font: inherit; cursor: pointer; }
         .mpk-thread { transition: opacity .38s ease, transform .38s ease; }
-        .mpk[data-leaving='true'] .mpk-thread { opacity: 0; transform: translateY(-10px); }
         .mpk-go-row { animation: mpk-go-in .5s ease .5s both; }
         @keyframes mpk-go-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
         .mpk-go { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -313,16 +310,17 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-dots i { width: 5px; height: 5px; border-radius: 50%; background: ${META}; animation: mpk-blink 1.1s ease-in-out infinite; }
         .mpk-dots i:nth-child(2) { animation-delay: .18s; } .mpk-dots i:nth-child(3) { animation-delay: .36s; }
         @keyframes mpk-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-        .mpk-go-btn { height: 34px; padding: 0 14px; border: none; border-radius: 999px; background: ${INK}; color: #fbfaf6; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .mpk-go-btn { height: 34px; padding: 0 14px; border: none; border-radius: 999px; background: color-mix(in srgb, var(--sky-accent, #4a7fe6) 86%, #0b1530); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
         @media (prefers-reduced-motion: reduce) { .mpk-go-row, .mpk-dots i { animation: none; } .mpk-thread { transition: none; } }
         .mpk-clockwrap { margin-left: 62px; }
         .mpk-bot { display: flex; align-items: flex-end; gap: 10px; }
         .mpk-bub { background: rgba(255,255,255,.85); border: 1px solid ${HAIR}; border-radius: 16px; border-bottom-left-radius: 4px; padding: 10px 14px; max-width: 560px; }
-        .mpk-me-bub { align-self: flex-end; background: ${INK}; color: #fbfaf6; border-radius: 16px; border-bottom-right-radius: 4px; padding: 7px 13px; font-size: 13.5px; font-weight: 700; }
+        .mpk-me-bub { align-self: flex-end; background: color-mix(in srgb, var(--sky-accent, #4a7fe6) 86%, #0b1530); color: #fff; border-radius: 16px; border-bottom-right-radius: 4px; padding: 7px 13px; font-size: 13.5px; font-weight: 700; }
         /* 아래 한 줄 행동 막대 — 이전 · 단계 점 · 다음. 시선이 질문 → 선택지 → 다음으로 한 방향(아래)으로 흐르게 한다. */
         .mpk-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
-        .mpk-back { min-width: 72px; padding: 8px 12px; border: none; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--sky-ink, ${INK}); opacity: .65; cursor: pointer; text-align: left; transition: opacity .15s ease, background .15s ease, transform .15s ease; }
-        .mpk-back:hover { opacity: 1; background: rgba(255,255,255,.55); transform: translateX(-2px); }
+        /* '다시 고르기'는 되돌아갈 유일한 길이라 흐린 글씨가 아니라 유리 알약으로 둔다. */
+        .mpk-back { min-width: 72px; padding: 8px 16px; border: 1px solid rgba(255,255,255,.75); border-radius: 999px; background: rgba(255,255,255,.42); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font: inherit; font-size: 13px; font-weight: 700; color: var(--sky-ink, ${INK}); opacity: 1; cursor: pointer; text-align: left; transition: opacity .15s ease, background .15s ease, transform .15s ease; }
+        .mpk-back:hover { background: rgba(255,255,255,.8); transform: translateX(-2px); }
         .mpk-steps { display: flex; align-items: center; gap: 6px; }
         .mpk-step { width: 7px; height: 7px; border-radius: 999px; background: rgba(90,100,125,.3); transition: width .35s cubic-bezier(.3,1.4,.5,1), background .3s ease; }
         .mpk-step.on { width: 22px; background: var(--sky-accent); }
@@ -496,15 +494,14 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
               <div className="mpk-bot mpk-go-row">
                 <Mascot name={mascotFor(pickM, pickG)} height={52} />
                 <div className="mpk-bub mpk-go">
-                  <p className="mpk-go-t">이제 궁금한 걸 대화로 물어볼 수 있어요<span className="mpk-dots" aria-hidden><i /><i /><i /></span></p>
-                  <button type="button" className="mpk-go-btn" onClick={() => goChat(curM.id, curG.id)}>지금 이어가기 →</button>
+                  <p className="mpk-go-t">이제 궁금한 걸 아래에서 물어볼 수 있어요</p>
                 </div>
               </div>
             )}
           </>
         )}
       </div>
-      <AskBar flow />
+      <AskBar flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
       {qStep === 2 && (
         <div className="mpk-actions">
           <button type="button" className="mpk-back" onClick={resetPicks}>← 다시 고르기</button>

@@ -99,7 +99,12 @@ function Reel({ pickM, dist, empty }: { pickM: MomentId | null; dist: Dist; empt
 const PIE = 'conic-gradient(#a9d4ff 0deg, #c9e4ff 40deg, #ffe3c4 70deg, #ffb7a0 95deg, #6f86c0 118deg, #2a3a70 140deg, #131e48 180deg, #1e2d5c 225deg, #8fa8d8 252deg, #ffd0b0 275deg, #ffe8cf 300deg, #cfe6ff 330deg, #a9d4ff 360deg)';
 
 export function MomentClock({ pickM, onPick, dist, compact }: Props) {
+  const [hoverM, setHoverM] = useState<MomentId | null>(null);
   const m = MOMENTS.find((x) => x.id === pickM);
+  const hov = MOMENTS.find((x) => x.id === hoverM);
+  const hovPct = hov ? dist?.shares.situation[hov.id] : undefined;
+  // 고르기 전에는 안내 문구가 비어 보이지 않게, 조각 위에 마우스를 올리면 그 시간대에 뉴스를 보는 사람 비율을 미리 보여 준다.
+  const emptyText = hov && hovPct !== undefined ? `${hov.short} ${DAY[hov.id].time} · ${dist?.total}명 중 ${hovPct}%가 이 시간에 뉴스를 봐요` : '← 하루 시계에서 뉴스를 보는 시간대를 눌러 보세요';
   const sel = m ? hourDeg((DAY[m.id].span[0] + DAY[m.id].span[1]) / 2) : 0;
   const night = m?.id === 'bed';
   return (
@@ -113,7 +118,7 @@ export function MomentClock({ pickM, onPick, dist, compact }: Props) {
             const [tx, ty] = polar(160, 160, 115, mid), [ox, oy] = polar(0, 0, on ? 6 : 0, mid);
             return (
               <g key={x.id} className={`mf-wedge${on ? ' on' : ''}${x.id === 'bed' ? ' dark' : ''}`} role="button" tabIndex={0} aria-pressed={on} aria-label={`${x.short} ${DAY[x.id].time}`}
-                 onClick={() => onPick(x.id)} onKeyDown={keyPick(() => onPick(x.id))} style={{ transform: `translate(${f(ox)}px, ${f(oy)}px)` }}>
+                 onClick={() => onPick(x.id)} onKeyDown={keyPick(() => onPick(x.id))} onMouseEnter={() => setHoverM(x.id)} onMouseLeave={() => setHoverM(null)} onFocus={() => setHoverM(x.id)} onBlur={() => setHoverM(null)} style={{ transform: `translate(${f(ox)}px, ${f(oy)}px)` }}>
                 <path d={sector(92, 137, d0, d1)} />
                 <text x={f(tx)} y={f(ty) - 3} textAnchor="middle" className="mf-wt">{x.short}</text>
                 <text x={f(tx)} y={f(ty) + 11} textAnchor="middle" className="mf-wh">{DAY[x.id].time}</text>
@@ -128,14 +133,14 @@ export function MomentClock({ pickM, onPick, dist, compact }: Props) {
         </svg>
         <div className="mf-hub"><span>{m ? m.short : '하루 중'}</span><b>{m ? DAY[m.id].time : '언제?'}</b></div>
       </div>
-      <div className="mv-side"><Reel pickM={pickM} dist={dist} empty="하루 시계에서 뉴스를 보는 시간대를 눌러 보세요" /></div>
+      <div className="mv-side"><Reel pickM={pickM} dist={dist} empty={emptyText} /></div>
     </div>
   );
 }
 
 const CSS = `
   .mv { text-align: left; }
-  .mv-empty { margin: 14px 0 0; padding: 22px 12px; text-align: center; font-size: 13px; color: #8b95a5; border: 1px dashed #d5dbe6; border-radius: 12px; word-break: keep-all; }
+  .mv-empty { margin: 14px 0 0; padding: 22px 12px; text-align: center; font-size: 14px; font-weight: 500; color: #2f3e55; border: 1px dashed rgba(47,62,85,.45); background: rgba(255,255,255,.35); border-radius: 12px; word-break: keep-all; }
 
   .mv-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-items: center; margin-top: 12px; padding: 14px 18px; border-radius: 18px; background: rgba(255,255,255,.86); }
   /* 펭귄 무대 옆 좁은 칸 — 시계를 줄여 왼쪽에, 설명 카드를 오른쪽에 둔다. */
