@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayReceiptContent, yearsAgo } from './dayReceipt';
+import { barcodeBackground, dayReceiptContent, yearsAgo } from './dayReceipt';
 
 const today = '2026-12-17';
 
@@ -22,6 +22,18 @@ describe('dayReceiptContent', () => {
     for (const date of ['1988-01-01', '2002-06-05', '2020-03-11']) {
       expect(dayReceiptContent(date, null, today).lines.every(line => !/세|연금/.test(line.label + line.value))).toBe(true);
     }
+  });
+});
+
+describe('barcodeBackground', () => {
+  it('같은 날은 늘 같은 모양이고, 날짜가 다르면 모양이 다르다', () => {
+    expect(barcodeBackground('2002-06-04')).toBe(barcodeBackground('2002-06-04'));
+    expect(barcodeBackground('2002-06-04')).not.toBe(barcodeBackground('2002-06-05'));
+  });
+  it('막대 사이에 빈 구간이 없어 색이 번지지 않는다', () => {
+    const stops = [...barcodeBackground('1988-09-17').matchAll(/(#[0-9a-f]+) (\d+)px (\d+)px/g)];
+    expect(stops.length).toBeGreaterThan(10);
+    stops.forEach((stop, index) => { if (index > 0) expect(stop[2]).toBe(stops[index - 1][3]); });
   });
 });
 

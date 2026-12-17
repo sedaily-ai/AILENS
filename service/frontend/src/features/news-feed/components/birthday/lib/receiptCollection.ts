@@ -56,7 +56,7 @@ export const STAMP_COMPLETE = 3;
 export interface Stamp { decade: number; label: string; count: number; done: boolean }
 
 /** 도장판 — 1950년대(이전 포함)부터 오늘이 속한 연대까지 한 칸씩. 칸마다 모은 영수증 수. */
-export function stampBoard(list: CollectedReceipt[], today: string): Stamp[] {
+export function stampBoard(list: readonly CollectedReceipt[], today: string): Stamp[] {
   const last = decadeOf(today);
   const counts = new Map<number, number>();
   for (const receipt of list) {
@@ -72,7 +72,7 @@ export function stampBoard(list: CollectedReceipt[], today: string): Stamp[] {
 }
 
 /** 모은 영수증을 최근에 모은 순으로. */
-export const newestFirst = (list: CollectedReceipt[]) => [...list].sort((a, b) => b.no - a.no);
+export const newestFirst = (list: readonly CollectedReceipt[]) => [...list].sort((a, b) => b.no - a.no);
 
 /** 아무 날이나 뽑기의 첫 날 — 최저시급 자료가 시작되는 해(1988)부터라 뽑은 영수증에 숫자 줄이 빠지지 않는다. */
 export const RANDOM_FROM = '1988-01-01';

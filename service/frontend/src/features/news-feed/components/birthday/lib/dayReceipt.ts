@@ -40,6 +40,23 @@ export function yearsAgo(today: string, years: number) {
   return `${target}-${String(month).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
 }
 
+/**
+ * 영수증 아래 바코드의 CSS 배경 — 날짜 숫자에서 막대 굵기를 정해, 같은 날은 늘 같은 모양이다(진짜 바코드가 아니라 장식).
+ * 막대 너비 합(px)을 함께 돌려줘 그만큼을 한 주기로 반복한다.
+ */
+export function barcodeBackground(date: string) {
+  const stops: string[] = [];
+  let x = 0;
+  [...date.replaceAll('-', ''), ...[...date.replaceAll('-', '')].reverse()].forEach((char, index) => {
+    const digit = Number(char);
+    // 막대(검정)와 틈(흰색)을 번갈아 이어 붙인다. 네 번째 숫자마다 틈을 넓혀 묶음처럼 보이게 한다.
+    const bar = 1 + (digit % 3), gap = 1 + ((digit * 7) % 2) + (index % 4 === 3 ? 2 : 0);
+    stops.push(`#111827 ${x}px ${x + bar}px`, `#fff ${x + bar}px ${x + bar + gap}px`);
+    x += bar + gap;
+  });
+  return `repeating-linear-gradient(90deg, ${stops.join(', ')})`;
+}
+
 const HEADLINE_WAIT_MS = 4000;
 
 /**

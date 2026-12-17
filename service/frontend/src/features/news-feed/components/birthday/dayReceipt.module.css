@@ -21,8 +21,9 @@
 
 /* 발급기 — 위쪽 투입구(어두운 막대) 아래로 영수증이 밀려 나온다. */
 .stage { display: flex; flex-direction: column; min-width: 0; min-height: 440px; }
-.slot { height: 14px; border-radius: 7px; background: #422006; position: relative; z-index: 1; }
-.slot[data-busy] { animation: slotBusy .5s ease-in-out infinite alternate; }
+.slot { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 14px; border-radius: 10px; background: #422006; color: #fde68a; font-size: 10px; font-weight: 800; letter-spacing: .18em; position: relative; z-index: 1; }
+.slot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #fde68a; }
+.slot[data-busy]::after { animation: slotBusy .4s ease-in-out infinite alternate; }
 .paper { display: flex; justify-content: center; margin: -4px 12px 0; overflow: clip; flex: 1; }
 .waiting { align-self: center; font-size: 14px; color: #854d0e; text-align: center; word-break: keep-all; }
 
@@ -44,6 +45,9 @@
 .total { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; }
 .total strong { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .source { font-size: 11px; color: #9ca3af; line-height: 1.5; }
+.barcode { height: 34px; margin-top: 6px; }
+.digits { font-size: 11px; letter-spacing: .5em; text-align: center; color: #6b7280; font-variant-numeric: tabular-nums; }
+.receipt[data-sample] { opacity: .6; }
 .thanks { margin-top: 4px !important; font-size: 12px; font-weight: 700; color: #1d4ed8; text-align: center; }
 
 @media (max-width: 760px) {

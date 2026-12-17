@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BIRTHDAY_MARKET_PATH } from './data/birthdayRoutes';
+import { SAMPLE_RECEIPTS } from './data/sampleReceipts';
 import { rememberBirthdaySelection } from './lib/birthdaySession';
 import { weekdayOf } from './lib/birthdayFrontPage';
 import { dayReceiptContent } from './lib/dayReceipt';
@@ -19,7 +20,10 @@ import styles from './birthdayCollection.module.css';
 export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: boolean; onOpen?: (date: string) => void }) {
   const router = useRouter();
   const today = useBirthdayToday();
-  const { list, remove } = useReceiptCollection();
+  const { list: collected, remove } = useReceiptCollection();
+  // 타임머신 페이지 안에서 아직 한 장도 없으면 예시 수첩(목업)을 보여 준다 — 저장하지 않고, 첫 영수증을 뽑으면 사라진다.
+  const sample = embedded && collected.length === 0;
+  const list = sample ? SAMPLE_RECEIPTS : collected;
   const board = useMemo(() => stampBoard(list, today), [list, today]);
   const stamped = board.filter(stamp => stamp.count > 0).length;
   const done = board.filter(stamp => stamp.done).length;
@@ -33,14 +37,14 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
 
   return <div className={styles.book} data-embedded={embedded || undefined} data-clarity-mask="true">
     <header className={styles.head}>
-      <p className={styles.eyebrow}>내 영수증 수첩</p>
-      <h2 className={styles.heading}>{list.length ? `${list.length}장 모았어요` : '아직 모은 영수증이 없어요'}</h2>
-      {list.length > 0
-        ? <p className={styles.sub}>연대 도장 {stamped}/{board.length} · 완성 {done}개 <span>({STAMP_COMPLETE}장을 모으면 완성)</span></p>
-        : embedded && <p className={styles.sub}>위에서 날짜를 골라 첫 영수증을 뽑아 보세요.</p>}
+      <p className={styles.eyebrow}>{sample ? '영수증 수첩 · 예시' : '내 영수증 수첩'}</p>
+      <h2 className={styles.heading}>{sample ? '이렇게 모여요' : list.length ? `${list.length}장 모았어요` : '아직 모은 영수증이 없어요'}</h2>
+      {sample
+        ? <p className={styles.sub}>카드를 누르거나 위에서 날짜를 골라 첫 영수증을 뽑으면 내 수첩이 시작돼요.</p>
+        : list.length > 0 && <p className={styles.sub}>연대 도장 {stamped}/{board.length} · 완성 {done}개 <span>({STAMP_COMPLETE}장을 모으면 완성)</span></p>}
     </header>
 
-    <ol className={styles.board} aria-label="연대별 도장">
+    <ol className={styles.board} aria-label="연대별 도장" data-sample={sample || undefined}>
       {board.map(stamp => <li key={stamp.decade} className={styles.slot} data-filled={stamp.count > 0 || undefined} data-done={stamp.done || undefined}>
         <span className={styles.stamp} aria-hidden="true">{stamp.done ? '✓' : stamp.count > 0 ? stamp.count : ''}</span>
         <span className={styles.slotLabel}>{stamp.label}<span className={styles.visuallyHidden}>{stamp.done ? ` 완성, ${stamp.count}장` : stamp.count > 0 ? ` ${stamp.count}장, 완성까지 ${STAMP_COMPLETE - stamp.count}장` : ' 비어 있음'}</span></span>
@@ -50,15 +54,15 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
     {receipts.length === 0
       ? !embedded && <Link className={styles.start} href={BIRTHDAY_MARKET_PATH}>영수증 뽑으러 가기</Link>
       : <>
-        <ul className={styles.receipts}>
-          {receipts.map(receipt => <ReceiptCard key={receipt.date} receipt={receipt} today={today} onOpen={open} onRemove={remove} />)}
+        <ul className={styles.receipts} data-sample={sample || undefined}>
+          {receipts.map(receipt => <ReceiptCard key={receipt.date} receipt={receipt} today={today} sample={sample} onOpen={open} onRemove={remove} />)}
         </ul>
         {!embedded && <Link className={styles.more} href={BIRTHDAY_MARKET_PATH}>다른 날 영수증 뽑기</Link>}
       </>}
   </div>;
 }
 
-function ReceiptCard({ receipt, today, onOpen, onRemove }: { receipt: CollectedReceipt; today: string; onOpen: (date: string) => void; onRemove: (date: string) => void }) {
+function ReceiptCard({ receipt, today, sample, onOpen, onRemove }: { receipt: CollectedReceipt; today: string; sample: boolean; onOpen: (date: string) => void; onRemove: (date: string) => void }) {
   // 카드에는 숫자 두 줄과 그날 제목만 — 전체는 '다시 보기'로 꺼낸다.
   const { lines } = useMemo(() => dayReceiptContent(receipt.date, receipt.headline ?? null, today), [receipt.date, receipt.headline, today]);
   const numbers = lines.filter(line => !line.wide).slice(0, 2);
@@ -71,8 +75,8 @@ function ReceiptCard({ receipt, today, onOpen, onRemove }: { receipt: CollectedR
     </dl>
     {receipt.headline && <p className={styles.headline}>{receipt.headline}</p>}
     <div className={styles.actions}>
-      <button type="button" className={styles.open} onClick={() => onOpen(receipt.date)}>다시 보기</button>
-      <button type="button" className={styles.remove} onClick={() => onRemove(receipt.date)} aria-label={`${label} 영수증 빼기`}>빼기</button>
+      <button type="button" className={styles.open} onClick={() => onOpen(receipt.date)}>{sample ? '뽑아 보기' : '다시 보기'}</button>
+      {!sample && <button type="button" className={styles.remove} onClick={() => onRemove(receipt.date)} aria-label={`${label} 영수증 빼기`}>빼기</button>}
     </div>
   </li>;
 }

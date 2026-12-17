@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { BirthdayCollection } from './BirthdayCollection';
 import { BirthdayDateDial } from './BirthdayDateDial';
 import { DayReceipt } from './DayReceipt';
+import { SAMPLE_PREVIEW } from './data/sampleReceipts';
 import { loadDayHeadline, yearsAgo } from './lib/dayReceipt';
 import { parseDate } from './lib/birthdayModel';
 import { useBirthdayToday } from './lib/useBirthdayToday';
@@ -74,11 +75,12 @@ export function TimemachineReceipts() {
         </div>
       </div>
       <div ref={stage} className={styles.stage} aria-live="polite">
-        <div className={styles.slot} aria-hidden="true" data-busy={printing || undefined} />
+        <div className={styles.slot} aria-hidden="true" data-busy={printing || undefined}>AI LENS TIME PRINTER</div>
         <div className={styles.paper}>
           {shown
             ? <DayReceipt key={shown.date} date={shown.date} no={shown.no} headline={shown.headline} today={today} printing={fresh} />
-            : <p className={styles.waiting}>{printing ? '그날 기사를 찾고 있어요.' : '영수증이 여기로 나와요.'}</p>}
+            : printing ? <p className={styles.waiting}>그날 기사를 찾고 있어요.</p>
+              : <DayReceipt date={SAMPLE_PREVIEW.date} no={SAMPLE_PREVIEW.no} today={today} sample />}
         </div>
       </div>
     </div>
