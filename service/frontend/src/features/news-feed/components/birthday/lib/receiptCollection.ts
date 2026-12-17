@@ -50,7 +50,10 @@ export function decadeOf(date: string) {
   return Math.max(FIRST_DECADE, year - (year % 10));
 }
 
-export interface Stamp { decade: number; label: string; count: number }
+/** 한 연대에 이만큼 모으면 도장이 완성된다. */
+export const STAMP_COMPLETE = 3;
+
+export interface Stamp { decade: number; label: string; count: number; done: boolean }
 
 /** 도장판 — 1950년대(이전 포함)부터 오늘이 속한 연대까지 한 칸씩. 칸마다 모은 영수증 수. */
 export function stampBoard(list: CollectedReceipt[], today: string): Stamp[] {
@@ -62,10 +65,29 @@ export function stampBoard(list: CollectedReceipt[], today: string): Stamp[] {
   }
   const board: Stamp[] = [];
   for (let decade = FIRST_DECADE; decade <= last; decade += 10) {
-    board.push({ decade, label: decade === FIRST_DECADE ? '~1950s' : `${decade}s`, count: counts.get(decade) ?? 0 });
+    const count = counts.get(decade) ?? 0;
+    board.push({ decade, label: decade === FIRST_DECADE ? '~1950s' : `${decade}s`, count, done: count >= STAMP_COMPLETE });
   }
   return board;
 }
 
 /** 모은 영수증을 최근에 모은 순으로. */
 export const newestFirst = (list: CollectedReceipt[]) => [...list].sort((a, b) => b.no - a.no);
+
+/** 아무 날이나 뽑기의 첫 날 — 최저시급 자료가 시작되는 해(1988)부터라 뽑은 영수증에 숫자 줄이 빠지지 않는다. */
+export const RANDOM_FROM = '1988-01-01';
+
+const dayNumber = (iso: string) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+const isoOf = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * 아무 날이나 — RANDOM_FROM부터 오늘까지. 아직 모으지 않은 날을 우선해(최대 30번 다시 뽑고) 같은 날이 겹쳐 '새로 모은 느낌'이 줄지 않게 한다.
+ * random은 0 이상 1 미만(테스트에서 고정할 수 있게 받는다).
+ */
+export function randomDay(today: string, collected: readonly string[], random: () => number = Math.random) {
+  const first = dayNumber(RANDOM_FROM), span = dayNumber(today) - first + 1;
+  const have = new Set(collected);
+  let pick = isoOf(first + Math.floor(random() * span));
+  for (let attempt = 0; attempt < 30 && have.has(pick); attempt++) pick = isoOf(first + Math.floor(random() * span));
+  return pick;
+}

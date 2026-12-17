@@ -9,6 +9,11 @@
 .sub { margin-top: 10px !important; font-size: 14.5px; line-height: 1.7; color: #422006; word-break: keep-all; }
 .dial { margin-top: 20px; }
 .error { min-height: 22px; margin-top: 8px !important; font-size: 13px; color: #b91c1c; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.random { min-height: 52px; padding: 0 22px; border: 0; border-radius: 999px; background: #fff; color: #1d4ed8; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.random:hover:not(:disabled) { background: #eff6ff; }
+.random:disabled { opacity: .6; cursor: progress; }
+.random:focus-visible { outline: 2px solid #111827; outline-offset: 3px; }
 .print { align-self: flex-start; min-height: 52px; padding: 0 28px; border: 0; border-radius: 999px; background: #1d4ed8; color: #fff; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
 .print:hover:not(:disabled) { background: #1a44bd; }
 .print:disabled { opacity: .6; cursor: progress; }
@@ -45,7 +50,7 @@
   .machine { grid-template-columns: minmax(0, 1fr); padding: 28px 20px; }
   .stage { min-height: 0; }
   .paper { min-height: 120px; }
-  .print { align-self: stretch; }
+  .buttons > * { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .receipt[data-printing] { animation: printOut 1.1s cubic-bezier(.25, .7, .2, 1) backwards; }

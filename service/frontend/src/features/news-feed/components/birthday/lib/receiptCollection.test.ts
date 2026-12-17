@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLLECTION_LIMIT, addReceipt, decadeOf, newestFirst, parseCollection, removeReceipt, stampBoard } from './receiptCollection';
+import { COLLECTION_LIMIT, RANDOM_FROM, STAMP_COMPLETE, addReceipt, decadeOf, newestFirst, parseCollection, randomDay, removeReceipt, stampBoard } from './receiptCollection';
 
 const at = '2026-12-17T00:00:00.000Z';
 
@@ -67,8 +67,8 @@ describe('도장판', () => {
     list = addReceipt(list, '1999-01-01', at).list;
     list = addReceipt(list, '2024-02-02', at).list;
     const board = stampBoard(list, '2026-12-17');
-    expect(board[0]).toEqual({ decade: 1950, label: '~1950s', count: 0 });
-    expect(board.at(-1)).toEqual({ decade: 2020, label: '2020s', count: 1 });
+    expect(board[0]).toEqual({ decade: 1950, label: '~1950s', count: 0, done: false });
+    expect(board.at(-1)).toEqual({ decade: 2020, label: '2020s', count: 1, done: false });
     expect(board.find(stamp => stamp.decade === 1990)?.count).toBe(2);
     expect(board).toHaveLength(8);
   });
@@ -76,5 +76,30 @@ describe('도장판', () => {
     let list = addReceipt([], '1990-05-04', at).list;
     list = addReceipt(list, '2002-06-05', at).list;
     expect(newestFirst(list).map(r => r.date)).toEqual(['2002-06-05', '1990-05-04']);
+  });
+});
+
+describe('도장 완성', () => {
+  it(`한 연대에 ${STAMP_COMPLETE}장을 모으면 완성`, () => {
+    let list = addReceipt([], '1990-01-01', at).list;
+    list = addReceipt(list, '1991-01-01', at).list;
+    expect(stampBoard(list, '2026-12-17').find(stamp => stamp.decade === 1990)?.done).toBe(false);
+    list = addReceipt(list, '1992-01-01', at).list;
+    expect(stampBoard(list, '2026-12-17').find(stamp => stamp.decade === 1990)?.done).toBe(true);
+  });
+});
+
+describe('randomDay', () => {
+  const today = '2026-12-17';
+  it('첫 날과 오늘 사이의 실제 날짜를 낸다', () => {
+    expect(randomDay(today, [], () => 0)).toBe(RANDOM_FROM);
+    expect(randomDay(today, [], () => 0.999999999)).toBe(today);
+  });
+  it('이미 모은 날은 피해 다시 뽑는다', () => {
+    const values = [0, 0, 0.5];
+    expect(randomDay(today, [RANDOM_FROM], () => values.shift() ?? 0.5)).not.toBe(RANDOM_FROM);
+  });
+  it('계속 겹쳐도 멈추고 날짜를 돌려준다', () => {
+    expect(randomDay(today, [RANDOM_FROM], () => 0)).toBe(RANDOM_FROM);
   });
 });

@@ -7,7 +7,7 @@ import { BIRTHDAY_MARKET_PATH } from './data/birthdayRoutes';
 import { rememberBirthdaySelection } from './lib/birthdaySession';
 import { weekdayOf } from './lib/birthdayFrontPage';
 import { dayReceiptContent } from './lib/dayReceipt';
-import { newestFirst, stampBoard, type CollectedReceipt } from './lib/receiptCollection';
+import { STAMP_COMPLETE, newestFirst, stampBoard, type CollectedReceipt } from './lib/receiptCollection';
 import { useBirthdayToday } from './lib/useBirthdayToday';
 import { useReceiptCollection } from './lib/useReceiptCollection';
 import styles from './birthdayCollection.module.css';
@@ -22,6 +22,7 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
   const { list, remove } = useReceiptCollection();
   const board = useMemo(() => stampBoard(list, today), [list, today]);
   const stamped = board.filter(stamp => stamp.count > 0).length;
+  const done = board.filter(stamp => stamp.done).length;
   const receipts = useMemo(() => newestFirst(list), [list]);
 
   function open(date: string) {
@@ -35,14 +36,14 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
       <p className={styles.eyebrow}>내 영수증 수첩</p>
       <h2 className={styles.heading}>{list.length ? `${list.length}장 모았어요` : '아직 모은 영수증이 없어요'}</h2>
       {list.length > 0
-        ? <p className={styles.sub}>연대 도장 {stamped}/{board.length}</p>
+        ? <p className={styles.sub}>연대 도장 {stamped}/{board.length} · 완성 {done}개 <span>({STAMP_COMPLETE}장을 모으면 완성)</span></p>
         : embedded && <p className={styles.sub}>위에서 날짜를 골라 첫 영수증을 뽑아 보세요.</p>}
     </header>
 
     <ol className={styles.board} aria-label="연대별 도장">
-      {board.map(stamp => <li key={stamp.decade} className={styles.slot} data-filled={stamp.count > 0 || undefined}>
-        <span className={styles.stamp} aria-hidden="true">{stamp.count > 0 ? stamp.count : ''}</span>
-        <span className={styles.slotLabel}>{stamp.label}<span className={styles.visuallyHidden}>{stamp.count > 0 ? ` ${stamp.count}장` : ' 비어 있음'}</span></span>
+      {board.map(stamp => <li key={stamp.decade} className={styles.slot} data-filled={stamp.count > 0 || undefined} data-done={stamp.done || undefined}>
+        <span className={styles.stamp} aria-hidden="true">{stamp.done ? '✓' : stamp.count > 0 ? stamp.count : ''}</span>
+        <span className={styles.slotLabel}>{stamp.label}<span className={styles.visuallyHidden}>{stamp.done ? ` 완성, ${stamp.count}장` : stamp.count > 0 ? ` ${stamp.count}장, 완성까지 ${STAMP_COMPLETE - stamp.count}장` : ' 비어 있음'}</span></span>
       </li>)}
     </ol>
 

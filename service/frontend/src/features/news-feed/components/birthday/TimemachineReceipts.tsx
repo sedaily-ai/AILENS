@@ -7,6 +7,7 @@ import { DayReceipt } from './DayReceipt';
 import { loadDayHeadline, yearsAgo } from './lib/dayReceipt';
 import { parseDate } from './lib/birthdayModel';
 import { useBirthdayToday } from './lib/useBirthdayToday';
+import { randomDay } from './lib/receiptCollection';
 import { useReceiptCollection } from './lib/useReceiptCollection';
 import market from './birthdayMarket.module.css';
 import styles from './dayReceipt.module.css';
@@ -43,6 +44,12 @@ export function TimemachineReceipts() {
     requestAnimationFrame(() => stage.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   }
 
+  function surprise() {
+    const target = randomDay(today, list.map(receipt => receipt.date));
+    setPicked(target);
+    void print(target);
+  }
+
   function reopen(target: string) {
     setPicked(target);
     void print(target);
@@ -59,9 +66,12 @@ export function TimemachineReceipts() {
           <BirthdayDateDial subject="day" today={today} value={date} onChange={value => { setPicked(value); setError(''); }} errorId={`${id}-error`} />
         </div>
         <p id={`${id}-error`} role="alert" className={styles.error}>{error}</p>
-        <button type="button" className={styles.print} onClick={() => void print(date)} disabled={printing} aria-busy={printing}>
-          {printing ? '영수증을 뽑는 중…' : list.some(receipt => receipt.date === date) ? '이 날 영수증 다시 보기' : '영수증 뽑기'}
-        </button>
+        <div className={styles.buttons}>
+          <button type="button" className={styles.print} onClick={() => void print(date)} disabled={printing} aria-busy={printing}>
+            {printing ? '영수증을 뽑는 중…' : list.some(receipt => receipt.date === date) ? '이 날 영수증 다시 보기' : '영수증 뽑기'}
+          </button>
+          <button type="button" className={styles.random} onClick={surprise} disabled={printing}>아무 날이나 뽑기</button>
+        </div>
       </div>
       <div ref={stage} className={styles.stage} aria-live="polite">
         <div className={styles.slot} aria-hidden="true" data-busy={printing || undefined} />
