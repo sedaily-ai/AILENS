@@ -2,11 +2,12 @@
 
 import { useId } from 'react';
 import type { GlanceId } from '../lib/moments';
-import { BLUE, smooth, useAnimate, useRig, type SetFn } from './MomentArt';
+import { smooth, useAnimate, useRig, type SetFn } from './motion';
 
 // 질문 2 선택지 그림 — 그 형태의 화면 하나(기사, 웹툰 폰, 음반 플레이어, 영상 화면)가 움직인다.
 // 글은 기사에 형광펜이 줄을 따라가고, 그림은 웹툰 컷이 넘어가고, 소리는 음반이 돌며 이퀄라이저가 뛰고, 영상은 컷이 바뀐다.
-// 면 채색만 쓴다(윤곽선·그림자 없음). 움직임 엔진은 MomentArt와 같다(useRig). 움직임 줄이기 설정이면 한 프레임(정지 그림)만 그린다.
+// 면 채색만 쓴다(윤곽선·그림자 없음). 움직임 엔진은 motion.ts(useRig). 움직임 줄이기 설정이면 한 프레임(정지 그림)만 그린다.
+const BLUE = '#5b8def';
 const NAVY = '#0f1a2e';
 const CORAL = '#ef7b63';
 const GRAY = '#b4bdcc';
