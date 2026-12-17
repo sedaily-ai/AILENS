@@ -1,6 +1,7 @@
 // 대화 응답 클라이언트 경계. 지금은 데모 구현만 있고, 백엔드가 붙으면 같은 인터페이스의 구현을 바꿔 끼운다.
 // 화면 컴포넌트는 이 인터페이스만 알고, 응답이 고정 시안인지 실제 API인지 모른다.
 import { CMS_API_URL } from '@/shared/config/apiClient';
+import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
 import { DEMO_REPLIES, matchDemoReply, type DemoEvidence, type DemoReply } from '../data/demoReplies';
 import type { ReportDoc } from '../lib/report';
 
@@ -45,26 +46,34 @@ const BUSY_REPLY: DemoReply = {
 
 // 실제 백엔드(lens-cms-api의 /api/v2/lens-chat) 구현. 칩의 응답 id는 시안용이라 쓰지 않고, 문구를 그대로 질문으로 보낸다.
 // 백엔드가 근거 없는 답을 만들지 않으므로(근거 0건이면 notice) 응답을 그대로 화면에 올린다.
+// 대화·보고서 API는 로그인한 사용자만 쓴다 — authFetch가 Cognito ID 토큰을 Bearer로 붙인다. 로그인이 풀렸거나 토큰이 만료돼 401이 오면 다시 로그인하라고 안내한다.
+const LOGIN_REPLY: DemoReply = {
+  text: '로그인이 풀렸어요. 다시 로그인하시면 이어서 답해 드려요.',
+  notice: '로그인 필요 · 로그인 후 다시 물어봐 주세요.',
+  chips: [],
+};
+
 export const httpChatClient: ChatClient = {
   send: async ({ text, history, prevEvidence }) => {
     try {
-      const res = await fetch(`${CMS_API_URL}/api/v2/lens-chat`, {
+      const res = await authFetch(`${CMS_API_URL}/api/v2/lens-chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, history, prev_evidence: prevEvidence }),
       });
+      if (res.status === 401) return LOGIN_REPLY;
       if (res.status === 429) return BUSY_REPLY;
       if (!res.ok) return FAILURE_REPLY;
       const data = (await res.json()) as Partial<DemoReply>;
       if (typeof data.text !== 'string') return FAILURE_REPLY;
       return { text: data.text, evidence: data.evidence, notice: data.notice, chips: data.chips ?? [] };
-    } catch {
-      return FAILURE_REPLY;
+    } catch (e) {
+      return e instanceof NotSignedInError ? LOGIN_REPLY : FAILURE_REPLY;
     }
   },
   report: async (evidence) => {
     try {
-      const res = await fetch(`${CMS_API_URL}/api/v2/lens-report`, {
+      const res = await authFetch(`${CMS_API_URL}/api/v2/lens-report`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ evidence }),
