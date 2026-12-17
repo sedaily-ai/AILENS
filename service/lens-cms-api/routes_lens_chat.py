@@ -1,6 +1,7 @@
 """AI LENS 대화 화면 API — 근거 기사와 함께 답하고(`/api/v2/lens-chat`), 모은 근거로 보고서 초안을 쓴다(`/api/v2/lens-report`).
 
-공개 라우트(로그인 없음)이며 모델 호출 비용이 드므로 입력 길이와 근거 개수를 제한한다.
+로그인한 사용자만 쓴다(Cognito ID 토큰 검증). 모델 호출 비용이 드는 경로라 누구인지 서버에서 확인하고,
+이용자(sub)별로 요청을 제한하며 입력 길이와 근거 개수도 제한한다.
 """
 import asyncio
 
@@ -9,19 +10,32 @@ from fastapi.responses import JSONResponse
 
 import lens_chat
 import lens_report
-from rate_limit import SlidingWindowLimiter, client_ip
+from cognito_auth import AuthError, verify_bearer
+from rate_limit import SlidingWindowLimiter
 
 router = APIRouter()
 _MAX_MESSAGE_CHARS = 300
-# 분당 한도 — 이용자(IP)별과 서버 전체. 보고서는 호출이 무거워 더 좁게 둔다.
+# 분당 한도 — 이용자(로그인 계정)별과 서버 전체. 보고서는 호출이 무거워 더 좁게 둔다.
 _CHAT_LIMIT = SlidingWindowLimiter(per_key=12, total=120)
 _REPORT_LIMIT = SlidingWindowLimiter(per_key=4, total=30)
 _TOO_MANY = JSONResponse(status_code=429, content={"error": "요청이 많아요. 잠시 뒤 다시 시도해 주세요."})
+_LOGIN_REQUIRED = JSONResponse(status_code=401, content={"error": "로그인이 필요해요."})
+
+
+def _user_id(authorization: str | None) -> str | None:
+    """Authorization 헤더가 유효한 Cognito ID 토큰이면 사용자 id(sub), 아니면 None. 키 조회가 네트워크를 쓰므로 스레드에서 부른다."""
+    try:
+        return verify_bearer(authorization)["sub"]
+    except AuthError:
+        return None
 
 
 @router.post("/api/v2/lens-chat")
 async def post_lens_chat(request: Request, payload: dict = Body(...)):
-    if not _CHAT_LIMIT.allow(client_ip(request.headers.get("x-forwarded-for"), request.client.host if request.client else None)):
+    uid = await asyncio.to_thread(_user_id, request.headers.get("authorization"))
+    if uid is None:
+        return _LOGIN_REQUIRED
+    if not _CHAT_LIMIT.allow(uid):
         return _TOO_MANY
     message = str(payload.get("message", "")).strip()
     if not message:
@@ -33,7 +47,10 @@ async def post_lens_chat(request: Request, payload: dict = Body(...)):
 
 @router.post("/api/v2/lens-report")
 async def post_lens_report(request: Request, payload: dict = Body(...)):
-    if not _REPORT_LIMIT.allow(client_ip(request.headers.get("x-forwarded-for"), request.client.host if request.client else None)):
+    uid = await asyncio.to_thread(_user_id, request.headers.get("authorization"))
+    if uid is None:
+        return _LOGIN_REQUIRED
+    if not _REPORT_LIMIT.allow(uid):
         return _TOO_MANY
     topic = payload.get("topic") if isinstance(payload.get("topic"), str) else None
     doc = await asyncio.to_thread(lens_report.generate_report, payload.get("evidence"), topic)

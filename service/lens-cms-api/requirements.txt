@@ -2,4 +2,6 @@ fastapi==0.115.6
 uvicorn[standard]==0.32.1
 psycopg2-binary==2.9.10
 boto3==1.35.0
+# 대화·보고서 API가 Cognito ID 토큰(RS256)을 검증한다 — cognito_auth.py. [crypto]는 RSA 서명 확인에 필요하다.
+PyJWT[crypto]==2.15.1
 # 웹 푸시용 cryptography·pywebpush는 알림 워커와 함께 뺐다(2026-10-20 기능 다이어트).
