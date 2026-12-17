@@ -32,6 +32,13 @@ export function dayReceiptContent(date: string, headline: string | null, today: 
   return { lines, elapsed: elapsedLabel(date, today), sources };
 }
 
+/** 영수증에 찍는 발급일(KST) — 저장된 발급 시각이 있으면 그날, 없으면(예시·방금 뽑은 것) 오늘. */
+export function issuedDate(issuedAt: string | undefined, today: string) {
+  const time = issuedAt ? Date.parse(issuedAt) : NaN;
+  if (Number.isNaN(time)) return today;
+  return new Date(time + 9 * 3_600_000).toISOString().slice(0, 10);
+}
+
 /** 오늘에서 years년 전 같은 월·일. 윤년의 2월 29일은 2월 28일로 맞춘다. */
 export function yearsAgo(today: string, years: number) {
   const [year, month, day] = today.split('-').map(Number);

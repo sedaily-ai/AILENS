@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { InkFilter } from './InkFilter';
 import { BIRTHDAY_MARKET_PATH } from './data/birthdayRoutes';
 import { SAMPLE_RECEIPTS } from './data/sampleReceipts';
 import { rememberBirthdaySelection } from './lib/birthdaySession';
@@ -36,6 +37,8 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
   }
 
   return <div className={styles.book} data-embedded={embedded || undefined} data-clarity-mask="true">
+    {/* 타임머신 페이지에서는 발급기가 이미 도장 필터를 두었으므로 따로 둘 때만 넣는다. */}
+    {!embedded && <InkFilter />}
     <header className={styles.head}>
       <p className={styles.eyebrow}>{sample ? '영수증 수첩 · 예시' : '내 영수증 수첩'}</p>
       <h2 className={styles.heading}>{sample ? '이렇게 모여요' : list.length ? `${list.length}장 모았어요` : '아직 모은 영수증이 없어요'}</h2>
@@ -46,8 +49,12 @@ export function BirthdayCollection({ embedded = false, onOpen }: { embedded?: bo
 
     <ol className={styles.board} aria-label="연대별 도장" data-sample={sample || undefined}>
       {board.map(stamp => <li key={stamp.decade} className={styles.slot} data-filled={stamp.count > 0 || undefined} data-done={stamp.done || undefined}>
-        <span className={styles.stamp} aria-hidden="true">{stamp.done ? '✓' : stamp.count > 0 ? stamp.count : ''}</span>
-        <span className={styles.slotLabel}>{stamp.label}<span className={styles.visuallyHidden}>{stamp.done ? ` 완성, ${stamp.count}장` : stamp.count > 0 ? ` ${stamp.count}장, 완성까지 ${STAMP_COMPLETE - stamp.count}장` : ' 비어 있음'}</span></span>
+        <span className={styles.stamp} aria-hidden="true">
+          <small>{stamp.label}</small>
+          <b>{stamp.count}</b>
+          <i>완성</i>
+        </span>
+        <span className={styles.visuallyHidden}>{stamp.label} {stamp.done ? `완성, ${stamp.count}장` : stamp.count > 0 ? `${stamp.count}장, 완성까지 ${STAMP_COMPLETE - stamp.count}장` : '비어 있음'}</span>
       </li>)}
     </ol>
 
@@ -67,16 +74,16 @@ function ReceiptCard({ receipt, today, sample, onOpen, onRemove }: { receipt: Co
   const { lines } = useMemo(() => dayReceiptContent(receipt.date, receipt.headline ?? null, today), [receipt.date, receipt.headline, today]);
   const numbers = lines.filter(line => !line.wide).slice(0, 2);
   const label = receipt.date.replaceAll('-', '.');
-  return <li className={styles.receipt}>
+  return <li className={styles.card}><article className={styles.receipt}>
     <p className={styles.no}>No.{String(receipt.no).padStart(3, '0')}</p>
     <h3 className={styles.date}>{label} <span>{weekdayOf(receipt.date)}</span></h3>
     <dl className={styles.lines}>
-      {numbers.map(line => <div key={line.label}><dt>{line.label}</dt><dd>{line.value}</dd></div>)}
+      {numbers.map(line => <div key={line.label}><dt>{line.label}</dt><span className={styles.leader} aria-hidden="true" /><dd>{line.value}</dd></div>)}
     </dl>
     {receipt.headline && <p className={styles.headline}>{receipt.headline}</p>}
     <div className={styles.actions}>
       <button type="button" className={styles.open} onClick={() => onOpen(receipt.date)}>{sample ? '뽑아 보기' : '다시 보기'}</button>
       {!sample && <button type="button" className={styles.remove} onClick={() => onRemove(receipt.date)} aria-label={`${label} 영수증 빼기`}>빼기</button>}
     </div>
-  </li>;
+  </article></li>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barcodeBackground, dayReceiptContent, yearsAgo } from './dayReceipt';
+import { barcodeBackground, dayReceiptContent, issuedDate, yearsAgo } from './dayReceipt';
 
 const today = '2026-12-17';
 
@@ -34,6 +34,16 @@ describe('barcodeBackground', () => {
     const stops = [...barcodeBackground('1988-09-17').matchAll(/(#[0-9a-f]+) (\d+)px (\d+)px/g)];
     expect(stops.length).toBeGreaterThan(10);
     stops.forEach((stop, index) => { if (index > 0) expect(stop[2]).toBe(stops[index - 1][3]); });
+  });
+});
+
+describe('issuedDate', () => {
+  it('발급 시각을 한국 날짜로 바꾸고, 없거나 깨졌으면 오늘을 쓴다', () => {
+    expect(issuedDate('2026-12-16T16:00:00.000Z', today)).toBe('2026-12-17');
+    expect(issuedDate('2026-12-16T14:59:00.000Z', today)).toBe('2026-12-16');
+    expect(issuedDate(undefined, today)).toBe(today);
+    expect(issuedDate('', today)).toBe(today);
+    expect(issuedDate('깨진 값', today)).toBe(today);
   });
 });
 
