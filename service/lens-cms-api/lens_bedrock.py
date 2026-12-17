@@ -49,11 +49,37 @@ def invoke(model_id: str, system: str, messages: list, max_tokens: int, kind: st
     )
     body = json.loads(resp["body"].read())
     text = "".join(b.get("text", "") for b in body.get("content", []) if b.get("type") == "text")
+    _log_usage(kind, body)
+    if body.get("stop_reason") == "max_tokens":
+        logger.warning("[lens-bedrock] max_tokens 도달 — 출력이 잘렸을 수 있음 (len=%d)", len(text))
+    return text
+
+
+def _log_usage(kind: str, body: dict) -> None:
     usage = body.get("usage") or {}
     logger.warning(
         "[lens-usage] kind=%s in=%s cache_write=%s cache_read=%s out=%s",
         kind, usage.get("input_tokens"), usage.get("cache_creation_input_tokens", 0), usage.get("cache_read_input_tokens", 0), usage.get("output_tokens"),
     )
-    if body.get("stop_reason") == "max_tokens":
-        logger.warning("[lens-bedrock] max_tokens 도달 — 출력이 잘렸을 수 있음 (len=%d)", len(text))
-    return text
+
+
+def invoke_tools(model_id: str, system: str, messages: list, tools: list, max_tokens: int = 400, kind: str = "agent-collect") -> dict:
+    """도구 호출(tool use) 한 번 — 응답 본문(content 블록, stop_reason)을 그대로 돌려준다. 에이전트 수집 루프가 쓴다.
+    같은 프로필·같은 본문 형식에 tools 만 더한다(2026-12-17 스파이크로 지원 확인: docs/architecture/lens-챗봇-에이전트-경로-v1-설계.md 13장)."""
+    resp = _get_client().invoke_model(
+        modelId=model_id,
+        contentType="application/json",
+        accept="application/json",
+        body=json.dumps({
+            "anthropic_version": "bedrock-2023-05-31",
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": messages,
+            "tools": tools,
+            "tool_choice": {"type": "auto"},
+            "thinking": {"type": "disabled"},
+        }),
+    )
+    body = json.loads(resp["body"].read())
+    _log_usage(kind, body)
+    return body

@@ -13,8 +13,9 @@ import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
+import lens_agent
 import lens_bedrock
 from fact_gate import numbers_supported
 from reply_cache import TTLCache, normalize, reply_key
@@ -85,9 +86,20 @@ PERSONAS: Dict[str, Dict[str, str]] = {
 }
 
 
-def system_prompt(persona: str = "default") -> str:
+# 에이전트 경로의 답 쓰기 추가 규칙 — 근거에 각도 라벨이 붙어 오므로 각도마다 서로 다른 보도를 대비해 쓴다.
+_AGENT_ADDENDUM = (
+    "\n[여러 각도 규칙] 근거 기사 앞의 괄호는 그 기사를 찾은 각도입니다(원인·영향·반대 시각·비교·내 일).\n"
+    "- 근거가 있는 각도마다 한 문장씩, 서로 다른 보도를 대비해 쓰고 전체 4~6문장으로 마칩니다. 각도 이름(괄호 표기)을 본문에 그대로 쓰지 않고 자연스러운 문장으로 풀어 씁니다.\n"
+    "- 근거가 없는 각도는 쓰지 않습니다. 기사에서 확인되지 않는 부분이 질문의 핵심이면 '기사에서는 확인되지 않는다'고 한 문장으로 밝힙니다.\n"
+    "- 같은 사실을 두 번 쓰지 않습니다. 각도 라벨이 달린 근거도 기사에 있는 내용만 옮깁니다.\n"
+    "- 서로 다른 기사의 내용을 한 기사의 내용처럼 묶지 않습니다. 기사마다 보도 날짜를 밝혀 구분하고, '같은 기사에서'라는 표현은 쓰지 않습니다."
+)
+
+
+def system_prompt(persona: str = "default", agent: bool = False) -> str:
     p = PERSONAS.get(persona) or PERSONAS["default"]
-    return _SYSTEM_TEMPLATE.format(style=p["style"], chip_style=p["chip_style"])
+    base = _SYSTEM_TEMPLATE.format(style=p["style"], chip_style=p["chip_style"])
+    return base + _AGENT_ADDENDUM if agent else base
 
 
 _SYSTEM = system_prompt()
@@ -302,7 +314,8 @@ def _spoken_date(date: str) -> str:
 
 def build_prompt(message: str, evidence: List[Dict[str, Any]]) -> str:
     today = datetime.now(_KST).strftime("%Y-%m-%d")
-    lines = [f"[{i + 1}] {_spoken_date(e['date'])} · {e['title']} — {e['note']}" for i, e in enumerate(evidence)]
+    # 에이전트 경로의 근거에는 찾은 각도가 붙어 온다 — 앞에 괄호로 알려 준다(빠른 경로는 각도가 없어 그대로).
+    lines = [f"[{i + 1}] {'(' + lens_agent.ANGLES[e['angle']] + ') ' if e.get('angle') in lens_agent.ANGLES else ''}{_spoken_date(e['date'])} · {e['title']} — {e['note']}" for i, e in enumerate(evidence)]
     return f"[오늘] {today}\n[근거 기사]\n" + "\n".join(lines) + f"\n\n[질문]\n{message}"
 
 
@@ -400,12 +413,12 @@ def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context:
     return reply
 
 
-def _call_model(prompt: str, history: List[Dict[str, str]], persona: str = "default") -> str:
+def _call_model(prompt: str, history: List[Dict[str, str]], persona: str = "default", agent: bool = False) -> str:
     messages = list(history) + [{"role": "user", "content": prompt}]
     # Bedrock 은 첫 메시지가 user 여야 한다.
     while messages and messages[0]["role"] != "user":
         messages.pop(0)
-    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, system_prompt(persona), messages, 800, kind="chat", cache_system=True)
+    return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, system_prompt(persona, agent), messages, 1000 if agent else 800, kind="agent-write" if agent else "chat", cache_system=True)
 
 
 _MAX_PLAN_QUERIES = 4
@@ -458,10 +471,46 @@ def plan_queries(message: str, history: List[Dict[str, str]]) -> List[str]:
         return []
 
 
-def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None, persona: str = "default") -> Dict[str, Any]:
+def _agent_reply(message: str, hist: List[Dict[str, str]], prev_evidence: Any, persona: str) -> Optional[Dict[str, Any]]:
+    """에이전트 경로: 모델이 여러 각도로 근거를 모으고(lens_agent.gather), 답 쓰기·검증은 빠른 경로와 같은 코드를 쓴다.
+    근거를 못 모았거나 답이 근거를 하나도 못 달면 None — 호출한 쪽이 빠른 경로로 되돌린다."""
+    gathered = lens_agent.gather(message, hist, clean_prev_evidence(prev_evidence))
+    if not gathered.evidence:
+        return None
+    context = " ".join(m["content"] for m in hist if m["role"] == "assistant")
+    asked_all = [message] + [m["content"] for m in hist if m["role"] == "user"]
+    reply = build_reply(parse_model_text(_call_model(build_prompt(message, gathered.evidence), hist, persona, agent=True)), gathered.evidence, context, asked_all)
+    if not reply["evidence"]:
+        return None
+    covered = list(dict.fromkeys(c["angle"] for c in reply["evidence"] if c.get("angle")))
+    # 다음 질문은 모델이 아니라 서버가 정한다: 아직 다루지 않은 각도 2개(모두 다뤘으면 모델이 만든 칩을 그대로 둔다).
+    reply["chips"] = lens_agent.angle_chips(covered) or reply["chips"]
+    reply["steps"] = gathered.steps
+    reply["angles"] = lens_agent.angle_summary(covered)
+    return reply
+
+
+def _try_agent(agent_gate: Optional[Callable[[], bool]], message: str, hist: List[Dict[str, str]], prev_evidence: Any, persona: str) -> Optional[Dict[str, Any]]:
+    """에이전트 경로를 쓸 수 있는 사용자(롤아웃 + 사용자별 한도)일 때만 시도한다. 어떤 오류든 None으로 돌려 빠른 경로가 이어 답하게 한다."""
+    if agent_gate is None or not agent_gate():
+        return None
+    try:
+        return _agent_reply(message, hist, prev_evidence, persona)
+    except Exception as e:
+        logger.warning("[lens-agent] 실패, 빠른 경로로 되돌림: %s", e)
+        return None
+
+
+def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None, persona: str = "default", agent_gate: Optional[Callable[[], bool]] = None) -> Dict[str, Any]:
+    """agent_gate: 이 요청에 에이전트 경로를 써도 되는지(롤아웃 대상이고 한도가 남았는지) 알려 주는 함수. None이면 항상 빠른 경로."""
     hist = clean_history(history)
     if _THANKS.match(message):
         return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
+    agent_tried = False
+    if lens_agent.wants_agent(message):  # 비교·인과·전망·찬반·영향 질문은 여러 각도로 모은다
+        agent_tried = True
+        if (r := _try_agent(agent_gate, message, hist, prev_evidence, persona)) is not None:
+            return r
     kws = search_keywords(message, hist)
     timeline = is_timeline(message)
     fresh = retrieve_evidence(message, limit=6 if timeline else 4, keywords=kws, days=14 if timeline else 7, chronological=timeline)
@@ -470,6 +519,9 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     prev_cards = clean_prev_evidence(prev_evidence) if is_followup(message, hist) else []
     evidence = merge_evidence(prev_cards, fresh, cap=cap)
     planned: List[str] = []
+    # 빠른 경로의 근거가 빈약하면 에이전트가 다시 찾는다(켜져 있고 아직 안 써 봤을 때). 없으면 지금처럼 플래너로 한 번 더 찾는다.
+    if len(evidence) < _THIN and not agent_tried and (r := _try_agent(agent_gate, message, hist, prev_evidence, persona)) is not None:
+        return r
     if len(evidence) < _THIN:
         planned = plan_queries(message, hist)
         if planned:

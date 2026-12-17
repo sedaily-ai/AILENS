@@ -8,6 +8,7 @@ import asyncio
 from fastapi import APIRouter, Body, Request
 from fastapi.responses import JSONResponse
 
+import lens_agent
 import lens_chat
 import lens_report
 from cognito_auth import AuthError, verify_bearer
@@ -18,6 +19,7 @@ _MAX_MESSAGE_CHARS = 300
 # 분당 한도 — 이용자(로그인 계정)별과 서버 전체. 보고서는 호출이 무거워 더 좁게 둔다.
 _CHAT_LIMIT = SlidingWindowLimiter(per_key=12, total=120)
 _REPORT_LIMIT = SlidingWindowLimiter(per_key=4, total=30)
+_AGENT_LIMIT = SlidingWindowLimiter(per_key=4, total=40)  # 에이전트 경로(모델 호출 2~4회)는 분당 사용자별 4회, 서버 전체 40회
 _TOO_MANY = JSONResponse(status_code=429, content={"error": "요청이 많아요. 잠시 뒤 다시 시도해 주세요."})
 _LOGIN_REQUIRED = JSONResponse(status_code=401, content={"error": "로그인이 필요해요."})
 
@@ -42,7 +44,9 @@ async def post_lens_chat(request: Request, payload: dict = Body(...)):
         return JSONResponse(status_code=400, content={"error": "메시지를 입력해주세요."})
     if len(message) > _MAX_MESSAGE_CHARS:
         return JSONResponse(status_code=400, content={"error": "질문은 300자 이내로 입력해주세요."})
-    return await asyncio.to_thread(lens_chat.generate_lens_reply, message, payload.get("history"), payload.get("prev_evidence"))
+    # 에이전트 경로는 롤아웃 대상(LENS_CHAT_AGENT_PERCENT)에게만 열고, 호출이 무거워 사용자별 한도를 따로 둔다. 한도를 넘으면 빠른 경로로 답한다(거절하지 않는다).
+    gate = (lambda: _AGENT_LIMIT.allow(uid)) if lens_agent.in_rollout(uid) else None
+    return await asyncio.to_thread(lens_chat.generate_lens_reply, message, payload.get("history"), payload.get("prev_evidence"), "default", gate)
 
 
 @router.post("/api/v2/lens-report")

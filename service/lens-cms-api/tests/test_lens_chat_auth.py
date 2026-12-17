@@ -44,7 +44,7 @@ def _public_key(monkeypatch):
     monkeypatch.setattr(cognito_auth, "_signing_key", lambda token: _KEY.public_key())
     monkeypatch.setattr(routes_lens_chat, "_CHAT_LIMIT", SlidingWindowLimiter(per_key=2, total=10))
     monkeypatch.setattr(routes_lens_chat, "_REPORT_LIMIT", SlidingWindowLimiter(per_key=1, total=10))
-    monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", lambda m, h=None, p=None: {"text": f"답:{m}", "chips": []})
+    monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", lambda m, h=None, p=None, persona="default", gate=None: {"text": f"답:{m}", "chips": []})
     monkeypatch.setattr(routes_lens_chat.lens_report, "generate_report", lambda e, t=None: {"sections": [], "sources": []})
 
 
@@ -132,3 +132,20 @@ def test_unauthenticated_requests_do_not_use_the_rate_budget(client):
     for _ in range(5):
         assert client.post("/api/v2/lens-chat", json={"message": "x"}).status_code == 401
     assert client.post("/api/v2/lens-chat", json={"message": "x"}, headers=bearer(make_token())).status_code == 200
+
+
+def test_agent_gate_only_for_rollout_users_and_limited_per_user(client, monkeypatch):
+    seen = {}
+
+    def spy(m, h=None, p=None, persona="default", gate=None):
+        seen[m] = gate
+        return {"text": "x", "chips": []}
+
+    monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", spy)
+    monkeypatch.setattr(routes_lens_chat.lens_agent, "in_rollout", lambda uid, percent=None: uid == "on-user")
+    monkeypatch.setattr(routes_lens_chat, "_AGENT_LIMIT", SlidingWindowLimiter(per_key=1, total=10))
+    on, off = bearer(make_token(sub="on-user")), bearer(make_token(sub="off-user"))
+    assert client.post("/api/v2/lens-chat", json={"message": "켠 사용자"}, headers=on).status_code == 200
+    assert client.post("/api/v2/lens-chat", json={"message": "끈 사용자"}, headers=off).status_code == 200
+    assert callable(seen["켠 사용자"]) and seen["끈 사용자"] is None
+    assert [seen["켠 사용자"](), seen["켠 사용자"]()] == [True, False]  # 사용자별 분당 한도(여기서는 1회)가 지켜진다
