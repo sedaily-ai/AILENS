@@ -12,7 +12,7 @@ import { MemoryFrontPage } from './MemoryFrontPage';
 import { ArticleModal } from './ArticleModal';
 import { hintQuestion, loadDayArticles, type ArticlesState, type MemoryArticle } from './lib/dayArticles';
 import { SEED_COLLECTIONS } from './data/seedCollections';
-import { DEFAULT_HEADLINE, HEADLINE_MAX, STORY_MAX, type MemoryPhoto, type Visibility } from './lib/memoryModel';
+import { DEFAULT_HEADLINE, HEADLINE_MAX, STORY_MAX, type MemoryPhoto } from './lib/memoryModel';
 import { useSavedDate, writeDraft, type SavedDateKind } from './lib/memoryStore';
 import { convertPhoto, validatePhoto } from './lib/photoConvert';
 import styles from './memory.module.css';
@@ -37,7 +37,6 @@ export function MemoryMaker({initial,done}:{initial?:MemoryDraft;done?:()=>void}
   const setParts = (next: Parts) => setTyped(next);
   const [headline, setHeadline] = useState(initial?.headline ?? '');
   const [story, setStory] = useState(initial?.story ?? '');
-  const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? 'private');
   const [photo, setPhoto] = useState<MemoryPhoto | null>(initial?.photo ?? null);
   const [photoError, setPhotoError] = useState('');
   const [converting, setConverting] = useState(false);
@@ -92,7 +91,7 @@ export function MemoryMaker({initial,done}:{initial?:MemoryDraft;done?:()=>void}
 
   function submit() {
     if (!valid) { setSubmitError(incomplete || !iso ? '날짜를 모두 넣어 주세요.' : `1900년 1월 1일부터 오늘까지의 날짜를 넣어 주세요.`); return; }
-    writeDraft({ date: iso, headline, story, visibility, photo, createdAt: new Date().toISOString() });
+    writeDraft({ date: iso, headline, story, visibility: 'private', photo, createdAt: new Date().toISOString() });
     done?.();
   }
 
@@ -159,7 +158,7 @@ export function MemoryMaker({initial,done}:{initial?:MemoryDraft;done?:()=>void}
               <span>눌러서 고르거나 끌어다 놓으세요</span>
             </div>}
         </label>
-        {photo && <button type="button" className={styles.chip} onClick={()=>setPhoto(null)}>사진 빼기</button>}<p className={styles.uploadNote}>JPG, PNG 파일 지원 (최대 10MB) · 사진은 이 기기에서만 바뀌고 위치 정보는 지워져요</p>
+        <p className={styles.uploadNote}>JPG, PNG 파일 지원 (최대 10MB) · 사진은 이 기기에서만 바뀌고 위치 정보는 지워져요</p>
         <p className={styles.uploadError} role="alert">{photoError}</p>
         {photo && <button type="button" className={styles.removePhoto} onClick={() => setPhoto(null)}>사진 빼기</button>}
       </section>
@@ -191,16 +190,8 @@ export function MemoryMaker({initial,done}:{initial?:MemoryDraft;done?:()=>void}
         <p className={styles.counter}>{story.length}/{STORY_MAX}</p>
       </section>
 
-      <section className={styles.field} aria-labelledby={`${id}-visibility`}>
-        <h2 id={`${id}-visibility`} className={styles.fieldTitle}>05　공개 범위</h2>
-        <div className={styles.toggle} role="group" aria-label="공개 범위">
-          <button type="button" aria-pressed={visibility === 'private'} onClick={() => setVisibility('private')}>나만 보기</button>
-          <button type="button" aria-pressed={visibility === 'public'} onClick={() => setVisibility('public')}>사람들의 컬렉션에 익명 공개</button>
-        </div>
-        <p className={styles.toggleNote}>{visibility === 'public' ? '익명으로만 보이고, 실명과 계정은 나오지 않아요. (공개 컬렉션은 서버가 생기면 열려요)' : '나만 볼 수 있어요. 이 기기에만 저장돼요.'}</p>
-      </section>
-
-      <button type="submit" className={styles.cta} disabled={converting}>결과 확인 →</button>
+      <p className={styles.toggleNote}>사진과 사연은 공개되지 않아요. 완성 후 아카이브에 저장하면 이 브라우저에서 다시 볼 수 있어요.</p>
+      <button type="submit" className={styles.cta} disabled={converting}>특별판 완성하기 →</button>
       <p className={styles.dateError} role="alert">{submitError}</p>
     </form>
 
@@ -210,7 +201,7 @@ export function MemoryMaker({initial,done}:{initial?:MemoryDraft;done?:()=>void}
         subline={story.trim().split('\n')[0]?.slice(0, 30) || undefined}
         photo={photo?.news ?? null} articles={articles} onOpenArticle={setOpened} onPickDate={setDate} />
         : <p role="status">날짜를 완성하면 1면이 펼쳐집니다.</p>}
-      <p className={styles.fieldHint}>{!photo && '서울 삽화는 미리보기용입니다. '}신문과 함께 그날의 물가와 환율을 담은 추억 영수증을 만들어 드려요.</p>
+      <p className={styles.fieldHint}>{!photo && '사진이 없으면 지면에 서울 삽화가 들어갑니다. '}신문과 함께 그날의 물가와 환율을 담은 추억 영수증을 만들어 드려요.</p>
       <button type="button" className={styles.jumpEdition} onClick={() => document.getElementById('edition-form')?.scrollIntoView()}>편집으로 돌아가기 ↑</button>
     </aside>
     {opened && <ArticleModal article={opened} date={articles.status === 'ok' ? articles.substitutedFor ?? iso : iso} onClose={() => setOpened(null)} />}

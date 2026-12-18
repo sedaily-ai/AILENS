@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GlanceArt } from './GlanceArt';
 import { GlanceOption, GLANCE_OPTION_CSS } from './GlanceOption';
-import { Mascot, mascotFor } from './Mascot';
+import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
 import { PeopleDots } from './MomentViews';
 import { MomentClock } from './MomentViews';
 import { SKY_KEY } from './SkySync';
@@ -98,7 +98,7 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
         .mpk-me .mpk-me-ask { grid-column: 1 / -1; max-width: none; margin-top: 8px; padding-top: 14px; border-top: 1px solid rgba(15,23,42,.12); }
         .mpk-me-ask.is-flow { grid-column: auto; margin-left: 62px; }
         .mpk-me-ask.is-voting .mpk-ask-chips { display: none; }
-        .mpk-me-ask.is-voting .mpk-composer { opacity: .72; }
+
         /* 유리(반투명 + 흐림) 질감 — 뒤의 하늘색이 비쳐서 화면 분위기와 한 덩어리로 보이게 한다. */
         .mpk-ask-chips { display: flex; flex-wrap: wrap; gap: 8px; }
         .mpk-ask-chip { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 15px 0 12px; border: 1px solid rgba(255,255,255,.7); border-radius: 999px; background: rgba(255,255,255,.42); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); font: inherit; font-size: 13.5px; font-weight: 600; color: ${INK}; cursor: pointer; box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 4px 14px -8px rgba(17,34,58,.35); transition: transform .18s ease, background .18s ease, box-shadow .18s ease; }
@@ -143,7 +143,7 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
               go(text);
             }
           }}
-          placeholder={voting ? '투표를 마치면 내 습관에 맞춰 답해 드려요' : '오늘 뉴스에서 궁금한 걸 물어보세요. 예) 환율 왜 올랐어?'}
+          placeholder={voting ? '예) 오늘 환율은 왜 올랐나요?' : '오늘 뉴스에서 궁금한 걸 물어보세요. 예) 환율 왜 올랐어?'}
           aria-label="대화로 질문하기"
         />
         <button type="submit" disabled={!text.trim()} aria-label="보내기">
@@ -177,6 +177,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
     }
   }, [sky]);
   // 접기·펼치기 — 기본은 펼침. 접은 상태는 이 기기에 기억한다(서버 HTML과 어긋나지 않게 마운트 후 읽음).
+  const [clock, setClock] = useState(false);
   const [folded, setFolded] = useState(false);
   useEffect(() => {
     try {
@@ -419,32 +420,49 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         }
       `}</style>
 
-      <div className="mpk-bar2">
-        <span className="mpk-bar2-t">
-          <b>뉴스 습관 투표</b>
-          {dist ? ` · ${dist.total}명 참여` : ''}
-          {folded && <span className="mpk-bar2-q"> — 뉴스, 주로 언제 보게 되나요?</span>}
-        </span>
-        <div className="mpk-bar2-r">
-          <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>
-            {folded ? '펼치기' : '접기'}
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ transform: folded ? 'none' : 'rotate(180deg)', transition: 'transform .2s ease' }}><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </button>
-        </div>
+      <style>{`
+        .mpk-welcome { display:flex; justify-content:center; align-items:center; gap:16px; margin-bottom:16px; }
+        .mpk-welcome h2 { font:800 clamp(21px,2.65vw,34px)/1.4 'Noto Serif KR',serif; color:var(--sky-ink,#17263a); letter-spacing:-.045em; word-break:keep-all; }
+        .mpk .mpk-me-ask.is-flow { width:100%; max-width:680px; margin:0 auto; }
+        .mpk .mpk-composer-hint { align-self:center; margin:0; font-weight:400; }
+        .mpk-poll { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px 18px; margin:22px auto 0; color:var(--sky-ink,#23324a); font-size:14px; }
+        .mpk-poll small { font-size:12px; opacity:.72; }
+        .mpk-slots { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+        .mpk-slots button { padding:10px 18px; border:1px solid #24375530; border-radius:24px; background:#ffffff65; font-weight:600; cursor:pointer; }
+        .mpk-slots button:hover,.mpk-slots button[aria-pressed=true] { background:#213956; color:white; }
+        .mpk .mpk-clockwrap { margin:16px auto; width:100%; max-width:740px; }
+        .mpk .mpk-thread:empty {display:none}
+        .mpk .mpk-thread { width:100%; max-width:860px; margin:18px auto 0; }
+        @media(max-width:600px){
+          .mpk-welcome {gap:10px}
+          .mpk-welcome img {max-width:58px!important}
+          .mpk-welcome h2 {max-width:10em;text-wrap:balance}
+          .mpk-slots {order:3;width:100%;gap:5px}
+          .mpk-slots button {padding:10px 0;font-size:13px}
+          .mpk-poll {gap:10px;font-size:13px}
+          .mpk .mpk-composer {padding:7px 8px 7px 14px;gap:6px;min-height:56px}
+          .mpk .mpk-composer textarea::placeholder {font-size:13px}
+        }
+      `}</style>
+      <div className="mpk-welcome">
+        <Mascot name={pickM ? SCENE_OF_MOMENT[pickM] : 'read'} height={80} />
+        <h2>오늘은 어떤 뉴스가 궁금하세요?</h2>
+      </div>
+      <AskBar flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
+      <div className="mpk-poll">
+        <span>뉴스는 주로 언제 보세요? {dist && <small>· {dist.total}명 참여</small>}</span>
+        {!folded && <div className="mpk-slots">
+          {MOMENTS.map(m=><button key={m.id} type="button" aria-pressed={pickM===m.id} onClick={()=>pickMoment(m.id)}>{m.short}</button>)}
+        </div>}
+        {!folded && <button className="mpk-fold" type="button" aria-expanded={clock} onClick={()=>setClock(!clock)}>{clock?'시계 닫기':'시계로 보기'}</button>}
+        <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>{folded ? '투표 펼치기' : '접기'}</button>
       </div>
       {!folded && (
       <>
+      {clock && <div className="mpk-clockwrap">
+        <MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact />
+      </div>}
       <div className="mpk-thread">
-        <div className="mpk-bot">
-          <Mascot name={mascotFor(pickM, pickG)} height={52} />
-          <div className="mpk-bub">
-            <span className="mpk-k">뉴스 습관 · 대화로 알아볼게요</span>
-            <p className="mpk-h">뉴스는 보통 언제 보세요? 하루에서 가장 가까운 때를 골라 주세요.</p>
-          </div>
-        </div>
-        <div className="mpk-clockwrap">
-          <MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact />
-        </div>
         {curM && (
           <>
             <button type="button" className="mpk-me-bub mpk-me-btn" onClick={() => setPickM(null)} aria-label="언제인지 다시 고르기">{curM.tag}</button>
@@ -490,18 +508,9 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
                 </div>
               </div>
             )}
-            {curG && (
-              <div className="mpk-bot mpk-go-row">
-                <Mascot name={mascotFor(pickM, pickG)} height={52} />
-                <div className="mpk-bub mpk-go">
-                  <p className="mpk-go-t">이제 궁금한 걸 아래에서 물어볼 수 있어요</p>
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>
-      <AskBar flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
       {qStep === 2 && (
         <div className="mpk-actions">
           <button type="button" className="mpk-back" onClick={resetPicks}>← 다시 고르기</button>

@@ -12,7 +12,9 @@ export function MemoryReceipt({ date, serial, createdAt, visibility, handle, pho
   date: string; serial: string; createdAt: string; visibility: Visibility; /** 공개 기록의 익명 닉네임. 없으면 추억 번호에서 만든다. */ handle?: string;
   photo: string | null; rows: IndicatorRow[] | null; level: number; preview?: boolean; printing?: boolean;
 }) {
-  const time = new Date(Date.parse(createdAt) + 9 * 3_600_000).toISOString().slice(11, 19);
+  const time = /^\d{8}-\d{6}$/.test(serial)
+    ? [serial.slice(9,11),serial.slice(11,13),serial.slice(13)].join(':')
+    : new Date(Date.parse(createdAt) + 9 * 3_600_000).toISOString().slice(11, 19);
   return <article className={styles.receipt} data-printing={printing || undefined} aria-label="추억 영수증">
     <h2 className={styles.receiptTitle}>서울경제 뉴스 발행 영수증</h2>
     <p className={styles.receiptEn}>SEOUL ECONOMY NEWS RECEIPT</p>

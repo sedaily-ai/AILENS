@@ -82,10 +82,10 @@ export function ArticleChapterNav({
           .chn[data-visible='true'] { opacity: 1; transform: none; pointer-events: auto; }
         }
         /* 손으로 그린 듯한 톤(2026-10-01) — 세로선·테두리 없이, 현재 구간은 펜으로 그은 밑줄, 읽은 구간은 손으로 쓴 체크. */
-        .chn-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #9ca3af; margin: 0 0 14px; }
+        .chn-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #686662; margin: 0 0 14px; }
         .chn-list { list-style: none; margin: 0; padding: 0; }
         .chn-btn { position: relative; display: block; width: 100%; text-align: left; padding: 8px 26px 8px 0; border: none;
-          background: none; cursor: pointer; font-size: 13.5px; line-height: 1.4; color: #b4bac3; word-break: keep-all;
+          background: none; cursor: pointer; font-size: 13.5px; line-height: 1.4; color: #686662; word-break: keep-all;
           transform: rotate(var(--chn-rot, 0deg)); transform-origin: left center; transition: color .2s ease; }
         .chn-btn:hover { color: #111827; }
         .chn-t { position: relative; display: inline; }
@@ -100,7 +100,7 @@ export function ArticleChapterNav({
         .chn-btn[data-state='read'] { color: #6b7280; }
         .chn-btn[data-state='now'] { color: #111827; font-weight: 700; }
         .chn-btn:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
-        .chn-count { margin: 12px 0 0; font-size: 12px; color: #b4bac3; font-variant-numeric: tabular-nums; }
+        .chn-count { margin: 12px 0 0; font-size: 12px; color: #686662; font-variant-numeric: tabular-nums; }
         @media (prefers-reduced-motion: reduce) { .chn, .chn-btn, .chn-line path, .chn-ck path { transition: none !important; } }
         @media print { .chn-host { display: none; } }
       `}</style>

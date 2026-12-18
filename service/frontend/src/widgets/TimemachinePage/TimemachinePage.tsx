@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Archive, ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperImageUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
+import { journeys } from '@/features/news-feed/components/memory/data/journeys';
 import { TIMEMACHINE_CONTENTS } from './contents';
 import s from './Chronicle.module.css';
 
@@ -70,22 +71,37 @@ const issueLink = (date: string) => '/timemachine/result#date=' + date;
 export function TimemachinePage() {
   const [index, setIndex] = useState(0);
   const [playing, play] = useState(false);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState<string | null>(null);
+  const [filter, setFilter] = useState('추천');
   const [error, setError] = useState(false);
-  const [date, tag, title, copy] = issues[index];
+  const [date, tag, title] = issues[index];
   const today = useBirthdayToday();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const visible = journeys.filter((j) => filter === '추천' || (filter === '사람들') === Boolean(j.reader));
   const track = useRef<HTMLDivElement>(null);
   useEffect(() => {
     function restore() {
+      if (location.hash === '#find') {
+        input.current?.focus();
+        history.replaceState(history.state, '', location.pathname);
+        return;
+      }
       const params = new URLSearchParams(location.hash.slice(1));
+      const shelf = params.get('shelf');
+      if (shelf) {
+        setFilter(shelf === 'people' ? '사람들' : shelf === 'desk' ? '서울경제' : '추천');
+        document.getElementById('collections')?.scrollIntoView();
+      }
       const legacy = params.get('date');
       if (legacy && parseDate(legacy)) {
         location.replace(issueLink(legacy));
         return;
       }
-      const found = issues.findIndex(([id]) => id === params.get('year'));
-      if (found >= 0) setIndex(found);
+      const year = params.get('year');
+      if (year && parseDate(year)) {
+        const distance = (day: string) => Math.abs(Date.parse(day) - Date.parse(year));
+        setIndex(issues.reduce((nearest, [day], i) => (distance(day) < distance(issues[nearest][0]) ? i : nearest), 0));
+      }
     }
     restore();
     window.addEventListener('hashchange', restore);
@@ -114,14 +130,10 @@ export function TimemachinePage() {
   function select(i: number) {
     play(false);
     const next = (i + issues.length) % issues.length;
+    setValue(null);
+    setError(false);
     setIndex(next);
     history.replaceState(history.state, '', '#year=' + issues[next][0]);
-  }
-  function calendar() {
-    play(false);
-    setError(false);
-    setValue(date);
-    dialog.current?.showModal();
   }
   return (
     <main id="main-content" className={s.root}>
@@ -143,10 +155,6 @@ export function TimemachinePage() {
             서울경제 <small>타임머신</small>
           </Link>
           <nav>
-            <button onClick={calendar}>
-              <CalendarDays />
-              날짜로 찾기
-            </button>
             <Link href="/timemachine/drawer">
               <Archive />내 아카이브
             </Link>
@@ -156,20 +164,46 @@ export function TimemachinePage() {
           <div className={s.lead}>
             <p className={s.kicker}>THE SEOUL ECONOMIC DAILY　 /　 SINCE 1960</p>
             <h1>
-              서울경제가
+              당신이 기억하는 그날,
               <br />
-              기록한 시간<span>.</span>
+              세상은 어땠을까요<span>?</span>
             </h1>
-            <div key={date} className={s.story} aria-live={playing ? 'off' : 'polite'}>
-              <div className={s.dateline}>
-                <time>{date.replaceAll('-', '.')}</time>　{tag}
-              </div>
-              <h2>{title}</h2>
-              <p>{copy}</p>
-              <a className={s.open} href={issueLink(date)}>
-                그날의 1면과 영수증 <ArrowRight />
-              </a>
-            </div>
+            <form
+              className={s.find}
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                const day = value ?? date;
+                if (!parseDate(day, today)) {
+                  setError(true);
+                  input.current?.focus();
+                  return;
+                }
+                location.assign(issueLink(day));
+              }}
+            >
+              <CalendarDays aria-hidden="true" />
+              <input
+                ref={input}
+                type="date"
+                aria-label="신문 발행일"
+                min="1900-01-01"
+                max={today}
+                value={value ?? date}
+                onFocus={() => play(false)}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  setError(false);
+                }}
+              />
+              <button type="submit">
+                그날로 가기 <ArrowRight />
+              </button>
+            </form>
+            {error && <p role="alert">1900년 1월 1일부터 오늘까지의 날짜를 입력해 주세요.</p>}
+            <a href={issueLink(date)} key={date} className={s.caption} aria-live={playing ? 'off' : 'polite'}>
+              {date.replaceAll('-', '.')}　{tag} · {title} <ArrowRight />
+            </a>
           </div>
           <a href={issueLink(date)} key={'paper' + date} className={s.paper} aria-label={date + ' 서울경제 지면 열기'}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -187,6 +221,8 @@ export function TimemachinePage() {
           <div className={s.controls}>
             <button
               onClick={() => {
+                setValue(null);
+                setError(false);
                 if (!playing && index === issues.length - 1) setIndex(0);
                 play(!playing);
               }}
@@ -225,54 +261,72 @@ export function TimemachinePage() {
           </div>
         </section>
       </div>
-      <section className={s.features}>
-        <h2>서울경제 기획전</h2>
-        <div>
-          {TIMEMACHINE_CONTENTS.map((c) => (
-            <a
-              key={c.slug}
-              href={c.href}
-              style={{ backgroundImage: 'linear-gradient(transparent,#140f0aee),url(' + c.thumbnail + ')' }}
+      <section id="collections" className={s.shelf}>
+        <p className={s.kicker}>SEOUL ECONOMIC DAILY　 /　 COLLECTIONS</p>
+        <h2>시간을 모은 사람들</h2>
+        <nav aria-label="컬렉션 선택">
+          {['추천', '서울경제', '사람들'].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={filter === label}
+              onClick={() => {
+                setFilter(label);
+                history.replaceState(history.state, '', '#shelf=' + ['all', 'desk', 'people'][i]);
+              }}
             >
-              <small>{c.period}</small>
-              <strong>{c.title} ↗</strong>
+              {label}
+            </button>
+          ))}
+          <Link href="/timemachine/collections">
+            기록 서랍 보기 <ArrowRight />
+          </Link>
+        </nav>
+        <div className={s.grid}>
+          {visible.map((j) => (
+            <a
+              key={j.id}
+              href={
+                issueLink(j.days[0]) +
+                '&series=' +
+                j.id +
+                '&from=' +
+                ['all', 'desk', 'people'][['추천', '서울경제', '사람들'].indexOf(filter)]
+              }
+            >
+              <div className={s.cover} style={{ backgroundImage: 'url(/timemachine/eras/' + j.cover + '.webp)' }}>
+                <small>지면 {j.days.length}장</small>
+                {j.days.slice(0, 3).map((day) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={day}
+                    src={newspaperPreviewUrl(day)}
+                    loading="lazy"
+                    alt=""
+                    onError={(e) => {
+                      e.currentTarget.hidden = true;
+                    }}
+                  />
+                ))}
+              </div>
+              <strong>
+                {j.title} <ArrowRight />
+              </strong>
+              <span>
+                {j.reader ? j.reader + ' · 독자 예시' : '서울경제'}　 /　{j.days[0].slice(0, 7).replace('-', '.')} —{' '}
+                {j.days[j.days.length - 1].slice(0, 7).replace('-', '.')}
+              </span>
             </a>
           ))}
         </div>
-        <Link href="/timemachine/collections">사람들의 컬렉션 →</Link>
+        <details>
+          <summary>서울경제 인터랙티브 기획전</summary>
+          {TIMEMACHINE_CONTENTS.map((c) => (
+            <a key={c.slug} href={c.href}>
+              {c.title} ↗
+            </a>
+          ))}
+        </details>
       </section>
-      <dialog ref={dialog} className={s.calendar} aria-label="날짜로 찾기">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!parseDate(value, today)) {
-              setError(true);
-              return;
-            }
-            location.assign(issueLink(value));
-          }}
-          noValidate
-        >
-          <button type="button" aria-label="닫기" onClick={() => dialog.current?.close()}>
-            <X />
-          </button>
-          <label>
-            어느 날로 돌아갈까요?
-            <input
-              type="date"
-              min="1900-01-01"
-              max={today}
-              value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                setError(false);
-              }}
-            />
-          </label>
-          {error && <p role="alert">1900년 1월 1일부터 오늘까지의 날짜를 입력해 주세요.</p>}
-          <button type="submit">신문과 영수증 펼치기 →</button>
-        </form>
-      </dialog>
     </main>
   );
 }

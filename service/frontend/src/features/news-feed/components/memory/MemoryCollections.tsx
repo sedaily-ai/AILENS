@@ -1,6 +1,7 @@
 'use client';
 import { ArchiveIssue } from './ArchiveIssue';
-import { SnackShop } from "./SnackShop";
+import { StreetAlbum, useStreetStamps } from "./StreetPost";
+import { SnackShop, useSnackCount } from "./SnackShop";
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -18,7 +19,11 @@ import { useDrawer, useEmpathy } from './lib/memoryStore';
 import styles from './memory.module.css';
 
 const koDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
-const stripLines = ['3,000', '1,500', '4,200', '800', '12,000', '2,100', '650'];
+const illustrations: Record<string,string> = {
+  imf: '1997', worldcup: '2002', iphone: '2009', pyeongchang: '2018',
+  summit: '0% 0%', lehman: '100% 0%', g20: '0% 50%', alphago: '100% 50%',
+  impeach: '0% 100%', pandemic: '100% 100%',
+};
 
 /** 열려 있는 서랍 하나 — 시드(서울경제 큐레이션) 또는 내 기록. */
 type Open = { kind: 'seed'; seed: SeedCollection } | { kind: 'mine'; item: DrawerItem };
@@ -30,17 +35,18 @@ export function MemoryCollections() {
     <InkFilter />
     <header className={styles.pageHead}>
       <h1>다른 사람들의 기록 서랍</h1>
-      <p className={styles.sectionSub}>사람들의 소중한 순간이 담긴 신문과 영수증을 만나보세요. 지금은 서울경제가 고른 기록을 먼저 보여 드려요.</p>
+      <p className={styles.sectionSub}>신문 묶음을 눌러 그날의 1면과 영수증을 꺼내 보세요.</p>
     </header>
+    <p className={styles.editionNote}>서울경제가 구성한 예시 컬렉션 · 표지 삽화는 AI로 재현했습니다.</p>
     <ul className={styles.deckGrid}>
       {SEED_COLLECTIONS.map(seed => <li key={seed.id}>
         <button type="button" className={styles.deck} onClick={() => setOpen({ kind: 'seed', seed })} aria-label={`${seed.headline} 서랍 열기`}>
-          <Deck date={seed.date} headline={seed.headline} cover={null} />
+          <Deck date={seed.date} headline={seed.headline} cover={null} art={illustrations[seed.id]} count={seed.count} />
           <span className={styles.deckMeta}>
             <span className={styles.wax} aria-label={`수집가 Lv.${seed.level}`}>Lv.{seed.level}</span>
             <span>
-              <span className={styles.deckTitle}>{seed.headline}<span className={styles.curated}>서울경제 큐레이션</span></span>
-              <br /><span className={styles.deckBy}>수집 {seed.count}장 · by. {seed.nickname}</span>
+              <span className={styles.deckTitle}>수집 {seed.count}장 · Lv.{seed.level}</span>
+              <br /><span className={styles.deckBy}>by. {seed.nickname}</span>
             </span>
             <span className={styles.deckArrow} aria-hidden="true">→</span>
           </span>
@@ -55,30 +61,52 @@ export function MemoryCollections() {
 export function MemoryDrawer() {
   const { items, remove } = useDrawer();
   const [open, setOpen] = useState<Open | null>(null);
+  const stamps = useStreetStamps();
+  const snacks = useSnackCount();
+  const [tab, setTab] = useState(0);
+  useEffect(() => {
+    function restoreShelf() {
+      setTab(location.hash === '#snacks' ? 2 : location.hash === '#stamps' ? 1 : 0);
+    }
+    restoreShelf();
+    window.addEventListener('hashchange', restoreShelf);
+    return () => window.removeEventListener('hashchange', restoreShelf);
+  }, []);
   const level = levelOf(items.length);
   const next = untilNextLevel(items.length);
   return <div>
     <InkFilter />
     <header className={styles.pageHead}>
-      <h1>내 서랍</h1>
-      <p className={styles.sectionSub}>저장한 신문과 영수증이 이 기기에 모여요. 기록이 쌓일수록 수집가 레벨이 올라가요.</p>
+      <h1>내 아카이브</h1>
+      <p className={styles.sectionSub}>이 브라우저에 보관한 기록입니다. 신문을 모으면 수집가 레벨이 올라요.</p>
     </header>
-    <SnackShop drawer />
+
+    <div className={styles.shelves} role="group" aria-label="수집품 종류">
+      {['신문과 영수증','현장 스탬프','추억의 과자'].map((title,i)=>
+        <button key={title} aria-pressed={tab===i} onClick={()=>{
+          history.replaceState(history.state,'', location.pathname+['','#stamps','#snacks'][i]);
+          setTab(i);
+        }}>{title}
+          <b>{[items.length+'장',stamps.length+' / 3',snacks+' / 2'][i]}</b>
+        </button>)}
+    </div>
+    {tab===1 ? <StreetAlbum stamps={stamps}/> : tab===2 ? <SnackShop drawer /> : <>
     <div className={styles.drawerSummary}>
       <span className={styles.wax} aria-label={level ? `수집가 Lv.${level}` : '아직 인장 없음'}>{level ? `Lv.${level}` : '—'}</span>
       <p><b>{items.length}장</b> 모았어요{next !== null ? ` · 다음 레벨(Lv.${level + 1})까지 ${next}장` : ' · 최고 레벨이에요'}</p>
     </div>
     {items.length === 0
       ? <div className={styles.drawerEmpty}>
-        <p>아직 저장한 신문이 없어요.</p>
-        <Link className={styles.action} data-primary href={MEMORY_PATHS.maker}>나만의 1면 만들기</Link>
+        <p>어떤 날을 첫 기록으로 남길까요?</p>
+        <Link className={styles.action} data-primary href={MEMORY_PATHS.maker+"#find"}>날짜로 첫 지면 찾기</Link>
+        <Link className={styles.handle} href={MEMORY_PATHS.collections}><span>다른 서랍 열어보기</span></Link>
       </div>
       : <ul className={styles.deckGrid}>
         {items.map(item => <li key={item.id}>
           <button type="button" className={styles.deck} onClick={() => setOpen({ kind: 'mine', item })} aria-label={`${item.headline} 서랍 열기`}>
-            <Deck date={item.date} headline={item.headline} cover={item.photo?.thumb ?? null} />
+            <Deck date={item.date} headline={item.headline} cover={item.photo?.thumb ?? null} count={items.length} />
             <span className={styles.deckMeta}>
-              <span className={styles.wax} aria-hidden="true">{item.visibility === 'public' ? '공개' : '나만'}</span>
+              <span className={styles.wax} aria-hidden="true">{item.original ? '지면' : '특별판'}</span>
               <span>
                 <span className={styles.deckTitle}>{item.headline}</span>
                 <br /><span className={styles.deckBy}>{koDate(item.date)}</span>
@@ -88,25 +116,31 @@ export function MemoryDrawer() {
           </button>
         </li>)}
       </ul>}
+    </>}
     {open && open.kind === 'mine' && <Drawer open={open} level={Math.max(1, level)} onClose={() => setOpen(null)} onRemove={() => { remove(open.item.id); setOpen(null); }} />}
   </div>;
 }
 
 /** 겹쳐 쌓인 신문 덱 — 맨 위 커버 1면과 뒤에 겹친 신문, 옆으로 삐져나온 영수증. */
-function Deck({ date, headline, cover }: { date: string; headline: string; cover: string | null }) {
+function Deck({ date, headline, cover, art, count }: { date: string; headline: string; cover: string | null; art?: string; count: number }) {
+  const panorama = art && !art.includes('%');
   return <span className={styles.deckStack}>
-    <span className={styles.strip} aria-hidden="true">{stripLines.map((line, index) => <span key={index}>{line}<br /></span>)}</span>
+    <span className={styles.strip} aria-hidden="true">SEOUL ECONOMY<br/>NEWS RECEIPT<br/>{date}<br/>---------------<br/>최저시급<br/>원/달러 환율<br/>당시 물가<br/>---------------<br/>기록 번호<br/>{date.replaceAll('-', '')}</span>
+    {count >= 5 && <span className={styles.extraSlip} aria-hidden="true" />}
+    {count >= 10 && <span className={styles.extraPaper} aria-hidden="true" />}
     <span className={`${styles.layer} ${styles.layerBack}`} aria-hidden="true" />
     <span className={`${styles.layer} ${styles.layerMid}`} aria-hidden="true" />
     <span className={styles.cover}>
       <span className={styles.coverName}>서울경제</span>
       <span className={styles.coverDate}>{koDate(date)} {weekdayOf(date)}요일</span>
+      <span className={styles.coverKicker}>그날의 기록</span>
       <span className={styles.coverHeadline}>{headline}</span>
       <span className={styles.coverArt}>
         {/* 서랍용 작은 사본(데이터 URL). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {cover ? <img src={cover} alt="" /> : <span className={styles.coverArtEmpty}>그날의 1면</span>}
+        {cover ? <img src={cover} alt="" /> : art ? <span className={styles.engraving} style={panorama ? {backgroundImage:'url(/timemachine/eras/'+art+'.webp)'} : {backgroundPosition:art,backgroundSize:'203% 305%'}}/> : <span className={styles.engraving} style={{backgroundImage:'url(/edition-seoul.svg)'}}/>}
       </span>
+      <span className={styles.coverFoot}><span>서울경제</span><span>타임머신</span><span>{date.slice(0,4)}년</span></span>
     </span>
   </span>;
 }
@@ -131,6 +165,10 @@ function Drawer({ open, level, onClose, onRemove }: { open: Open; level: number;
     return () => { cancelled = true; };
   }, [date]);
   useEffect(() => {
+    const trigger = document.activeElement;
+    return () => { if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true }); };
+  }, []);
+  useEffect(() => {
     close.current?.focus();
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !article && !document.querySelector('dialog[open]')) onClose(); };
     window.addEventListener('keydown', onKey);
@@ -140,17 +178,18 @@ function Drawer({ open, level, onClose, onRemove }: { open: Open; level: number;
   // 시드 영수증의 시각은 한국 시간 0시로 맞춘다(만든 시각이 따로 없다).
   const seedCreatedAt = new Date(Date.parse(`${date}T00:00:00Z`) - 9 * 3_600_000).toISOString();
   return <>
-    <div className={styles.backdrop} onClick={onClose}>
+    <div className={styles.cabinet} onClick={onClose}>
     <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={`${owner}: ${headline}`} onClick={event => event.stopPropagation()}>
       <div className={styles.sheetHead}>
         <h2>{owner}</h2>
-        <span>{koDate(date)}{open.kind === 'seed' ? ' · 서울경제 큐레이션' : ''}</span>
+        <span>{koDate(date)}{open.kind === 'seed' ? ' · 서울경제 예시 컬렉션' : ''}</span>
         <button ref={close} type="button" className={styles.close} onClick={onClose} aria-label="닫기">닫기</button>
       </div>
+      <div className={styles.tray}>
       <div className={styles.sheetBody}>
         <div>
           <p className={styles.sheetLabel}>신문 1면</p>
-          {open.kind==='mine' && open.item.original ? <ArchiveIssue date={date}/> : <MemoryFrontPage date={date} headline={headline} photo={open.kind === 'mine' ? open.item.photo?.thumb ?? null : null} articles={articles} onOpenArticle={setArticle} onPickDate={() => undefined} />}
+          {open.kind==='seed' || open.item.original ? <ArchiveIssue date={date}/> : <MemoryFrontPage date={date} headline={headline} photo={open.kind === 'mine' ? open.item.photo?.thumb ?? null : null} articles={articles} onOpenArticle={setArticle} onPickDate={day => window.location.assign(MEMORY_PATHS.result+'#date='+day)} />}
         </div>
         <div>
           <p className={styles.sheetLabel}>영수증</p>
@@ -160,6 +199,7 @@ function Drawer({ open, level, onClose, onRemove }: { open: Open; level: number;
         <div>
           <p className={styles.sheetLabel}>기억 한 줄</p>
           <div className={styles.note}>
+            <b>{headline}</b>
             {memo ? memo.split('\n').map((line, index) => <p key={index}>{line}</p>) : <p>남긴 메모가 없어요.</p>}
             <p className={styles.noteDate}>— {date.replaceAll('-', '.')} —</p>
           </div>
@@ -174,6 +214,8 @@ function Drawer({ open, level, onClose, onRemove }: { open: Open; level: number;
           : <span>{articles.status === 'loading' ? '기사를 찾고 있어요.' : '그날 지면 아카이브가 비어 있어요.'}</span>}
         {onRemove && <button type="button" className={styles.removeLink} onClick={onRemove}>이 기록을 서랍에서 빼기</button>}
       </div>
+      </div>
+      <button type="button" className={styles.handle} aria-label="서랍 닫기" onClick={onClose}><span>{owner}</span></button>
     </div>
     </div>
     {article && <ArticleModal article={article} date={date} onClose={() => setArticle(null)} />}

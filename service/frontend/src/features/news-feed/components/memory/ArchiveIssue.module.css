@@ -21,39 +21,25 @@
 .archive {
   min-width: 0;
 }
-.top,
 .recordTitle {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
 }
-.top {
-  padding: 8px 0 15px;
-  border-bottom: 3px double #43382b;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-.top h2,
 .recordTitle h2 {
   font: 900 clamp(19px, 2vw, 26px) var(--serif);
 }
-.top button,
 .recordTitle button,
 .notes button {
   border: 1px solid;
   padding: 8px 13px;
   font-size: 14px;
 }
-.top .make,
 .notes .make {
   background: #263f35;
   color: #fff8e7;
   border-color: #263f35;
-}
-.top div {
-  display: flex;
-  gap: 6px;
 }
 .recordTitle {
   margin: 22px 0 12px;
@@ -112,10 +98,6 @@
     display: contents;
     container-type: normal;
   }
-  .top {
-    margin: 0;
-    justify-content: center;
-  }
   .stories {
     order: 1;
   }
@@ -125,4 +107,173 @@
   .notes {
     margin: 0;
   }
+}
+.issueBar,
+.issueBar > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.issueBar {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.issueBar h1 {
+  font: 900 clamp(20px, 2.1vw, 32px)/1.5 var(--serif);
+  letter-spacing: -0.035em;
+}
+.issueBar button,
+.issueBar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #a09580;
+  padding: 9px 13px;
+  font: 600 14px/1.5 sans-serif;
+  min-height: 42px;
+}
+.issueBar .primary,
+.feedback:not(:empty) {
+  background: #203e34;
+  color: #fff6df;
+}
+.issueBar .saved {
+  border: 3px double #a33219;
+  color: #a33219;
+  transform: rotate(-2deg);
+  font-family: var(--serif);
+}
+.feedback:not(:empty) {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 12px 18px;
+  z-index: 60;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 12px #21160730;
+}
+.explore {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 3px double;
+}
+.explore h2 {
+  font: 800 19px var(--serif);
+}
+.stories {
+  margin: 36px 2.4% 0;
+  border-top: 4px double;
+}
+.stories .recordTitle {
+  margin: 14px 0 20px;
+  border-bottom: 1px solid;
+  padding-bottom: 12px;
+  justify-content: space-between;
+  font: 13px var(--mono);
+}
+.stories .columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 22px;
+}
+.columns li + li {
+  border-left: 1px solid var(--rule-strong);
+  padding-left: 22px;
+}
+.columns button {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  height: 100%;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.columns small {
+  font: 700 14px var(--serif);
+  color: #83391e;
+}
+.columns b {
+  font: italic 24px var(--serif);
+  margin-right: 8px;
+}
+.columns strong {
+  font: 900 23px/1.45 var(--serif);
+  letter-spacing: -0.035em;
+}
+.columns span {
+  font: 15px/1.85 var(--serif);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.columns em {
+  margin-top: auto;
+  font: 700 13px var(--serif);
+  color: #235044;
+}
+.stories .columns button:hover {
+  text-decoration: none;
+  color: #883618;
+}
+.columns button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+@media (max-width: 920px) {
+  .stories {
+    margin-inline: 0;
+  }
+  .stories .columns {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .columns li + li {
+    padding: 16px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .columns strong {
+    font-size: 20px;
+  }
+  .issueBar button,
+  .issueBar a {
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+.sequence {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--rule-strong);
+  padding-bottom: 15px;
+  font-size: 14px;
+}
+.sequence strong {
+  font: 800 16px var(--serif);
+}
+.sequence div {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.sequence button {
+  font: 13px var(--mono);
+  padding: 9px;
+}
+.sequence button[aria-current] {
+  background: #203e34;
+  color: white;
+}
+.sequence button:hover {
+  text-decoration: underline;
 }
