@@ -1,8 +1,5 @@
 'use client';
 
-import { SnackShop } from './SnackShop';
-import field from './IssueDate.module.css';
-import { StreetPost } from './StreetPost';
 import { FRONT_PAGE_RULES, weekdayOf } from '../birthday/lib/birthdayFrontPage';
 import type { ArticlesState, MemoryArticle } from './lib/dayArticles';
 import styles from './memory.module.css';
@@ -14,21 +11,17 @@ const koDate = (iso: string) => {
 
 /**
  * 서울경제 특별판 1면 — 제호, 발행일, 내 사진과 내 헤드라인, 그날 실제 서울경제 톱기사 3건(하단 3단 칼럼).
- * 기사가 없거나 못 불러오면 지어내지 않고 안내만 한다. 사진이 없으면 빈 프레임.
+ * 기사가 없거나 못 불러오면 지어내지 않고 안내만 한다. 사진이 없으면 서울 삽화.
  */
 export function MemoryFrontPage({
   date,
   headline,
   subline,
   photo,
-  edit,
-  focusDate,
   articles,
   onOpenArticle,
   onPickDate,
 }: {
-  focusDate?: () => void;
-  edit?: () => void;
   date: string;
   headline: string;
   subline?: string;
@@ -43,22 +36,11 @@ export function MemoryFrontPage({
         <p className={`${styles.frontBox} ${styles.frontBoxLeft}`}>창간 {koDate(FRONT_PAGE_RULES.founded)}</p>
         <h2 className={styles.masthead}>서울경제</h2>
         <p className={styles.frontBox}>
-          {edit ? (
-            <button type="button" onClick={edit}>
-              사진·제목 편집
-            </button>
-          ) : (
-            '나만의 특별판'
-          )}
+          나만의 특별판
         </p>
       </div>
       <p className={styles.frontDate}>
         {koDate(date)} {weekdayOf(date)}요일
-        {focusDate && (
-          <button className={field.jump} type="button" onClick={focusDate}>
-            날짜 변경
-          </button>
-        )}
       </p>
       <div className={styles.frontRule} />
       <h3 className={styles.headline}>{headline}</h3>
@@ -72,16 +54,9 @@ export function MemoryFrontPage({
             alt={photo === '/retro-friends.png' ? '친구들의 AI 예시 사진' : '내가 올린 사진(신문용 하프톤)'}
           />
         ) : (
-          <p className={styles.photoEmpty}>사진 없이 만든 1면이에요</p>
-        )}
-        {edit && (
-          <button type="button" className={styles.photoEdit} onClick={edit}>
-            {photo === '/retro-friends.png' ? 'AI 예시 · 내 사진 선택' : photo ? '사진 바꾸기' : '사진 선택'}
-          </button>
+          <p className={styles.photoEmpty}>서울의 풍경을 담은 삽화</p>
         )}
       </figure>
-      {edit && <StreetPost date={date} articles={articles} />}
-      {edit && <SnackShop />}
       <Columns articles={articles} onOpenArticle={onOpenArticle} onPickDate={onPickDate} />
     </article>
   );

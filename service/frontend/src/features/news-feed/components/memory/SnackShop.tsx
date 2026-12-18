@@ -106,7 +106,7 @@ export function SnackShop({ drawer = false }: { drawer?: boolean }) {
     try {
       localStorage.setItem(key, JSON.stringify({ ...album(read()), [item.id]: note.trim() }));
       window.dispatchEvent(new Event(key));
-      setMessage('이 브라우저의 내 서랍에 저장했어요.');
+      setMessage('이 브라우저의 내 아카이브에 저장했어요.');
     } catch {
       setMessage('저장 공간 또는 브라우저 설정을 확인해 주세요.');
     }
@@ -138,7 +138,7 @@ export function SnackShop({ drawer = false }: { drawer?: boolean }) {
             <header>
               <button onClick={() => (item ? choose(null) : ref.current?.close())}>
                 <ArrowLeft size={18} />
-                {item ? '진열대로' : drawer ? '내 서랍' : '내 1면으로'}
+                {item ? '진열대로' : drawer ? '내 아카이브' : '내 1면으로'}
               </button>
               <b>추억의 매점</b>
               <button aria-pressed={voice} onClick={() => setVoice(!voice)}>
@@ -241,11 +241,11 @@ export function SnackShop({ drawer = false }: { drawer?: boolean }) {
                       />
                     </label>
                     <div className={s.controls}>
-                      <button onClick={collect}>{saved[item.id] === undefined ? '내 서랍에 수집' : '기억 저장'}</button>
+                      <button onClick={collect}>{saved[item.id] === undefined ? '내 아카이브에 수집' : '기억 저장'}</button>
                       {drawer ? (
-                        <button onClick={() => ref.current?.close()}>내 서랍으로</button>
+                        <button onClick={() => ref.current?.close()}>내 아카이브으로</button>
                       ) : (
-                        <Link href={MEMORY_PATHS.drawer}>내 서랍 {count}/2 →</Link>
+                        <Link href={MEMORY_PATHS.drawer+'#snacks'}>내 아카이브 {count}/2 →</Link>
                       )}
                     </div>
                     <p role="status">{message}</p>
@@ -258,4 +258,8 @@ export function SnackShop({ drawer = false }: { drawer?: boolean }) {
       </dialog>
     </>
   );
+}
+
+export function useSnackCount() {
+  return Object.keys(album(useSyncExternalStore(subscribe, read, () => '{}'))).length;
 }

@@ -78,7 +78,7 @@ export function ArticleStickyBar({
   return (
     <>
       <style>{`
-        .sbar { position: fixed; top: 0; left: 0; right: 0; height: ${BAR_HEIGHT}px; z-index: 110; background: #fff;
+        .sbar { position: fixed; top: 0; left: 0; right: 0; height: ${BAR_HEIGHT}px; z-index: 110; background: var(--article-paper, #fff);
           border-bottom: 1px solid #e5e7eb; transform: translateY(-100%); visibility: hidden;
           transition: transform .22s ease, visibility 0s linear .22s; }
         .sbar[data-show='true'] { transform: none; visibility: visible; transition: transform .22s ease; }

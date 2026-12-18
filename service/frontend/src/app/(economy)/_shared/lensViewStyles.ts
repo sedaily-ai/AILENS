@@ -7,6 +7,50 @@ export const LENS_VIEW_CSS = `
            좁으면 기존처럼 본문 위 가로 줄(.tools-inline)로 남는다. */
         .lw { max-width: 720px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 28px); }
         .art-main { position: relative; }
+        /* 읽기 폭은 그대로 두고 하늘과 종이 사이에 경계가 생기지 않도록 한다. */
+        html[data-sky] .sky-panel:has(> .art-main) {
+          margin-top: 0; border-radius: 0; background: transparent; box-shadow: none;
+          -webkit-backdrop-filter: none; backdrop-filter: none;
+        }
+        html[data-sky] .art-main { --article-paper: color-mix(in srgb, var(--sky-a) 16%, white); }
+        .sky-shell:has(.art-main) {
+          position: relative;
+          --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0h170v170H0z' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E");
+        }
+        .sky-shell:has(.art-main)::after {
+          content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+          background: linear-gradient(to top, #f3f2ee, transparent 340px), var(--grain),
+            linear-gradient(to right, #fffaf365, #fffdf7e6 max(10%, 50% - 350px),
+              #fffdf7ed 50%, #fffdf7e6 min(90%, 50% + 350px), #fffaf365);
+        }
+        @media(max-width: 900px) {
+          .sky-shell:has(.art-main)::after {
+            background: linear-gradient(to top, #f3f2ee, transparent 250px), var(--grain), #fffdf7df;
+          }
+        }
+        body:has(.art-main) .sf {
+          border: 0; box-shadow: none; padding-inline: clamp(24px, 3.5vw, 44px);
+        }
+        body:has(.art-main) .sf::before { display: none; }
+        body:has(.art-main) .sf-in { max-width: 940px; border-top: 3px double #726c60; }
+        body:has(.art-main) .sf-mast { align-items: center; padding: 18px 0; border-color: #cdc9be; gap: 10px; }
+        body:has(.art-main) .sf-name { font: 800 25px/1 Georgia, serif; letter-spacing: .02em; }
+        body:has(.art-main) .sf-mast > div:first-child { display: flex; align-items: center; gap: 14px; }
+        body:has(.art-main) .sf-tag { margin: 0; font-size: 12px; }
+        body:has(.art-main) .sf-soc a { border: none; }
+        body:has(.art-main) .sf-cols { display: flex; flex-wrap: wrap; gap: 10px 32px; padding: 16px 0; }
+        body:has(.art-main) .sf-col { display: flex; gap: 16px; padding: 0; border: 0; align-items: baseline; }
+        body:has(.art-main) .sf-k { flex: 0 0 54px; margin: 0; }
+        body:has(.art-main) .sf-col .sf-links { display: flex; flex-direction: row; gap: 8px 18px; max-width: none; }
+        body:has(.art-main) .sf-col .sf-links li { font-size: 13px; }
+        body:has(.art-main) .sf-imp { color: #686258; }
+        body:has(.art-main) .sf-cols .sf-col { width: 100%; }
+        body:has(.art-main) .sf-cols .sf-col .sf-links { width: auto; flex: 1; }
+        @media(max-width: 540px) {
+          body:has(.art-main) .sf-cols .sf-col:first-child .sf-links { display:grid; grid-template-columns: repeat(3,1fr); flex:1; }
+          body:has(.art-main) .sf-col { width:100%; gap: 6px; }
+          body:has(.art-main) .sf-soc { gap: 3px; }
+        }
         .rail-host { display: none; z-index: 40; }
         .rail-host[hidden] { display: none !important; }
         @media (min-width: 1100px) {
@@ -26,21 +70,11 @@ export const LENS_VIEW_CSS = `
         .rail-cap { font-size: 12px; color: #6b7280; white-space: nowrap; }
         .badge { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px;
           font-size: 11.5px; font-weight: 700; color: ${LENS_ACCENT}; background: ${LENS_ACCENT}14; vertical-align: 1px; }
-        /* "30초 핵심" 요약 카드(2026-10-01 재디자인) — 굵은 윗선·베이지 박스·■ 마커·"AI 요약" 문구를 걷어내고
-           Toss식 부드러운 라운드 카드로. 테두리 없이 면(연한 회색)과 여백으로만 구분하고, 번호는 작은 원형 배지.
-           AI 고지는 바이라인·하단 AiDisclaimer가 이미 맡으므로 요약 안엔 "AI 요약" 표기를 두지 않는다. */
-        .sum { margin-top: 12px; padding: clamp(24px, 3.4vw, 34px) clamp(22px, 3.6vw, 36px) clamp(26px, 3.6vw, 36px);
-          background: #f6f7f9; border-radius: 26px 22px 28px 20px / 22px 27px 20px 26px; }
-        .sum-head { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
-        /* 제목 아래 한 줄 — 본문과 같은 "~요" 말투로 친근하게, 회색 작은 글씨라 과하지 않게(2026-10-01). */
-        .sum-sub { margin: 0 0 22px 31px; font-size: 14px; line-height: 1.5; color: #6b7280; letter-spacing: -0.01em; }
-        .sum-ico { flex-shrink: 0; color: var(--sum-accent); }
-        .sum-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.015em; color: #111827; }
-        .sum-list { display: flex; flex-direction: column; gap: 18px; list-style: none; padding: 0; margin: 0; }
-        .sum-item { display: flex; align-items: flex-start; gap: 14px; word-break: keep-all; }
-        .sum-n { flex-shrink: 0; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 1px; border-radius: 52% 48% 55% 45% / 48% 54% 46% 52%;
-          background: #fff; color: color-mix(in srgb, var(--sum-accent) 62%, #1f2a44); font-size: 12px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
-          box-shadow: 0 1px 3px rgba(17,24,39,0.10); }
+        .sum { border-top: 2px solid #24231f; padding-top: 16px; }
+        .sum-title { margin: 0 0 14px; font: 800 19px/1.5 "Noto Serif KR", serif; color: #24231f; }
+        .sum-list { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+        .sum-item { display: grid; grid-template-columns: 24px 1fr; gap: 10px; word-break: keep-all; overflow-wrap: anywhere; }
+        .sum-n { color: #855332; font: 600 14px/29px Georgia, serif; }
         .sum-t { font-size: calc(17px * var(--lens-font-scale, 1)); line-height: 1.7; letter-spacing: -0.01em; color: #1f2937; }
         .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: #6b7280; margin: 0 0 12px; }
         .eyebrow a { color: inherit; text-decoration: none; }
@@ -70,22 +104,15 @@ export const LENS_VIEW_CSS = `
            2026-08-24 — 룰을 3 → 2px로 얇혔다(사용자 요청: "스트록이 좀 더
            얇아져야"). 대비는 색 기준이라 두께와 무관(앰버 3.19:1 유지).
            바 높이 = 8(위 패딩) + 60(탭: 8+20+4+20+8) + 2(룰) + 1(경계선) = 71px. */
-        /* 형식 선택기(2026-10-01 개편) — 밑줄 탭 → 둥근 회색 트랙 위의 흰색 알약 세그먼트(Toss식).
-           테두리 없이 면 + 부드러운 그림자로만 선택을 보여 준다. 선택된 알약이 칸 사이를 미끄러진다.
-           바 높이 = 위 패딩 10 + 트랙(4 + 56 + 4) + 아래 패딩 10 = 84px. */
-        /* 형식 탭은 더 이상 스크롤을 따라오지 않는다(2026-10-01, 읽는 데 방해) — 제자리에 있는 일반 블록. */
-        .fmt-bar { position: static; background: #fff; padding: 10px 0; }
-        .fmt-row { position: relative; display: grid; gap: 0; padding: 4px; background: #f2f3f5; border-radius: 16px;
-          grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-        .fmt-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; pointer-events: none; z-index: 0;
-          width: calc((100% - 8px) / var(--n)); transform: translateX(calc(var(--ai) * 100%));
-          background: #fff; border-radius: 12px;
-          box-shadow: 0 1px 2px rgba(17,24,39,0.08), 0 4px 12px -2px rgba(17,24,39,0.10);
-          transition: transform .3s cubic-bezier(.22,.85,.2,1); }
+        .fmt-bar { border-block: 1px solid #d5d0c6; }
+        .fmt-row { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+        .fmt-thumb { position: absolute; bottom: -1px; left: 0; pointer-events: none; height: 3px;
+          width: calc(100% / var(--n)); transform: translateX(calc(var(--ai) * 100%));
+          background: #26231e; transition: transform .3s cubic-bezier(.22,.85,.2,1); }
         .fmt { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
           min-height: 56px; padding: 8px 4px; border: none; background: none; border-radius: 12px; cursor: pointer; }
         .fmt-name { font-size: 14px; font-weight: 600; color: #6b7280; letter-spacing: -0.01em; white-space: nowrap; transition: color .2s ease; }
-        .fmt-amt { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: #9ca3af; font-variant-numeric: tabular-nums;
+        .fmt-amt { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: #625e57; font-variant-numeric: tabular-nums;
           white-space: nowrap; transition: color .2s ease; }
         .fmt-art { display: inline-flex; flex-shrink: 0; color: #9ca3af; transition: color .2s ease; }
         .fmt[aria-selected='true'] .fmt-name { color: #111827; font-weight: 800; }

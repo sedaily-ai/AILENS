@@ -26,7 +26,7 @@ import { SITE_URL } from '@/shared/constants/site';
 import { lensCategorySlug, lensPath } from '@ailens/domain';
 import { categoryForDataLabel, displayCategoryLabel } from '@ailens/domain';
 import { ArticleChapterNav } from './components/article/ArticleChapterNav';
-import { IconStopwatch } from './components/icons/LensIcons';
+
 import { ArticleReveal } from './components/article/ArticleReveal';
 import { letterChapters } from './components/format/lensChapters';
 import { renderInline } from './components/format/renderInline';
@@ -50,10 +50,6 @@ import {
 //
 // SEO: 비활성 시선도 DOM에는 항상 렌더하고 hidden으로만 감춘다.
 // 조건부 렌더로 빼면 page.tsx의 NewsArticle articleBody / mainEntity(Question+acceptedAnswer 4쌍)와 실제 본문이 어긋난다.
-
-// 대표 사진 그림자 — 가까운(윤곽)·중간·멀리 퍼지는 그림자 3겹으로 사진이 종이 위에 놓인 듯 보이게 한다. 반경은 크고 색은 옅게 쓴다.
-const PHOTO_SHADOW =
-  '0 1px 2px rgba(17,24,39,0.06), 0 6px 16px -4px rgba(17,24,39,0.12), 0 22px 44px -14px rgba(17,24,39,0.18)';
 
 export function LensViewClient({
   slug,
@@ -175,21 +171,21 @@ export function LensViewClient({
               fontSize: 'clamp(28px, 4vw, 40px)',
               fontWeight: 700,
               color: '#111827',
-              letterSpacing: '-0.025em',
+              letterSpacing: '-0.04em',
               lineHeight: 1.35,
               marginBottom: 14,
               textWrap: 'balance',
               wordBreak: 'keep-all',
             }}
           >
-            {displayHeadline(lens.headline)}
+            {displayHeadline(lens.headline).replaceAll('·', '\u2060·\u2060')}
           </h1>
           {lens.context && (
             <p
               data-speakable="summary"
               style={{ fontSize: 'calc(18px * var(--lens-font-scale, 1))', lineHeight: 1.65, color: '#374151', margin: '0 0 18px', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}
             >
-              {lens.context}
+              {lens.context.replace(/^[■▪◼][ \t]*/gm, '')}
             </p>
           )}
           <div className="flex items-center justify-between flex-wrap" style={{ gap: 10, paddingBottom: 16 }}>
@@ -230,7 +226,7 @@ export function LensViewClient({
 
         {photo && (
           <div className="lw" style={{ paddingTop: 20 }}>
-            <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', overflow: 'hidden', background: '#f6f7f9', lineHeight: 0, borderRadius: 16, boxShadow: PHOTO_SHADOW }}>
+            <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', overflow: 'hidden', background: '#f6f7f9', lineHeight: 0 }}>
               <Image
                 src={photo}
                 alt={seoHeadline(lens.headline)}
@@ -266,17 +262,13 @@ export function LensViewClient({
           {!photo && sourceLink && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{sourceLink}</div>}
 
           {coreSummaryBullets(lens).length > 0 && (
-            <div data-speakable="summary" className="sum" style={{ ['--sum-accent' as string]: READING_ACCENT }}>
-              <div className="sum-head">
-                <IconStopwatch size={22} className="sum-ico" />
-                <p className="sum-title">핵심 요약</p>
-              </div>
-              <p className="sum-sub">바쁘시면 여기까지만 읽어도 돼요</p>
+            <div data-speakable="summary" className="sum">
+              <h2 className="sum-title">핵심 요약</h2>
               <ol className="sum-list">
                 {coreSummaryBullets(lens).map((t, si) => (
                   <li key={si} className="sum-item">
                     <span className="sum-n" aria-hidden>
-                      {si + 1}
+                      {String(si + 1).padStart(2, '0')}
                     </span>
                     <span className="sum-t">{renderInline(t, [], { numbers: true })}</span>
                   </li>
@@ -290,17 +282,6 @@ export function LensViewClient({
         {count > 0 && (
           <div className="lw" style={{ paddingTop: 32 }}>
           <div>
-            <div className="rule" />
-
-            {/* ── 형식 선택 ── sticky 세그먼트 탭 + 실측 분량(FormatPicker.tsx 참조).
-                형식 차이 모달(LensFormatGuide)은 탭과 설명줄이 같은 정보를 주므로 이 페이지에서는 쓰지 않는다(홈 티저 LensPreviewSection에서는 사용). */}
-            <div style={{ margin: '36px 0 6px' }}>
-              <h2 className="ovl" style={{ margin: 0 }}>
-                어떻게 볼까요?
-              </h2>
-              <p className="fmt-sub">취향대로 골라보세요 — 같은 기사를 네 가지 방식으로 만나요</p>
-            </div>
-
             <FormatPicker lens={lens} lenses={lenses} active={active} mediaDur={mediaDur} select={select} onTabKeyDown={onTabKeyDown} tabRefs={tabRefs} />
 
             {/* 형식 설명 — 탭을 누르면 나타나 다음 탭을 고르기 전까지 유지한다. 자동 소멸시키면 본문이 당겨져 화면이 흔들린다. */}
@@ -340,7 +321,7 @@ export function LensViewClient({
         )}
 
         {/* ── 하단 구획 ── 태그 → {카테고리} 더 보기 → 관련 기사 → 최신 기사. */}
-        <div className="lw" style={{ paddingTop: 8, paddingBottom: 100 }}>
+        <div className="lw" style={{ paddingTop: 8, paddingBottom: 40 }}>
           <ArticleFooterStyles />
           {neighbors && <ArticleNeighborLinks articleId={lens.id} prev={neighbors.prev} next={neighbors.next} />}
           <ArticleTags lens={lens} />

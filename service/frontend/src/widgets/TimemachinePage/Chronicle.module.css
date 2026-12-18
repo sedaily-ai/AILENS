@@ -164,44 +164,6 @@
 .lead h1 span {
   color: #e96536;
 }
-.story {
-  animation: fade 0.6s ease-out;
-}
-.dateline {
-  font-weight: 600;
-  color: var(--gold);
-  font-size: 14px;
-}
-.dateline time {
-  font: 18px monospace;
-  letter-spacing: 0.06em;
-}
-.story h2,
-.features h2 {
-  font: 700 clamp(24px, 2.1vw, 40px) var(--serif);
-  margin: 10px 0;
-}
-.story p {
-  max-width: 26em;
-  font-size: 16px;
-  line-height: 1.7;
-  color: #eee5d6;
-}
-.root .open,
-.calendar button[type='submit'] {
-  margin-top: 24px;
-  background: #f6dfb9;
-  color: #211810;
-  font-size: 15px;
-  font-weight: bold;
-  padding: 15px 22px;
-  gap: 32px;
-}
-.root .open:hover,
-.calendar button[type='submit']:hover {
-  background: var(--gold);
-  color: #111;
-}
 .paper {
   position: relative;
   width: min(26vw, 38svh);
@@ -301,57 +263,6 @@
 .track small {
   font-size: 13px;
 }
-.features {
-  padding: 5vw 9vw;
-  border-top: 1px solid #fff2;
-}
-.features > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 20px;
-  margin: 25px 0;
-}
-.features > div a {
-  background-size: cover;
-  background-position: center;
-  min-height: 300px;
-  flex-direction: column;
-  align-items: start;
-  justify-content: end;
-  padding: 26px;
-  font: 22px var(--serif);
-}
-.calendar {
-  margin: auto;
-  width: min(90vw, 400px);
-  padding: 36px;
-  color: #231e16;
-  background: #faf0dd;
-}
-.calendar::backdrop {
-  background: #100d09bd;
-}
-.calendar label {
-  font: 700 22px var(--serif);
-}
-.calendar input {
-  display: block;
-  width: 100%;
-  margin-top: 20px;
-  padding: 12px;
-  border: 1px solid;
-  font: 19px monospace;
-}
-.calendar button:first-child {
-  float: right;
-  padding: 6px;
-}
-.calendar button[type='submit'] {
-  width: 100%;
-  justify-content: center;
-  background: #231e16;
-  color: white;
-}
 @keyframes fade {
   from {
     opacity: 0;
@@ -446,5 +357,220 @@
   .paper {
     transition: none;
     animation: none;
+  }
+}
+@media (max-width: 460px) {
+  .head nav {
+    gap: 10px;
+  }
+  .head nav svg {
+    display: none;
+  }
+  .head .brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+}
+.lead h1 {
+  font-size: clamp(36px, min(4.3vw, 8vh), 94px);
+  line-height: 1.27;
+  letter-spacing: -0.06em;
+}
+.find {
+  display: flex;
+  align-items: center;
+  background: #fff2d9;
+  color: #291f14;
+  width: min(100%, 420px);
+  padding-left: 18px;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 6px 20px #0003;
+}
+.find input {
+  min-width: 0;
+  flex: 1;
+  padding: 14px 12px;
+  font: 600 18px monospace;
+  color-scheme: light;
+}
+.find button {
+  background: #ae431d;
+  color: white;
+  align-self: stretch;
+  padding: 0 18px;
+  font-weight: 700;
+}
+.root .caption {
+  margin-top: 19px;
+  font: 600 14px var(--serif);
+  color: #ffe3b4;
+  animation: fade 0.5s ease-out;
+}
+.shelf {
+  padding: clamp(46px, 6vw, 110px) 9vw;
+  background: #f5efe3;
+  color: #272015;
+}
+.shelf .kicker {
+  color: #984321;
+}
+.shelf h2 {
+  font: 900 clamp(30px, 3.5vw, 68px) var(--serif);
+  margin: 10px 0 26px;
+  letter-spacing: -0.05em;
+}
+.shelf nav {
+  display: flex;
+  gap: 24px;
+  border-block: 3px double;
+  padding: 0 2px;
+  margin-bottom: 26px;
+}
+.shelf nav button {
+  min-height: 48px;
+  border-bottom: 3px solid transparent;
+}
+.shelf nav button[aria-pressed='true'] {
+  border-color: #913815;
+  color: #913815;
+  font-weight: 800;
+}
+.shelf nav a {
+  margin-left: auto;
+}
+.shelf a:hover,
+.shelf button:hover {
+  color: #943816;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 38px 24px;
+}
+.grid a {
+  flex-direction: column;
+  align-items: stretch;
+}
+.cover {
+  aspect-ratio: 1.6;
+  background: #524231 center/cover;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.cover small {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: #20170de0;
+  color: white;
+  padding: 4px 10px;
+  z-index: 3;
+}
+.cover img {
+  width: 35%;
+  position: absolute;
+  top: 29%;
+  right: 7%;
+  transform: rotate(9deg);
+  box-shadow: 0 0 16px #130c0999;
+  transition: transform 0.45s;
+  z-index: 2;
+}
+.cover img:nth-of-type(2) {
+  transform: translate(-10%, 1%) rotate(-3deg);
+  z-index: 1;
+}
+.cover img:nth-of-type(3) {
+  transform: translate(-18%, 6%) rotate(-12deg);
+  z-index: 0;
+}
+.grid a:is(:hover, :focus-visible) img:first-of-type {
+  transform: translateY(-16%) rotate(3deg);
+}
+.grid strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 900 clamp(18px, 1.6vw, 32px) var(--serif);
+}
+.grid span {
+  font-size: 13px;
+  color: #605343;
+}
+.shelf details {
+  margin-top: 46px;
+  border-block: 1px solid #ad9e86;
+  padding: 18px 0;
+}
+.shelf summary {
+  cursor: pointer;
+  font: 700 18px var(--serif);
+}
+.shelf details a {
+  display: block;
+  margin-top: 14px;
+}
+@media (max-width: 800px) {
+  .lead {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .lead h1 {
+    font-size: min(8.5vw, 46px);
+    padding-bottom: 0;
+  }
+  .stage {
+    min-height: 605px;
+  }
+  .paper {
+    top: 35%;
+    right: 10%;
+    width: min(34vw, 134px);
+  }
+  .find {
+    margin-top: 252px;
+    align-self: center;
+    padding-left: 9px;
+  }
+  .find input {
+    font-size: 16px;
+    padding-inline: 6px;
+  }
+  .find button {
+    font-size: 14px;
+    padding: 0 11px;
+  }
+  .root .caption {
+    align-self: center;
+    font-size: 12px;
+  }
+  .shelf {
+    padding-inline: 5vw;
+  }
+  .shelf nav {
+    gap: 14px;
+    font-size: 13px;
+  }
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 14px;
+  }
+}
+@media (max-width: 550px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .paper {
+    top: 32%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root .caption {
+    animation: none;
+  }
+  .cover img {
+    transition: none;
   }
 }

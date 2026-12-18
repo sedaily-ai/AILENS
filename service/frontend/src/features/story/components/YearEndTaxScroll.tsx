@@ -11,18 +11,43 @@ import { StoryBack, StoryNext } from './StoryNav';
 function useActiveStep(count: number) {
   const refs = useRef<(HTMLElement | null)[]>([]);
   const [active, setActive] = useState(0);
+  const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => { if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.i)); }),
-      { rootMargin: '-48% 0px -48% 0px' },
-    );
-    refs.current.slice(0, count).forEach((el) => el && io.observe(el));
-    return () => io.disconnect();
+    const element = stage.current;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) element?.classList.add(s.entered);
+      else element?.classList.remove(s.entered);
+    }, { threshold: 0.35 });
+    if (element) observer.observe(element);
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const middle = window.innerHeight / 2;
+        const next = refs.current.slice(0, count).findIndex(el => el && el.getBoundingClientRect().bottom > middle);
+        const index = next < 0 ? count - 1 : next;
+        const box = refs.current[index]?.getBoundingClientRect();
+        if (box && stage.current) {
+          const progress = Math.max(0, Math.min(1, (middle - box.top) / box.height));
+          stage.current.style.setProperty('--frame', String(progress));
+        }
+        setActive(index);
+      });
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      cancelAnimationFrame(frame);
+    };
   }, [count]);
-  return { refs, active };
+  return { refs, active, setActive, stage };
 }
 
-/** 오프닝 서랍이 열리는 정도(0~1). */
+/** 표지 스크롤 진행률(0~1). */
 function useOpenProgress() {
   const ref = useRef<HTMLElement | null>(null);
   const [p, setP] = useState(0);
@@ -46,9 +71,34 @@ function useOpenProgress() {
 
 const won = (n: number) => `${n.toLocaleString()}만 원`;
 
+function Scene({ index }: { index: number }) {
+  return (
+    <div className={s.scene} aria-hidden="true">
+      <div style={{ backgroundPosition: ['left top', 'right top', 'left bottom', 'right bottom'][index] }} />
+    </div>
+  );
+}
+
+function ReceiptBody({r}: {r: (typeof RECEIPTS)[number]}) {
+  return (
+    <>
+      <p className={s.rHead}>연말정산　 /　 원·%</p>
+      <p className={s.rYear}>{r.year}년 귀속</p>
+      <p className={s.rDash} />
+      {r.lines.map((l) => (
+        <p key={l.label} className={s.rLine}><span>{l.label}</span><b>{l.value}</b></p>
+      ))}
+      <p className={s.rDash} />
+      <p className={s.rFocus}>생활 속 키워드 <b>{r.focus}</b></p>
+      <p className={s.rSrc}>서울경제 {r.src.date}</p>
+      <span className={s.stamp}>{r.year}</span>
+    </>
+  );
+}
+
 export function YearEndTaxScroll() {
   const { ref: openRef, p: openP } = useOpenProgress();
-  const { refs: stepRefs, active } = useActiveStep(RECEIPTS.length);
+  const { refs: stepRefs, active, setActive, stage } = useActiveStep(RECEIPTS.length);
   const [pay, setPay] = useState<'low' | 'high'>('low');
   const [kids, setKids] = useState<0 | 1 | 2>(2);
   const lim = cardLimit(pay, kids);
@@ -60,57 +110,42 @@ export function YearEndTaxScroll() {
   return (
     <article className={s.page}>
       <StoryBack />
-      {/* ── 1. 서랍 오프닝 (스크롤로 열림) ── */}
       <section ref={openRef} className={s.openWrap}>
         <div className={s.openStage} style={{ ['--p' as string]: openP }}>
+          <Image src="/tax-desk.webp" alt="" fill priority unoptimized />
           <div className={s.openText}>
-            <p className={s.kicker}>LENS 인터랙티브 · 2026.12.17</p>
+            <p className={s.kicker}>서울경제　 /　 LENS INTERACTIVE</p>
             <h1>연말정산은 4년째<br />어디를 보고 있을까</h1>
-            <p className={s.openSub}>서랍 속 영수증으로 되감아 보는 연말정산</p>
+            <p className={s.openSub}>점심값부터 월세까지, 영수증으로 읽는 4년의 변화</p>
+            <nav className={s.chapters} aria-label="연도별 기사 바로가기">
+              {RECEIPTS.map((r,i)=><a key={r.year} onClick={() => setActive(i)} href={'#tax-'+r.year}>{r.year}<span>{r.focus}</span></a>)}
+            </nav>
           </div>
-          <div className={s.desk}>
-            <div className={s.drawer}>
-              <div className={s.drawerInside}>
-                {RECEIPTS.map((r, i) => (
-                  <div key={r.year} className={s.miniSlip} style={{ ['--i' as string]: i }}>
-                    <b>{r.year}</b><span>{r.focus}</span>
-                  </div>
-                ))}
-              </div>
-              <div className={s.drawerFront}><i className={s.handle} /></div>
-            </div>
-          </div>
-          <p className={s.scrollHint} style={{ opacity: 1 - openP * 2 }}>스크롤해서 서랍을 열어 보세요</p>
+          <a className={s.scrollHint} href="#tax-start">↓　스크롤해 읽기</a>
+          <small className={s.credit}>2026.12.17　 ·　 AI 연출 이미지</small>
         </div>
       </section>
-
-      <section className={s.prose}>
-        <p className={s.lead}>자, 연말정산 얘기 좀 해 봅시다.</p>
-        <p>
-          홈택스 들어가서 공제 항목 체크하고, 회사에 서류 내고, 2월 월급날에 &ldquo;어? 토해 냈네?&rdquo; 하는 그거요.
-          이번엔 올해 바뀐 것만 보지 말고, 지난 4년 동안 연말정산이 <em>새로</em> 챙겨 준 영수증을 한 장씩 꺼내 볼게요.
-        </p>
+      <section className={s.prose} id="tax-start">
+        <p className={s.lead}>2023년엔 점심값, 올해는 아이의 학원비.</p>
+        <p>매년 12월, 서울경제는 달라진 연말정산 제도를 보도했습니다. 2023년부터 2026년까지 기사 일곱 편을 펼쳐 놓고, 어떤 생활비가 새로 눈에 띄었는지 살펴봤습니다.</p>
       </section>
 
       {/* ── 2. 되감기 스크롤리텔링 ── */}
       <section className={s.scrolly}>
-        <div className={s.stickyStage}>
-          <div className={s.yearBig} aria-hidden>{RECEIPTS[active].year}</div>
+        <div className={s.stickyStage} ref={stage}>
+          {RECEIPTS.map((r,i) => <div key={r.year} className={s.frame} aria-hidden={active !== i}><Scene index={i}/></div>)}
+          <span className={s.sceneNote}>서울경제　 /　 AI 연출 이미지</span>
+          <nav className={s.years} aria-label="영수증 연도 선택">
+            {RECEIPTS.map((r, i) => (
+              <a key={r.year} onClick={() => setActive(i)} href={'#tax-' + r.year} aria-current={active === i ? 'step' : undefined}>{r.year}</a>
+            ))}
+          </nav>
           <div className={s.pile}>
             {RECEIPTS.map((r, i) => {
               const state = i < active ? s.under : i === active ? s.top : s.waiting;
               return (
                 <div key={r.year} className={`${s.receipt} ${state}`} style={{ ['--i' as string]: i }} aria-hidden={i !== active}>
-                  <p className={s.rHead}>연말정산 새 혜택</p>
-                  <p className={s.rYear}>{r.year}년 귀속</p>
-                  <p className={s.rDash} />
-                  {r.lines.map((l) => (
-                    <p key={l.label} className={s.rLine}><span>{l.label}</span><b>{l.value}</b></p>
-                  ))}
-                  <p className={s.rDash} />
-                  <p className={s.rFocus}>이해의 키워드 <b>{r.focus}</b></p>
-                  <p className={s.rSrc}>서울경제 {r.src.date}</p>
-                  <span className={s.stamp}>{r.year}</span>
+                  <ReceiptBody r={r} />
                 </div>
               );
             })}
@@ -119,13 +154,18 @@ export function YearEndTaxScroll() {
         <div className={s.steps}>
           {RECEIPTS.map((r, i) => (
             <div
-              key={r.year} data-i={i} ref={(el) => { stepRefs.current[i] = el; }}
+              key={r.year} id={'tax-'+r.year} ref={(el) => { stepRefs.current[i] = el; }}
               className={`${s.step} ${active === i ? s.stepOn : ''}`}
             >
+              <div className={s.mobileFrame}>
+                <Scene index={i}/>
+                <div className={s.mobileSlip}><ReceiptBody r={r} /></div>
+                <span className={s.sceneNote}>AI 연출 이미지</span>
+              </div>
               <div className={s.stepCard}>
-              <p className={s.stepQ}><span>{r.year}년의 질문</span>{r.question}</p>
+              <p className={s.stepQ}><span>0{i+1}　 /　 {r.year}년　 ·　 {r.focus}</span>{r.question}</p>
               <p>{r.talk}</p>
-              <a href={r.src.url} target="_blank" rel="noreferrer" className={s.stepSrc}>기자가 쓴 사실 · 「{r.src.title}」</a>
+              <a href={r.src.url.replace('http:', 'https:')} target="_blank" rel="noreferrer" className={s.stepSrc}>서울경제 원문 ↗　{r.src.title}</a>
               </div>
             </div>
           ))}
@@ -134,15 +174,14 @@ export function YearEndTaxScroll() {
 
       <section className={s.prose}>
         <p>
-          쭉 놓고 보면 <strong>밥 먹는 사람 → 결혼하는 사람 → 아이 낳는 사람 → 아이 키우고 집 구하는 사람</strong>.
-          해마다 한 칸씩 옮겨 왔어요.
+          <strong>식탁에서 시작해 가족의 생활비로.</strong> 네 해의 기사를 따라가면 결혼과 양육, 주거 비용이 차례로 눈에 들어옵니다. 그렇다면 내 카드 소득공제 한도는 어떻게 달라졌을까요?
         </p>
         <p className={s.aside}>기사를 나란히 놓고 읽은 해석이에요. 2023~2025년은 기사 도입부 기준이라 그해 다른 혜택이 빠졌을 수 있어요.</p>
       </section>
 
       {/* ── 3. 카드 한도 슬라이드 ── */}
       <section className={s.limit}>
-        <h2 className={s.h2}><span>01</span>내 카드 한도는 얼마나 늘었나</h2>
+        <h2 className={s.h2}><span>01</span>카드 소득공제 한도는 얼마나 늘었나</h2>
         <div className={s.limitBox}>
           <div className={s.toggles}>
             <div>
@@ -161,6 +200,10 @@ export function YearEndTaxScroll() {
               </div>
             </div>
           </div>
+          <div className={s.delta} aria-live="polite">
+            <span>기사로 본 카드 소득공제 기본한도 변화</span>
+            <strong key={String(lim.after)+'-'+pay}>{lim.after === null ? '자료 없음' : '+' + won(lim.after - lim.before)}</strong>
+          </div>
           <div className={s.bars}>
             <div className={s.barRow}>
               <span>작년까지</span>
@@ -170,7 +213,7 @@ export function YearEndTaxScroll() {
             <div className={s.barRow}>
               <span>올해</span>
               <div className={s.barTrack}>
-                <i className={s.barNew} style={{ width: `${((lim.after ?? lim.before) / 400) * 100}%`, opacity: lim.after == null ? 0.25 : 1 }} />
+                <i className={s.barNew} style={{ width: `${((lim.after ?? 0) / 400) * 100}%`, opacity: lim.after == null ? 0.25 : 1 }} />
               </div>
               <b>{lim.after == null ? '확인 안 됨' : won(lim.after)}</b>
             </div>
@@ -247,7 +290,7 @@ export function YearEndTaxScroll() {
       <StoryNext current="/story/year-end-tax-scroll" />
 
       <footer className={s.foot}>
-        <p className={s.footH}>이 글이 기댄 서울경제 기사</p>
+        <p className={s.footH}>서울경제 원문과 자료 출처</p>
         <ul>
           {TALK_SOURCES.map((x) => (
             <li key={x.title}><a href={x.url} target="_blank" rel="noreferrer"><span>{x.date}</span>{x.title}</a></li>

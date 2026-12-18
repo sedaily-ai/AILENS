@@ -1,8 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, ArrowRight, Mail, MapPin, Newspaper, Smartphone, Stamp } from 'lucide-react';
 import { loadDayArticles, type ArticlesState } from './lib/dayArticles';
+import { ArchiveIssue } from './ArchiveIssue';
+import { newspaperPreviewUrl } from '../birthday/lib/birthdayNewspaper';
 import s from './StreetPost.module.css';
 
 const day = '2009-11-28';
@@ -59,16 +62,41 @@ function write(value: string) {
   window.dispatchEvent(new Event(key));
 }
 
+export function useStreetStamps() {
+  const value = useSyncExternalStore(subscribe, read, () => '');
+  return places.map((_,i)=>String(i)).filter(id=>value.includes(id)).join('');
+}
+
+export function StreetAlbum({ stamps }: { stamps: string }) {
+  return <section className={s.passport}>
+    <h2>2009.11.28　명동</h2>
+    <div>{places.map(({icon: Icon, name}, i) => {
+      const done = stamps.includes(String(i));
+      return <span key={name} data-stamped={done}><Icon size={24}/>{name}<small>{done ? '수집 완료' : '미수집'}</small></span>;
+    })}</div>
+    <StreetPost date="" articles={{status:'loading'}}/>
+  </section>;
+}
+
 export function StreetPost({ date, articles }: { date: string; articles: ArticlesState }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const stand = useRef<HTMLDialogElement>(null);
+  const [reading, setReading] = useState(false);
+  function openStand() {
+    setActive(1);
+    setReading(true);
+    stand.current?.showModal();
+    stand.current?.scrollTo(0, 0);
+  }
   const [active, setActive] = useState(1);
   const [opened, setOpened] = useState(false);
   const [paper, setPaper] = useState<ArticlesState>({ status: 'loading' });
   const [letter, setLetter] = useState('');
   const [stored, setStored] = useState('');
   const [notice, setNotice] = useState('');
-  const stamps = useSyncExternalStore(subscribe, read, () => '');
-  const collected = places.filter((_, i) => stamps.includes(String(i))).length;
+  const stamps = useStreetStamps();
+  const collected = stamps.length;
+  const backLabel = date ? '내 1면으로' : '수집함으로';
   const spot = places[active];
   const done = stamps.includes(String(active));
   const news = date === day ? articles : paper;
@@ -103,6 +131,28 @@ export function StreetPost({ date, articles }: { date: string; articles: Article
       setNotice('이 브라우저에는 저장하지 못했어요.');
     }
   }
+  const seal = (
+    <div className={s.seal}>
+      <button type="button" disabled={done} onClick={() => write(read() + active)}>
+        <Stamp size={24} />
+        현장 스탬프
+        <br />
+        {done ? '완료 ✓' : '찍기'}
+      </button>
+      {done && (
+        <button
+          type="button"
+          onClick={() => {
+            stand.current?.close();
+            if (collected === 3) dialog.current?.close();
+            else setActive(places.findIndex((_, i) => !stamps.includes(String(i))));
+          }}
+        >
+          {collected === 3 ? backLabel : '다음 장소 →'}
+        </button>
+      )}
+    </div>
+  );
   return (
     <>
       <button type="button" className={s.entry} onClick={enter}>
@@ -117,7 +167,7 @@ export function StreetPost({ date, articles }: { date: string; articles: Article
           <div className={s.frame}>
             <header>
               <button type="button" onClick={() => dialog.current?.close()}>
-                <ArrowLeft size={19} />내 1면으로
+                <ArrowLeft size={19} />{backLabel}
               </button>
               <h2>2009.11.28 그날의 거리</h2>
               <span aria-live="polite">
@@ -132,7 +182,8 @@ export function StreetPost({ date, articles }: { date: string; articles: Article
                   aria-pressed={i === active}
                   className={s.pin}
                   style={{ left: x + '%', top: y + '%' }}
-                  onClick={() => setActive(i)}
+                  onClick={() => (i === 1 ? openStand() : setActive(i))}
+                  aria-haspopup={i === 1 ? 'dialog' : undefined}
                 >
                   <span>
                     <Icon size={16} />
@@ -157,25 +208,11 @@ export function StreetPost({ date, articles }: { date: string; articles: Article
                     당시 보도 읽기 ↗
                   </a>
                 )}
-                {active === 1 &&
-                  (news.status === 'ok' ? (
-                    <>
-                      {news.substitutedFor && <p>{news.substitutedFor} 대체 지면</p>}
-                      {news.articles.map((a) => (
-                        <details key={a.id}>
-                          <summary>{a.title}</summary>
-                          <p>{a.excerpt || a.summary}</p>
-                          {a.href && (
-                            <a href={a.href} target="_blank" rel="noreferrer">
-                              서울경제 원문 ↗
-                            </a>
-                          )}
-                        </details>
-                      ))}
-                    </>
-                  ) : (
-                    <p>{news.status === 'loading' ? '지면을 찾고 있어요.' : '이날의 지면을 불러올 수 없습니다.'}</p>
-                  ))}
+                {active === 1 && (
+                  <button className={s.pickup} type="button" onClick={openStand} aria-haspopup="dialog">
+                    <Newspaper size={19} /> 그날의 신문 펼치기 <ArrowRight size={17} />
+                  </button>
+                )}
                 {active === 2 && (
                   <>
                     <textarea
@@ -194,31 +231,68 @@ export function StreetPost({ date, articles }: { date: string; articles: Article
                   </>
                 )}
               </div>
-              <div className={s.seal}>
-                <button type="button" disabled={done} onClick={() => write(read() + active)}>
-                  <Stamp size={24} />
-                  현장 스탬프
-                  <br />
-                  {done ? '완료 ✓' : '찍기'}
-                </button>
-                {done && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (collected === 3) dialog.current?.close();
-                      else setActive(places.findIndex((_, i) => !stamps.includes(String(i))));
-                    }}
-                  >
-                    {collected === 3 ? '내 1면으로' : '다음 장소 →'}
-                  </button>
-                )}
-              </div>
+              {seal}
             </section>
             <footer>
               {collected === 3
-                ? '명동 세 곳을 모두 방문했어요. 내 1면에 답사 완료 표시가 남습니다.'
+                ? '명동 스탬프 세 개를 모두 모았어요.'
                 : '지도에서 장소를 골라 세 곳의 스탬프를 모아보세요.'}
+              {date && collected > 0 && <Link href="/timemachine/drawer#stamps">　내 스탬프 보기 →</Link>}
             </footer>
+            <dialog
+              ref={stand}
+              className={s.stand}
+              aria-label="서울경제 가판대에서 신문 읽기"
+              onClose={(event) => { if (event.target === event.currentTarget) setReading(false); }}
+            >
+              {reading && (
+                <>
+                  <div className={s.rail}>
+                    <button type="button" onClick={() => stand.current?.close()}>
+                      <ArrowLeft size={18} /> 거리로
+                    </button>
+                    <strong>서울경제 가판대</strong>
+                    <span aria-live="polite">현장 스탬프 {collected} / 3</span>
+                  </div>
+                  <div className={s.counter}>
+                    <div
+                      className={s.sheet}
+                      style={{ '--issue': 'url("' + newspaperPreviewUrl(day) + '")' } as React.CSSProperties}
+                    >
+                      <ArchiveIssue date={day} />
+                    </div>
+                    <section className={s.ticket}>
+                      <small>명동　 /　 2009.11.28 토요일</small>
+                      <h2>그날 아침, 서울경제</h2>
+                      <div className={s.story}>
+                        <h4>이날의 기사</h4>
+                        {news.status === 'ok' ? (
+                          <>
+                            {news.substitutedFor && <p>{news.substitutedFor} 대체 지면</p>}
+                            {news.articles.map((a) => (
+                              <details key={a.id}>
+                                <summary>{a.title}</summary>
+                                <p>{a.excerpt || a.summary}</p>
+                                {a.href && (
+                                  <a href={a.href} target="_blank" rel="noreferrer">
+                                    서울경제 원문 ↗
+                                  </a>
+                                )}
+                              </details>
+                            ))}
+                          </>
+                        ) : (
+                          <p>
+                            {news.status === 'loading' ? '지면을 찾고 있어요.' : '이날의 지면을 불러올 수 없습니다.'}
+                          </p>
+                        )}
+                      </div>
+                      {seal}
+                    </section>
+                  </div>
+                </>
+              )}
+            </dialog>
           </div>
         )}
       </dialog>
