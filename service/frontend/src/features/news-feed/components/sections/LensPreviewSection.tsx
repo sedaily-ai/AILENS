@@ -10,7 +10,6 @@ import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
-import { readFormat } from '@/shared/lib/onboardingStorage';
 import { PaperBundles } from './PaperBundles';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
@@ -153,13 +152,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 마운트 1회만
   }, []);
   const PAPER: PaperColors = { ...PAPER_BASE, ...LOOKS[look].paper };
-  // /start에서 고른 형식이 있으면 지면 기사 링크를 그 형식 탭(?v=1~4)으로 연다. 서버 HTML과 어긋나지 않게 마운트 후에 읽는다.
-  const [savedFormat, setSavedFormat] = useState<number | null>(null);
-  useEffect(() => {
-    const f = readFormat();
-    if (f !== null) void Promise.resolve().then(() => setSavedFormat(f));
-  }, []);
-  const articleHref = (l: CmsLens) => (savedFormat === null ? lensPath(l) : `${lensPath(l)}?v=${savedFormat + 1}`);
+  // 지면 기사는 항상 레터 탭(첫 탭)으로 연다. /start에서 고른 형식으로 여는 개인화(12/16)는 2026-12-21 사용자 결정으로 뺐다.
+  const articleHref = (l: CmsLens) => lensPath(l);
   const effTune = tune;
   // 탭으로 지면을 고르면 고른 지면 안의 기사 4건(히어로 1 + 작은 카드 3)이 신문 1면처럼 동시에 보인다.
   const [activeTab, setActiveTab] = useState(0);
