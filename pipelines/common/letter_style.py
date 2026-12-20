@@ -43,10 +43,13 @@ _BLOCK_NAME_HEAD_RE = re.compile(r"^◾\s*(?:오늘의?\s*)?(?:리드|턴|본문
 _EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 _QUOTE_RE = re.compile(r"\"[^\"]*\"|“[^”]*”|'[^']*'|‘[^’]*’|「[^」]*」|『[^』]*』")
 # 해요체 종결. "필요./중요./수요./주요./개요./소요." 같은 명사 종결은 뺀다.
-_HAEYO_END_RE = re.compile(r"(?<![필중수주개소])요[.?!](?=\s|$)")
+# 문장부호 없이 줄이 끝나는 경우도 잡는다 — 투표 질문("◾ 투표: 어떻게 느끼셨나요")은 물음표 없이 나왔다(2026-12-20 4편 재생성).
+_HAEYO_END_RE = re.compile(r"(?<![필중수주개소])요(?:[.?!](?=\s|$)|\s*$)", re.MULTILINE)
 _SUPERLATIVE_RE = re.compile(r"처음|최초|유일|완성")
 # 한다체 종결("~했다.", "~이다."). 습니다체("~니다.")는 뺀다.
 _HANDA_END_RE = re.compile(r"(?<!니)다[.!](?=\s|$)")
+# 원문 형식 노출("이 사진 설명만으로는 확인할 수 없습니다" — 2026-12-20 고려대 편).
+_CAPTION_TERM_RE = re.compile(r"사진\s*(?:설명|캡션)|캡션(?:만|으로|에|은|의)")
 
 
 def _strip_code_fence(raw: str) -> str:
@@ -139,6 +142,8 @@ def style_problems(raw: str) -> list[str]:
 
     if re.search(r"원문(?:에|은|이|의)", unquoted):
         problems.append("'원문' 같은 내부 용어 노출 — '공개되지 않았습니다'·'확인되지 않았습니다'로 쓴다")
+    if _CAPTION_TERM_RE.search(unquoted):
+        problems.append("'사진 설명·캡션' 같은 내부 용어 노출 — 독자는 원문 형식을 모른다. 출처 형식을 말하지 않는다")
     return problems
 
 
@@ -167,7 +172,10 @@ def review_flags(raw: str) -> list[str]:
 
 
 # 단신 판정(기준선 6-4): 원문이 사진 캡션·단신(3문장 이하)이면 레터 대상에서 제외한다.
+# 문장 수만으로는 짧은 사진 설명(고려대 학생총회 107자, 2026-12-19)이 통과했다 → 글자 수 하한을 함께 본다.
+# 12/18 daily-xml 396건 중 250자 미만은 17건(4%), 10분위 357자라 정상 기사는 걸리지 않는다.
 BRIEF_MAX_SENTENCES = 3
+BRIEF_MIN_CHARS = 250
 _SENT_SPLIT_RE = re.compile(r"(?<=[.?!])\s+|\n+")
 
 
@@ -177,5 +185,10 @@ def article_sentence_count(content: str) -> int:
     return sum(1 for p in parts if len(re.findall(r"[가-힣]", p)) >= 8)
 
 
+def article_char_count(content: str) -> int:
+    """공백·문장부호를 뺀 한글+숫자 글자 수."""
+    return len(re.findall(r"[가-힣0-9]", content or ""))
+
+
 def is_brief_article(content: str) -> bool:
-    return article_sentence_count(content) <= BRIEF_MAX_SENTENCES
+    return article_sentence_count(content) <= BRIEF_MAX_SENTENCES or article_char_count(content) < BRIEF_MIN_CHARS

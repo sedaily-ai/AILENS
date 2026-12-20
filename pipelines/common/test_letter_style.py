@@ -73,7 +73,7 @@ def test_brief_article_detection():
                "한은 노조는 더불어민주당 지도부와의 면담을 요구하는 한편 파업에 착수하기 위한 찬반투표도 추진하기로 했다.")
     assert ls.article_sentence_count(caption) == 2
     assert ls.is_brief_article(caption)
-    long = " ".join(["삼성전자가 텍사스 투자 규모를 크게 늘리겠다고 밝혔다."] * 6)
+    long = " ".join(["삼성전자가 텍사스 투자 규모를 크게 늘리겠다고 밝혔다."] * 15)
     assert not ls.is_brief_article(long)
 
 
@@ -120,3 +120,30 @@ def test_golden_run_findings_2026_12_20():
     assert any("[제목]이 두 줄" in x for x in ls.style_problems("[제목] 제목입니다\n덱 한 줄입니다\n\n[리드] 리드입니다.\n"))
     # 내부 용어 노출
     assert any("내부 용어" in x for x in ls.style_problems(_lead_letter("잔액은 줄었습니다.", "고객사 규모는 원문에 나오지 않습니다.")))
+
+
+def test_real_run_findings_2026_12_20_four_letters():
+    """12/19 A1 4편(추경·마이크론·일본은행·고려대) v17 재생성 점검에서 나온 것."""
+    # 1) 사진 설명 기사 — 문장은 4개라 문장 수로는 통과했지만 107자. 글자 수 하한으로 거른다.
+    korea_univ = ("18일 서울 성북구 고려대 중앙광장에서 학생총회가 열렸다. "
+                  "학생들은 '압제를 불살라라'라고 적힌 손팻말을 들어 보였다. "
+                  "조희대 대법원장 탄핵소추를 계기로 사법부 독립 훼손에 반대하는 서명운동이 대학가에서 이어지고 있다. "
+                  "학생총회 등 집단행동도 대학가로 확산되고 있다.")
+    assert ls.article_sentence_count(korea_univ) > ls.BRIEF_MAX_SENTENCES
+    assert ls.article_char_count(korea_univ) < ls.BRIEF_MIN_CHARS
+    assert ls.is_brief_article(korea_univ)
+    # 생성 결과에 원문 형식(사진 설명·캡션)이 드러나면 걸린다.
+    for body in ("구체적 쟁점은 이 사진 설명만으로는 확인할 수 없습니다.", "사진 캡션에는 참여 인원이 없습니다.", "캡션만으로는 알 수 없습니다."):
+        assert any("사진 설명·캡션" in x for x in ls.style_problems(_lead_letter("학생총회가 열렸습니다.", body))), body
+    # 캡션과 무관한 "사진"은 통과
+    assert ls.style_problems(_lead_letter("학생총회가 열렸습니다.", "현장 사진은 공개됐습니다.")) == []
+
+    # 2) 투표 질문의 해요체 — 물음표 없이 줄이 끝나도, 물음표로 끝나도 걸린다.
+    for q in ("마이크론의 내년 HBM 완판 발표를 보고 어떻게 느끼셨나요",
+              "다음 엔화 흐름에 더 영향을 줄 변수는 무엇일까요",
+              "다음 엔화 흐름에 더 영향을 줄 변수는 무엇일까요?"):
+        letter = _lead_letter("리드입니다.") + f"\n◾ 투표: {q}\n① 가 ② 나 ③ 다\n"
+        assert any("해요체" in x for x in ls.style_problems(letter)), q
+    # 습니다체 투표 질문과 명사 종결 소제목("~수요", "~주요")은 통과
+    ok = _lead_letter("리드입니다.") + "\n◾ 투표: 내년 추경 편성, 어떻게 보십니까\n① 가 ② 나 ③ 다\n◾ 줄어든 메모리 수요\n본문입니다.\n"
+    assert ls.style_problems(ok) == []
