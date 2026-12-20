@@ -162,3 +162,46 @@ def test_equivalents_do_not_enter_guardrail_list():
     guard = build_numeric_guardrail("지원액은 8조 5000억 원이다.")
     assert "5000:krw_eok" in guard
     assert "8.5:krw_jo" not in guard
+
+
+# ── 한글 수사·복합 금액 앞자리(2026-12-21 4포맷 진단) ──
+
+def test_korean_numeral_in_source_matches_digit_output():
+    article = "일본은행이 올해 세 차례 금리를 올렸다. 상위 10위 중 네 곳이 경기도였다."
+    assert unsupported_numeric_claims("올해 3차례 인상했고 4곳이 경기도입니다.", article) == []
+
+
+def test_korean_numeral_in_output_is_checked_against_source():
+    article = "우에다 총재 취임 이후 금리를 올렸다."
+    assert unsupported_numeric_claims("취임 이후 일곱 번째 인상입니다.", article) == ["7:count"]
+    assert unsupported_numeric_claims("세 곳에서 열렸습니다.", "행사가 열렸다.") == ["3:items"]
+    # 원문에 숫자로 있으면 통과
+    assert unsupported_numeric_claims("일곱 번째 인상입니다.", "취임 이후 7번째 인상이다.") == []
+
+
+def test_korean_numeral_idioms_and_lookalike_words_are_not_counts():
+    article = "정부가 대책을 발표했다."
+    for text in ("한 번 더 확인해야 합니다.", "두 번 다시 없을 기회입니다.", "세 건물이 들어섭니다.",
+                 "세 회사가 참여했습니다.", "네 개발사가 손을 잡았습니다.", "새 매장을 열 곳을 찾고 있습니다."):
+        assert unsupported_numeric_claims(text, article) == [], text
+
+
+def test_leading_part_of_compound_amount_needs_approx_marker():
+    article = "10월 말 예금은행의 원화예금 잔액은 2284조 6781억 원으로 집계됐다."
+    assert unsupported_numeric_claims("예금 잔액은 약 2284조 원입니다.", article) == []
+    assert unsupported_numeric_claims("예금 잔액은 2284조 원이 넘습니다.", article) == []
+    assert unsupported_numeric_claims("예금 잔액은 2284조여 원입니다.", article) == []
+    # 근삿값 표시 없이 잘라 쓰면 여전히 걸린다.
+    assert unsupported_numeric_claims("예금 잔액은 2284조 원입니다.", article) == ["2284:krw_jo"]
+    # 지어낸 앞자리는 근삿값 표시가 있어도 걸린다.
+    assert unsupported_numeric_claims("예금 잔액은 약 2300조 원입니다.", article) == ["2300:krw_jo"]
+
+
+def test_place_count_and_won_range_from_real_posts():
+    # 12/18 최대주주 편: 원문 "최소 4곳" ↔ 출력 "이 네 곳", "4개 기업" — "곳"이 숫자 단위에 없어 원문을 못 읽었다.
+    article = "최대주주가 바뀐 코스닥 상장사만 최소 4곳에 달하는 것으로 집계됐다."
+    assert unsupported_numeric_claims("이 네 곳 주가는 내렸고 4개 기업 모두 하락했습니다.", article) == []
+    assert unsupported_numeric_claims("5곳에서 나타났습니다.", article) == ["5:items"]
+    # 12/18 은행 편: "2284조 원대"는 근삿값 표시다.
+    article = "예금은행의 원화 예금 잔액은 2284조 6781억 원으로 집계됐다."
+    assert unsupported_numeric_claims("은행 원화 예금은 2284조 원대입니다.", article) == []
