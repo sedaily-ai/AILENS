@@ -24,7 +24,7 @@ _UNIT_CLASS = {
 
 _UNIT_PATTERN = (
     r"조\s*원|억\s*원|만\s*원|테라와트시|기가와트|퍼센트|TWh|GW|%|"
-    r"원|번|차례|회|개|건|명|기"
+    r"원|번|차례|회|개|건|곳|명|기"
 )
 _CLAIM_RE = re.compile(rf"(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s*({_UNIT_PATTERN})")
 
@@ -106,6 +106,69 @@ def _decimal(raw: str) -> Decimal | None:
         return None
 
 
+# ── 한글 수사(2026-12-21) ──────────────────────────────────────
+# 원문 "세 차례"를 레터가 "3차례"로 옮기면 원문에 없는 수치로 반려됐다(12/19 일본은행 편 3회 연속).
+# 반대로 출력의 "일곱 번째"는 숫자로 읽지 않아 원문 대조를 아예 건너뛰었다.
+# 원문 쪽은 한~열·스무를 모두 숫자로 더하고, 출력 쪽은 관용구("한 번 더", "두 번 다시")와
+# "열 곳(열다)" 오독을 피하려고 셋~아홉만 숫자로 읽는다.
+_KO_NUMERALS = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10, "스무": 20}
+# 단위 글자로 시작하는 다른 낱말("세 건물", "세 회사", "네 개발사", "두 명동")은 수량이 아니다.
+_KO_UNIT = r"(번(?!호|역|지)|차례|회(?!사|의|장|복|계|담|원)|곳|개(?!발|선|편|정|월|혁|최|인)|명(?!동|단|칭|확|령|품)|건(?!물|설|강|축|전|의))"
+
+
+def _ko_count_re(numerals: list[str]) -> re.Pattern:
+    alt = "|".join(sorted(numerals, key=len, reverse=True))
+    return re.compile(rf"(?<![가-힣])({alt})\s*{_KO_UNIT}")
+
+
+_KO_SOURCE_RE = _ko_count_re(list(_KO_NUMERALS))
+_KO_OUTPUT_RE = _ko_count_re(["세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"])
+
+
+def _ko_count_claims(text: str, rx: re.Pattern) -> set[tuple[str, str]]:
+    claims: set[tuple[str, str]] = set()
+    for word, unit in rx.findall(text):
+        unit_class = _UNIT_CLASS.get(unit)
+        if unit_class:
+            claims.add((str(_KO_NUMERALS[word]), unit_class))
+    return claims
+
+
+# ── 복합 금액의 앞자리만 쓴 근삿값(2026-12-21) ─────────────────
+# 원문 "2284조 6781억 원"은 (6781, 억원)으로만 읽혀, 웹툰 자막 "약 2284조 원"이 원문에 없는 수치로 걸렸다.
+# 뒷자리를 버린 값이므로 근삿값 표시(약·여·넘게·이상·가량·남짓)가 함께 있을 때만 인정한다 — 표시 없이 "2284조 원"이라 쓰면 여전히 걸린다.
+_LEADING_RE = re.compile(rf"(?<![\w.])({_NUM})\s*(조|억|만)\s*{_NUM}\s*[억만천]")
+_APPROX_RE = re.compile(rf"(?:약|대략|얼추)\s*({_NUM})\s*(조\s*원|억\s*원|만\s*원|조|억|만)|({_NUM})\s*(조|억|만)\s*(?:원\s*(?:이|을)?\s*)?(?:여|넘|이상|가량|남짓|안팎|규모|대)")
+_LEADING_UNIT = {"조": "krw_jo", "억": "krw_eok", "만": "krw_man"}
+
+
+def _leading_claims(text: str) -> set[tuple[str, str]]:
+    return {(_normalize_number(n), _LEADING_UNIT[u]) for n, u in _LEADING_RE.findall(text)}
+
+
+def _approx_claims(text: str) -> set[tuple[str, str]]:
+    out: set[tuple[str, str]] = set()
+    for n1, u1, n2, u2 in _APPROX_RE.findall(text):
+        n, u = (n1, u1) if n1 else (n2, u2)
+        out.add((_normalize_number(n), _LEADING_UNIT[re.sub(r"\s*원", "", u)]))
+    return out
+
+
+# ── 원문 제목·부제의 금액(2026-12-21) ──────────────────────────
+# 신문 제목은 "95조 늘때 상호금융 22조 급감"처럼 '원'을 빼고 반올림해 쓴다. publishing.compose_article_text 가
+# 입력 맨 앞에 [원문 제목]·[원문 부제] 줄로 넣으므로, 그 줄의 '조·억·만'은 원화 금액으로 읽는다(달러는 제외).
+_HEADLINE_LINE_RE = re.compile(r"^\[원문 (?:제목|부제)\][^\n]*", re.MULTILINE)
+_HEADLINE_MONEY_RE = re.compile(rf"(?<![\w.])({_NUM})\s*(조|억|만)(?!\s*(?:원|달러|弗|유로|엔|위안))")
+
+
+def _headline_claims(text: str) -> set[tuple[str, str]]:
+    claims: set[tuple[str, str]] = set()
+    for line in _HEADLINE_LINE_RE.findall(text):
+        for n, u in _HEADLINE_MONEY_RE.findall(line):
+            claims.add((_normalize_number(n), _LEADING_UNIT[u]))
+    return claims
+
+
 def _zero_claims(text: str) -> set[tuple[str, str]]:
     """'한 건도 없었다' → (0, items). 원문 대조용."""
     return {("0", _UNIT_CLASS[unit]) for unit in _NONE_RE.findall(text) if _UNIT_CLASS.get(unit)}
@@ -144,10 +207,13 @@ def unsupported_numeric_claims(output: str, article: str, *, allow_converted_uni
     허용한다. 값과 단위를 따로 적는 영상 통계 컷용이다.
     """
     original = original_article(article)
-    source = numeric_claims(original) | _zero_claims(original)
+    source = (numeric_claims(original) | _zero_claims(original) | _ko_count_claims(original, _KO_SOURCE_RE)
+              | _headline_claims(original))
     if allow_converted_units:
         source |= _converted_claims(original)
-    unsupported = sorted(numeric_claims(output) - source)
+    # 앞자리만 쓴 근삿값은 출력에 근삿값 표시가 있을 때만 원문 수치로 인정한다.
+    source |= _leading_claims(original) & _approx_claims(output)
+    unsupported = sorted((numeric_claims(output) | _ko_count_claims(output, _KO_OUTPUT_RE)) - source)
     return [f"{number}:{unit}" for number, unit in unsupported]
 
 

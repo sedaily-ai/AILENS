@@ -77,6 +77,7 @@ export function ArticleAudioPlayer({
   chapters: chaptersProp,
   onDuration,
   active = true,
+  scriptOpen = true,
 }: {
   src: string;
   /** 카드 광원·진행 채움·파형 강조에 쓰는 강조색. 지금 화면의 유일한 강조색을 넘긴다. */
@@ -102,12 +103,14 @@ export function ArticleAudioPlayer({
   onDuration?: (sec: number) => void;
   /** 숨겨진 형식 탭에서는 일시정지하고 재생 위치는 보존한다. */
   active?: boolean;
+  /** 대본 패널을 펼친 채로 시작할지. 기본 true. 레터 상세는 대본을 기본 접힘으로 둔다(2026-12-20 레터 점검 기준선 3-5). */
+  scriptOpen?: boolean;
 }) {
   const ref = useRef<HTMLAudioElement | null>(null);
   const [looping, setLooping] = useState(false);
   // 대본은 펼친 상태로 시작한다. 대본이 이 패널 하나뿐이고 재생 위치를 따라가며 읽는 용도(접근성 포함)이며,
   // 패널 높이가 제한(스크롤)되어 플레이어를 가리지 않는다.
-  const [tab, setTab] = useState<TabKey | null>(chaptersProp && chaptersProp.length > 0 ? 'script' : null);
+  const [tab, setTab] = useState<TabKey | null>(scriptOpen && chaptersProp && chaptersProp.length > 0 ? 'script' : null);
   // 대본 자동 추적. 사용자가 리스트를 수동 스크롤하면 잠깐 해제한다.
   const [autoTrack, setAutoTrack] = useState(true);
   // 드래그 중에는 timeupdate가 썸을 되돌리지 못하게 막는다. 렌더에서 읽어야 하므로(react-hooks/refs) ref 대신 state로 둔다.

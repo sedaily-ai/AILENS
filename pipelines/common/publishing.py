@@ -86,6 +86,18 @@ MAX_LETTER_RETRIES = 2
 WEBTOON_SCRIPT_ATTEMPTS = 3
 
 
+def compose_article_text(article: dict, facts: str = "") -> str:
+    """4포맷이 함께 읽는 입력 파일 내용: 원문 제목·부제 + 본문 + 공용 팩트시트(2026-12-21).
+
+    제목·부제는 신문이 직접 쓴 표기라 원문 근거로 본다. 본문은 "22조 2524억 원"인데 제목이 "22조 급감"처럼
+    반올림해 쓴 기사에서, 같은 표기를 쓴 레터·영상이 원문 밖 수치로 반려됐다(12/18 은행 수신 기사 드라이런).
+    팩트시트는 모델이 만든 요약이라 claim_guard.original_article 이 잘라내지만 제목·부제는 원문 쪽에 남는다."""
+    head = "\n".join(f"[원문 {label}] {value.strip()}" for label, value in
+                     (("제목", article.get("title") or ""), ("부제", article.get("sub_title") or "")) if value.strip())
+    body = (head + "\n\n" if head else "") + article["content"]
+    return body + (f"\n\n---\n[공용 팩트시트]\n{facts}" if facts else "")
+
+
 def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: Path, *,
                            log_prefix: str = "publish") -> dict:
     """웹툰 run_article()을 부르고 저장된 각본(1_script.json)을 돌려준다.
@@ -276,6 +288,14 @@ def publish_article(
     호출부가 넘긴다 — 세 모듈 파일명이 모두 `pipeline.py`라 `load_module()`이 호출부마다
     다른 이름으로 등록한 별개 인스턴스이기 때문이다.
     """
+    from letter_style import article_sentence_count, is_brief_article  # noqa: lazy
+
+    # 단신·사진 캡션(3문장 이하)은 레터 대상이 아니다(2026-12-20 레터 점검 기준선 6-4). 모델 호출 전에 거른다.
+    # "skipped_brief"는 실패가 아니라 대상 아님이라, 호출부가 seen 표시만 하고 탭 슬롯은 채우지 않는다.
+    if is_brief_article(article.get("content") or ""):
+        print(f"[{log_prefix}] {name} 단신 제외 — 원문 {article_sentence_count(article.get('content') or '')}문장")
+        return "skipped_brief"  # 집계(results[status])는 호출부가 한다
+
     from facts_extract import extract_facts  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
     from text_utils import strip_code_fence  # noqa: lazy
     from s3_utils import upload_media  # noqa: lazy
@@ -501,7 +521,7 @@ def publish_article(
         # 0단계 — 공용 팩트시트(기준일/핵심 숫자/용어/논지)를 원문 뒤에 이어붙여
         # 4포맷이 같은 파일을 읽게 한다. 실패하면 빈 문자열이라 원문만 쓴다.
         facts = _timed("팩트시트", lambda: extract_facts(article["content"], today_kst))
-        article_text = article["content"] + (f"\n\n---\n[공용 팩트시트]\n{facts}" if facts else "")
+        article_text = compose_article_text(article, facts)
         article_path.write_text(article_text, encoding="utf-8")
 
         if PUBLISH_PARALLEL:

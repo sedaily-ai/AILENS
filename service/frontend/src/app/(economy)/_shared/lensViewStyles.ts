@@ -70,12 +70,8 @@ export const LENS_VIEW_CSS = `
         .rail-cap { font-size: 12px; color: #6b7280; white-space: nowrap; }
         .badge { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px;
           font-size: 11.5px; font-weight: 700; color: ${LENS_ACCENT}; background: ${LENS_ACCENT}14; vertical-align: 1px; }
-        .sum { border-top: 2px solid #24231f; padding-top: 16px; }
-        .sum-title { margin: 0 0 14px; font: 800 19px/1.5 "Noto Serif KR", serif; color: #24231f; }
-        .sum-list { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
-        .sum-item { display: grid; grid-template-columns: 24px 1fr; gap: 10px; word-break: keep-all; overflow-wrap: anywhere; }
-        .sum-n { color: #855332; font: 600 14px/29px Georgia, serif; }
-        .sum-t { font-size: calc(17px * var(--lens-font-scale, 1)); line-height: 1.7; letter-spacing: -0.01em; color: #1f2937; }
+        .deck { margin: 0; border-top: 2px solid #24231f; padding-top: 14px; font-family: "Noto Serif KR", serif; font-weight: 600;
+          font-size: calc(17.5px * var(--lens-font-scale, 1)); line-height: 1.65; letter-spacing: -0.015em; color: #24231f; word-break: keep-all; overflow-wrap: break-word; }
         .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: #6b7280; margin: 0 0 12px; }
         .eyebrow a { color: inherit; text-decoration: none; }
         .eyebrow a:hover { color: #111827; text-decoration: underline; text-underline-offset: 3px; }
@@ -138,6 +134,13 @@ export const LENS_VIEW_CSS = `
 
         .fmt-note { margin-bottom: clamp(16px, 2.4vw, 24px); font-size: 16px; line-height: 1.6;
           color: #6b7280; word-break: keep-all; }
+        /* 대사·대본 접힘 — 기본 접힘, 펼치면 아래에 원래 블록이 그대로 나온다. */
+        .fmt-fold > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; padding: 8px 14px;
+          border: 1px solid #e5e7eb; border-radius: 999px; font-size: 14px; font-weight: 600; color: #374151; }
+        .fmt-fold > summary::-webkit-details-marker { display: none; }
+        .fmt-fold > summary::after { content: '▾'; font-size: 12px; color: #9ca3af; }
+        .fmt-fold[open] > summary { margin-bottom: 16px; }
+        .fmt-fold[open] > summary::after { content: '▴'; }
 
         .fmt-lede { font-family: "Noto Serif KR", serif;
           font-size: clamp(20px, 2.6vw, 24px); font-weight: 700; color: #111827;
@@ -159,7 +162,7 @@ export const LENS_VIEW_CSS = `
         .lread > p { text-wrap: pretty; }
         .lread > * + * { margin-top: 1.4em; }
         .lread > p.lread-lead { font-size: calc(19.5px * var(--lens-font-scale, 1)); line-height: 1.75; font-weight: 500; color: #111827; }
-        .lread strong, .sum-t strong { font-weight: 600; color: #111; }
+        .lread strong, .deck strong { font-weight: 600; color: #111; }
         .lread > ul { list-style: disc outside; padding-left: 1.35em; }
         .lread > ol { list-style: decimal outside; padding-left: 1.5em; }
         .lread > ul li + li, .lread > ol li + li { margin-top: 0.55em; }

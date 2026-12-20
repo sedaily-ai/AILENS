@@ -461,8 +461,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         /* 종이 결 — 지면 전체 위에 곱하기로 얹는 오버레이(글자 위에도 살짝 묻어 인쇄물처럼). */
         .lz-paper { position: relative; }
         .lz-paper::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: var(--pt-grain); background-image: ${PAPER_GRAIN}; }
-        /* 신문 본문 — 명조, 양끝 맞춤, 문단 첫 줄 들여쓰기. 2단 본문은 단 사이 가는 괘선. */
-        .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: justify; word-break: break-all; line-break: strict; }
+        /* 신문 본문 — 명조, 양끝 맞춤, 문단 첫 줄 들여쓰기. 2단 본문은 단 사이 가는 괘선.
+           word-break: keep-all — break-all이면 "4.0%"가 "4. / 0%"로, 단어가 음절 중간에서 끊겼다(2026-12-20). 긴 영문·URL만 overflow-wrap으로 넘긴다. */
+        .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: justify; word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
         .sp-p { display: block; text-indent: .7em; }
         .sp-p + .sp-p { margin-top: 2px; }
         .sp-body-2col { margin-top: 12px; }

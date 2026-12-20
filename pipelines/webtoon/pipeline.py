@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt  # pipelines/common/ — letters/podcast와 공용
 from bedrock_client import call_text  # 스크립트·장면 연출용
 from webtoon_contract import SCRIPT_OUTPUT_ADDENDUM as _SCRIPT_OUTPUT_ADDENDUM, cut_metadata, external_caption, validate_storyboard
-from claim_guard import build_party_guardrail, unsupported_party_terms  # pipelines/common/ — 정당 여야 표기 규칙
+from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms  # pipelines/common/
+from content_rules import build_content_rules
+from content_style import common_problems
 from json_extract import extract_json_object  # pipelines/common/ — 공용
 
 import compose_text
@@ -197,18 +199,34 @@ def _reject_unsupported_party_terms(script: dict, article: str) -> None:
     2026-12-07 '국민의힘 대표'가 모든 컷에서 '여당 대표'로 쓰인 사고의 재발 방지다. 반려 사유는 다음 시도의
     retry_feedback으로 전달된다. 검사는 발행 파이프라인에서만 한다 — webtoon_contract는 admin Lambda 번들에도
     복사돼 claim_guard를 함께 싣지 않기 때문이다."""
-    cuts = script.get("cuts") or []
-    screen_text = "\n".join(
-        [str(script.get(k) or "") for k in ("page_title", "closing_title")]
-        + [str(c.get("narration") or "") for c in cuts if isinstance(c, dict)]
-        + [str(d.get("line") or "") for c in cuts if isinstance(c, dict) for d in (c.get("dialogue") or []) if isinstance(d, dict)]
-    )
-    terms = unsupported_party_terms(screen_text, article)
+    terms = unsupported_party_terms(_screen_text(script), article)
     if terms:
         raise ValueError(
             f"화면 글에 기사 원문에 없는 여야 표현({', '.join(terms)})이 있습니다. "
             "정당이 여당·야당인지는 원문에 쓰인 경우에만 쓰고, 아니면 정당 이름(예: 국민의힘)으로 적어 주세요."
         )
+
+
+def _reject_unsupported_numbers(script: dict, article: str) -> None:
+    """화면 글(자막·대사·제목)에 원문 밖 수치가 있으면 반려한다(2026-12-21).
+
+    웹툰만 수치 가드가 없어 12/17~19 발행 39편 중 4편에 원문에 없는 금액이 실렸다(레터·팟캐스트·영상은 이미 반려).
+    반려는 publishing.run_webtoon_with_retry 가 이유를 붙여 다시 만들게 하고, 끝내 남으면 웹툰 없이 발행한다."""
+    bad = unsupported_numeric_claims(_screen_text(script), article)
+    if bad:
+        raise ValueError(
+            f"화면 글에 취재 원문에 없는 수치가 있습니다: {', '.join(bad)}. "
+            "원문 표기 그대로 되돌리거나 빼 주세요(반올림·합계·새 비율 금지, 줄여 쓸 때는 '약'을 붙임)."
+        )
+
+
+def _screen_text(script: dict) -> str:
+    cuts = script.get("cuts") or []
+    return "\n".join(
+        [str(script.get(k) or "") for k in ("page_title", "closing_title")]
+        + [str(c.get("narration") or "") for c in cuts if isinstance(c, dict)]
+        + [str(d.get("line") or "") for c in cuts if isinstance(c, dict) for d in (c.get("dialogue") or []) if isinstance(d, dict)]
+    )
 
 
 def run_article(name: str, article_path: str, output_root: Path = Path("."), resume: bool = True,
@@ -240,7 +258,9 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
             "\n\n---\n[지금 할 일]\n위 지침을 참고해서 스크립트와 장면 연출을"
             " 한 번에 만든다.\n\n[입력 기사]\n"
             + article
+            + build_numeric_guardrail(article)
             + build_party_guardrail(article)
+            + build_content_rules()
             + _SCRIPT_OUTPUT_ADDENDUM
         )
         if retry_feedback:
@@ -265,9 +285,16 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
     try:
         notes = validate_storyboard(script, article)
         _reject_unsupported_party_terms(script, article)
+        _reject_unsupported_numbers(script, article)
         cuts = _normalize_cuts(script)
     except ValueError as e:
         raise StoryboardRejected(str(e)) from e
+    # 4포맷 공통 문체·정보 검수(2026-12-21). 첫 시도에서 걸리면 이유를 붙여 다시 만들고, 재시도에서도 남으면 로그만 남긴다.
+    style = common_problems(_screen_text(script), article)
+    if style:
+        if retry_feedback is None:
+            raise StoryboardRejected("공통 검수: " + " / ".join(style))
+        print(f"{tag} 공통 검수 미통과로 진행(사람 확인 필요) — {' / '.join(style)}")
     if notes:
         # 컷 번호·근거 번호·한글 제거 같은 보정을 저장해 발행 단계(1_script.json을 다시 읽음)와 재실행이 같은 각본을 쓰게 한다.
         print(f"{tag} 각본 보정·기록: " + " / ".join(notes))

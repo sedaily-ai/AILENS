@@ -23,3 +23,17 @@ def test_source_line_with_double_dash_is_not_published_as_body():
     raw = "[리드] 리드예요 정말로 리드입니다.\n\n◾ 🗳️ 투표: 질문인가요?\n① 가 ② 나 ③ 다\n\n-- 자료: 서울경제신문(2026년 10월 11일), 기사\n\n[핵심 요약]\n\n요약입니다."
     paras = pu.parse_letters(raw)
     assert all("자료:" not in p for p in paras) and paras[-1].startswith("① 가")
+
+
+def test_compose_article_text_puts_headline_numbers_on_source_side():
+    from claim_guard import original_article, unsupported_numeric_claims
+    from publishing import compose_article_text
+    art = {"title": "[단독]수신도 양극화…은행 95조 늘때 상호금융 22조 급감", "sub_title": "연체율도 상승",
+           "content": "상호금융 수신은 22조 2524억 원 줄었다."}
+    text = compose_article_text(art, "기준일 2026-12-18")
+    assert text.startswith("[원문 제목] [단독]수신도 양극화")
+    assert "[공용 팩트시트]" in text and "기준일" not in original_article(text)
+    # 신문 제목이 쓴 반올림 표기는 통과, 소수로 줄인 표기는 여전히 반려
+    assert unsupported_numeric_claims("상호금융은 22조 원 줄었어요.", text) == []
+    assert unsupported_numeric_claims("상호금융은 22.2조 원 줄었어요.", text) == ["22.2:krw_jo"]
+    assert compose_article_text({"title": "", "content": "본문"}) == "본문"

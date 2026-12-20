@@ -8,7 +8,6 @@ import { chapterId } from './lensChapters';
 import { BADGE_HEAD, type LetterBlock } from './lensBlocks';
 import { SentenceSelectionPopover } from '@/widgets/SentenceSelectionPopover';
 import { READING_ACCENT } from '@/shared/constants/lensPerspectives';
-import { coreSummaryBullets } from './lensSamples';
 import type { CmsLens, CmsLensItem } from '@/shared/lib/api/cmsPostsApi';
 
 // 좌우 비교 칸 안의 글은 문장마다 문단으로 나눠 샘플 HTML처럼 짧게 끊어 보여 준다.
@@ -37,9 +36,7 @@ export function LetterReadingBody({
         const blocks = letterBlocks ?? [];
         const chTotal = blocks.filter((x) => x.type === 'sub').length;
         const kw = l.keywords ?? [];
-        // 상단 핵심 요약과 같은 문장은 다시 표시하지 않는다. 추가 요약 문장은 보존한다.
-        const shownSummary = new Set(coreSummaryBullets(lens));
-        const additionalSummary = l.bullets.filter((bullet) => !shownSummary.has(bullet));
+        // 요약 박스는 두지 않는다 — 요약 문장은 본문을 복제해 읽을 이유를 지운다(2026-12-20 레터 점검 기준선 3-5). 상단 한 줄 덱만 남긴다.
         const renderPlain = (b: LetterBlock, bi: number) => {
           if (b.type === 'ul' || b.type === 'ol') {
             const Tag = b.type;
@@ -55,16 +52,6 @@ export function LetterReadingBody({
           if (b.type === 'p' || b.type === 'lead') return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
           return null;
         };
-        const summary =
-          isNewFormat && additionalSummary.length > 0 ? (
-            <div key="summary" className="lread-summary">
-              <div className="lread-box-title">추가 요약</div>
-              {additionalSummary.map((b, bi) => (
-                <p key={bi}>{renderInline(b, kw)}</p>
-              ))}
-              <p className="lread-summary-hint">자세한 내용은 아래 본문에서 이어 읽어보세요.</p>
-            </div>
-          ) : null;
         const rendered = blocks.map((b, bi) => {
         switch (b.type) {
           case 'compare':
@@ -99,11 +86,22 @@ export function LetterReadingBody({
                 </details>
               );
             }
-            if (choices && choices.length >= 2) return <PostVote key={bi} slug={lens.id} title={title} choices={choices} />;
+            // 투표는 선택지 3개 이상일 때만 그린다. 0~2개면 빈 투표가 노출되므로 블록 자체를 숨긴다(2026-12-20 레터 점검 기준선 3-5).
+            if (b.kind === 'vote') {
+              let voteTitle = title;
+              let filled = (choices ?? []).filter((c) => c && c.trim());
+              // 질문과 보기가 소제목 한 줄에 붙어 온 글("투표: 질문 ① … ② … ③ …")은 ① 앞까지를 질문으로, 뒤를 보기로 나눈다.
+              const mark = b.question.search(/[①-⑨]/);
+              if (filled.length === 0 && mark >= 0) {
+                filled = parseVoteChoices([b.question.slice(mark)]);
+                voteTitle = [b.head, b.question.slice(0, mark).trim()].filter(Boolean).join(' ');
+              }
+              return filled.length >= 3 ? <PostVote key={bi} slug={lens.id} title={voteTitle} choices={filled} /> : null;
+            }
             return (
               <div key={bi} className={`lread-box lread-box-${b.kind}`}>
                 <div className="lread-box-title">{title}</div>
-                {choices ? choices.filter(Boolean).map((c, ci) => <p key={ci}>{c}</p>) : b.children.map(renderPlain)}
+                {b.children.map(renderPlain)}
               </div>
             );
           }
@@ -152,12 +150,7 @@ export function LetterReadingBody({
             return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
         }
         });
-        return (
-          <>
-            {summary}
-            {rendered}
-          </>
-        );
+        return rendered;
       })()}
       {/* 레터 사인오프 — 얇은 룰 + 형식 색 마크 + 발신인 라벨로 뉴스레터 서명처럼 마무리한다. */}
       <div className="lread-sign">

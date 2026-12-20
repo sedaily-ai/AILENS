@@ -30,7 +30,14 @@ def _read_filesystem(category: str, name: str) -> str:
 
 
 def load_prompt(category: str, name: str = "published") -> str:
-    """lens-cms-api GET /api/v2/prompts/{category}/{name}. 실패하면 파일시스템 폴백."""
+    """lens-cms-api GET /api/v2/prompts/{category}/{name}. 실패하면 파일시스템 폴백.
+
+    시험용 덮어쓰기: 환경변수 LENS_PROMPT_FILE_<CATEGORY>(예: LENS_PROMPT_FILE_LETTERS=docs/prompt/letters/v17-….md)가
+    있으면 그 파일을 쓴다. 운영 프롬프트(DB)를 바꾸기 전에 새 프롬프트를 로컬에서 돌려 보기 위한 것이며, 운영 태스크에는 넣지 않는다."""
+    override = os.environ.get(f"LENS_PROMPT_FILE_{category.upper().replace('-', '_')}")  # content-rules → CONTENT_RULES
+    if override:
+        print(f"[ddb_prompt] {category}/{name} (시험용 파일 덮어쓰기: {override})")
+        return Path(override).read_text(encoding="utf-8")
     # 컨테이너에는 파일시스템 사본(service/backend/prompts)이 없어 폴백이 실패한다.
     # lens-cms-api 일시 장애(시간 초과·404)는 몇 초 뒤 복구되므로 폴백 전에 대기하며 재시도한다.
     last_err: Exception | None = None

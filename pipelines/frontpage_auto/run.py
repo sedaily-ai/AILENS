@@ -100,7 +100,9 @@ def main():
 
     # 후보가 있는데 성공·중복 스킵이 0건이면 실패 코드로 종료해 ECS 태스크 실패와
     # CloudWatch 알람으로 이어지게 한다.
-    if candidates and results["published"] == 0 and results["published_no_video"] == 0 and results["skipped_duplicate"] == 0:
+    # 단신 제외(skipped_brief)는 정상 처리다 — 후보가 모두 단신이어도 알람을 울리지 않는다.
+    if candidates and results["published"] == 0 and results["published_no_video"] == 0 and results["skipped_duplicate"] == 0 \
+            and results.get("skipped_brief", 0) == 0:
         sys.exit(1)
 
 

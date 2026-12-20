@@ -261,20 +261,12 @@ export function LensViewClient({
         <div>
           {!photo && sourceLink && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{sourceLink}</div>}
 
+          {/* 한 줄 덱 — 2026-12-20 레터 점검 기준선(3-5): 핵심 요약 카드(3~4문장)가 본문 문장을 그대로 복제해 읽을 이유를 지웠다.
+              카드를 없애고 사실 한 문장만 둔다. 새 프롬프트는 [핵심 요약]에 덱 한 문장만 쓰고, 옛 글은 첫 문장만 보인다. */}
           {coreSummaryBullets(lens).length > 0 && (
-            <div data-speakable="summary" className="sum">
-              <h2 className="sum-title">핵심 요약</h2>
-              <ol className="sum-list">
-                {coreSummaryBullets(lens).map((t, si) => (
-                  <li key={si} className="sum-item">
-                    <span className="sum-n" aria-hidden>
-                      {String(si + 1).padStart(2, '0')}
-                    </span>
-                    <span className="sum-t">{renderInline(t, [], { numbers: true })}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <p data-speakable="summary" className="deck">
+              {renderInline(coreSummaryBullets(lens)[0], [], { numbers: true })}
+            </p>
           )}
         </div>
         </div>
