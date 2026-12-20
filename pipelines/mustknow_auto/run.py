@@ -67,8 +67,9 @@ _TAB_NAMES = ("증권", "산업", "시그널")
 
 
 def _fills_tab_slot(status: str) -> bool:
-    """실제 게시물 또는 기존 중복만 지면 슬롯을 채운다. 생성 실패는 다음 후보로 보충한다."""
-    return status != "failed"
+    """실제 게시물 또는 기존 중복만 지면 슬롯을 채운다. 생성 실패는 다음 후보로 보충한다.
+    단신 제외(skipped_brief, 2026-12-20)도 슬롯을 채우지 않는다 — 다음 후보로 보충하고 seen 표시만 한다."""
+    return status not in ("failed", "skipped_brief")
 
 
 def _tab_of(article: dict) -> str | None:
@@ -228,7 +229,7 @@ def _publish(
     display_order: int | None,
     results: dict | None = None,
 ) -> str:
-    """반환값: "published" | "published_no_video" | "failed"
+    """반환값: "published" | "published_no_video" | "skipped_brief" | "failed"
 
     발행 여부 판단(중복 확인·선정)은 호출부 책임이며 여기서는 하지 않는다."""
     return publishing.publish_article(
@@ -316,6 +317,8 @@ def main():
             if _fills_tab_slot(status):
                 _mark_seen(seen_table, a["key"], tab="전체")
                 tab_counts["전체"] += 1
+            elif status == "skipped_brief":
+                _mark_seen(seen_table, a["key"], tab="전체", skipped="brief")
 
     # 2) 증권/산업/시그널 — 지면 후보를 _rank_tab_candidates 순서로 탭당 4건까지 채운다(일요일 스킵).
     #    지면 후보가 모자라면 모자란 채로 둔다. 점수·지면 밖 후보로 채우지 않는다.
@@ -333,6 +336,8 @@ def main():
                 if _fills_tab_slot(status):
                     _mark_seen(seen_table, a["key"], rank_method="paper", paper_number=a["paper_number"])
                     tab_counts[tab] += 1
+                elif status == "skipped_brief":
+                    _mark_seen(seen_table, a["key"], rank_method="paper", skipped="brief")
             if tab_counts[tab] < _TAB_CAP:
                 print(f"[mustknow-auto] {tab} 탭 {tab_counts[tab]}/{_TAB_CAP}건 — 지면 후보 부족, 채우지 않음")
 

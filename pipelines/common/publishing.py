@@ -276,6 +276,14 @@ def publish_article(
     호출부가 넘긴다 — 세 모듈 파일명이 모두 `pipeline.py`라 `load_module()`이 호출부마다
     다른 이름으로 등록한 별개 인스턴스이기 때문이다.
     """
+    from letter_style import article_sentence_count, is_brief_article  # noqa: lazy
+
+    # 단신·사진 캡션(3문장 이하)은 레터 대상이 아니다(2026-12-20 레터 점검 기준선 6-4). 모델 호출 전에 거른다.
+    # "skipped_brief"는 실패가 아니라 대상 아님이라, 호출부가 seen 표시만 하고 탭 슬롯은 채우지 않는다.
+    if is_brief_article(article.get("content") or ""):
+        print(f"[{log_prefix}] {name} 단신 제외 — 원문 {article_sentence_count(article.get('content') or '')}문장")
+        return "skipped_brief"  # 집계(results[status])는 호출부가 한다
+
     from facts_extract import extract_facts  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
     from text_utils import strip_code_fence  # noqa: lazy
     from s3_utils import upload_media  # noqa: lazy

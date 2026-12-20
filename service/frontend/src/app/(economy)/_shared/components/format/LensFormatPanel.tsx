@@ -102,13 +102,16 @@ export function LensFormatPanel({
   const hasVideo = Boolean(realVideo || directVideoUrl);
 
   // 준비되지 않은 형식의 안내 — 탭의 "준비 중" 표기를 보완해 대신 무엇이 있는지 알린다. 형식 이름·분량은 탭에 있으므로 반복하지 않는다.
+  // 2026-12-20 레터 점검 기준선(3-5): 대본이 비어 있으면 "아래는 대본이에요" 안내를 쓰지 않는다(뒤에 아무것도 없는 상태 노출 금지).
+  // 대사·대본은 기본 접힘(<details>)으로 두고, 펼침 버튼 문구가 무엇이 들어 있는지 말한다.
+  const hasScript = scriptBullets.length > 0;
   const note =
-    format === 'webtoon' && !realWebtoonCuts
-      ? '웹툰 컷은 아직 준비 중이에요. 아래는 컷에 들어갈 대사예요.'
-      : format === 'podcast' && !hasPodcast
-        ? '음성 파일은 아직 준비 중이에요. 아래는 브리핑에 들어갈 대본이에요.'
-        : format === 'video' && !hasVideo
-          ? '영상은 아직 준비 중이에요. 아래는 영상에 들어갈 대본이에요.'
+    format === 'webtoon' && !realWebtoonCuts && hasScript
+      ? '웹툰 컷은 아직 준비 중이에요.'
+      : format === 'podcast' && !hasPodcast && hasScript
+        ? '음성 파일은 아직 준비 중이에요.'
+        : format === 'video' && !hasVideo && (hasScript || l.transcript)
+          ? '영상은 아직 준비 중이에요.'
           : null;
 
   return (
@@ -190,7 +193,9 @@ export function LensFormatPanel({
       )}
 
       {/* 카드뉴스형 목업 — 실제 컷이 없을 때만. */}
-      {format === 'webtoon' && !realWebtoonCuts && (
+      {format === 'webtoon' && !realWebtoonCuts && hasScript && (
+        <details className="fmt-fold">
+          <summary>컷에 들어갈 대사 보기</summary>
         <CardnewsCarousel
           photo={photo}
           coverHeadline={webtoonHeadline || ''}
@@ -205,6 +210,7 @@ export function LensFormatPanel({
               : { hook: null, caption: b };
           })}
         />
+        </details>
       )}
 
       {/* 실제 팟캐스트 미디어 — admin이 YouTube 등 링크를 채운 경우 실제 플레이어를 임베드한다. */}
@@ -234,15 +240,18 @@ export function LensFormatPanel({
           byline={lens.source_url ? '서울경제 원문 기사' : null}
           bylineHref={lens.source_url}
           chapters={podcastChapters.length > 0 ? podcastChapters.map((text) => ({ text })) : undefined}
+          scriptOpen={false}
           onDuration={(sec) => noteDur(i, sec)}
         />
       )}
 
       {/* 음성이 없는 기사 — 가짜 재생 버튼·진행바·길이를 두지 않고 실제로 존재하는 것(대본)만 보여 준다. */}
-      {format === 'podcast' && !hasPodcast && (
+      {format === 'podcast' && !hasPodcast && hasScript && (
         <div>
           {l.question && <p className="fmt-lede">{displayHeadline(l.question)}</p>}
           {scriptBullets.length > 0 && (
+            <details className="fmt-fold">
+            <summary>브리핑 대본 보기</summary>
             <ol className="hang lread">
               {scriptBullets.map((b, bi) => (
                 <li key={bi}>
@@ -253,6 +262,7 @@ export function LensFormatPanel({
                 </li>
               ))}
             </ol>
+            </details>
           )}
         </div>
       )}
@@ -261,7 +271,10 @@ export function LensFormatPanel({
           ArticleAudioPlayer의 chapters는 짧은 요약 3~5줄뿐이라 전체 원고는 별도로 둔다. */}
       {/* 재생기가 있으면 그 안의 대본 패널이 이 원고를 보여 주므로 아래에 또 두지 않는다. 음성이 없는 글만 이 단독 대본을 쓴다. */}
       {format === 'podcast' && l.transcript && !directPodcastUrl && (
-        <PodcastTranscript text={l.transcript} />
+        <details className="fmt-fold">
+          <summary>음성 원고 보기</summary>
+          <PodcastTranscript text={l.transcript} />
+        </details>
       )}
 
       {/* 실제 영상 — admin이 YouTube 등 링크를 채운 경우 실제 플레이어를 임베드한다. */}
@@ -300,10 +313,12 @@ export function LensFormatPanel({
       )}
 
       {/* 영상이 없는 기사 — 팟캐스트와 같은 이유로 가짜 플레이어를 두지 않고 실제 대본만 남긴다. */}
-      {format === 'video' && !hasVideo && (
+      {format === 'video' && !hasVideo && hasScript && (
         <div>
           {l.question && <p className="fmt-lede">{displayHeadline(l.question)}</p>}
           {scriptBullets.length > 0 && (
+            <details className="fmt-fold">
+            <summary>영상 대본 보기</summary>
             <ol className="hang lread">
               {scriptBullets.map((b, bi) => (
                 <li key={bi}>
@@ -314,20 +329,19 @@ export function LensFormatPanel({
                 </li>
               ))}
             </ol>
+            </details>
           )}
         </div>
       )}
 
       {/* 스크립트 전문 — 팟캐스트와 같은 이유(접근성). */}
       {format === 'video' && l.transcript && !directVideoUrl && (
-        <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid rgba(17,24,39,0.1)' }}>
-          <p className="ovl" style={{ marginBottom: 16 }}>
-            스크립트 (본문 텍스트)
-          </p>
+        <details className="fmt-fold" style={{ marginTop: 24 }}>
+          <summary>영상 스크립트 보기</summary>
           <div className="lread" style={{ whiteSpace: 'pre-wrap' }}>
             {l.transcript}
           </div>
-        </div>
+        </details>
       )}
       {/* 형식 이어 보기 — 이전/다음 형식으로 차례대로 넘긴다. */}
       <FormatStepNav lenses={lens.lenses ?? []} index={i} articleId={lens.id} category={lens.category ?? null} webtoonVariant={format === 'webtoon' ? webtoonVariant(realWebtoonCuts) : undefined} />

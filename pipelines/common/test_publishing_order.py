@@ -72,7 +72,8 @@ def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False
     monkeypatch.setattr(pu, "run_webtoon_with_retry", webtoon)
     monkeypatch.setattr(pu, "generate_video", video)
 
-    article = {"content": "원문", "title": "제목", "sub_title": "부제", "photo_url": None}
+    # 단신(3문장 이하)은 레터 대상에서 빠지므로(2026-12-20) 원문을 5문장으로 둔다.
+    article = {"content": "회사가 올해 설비 투자를 크게 늘리겠다고 밝혔다. " * 5, "title": "제목", "sub_title": "부제", "photo_url": None}
     kwargs = dict(
         name="n1", source_url="https://www.sedaily.com/article/1", paper_section="전체", display_order=1,
         log_prefix="test", letters_mod=types.SimpleNamespace(run_article=letter_run),

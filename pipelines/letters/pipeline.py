@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 from bedrock_client import call_text
 from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
+from letter_style import review_flags, style_problems
 from text_utils import fix_hangul_typos
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -39,7 +40,8 @@ def retry_note(feedback: str) -> str:
         "\n\n---\n[직전 레터가 반려된 이유 — 아래만 고쳐 처음부터 다시 쓴다]\n" + feedback[:1000] + "\n"
         "- 원문에 없는 수치로 걸린 숫자는 원문 표기 그대로 되돌리거나 문장에서 뺀다"
         "(조·억·만 단위를 소수로 합치기, 반올림, 원문에 없는 비율·합계·배수 계산 금지).\n"
-        "- 여야 표현은 원문에 쓰인 표현만 쓴다."
+        "- 여야 표현은 원문에 쓰인 표현만 쓴다.\n"
+        "- 금지 표현·해요체·질문형 리드·투표 선택지·소제목 문제는 프롬프트의 문장 규칙과 금지 표현 목록대로 고친다."
     )
 
 
@@ -61,12 +63,19 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
         # 응답의 토큰 비용을 제한한다. 공용 call_text는 thinking을 끄므로 Sonnet 5에서 6000이면 여유가 있다.
         output = call_text(guide, base_message + (retry_note(feedback) if feedback else ""), model=MODEL, max_tokens=6000)
         problems = letter_problems(output, article)
-        if not problems:
+        # 문체·화면 검수(2026-12-20 기준선 6-2). 걸리면 다시 쓰게 하되, 마지막 시도에서도 남으면 발행은 막지 않고 로그만 남긴다.
+        style = style_problems(output)
+        if not problems and not style:
             break
         if attempt == LETTER_ATTEMPTS:
-            raise ValueError(f"{tag} " + problems[0])  # 예전과 같은 문구(로그 집계가 이 문구를 쓴다)
-        print(f"{tag} 레터 반려 — {' / '.join(problems)}")
-        feedback = "\n".join(problems)
+            if problems:
+                raise ValueError(f"{tag} " + problems[0])  # 예전과 같은 문구(로그 집계가 이 문구를 쓴다)
+            print(f"{tag} 문체 검수 미통과로 발행(사람 확인 필요) — {' / '.join(style)}")
+            break
+        print(f"{tag} 레터 반려 — {' / '.join(problems + style)}")
+        feedback = "\n".join(problems + style)
+    for flag in review_flags(output):
+        print(f"{tag} {flag}")
     output, rare = fix_hangul_typos(output)  # 남은 후보는 publishing._make_letter가 재생성으로 처리
     if rare:
         print(f"{tag} 오타 후보 음절: {''.join(rare)}")
