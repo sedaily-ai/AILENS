@@ -75,3 +75,48 @@ def test_brief_article_detection():
     assert ls.is_brief_article(caption)
     long = " ".join(["삼성전자가 텍사스 투자 규모를 크게 늘리겠다고 밝혔다."] * 6)
     assert not ls.is_brief_article(long)
+
+
+def _lead_letter(lead: str, body: str = "본문입니다.") -> str:
+    return f"[제목] 제목입니다\n\n[리드] {lead}\n\n◾ 내용 소제목입니다\n{body}\n"
+
+
+def test_added_banned_patterns():
+    # A를 넘어 B로 — 허수아비 대비
+    p = ls.style_problems(_lead_letter("K브랜드는 1조 원 규모입니다.", "K브랜드는 상품 수출을 넘어 해외 직진출로 움직입니다."))
+    assert any("A를 넘어 B로" in x for x in p)
+    # 수치 돌파("넘어섰습니다")는 대비 구문이 아니다
+    assert ls.style_problems(_lead_letter("수출액은 100억 달러를 넘어섰습니다.")) == []
+    # 더 지켜봐야 — 조건 블록 상투구
+    assert any("더 지켜봐야" in x for x in ls.style_problems(_lead_letter("잔액은 22조 원 줄었습니다.", "얼마나 버틸지는 더 지켜봐야 합니다.")))
+    # 적 있나요 — 질문형 도입 상투구(리드 질문 검사와 별개로 금지 표현으로도 잡힌다)
+    p = ls.style_problems(_lead_letter("적금 만기 보고 시중은행으로 갈아탄 적 있나요? 잔액은 22조 원 줄었습니다."))
+    assert any("질문형 도입" in x for x in p) and any("리드 첫 문장이 질문" in x for x in p)
+
+
+def test_haeyo_exceptions_include_soyo():
+    assert ls.style_problems(_lead_letter("공사에는 최소 8년이 소요.", "착공까지 기간이 소요.")) == []
+    assert any("해요체" in x for x in ls.style_problems(_lead_letter("잔액이 줄었어요.")))
+
+
+def test_old_label_boundary_matches_korean_label_forms():
+    for head in ("◾ 📰 소식: 무슨 일인가요", "◾ 숫자 — 얼마인가요", "◾ 💡 한 가지만 기억한다면", "◾ ✍️ 에디터 노트", "◾ 실체"):
+        assert any("고정 라벨" in x for x in ls.style_problems(f"[리드] 리드입니다.\n\n{head}\n본문입니다.\n")), head
+    # 라벨 낱말로 시작하는 내용 소제목은 통과
+    for head in ("◾ 숫자로 본 수신 이동", "◾ 소식통이 전한 착공 일정", "◾ 실체는 패키징 공장입니다"):
+        assert ls.style_problems(f"[리드] 리드입니다.\n\n{head}\n본문입니다.\n") == [], head
+
+
+def test_golden_run_findings_2026_12_20():
+    # 한다체 섞임(02 명동 생성본)
+    assert any("한다체" in x for x in ls.style_problems(_lead_letter("임동하 씨는 러닝화를 샀다.", "외국인 비중이 절반을 넘었다. 수요도 늘었다.")))
+    # "뒤바뀐 셈입니다"(04 은행 생성본) — 앞 글자와 상관없이 잡는다
+    assert any("인 셈" in x for x in ls.style_problems(_lead_letter("잔액은 22조 원 줄었습니다.", "방향이 뒤바뀐 셈입니다.")))
+    # 블록 이름 소제목
+    assert any("블록 이름" in x for x in ls.style_problems("[리드] 리드입니다.\n\n◾ 조건\n본문입니다.\n\n◾ 오늘의 판단 기준\n본문입니다.\n"))
+    # 라벨 낱말이 중간에 오는 내용 소제목은 오탐하지 않는다
+    assert ls.style_problems("[리드] 리드입니다.\n\n◾ 전망과 숫자 사이의 간격\n본문입니다.\n") == []
+    # 제목 아래 덱 줄
+    assert any("[제목]이 두 줄" in x for x in ls.style_problems("[제목] 제목입니다\n덱 한 줄입니다\n\n[리드] 리드입니다.\n"))
+    # 내부 용어 노출
+    assert any("내부 용어" in x for x in ls.style_problems(_lead_letter("잔액은 줄었습니다.", "고객사 규모는 원문에 나오지 않습니다.")))

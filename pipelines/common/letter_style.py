@@ -15,7 +15,7 @@ BANNED_PATTERNS: list[tuple[str, str]] = [
     (r"의미로\s*읽", "해석 대행(~라는 의미로 읽힘)"),
     (r"점을\s*보여", "해석 대행(~라는 점을 보여 줌)"),
     (r"짐작(?:하게|케)", "해석 대행(~을 짐작하게 함)"),
-    (r"(?:인|는|한|된|난)\s*셈(?:이|입)", "회피 어미(~인 셈)"),
+    (r"셈(?:이에요|입니다|이다|이죠|이지요)", "회피 어미(~인 셈)"),
     (r"하는\s*식(?:이에요|입니다)", "회피 어미(~하는 식)"),
     (r"기본값", "번역투(기본값)"),
     (r"포착(?:돼|되|됐)", "번역투(포착)"),
@@ -27,17 +27,26 @@ BANNED_PATTERNS: list[tuple[str, str]] = [
     (r"이중고", "상투구(이중고)"),
     (r"가세하고\s*있", "상투구(가세하고 있음)"),
     (r"단순(?:한|히)\s*\S+(?:\s+\S+){0,3}\s*(?:이|가)\s*아니라", "허수아비 대비(단순한 A가 아니라 B)"),
-    (r"(?:접하셨나요|보셨나요|낯설지\s*않으시죠)", "질문형 도입 상투구"),
+    (r"(?:을|를)\s*넘어\s+(?:\S+\s+){0,2}?\S+(?:으로|로)(?=[\s,.]|$)", "허수아비 대비(A를 넘어 B로)"),
+    (r"더\s*지켜\s*봐야", "상투구(더 지켜봐야 — 조건은 구체적으로)"),
+    (r"(?:접하셨나요|보셨나요|낯설지\s*않으시죠|적\s*있(?:나요|으신가요|으세요))", "질문형 도입 상투구"),
 ]
 _BANNED_RE = [(re.compile(p), why) for p, why in BANNED_PATTERNS]
 
 # 고정 라벨(옛 프롬프트의 소식·실체·숫자·다른 시각)과 "한 가지만 기억한다면"·"에디터 노트" 칸.
-_OLD_LABEL_RE = re.compile(r"^◾\s*(?:\S+\s*)?(?:소식|실체|숫자|다른\s*시각|한\s*가지만\s*기억|에디터\s*노트)\b")
+# 라벨 뒤 경계는 공백·콜론·대시·줄끝으로 본다(\b는 한글 뒤 조사를 경계로 보지 않아 "숫자:"·"숫자 —"를 놓칠 수 있다).
+# 앞에 올 수 있는 것은 이모지나 번호("01")뿐이다 — 아무 낱말이나 허용하면 "전망과 숫자 사이의 간격"이 라벨로 잡혔다(2026-12-20 골든셋).
+_OLD_LABEL_RE = re.compile(r"^◾\s*(?:[\U0001F300-\U0001FAFF\u2600-\u27BF]\uFE0F?\s*|\d{1,2}\s*)?"
+                           r"(?:소식|실체|숫자|다른\s*시각|한\s*가지만\s*기억(?:한다면)?|에디터\s*노트)(?=\s|[:：—–-]|$)")
+# v17 블록 이름을 그대로 소제목으로 쓴 경우(소제목은 내용을 말해야 한다).
+_BLOCK_NAME_HEAD_RE = re.compile(r"^◾\s*(?:오늘의?\s*)?(?:리드|턴|본문|조건|남는\s*것|다음\s*확인|판단\s*기준)\s*$")
 _EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 _QUOTE_RE = re.compile(r"\"[^\"]*\"|“[^”]*”|'[^']*'|‘[^’]*’|「[^」]*」|『[^』]*』")
-# 해요체 종결. "필요./중요./수요./주요." 같은 명사 종결은 뺀다.
-_HAEYO_END_RE = re.compile(r"(?<![필중수주개])요[.?!](?=\s|$)")
+# 해요체 종결. "필요./중요./수요./주요./개요./소요." 같은 명사 종결은 뺀다.
+_HAEYO_END_RE = re.compile(r"(?<![필중수주개소])요[.?!](?=\s|$)")
 _SUPERLATIVE_RE = re.compile(r"처음|최초|유일|완성")
+# 한다체 종결("~했다.", "~이다."). 습니다체("~니다.")는 뺀다.
+_HANDA_END_RE = re.compile(r"(?<!니)다[.!](?=\s|$)")
 
 
 def _strip_code_fence(raw: str) -> str:
@@ -103,6 +112,10 @@ def style_problems(raw: str) -> list[str]:
     if haeyo:
         problems.append(f"해요체 종결 {len(haeyo)}곳 — 직접인용 밖은 습니다체 하나로 쓴다")
 
+    handa = _HANDA_END_RE.findall(unquoted)
+    if len(handa) >= 2:
+        problems.append(f"한다체 종결 {len(handa)}곳 — 직접인용 밖은 습니다체 하나로 쓴다")
+
     lead = lead_text(raw)
     first = re.split(r"(?<=[.?!])\s+", lead, maxsplit=1)[0] if lead else ""
     if first.rstrip().endswith("?"):
@@ -116,7 +129,35 @@ def style_problems(raw: str) -> list[str]:
                  and (_OLD_LABEL_RE.match(l) or _EMOJI_RE.search(l))]
     if bad_heads:
         problems.append("소제목에 고정 라벨·이모지: " + " / ".join(h[:30] for h in bad_heads[:3]))
+    block_heads = [l for l in _lines(raw) if _BLOCK_NAME_HEAD_RE.match(l)]
+    if block_heads:
+        problems.append("블록 이름을 소제목으로 씀(내용을 말하는 소제목으로): " + " / ".join(block_heads[:3]))
+
+    title_lines = _title_block(raw)
+    if len(title_lines) > 1:
+        problems.append("[제목]이 두 줄 이상 — 제목 한 줄만 쓰고 덱은 [핵심 요약]에 쓴다")
+
+    if re.search(r"원문(?:에|은|이|의)", unquoted):
+        problems.append("'원문' 같은 내부 용어 노출 — '공개되지 않았습니다'·'확인되지 않았습니다'로 쓴다")
     return problems
+
+
+def _title_block(raw: str) -> list[str]:
+    """[제목] 다음, [리드] 전까지의 줄(같은 줄에 쓴 제목 포함)."""
+    out: list[str] = []
+    inside = False
+    for line in _lines(raw):
+        if line.startswith("[제목]"):
+            inside = True
+            rest = line[len("[제목]"):].strip()
+            if rest:
+                out.append(rest)
+            continue
+        if inside:
+            if line.startswith(("[", "◾", "##")):
+                break
+            out.append(line)
+    return out
 
 
 def review_flags(raw: str) -> list[str]:
