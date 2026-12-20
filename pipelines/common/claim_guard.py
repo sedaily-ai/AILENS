@@ -154,6 +154,21 @@ def _approx_claims(text: str) -> set[tuple[str, str]]:
     return out
 
 
+# ── 원문 제목·부제의 금액(2026-12-21) ──────────────────────────
+# 신문 제목은 "95조 늘때 상호금융 22조 급감"처럼 '원'을 빼고 반올림해 쓴다. publishing.compose_article_text 가
+# 입력 맨 앞에 [원문 제목]·[원문 부제] 줄로 넣으므로, 그 줄의 '조·억·만'은 원화 금액으로 읽는다(달러는 제외).
+_HEADLINE_LINE_RE = re.compile(r"^\[원문 (?:제목|부제)\][^\n]*", re.MULTILINE)
+_HEADLINE_MONEY_RE = re.compile(rf"(?<![\w.])({_NUM})\s*(조|억|만)(?!\s*(?:원|달러|弗|유로|엔|위안))")
+
+
+def _headline_claims(text: str) -> set[tuple[str, str]]:
+    claims: set[tuple[str, str]] = set()
+    for line in _HEADLINE_LINE_RE.findall(text):
+        for n, u in _HEADLINE_MONEY_RE.findall(line):
+            claims.add((_normalize_number(n), _LEADING_UNIT[u]))
+    return claims
+
+
 def _zero_claims(text: str) -> set[tuple[str, str]]:
     """'한 건도 없었다' → (0, items). 원문 대조용."""
     return {("0", _UNIT_CLASS[unit]) for unit in _NONE_RE.findall(text) if _UNIT_CLASS.get(unit)}
@@ -192,7 +207,8 @@ def unsupported_numeric_claims(output: str, article: str, *, allow_converted_uni
     허용한다. 값과 단위를 따로 적는 영상 통계 컷용이다.
     """
     original = original_article(article)
-    source = numeric_claims(original) | _zero_claims(original) | _ko_count_claims(original, _KO_SOURCE_RE)
+    source = (numeric_claims(original) | _zero_claims(original) | _ko_count_claims(original, _KO_SOURCE_RE)
+              | _headline_claims(original))
     if allow_converted_units:
         source |= _converted_claims(original)
     # 앞자리만 쓴 근삿값은 출력에 근삿값 표시가 있을 때만 원문 수치로 인정한다.

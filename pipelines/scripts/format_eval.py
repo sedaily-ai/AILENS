@@ -129,7 +129,8 @@ def run_one(key: str, art: dict, date: str, mods: dict, out: Path, log: _TagLog)
     # 신문 daily-xml 은 전날 저녁 게재분이고 발행(팩트시트 기준일)은 다음 날이다 — 운영 frontpage_auto 와 같게 맞춘다.
     facts = extract_facts(content, (datetime.strptime(date, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d"))
     path = out / f"{key}_article.txt"
-    path.write_text(content + (f"\n\n---\n[공용 팩트시트]\n{facts}" if facts else ""), encoding="utf-8")
+    path.write_text(pu.compose_article_text(art, facts), encoding="utf-8")
+    content = pu.compose_article_text(art)  # 측정도 운영 검사와 같은 원문(제목·부제 포함)으로
     before = before_texts(source_url)
     row = {"key": key, "title": art.get("title"), "formats": {}}
     for fmt in FORMATS:

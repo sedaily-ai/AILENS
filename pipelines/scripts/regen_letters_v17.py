@@ -74,7 +74,7 @@ def _generate(article: dict, today: str) -> dict:
     out_dir = Path(tempfile.mkdtemp(prefix="regen17_"))
     facts = extract_facts(article["content"], today)
     path = out_dir / f"{article['key']}_article.txt"
-    path.write_text(article["content"] + (f"\n\n---\n[공용 팩트시트]\n{facts}" if facts else ""), encoding="utf-8")
+    path.write_text(pu.compose_article_text(article, facts), encoding="utf-8")
     raw = letters_mod.run_article(article["key"], str(path), out_dir).read_text(encoding="utf-8")
     paragraphs = pu.parse_letters(raw)
     picked = headline.generate(article["title"], article.get("sub_title") or "", "\n".join(paragraphs), article.get("top_category") or "")

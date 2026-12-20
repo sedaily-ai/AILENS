@@ -147,3 +147,9 @@ def test_real_run_findings_2026_12_20_four_letters():
     # 습니다체 투표 질문과 명사 종결 소제목("~수요", "~주요")은 통과
     ok = _lead_letter("리드입니다.") + "\n◾ 투표: 내년 추경 편성, 어떻게 보십니까\n① 가 ② 나 ③ 다\n◾ 줄어든 메모리 수요\n본문입니다.\n"
     assert ls.style_problems(ok) == []
+
+
+def test_content_subhead_starting_with_label_word_is_not_a_label():
+    assert ls.style_problems("[리드] 리드입니다.\n\n◾ 숫자 하나로 보는 판단 기준\n본문입니다.\n") == []
+    for head in ("◾ 숫자: 22조", "◾ 📊 숫자 — 22조", "◾ 숫자", "◾ 소식:"):
+        assert any("고정 라벨" in x for x in ls.style_problems(f"[리드] 리드입니다.\n\n{head}\n본문입니다.\n")), head
