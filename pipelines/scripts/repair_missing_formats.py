@@ -73,7 +73,7 @@ def _article_file(article: dict, out_dir: Path) -> Path:
     from facts_extract import extract_facts  # noqa: lazy
 
     facts = extract_facts(article["content"], article.get("date", ""))
-    text = article["content"] + (f"\n\n---\n[공용 팩트시트]\n{facts}" if facts else "")
+    text = pu.compose_article_text(article, facts)  # 운영 발행과 같은 입력(원문 제목·부제 + 본문 + 팩트시트)
     path = out_dir / f"{article['key']}_article.txt"
     path.write_text(text, encoding="utf-8")
     return path
