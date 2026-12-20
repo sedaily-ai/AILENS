@@ -13,6 +13,8 @@ import ddb_prompt
 import podcast_voice
 from bedrock_client import call_text
 from claim_guard import build_numeric_guardrail, build_party_guardrail, podcast_script_issues, unsupported_numeric_claims, unsupported_party_terms
+from content_rules import build_content_rules
+from content_style import common_problems
 from text_utils import fix_hangul_typos, strip_code_fence
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -48,6 +50,7 @@ def retry_note(feedback: str) -> str:
         "\n\n---\n[직전 대본이 반려된 이유 — 아래만 고쳐 처음부터 다시 쓴다]\n" + feedback[:1000] + "\n"
         "- 원문에 없는 수치로 걸린 숫자는 원문 표기 그대로 되돌리거나 문장에서 뺀다(소수 단위 합치기·반올림·새 비율 금지).\n"
         "- 금지 화자 표현은 주어 없이 다시 쓴다.\n"
+        "- 금지 표현·과장어·내부 용어는 [공통 정보 규칙]대로 고친다(과장어 대신 늘었다·줄었다, 크기는 숫자로).\n"
         "- 첫 문장은 물음표로 끝나는 질문으로 쓴다."
     )
 
@@ -69,7 +72,7 @@ def run_article(
         guide = ddb_prompt.load_prompt("podcast")
         # 결과물 종류는 코드가 아니라 저장된 podcast 지침(system)이 정한다.
         base_message = (f"[입력 기사]\n{article}{build_numeric_guardrail(article, allow_explanatory_conversion=True)}"
-                        f"{build_party_guardrail(article)}")
+                        f"{build_party_guardrail(article)}{build_content_rules()}")
         feedback: str | None = None
         for attempt in range(1, SCRIPT_ATTEMPTS + 1):
             print(f"{tag} 대본 생성 중..." + (f" (재작성 {attempt - 1}/{SCRIPT_ATTEMPTS - 1})" if feedback else ""))
@@ -80,13 +83,18 @@ def run_article(
             if rare:
                 print(f"{tag} 대본 오타 후보 음절(사람 확인 필요): {''.join(rare)}")
             problems = script_problems(script, article)
-            if not problems:
+            # 4포맷 공통 문체·정보 검수(2026-12-21). 걸리면 다시 쓰게 하되, 마지막 시도에서도 남으면 로그만 남기고 진행한다.
+            style = common_problems(script, article)
+            if not problems and not style:
                 break
             if attempt == SCRIPT_ATTEMPTS:
-                # 마지막 시도까지 남은 문제는 예전과 같은 문구로 올린다(로그 집계·탈락 사유 분류가 이 문구를 쓴다).
-                raise ValueError(f"{tag} " + problems[0])
-            print(f"{tag} 대본 반려 — {' / '.join(problems)}")
-            feedback = "\n".join(problems)
+                if problems:
+                    # 마지막 시도까지 남은 문제는 예전과 같은 문구로 올린다(로그 집계·탈락 사유 분류가 이 문구를 쓴다).
+                    raise ValueError(f"{tag} " + problems[0])
+                print(f"{tag} 공통 검수 미통과로 진행(사람 확인 필요) — {' / '.join(style)}")
+                break
+            print(f"{tag} 대본 반려 — {' / '.join(problems + style)}")
+            feedback = "\n".join(problems + style)
         script_path.write_text(script, encoding="utf-8")
 
     mp3_path = out / "팟캐스트.mp3"

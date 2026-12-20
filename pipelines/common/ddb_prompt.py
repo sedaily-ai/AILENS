@@ -34,7 +34,7 @@ def load_prompt(category: str, name: str = "published") -> str:
 
     시험용 덮어쓰기: 환경변수 LENS_PROMPT_FILE_<CATEGORY>(예: LENS_PROMPT_FILE_LETTERS=docs/prompt/letters/v17-….md)가
     있으면 그 파일을 쓴다. 운영 프롬프트(DB)를 바꾸기 전에 새 프롬프트를 로컬에서 돌려 보기 위한 것이며, 운영 태스크에는 넣지 않는다."""
-    override = os.environ.get(f"LENS_PROMPT_FILE_{category.upper()}")
+    override = os.environ.get(f"LENS_PROMPT_FILE_{category.upper().replace('-', '_')}")  # content-rules → CONTENT_RULES
     if override:
         print(f"[ddb_prompt] {category}/{name} (시험용 파일 덮어쓰기: {override})")
         return Path(override).read_text(encoding="utf-8")

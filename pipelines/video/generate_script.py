@@ -18,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 from bedrock_client import call_text
 from claim_guard import build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
+from content_rules import build_content_rules
+from content_style import common_problems
 from json_extract import extract_json_object, extract_json_with_key
 
 # src/components/Icon.tsx의 ICON_MAP과 반드시 같이 갱신할 것 — 여기 없는
@@ -541,7 +543,7 @@ def generate_script(
     print(f"{tag} 각본 생성 중...")
     # 결과물 종류를 못박는 문구는 넣지 않는다(admin/backend/routes/prompts.py::_CATEGORY_BEDROCK 주석 참고).
     # 무엇을 만들지는 저장된 video 지침(guide, system 메시지)에 전적으로 맡긴다.
-    raw = call_text(guide, f"[입력 기사]\n{article_input}{build_party_guardrail(article_input)}", max_tokens=8000)  # Sonnet 5 는 "0단계 사실 추출" 블록을 먼저 내 본 각본이 4000 토큰에서 잘렸다(2026-10-11 시험)
+    raw = call_text(guide, f"[입력 기사]\n{article_input}{build_party_guardrail(article_input)}{build_content_rules()}", max_tokens=8000)  # Sonnet 5 는 "0단계 사실 추출" 블록을 먼저 내 본 각본이 4000 토큰에서 잘렸다(2026-10-11 시험)
     (out / "raw_response.txt").write_text(raw, encoding="utf-8")
 
     # Claude는 문자열 값 안에 따옴표를 이스케이프 없이 써서(` vs 정부 "법적 근거에 따라 집행"" `)
@@ -631,6 +633,33 @@ def generate_script(
                         print(f"{tag} 재요청해도 개선 없음({len(left)}건) — 원래 결과 유지")
             except Exception as e:  # noqa: BLE001 — 형식 다듬기 실패가 영상 생성을 막으면 안 된다
                 print(f"{tag} 스타일 재요청 실패({e}) — 원래 결과 유지")
+
+    # 4포맷 공통 문체·정보 검수(2026-12-21) — 금지 표현·과장어·내부 용어. 한 번만 고쳐 달라고 요청하고,
+    # 고친 결과가 형식 검증·수치 대조를 통과하고 문제가 줄었을 때만 바꾼다. 남으면 로그만 남기고 진행한다.
+    if not errors:
+        common = common_problems(_script_text_for_claims(script), article_input)
+        if common:
+            print(f"{tag} 공통 검수 위반 {len(common)}건 — 1회 재요청")
+            fix_message = (
+                "방금 만든 아래 각본 JSON의 나레이션·자막에 [공통 정보 규칙] 위반이 있습니다:\n"
+                + "\n".join(f"  - {x}" for x in common)
+                + "\n\n위반한 표현만 고쳐서 전체 JSON을 다시 주세요. 사실·수치·컷 구성은 그대로 둡니다. "
+                "과장어는 늘었다·줄었다로, 크기는 숫자로 말합니다. JSON만 주세요.\n\n"
+                f"[원문]\n{article_input}\n\n[방금 만든 JSON]\n{json.dumps(script, ensure_ascii=False)}"
+            )
+            try:
+                fixed = extract_json_object(call_text(guide, fix_message, max_tokens=8000))
+                fixed, _ = fix_script(fixed, photo_url=photo_url, photo_caption=photo_caption)
+                left = common_problems(_script_text_for_claims(fixed), article_input)
+                if (not validate_script(fixed)
+                        and not unsupported_numeric_claims(_script_text_for_claims(fixed), article_input, allow_converted_units=True)
+                        and len(left) < len(common)):
+                    print(f"{tag} 공통 검수 재요청으로 {len(common)}건 → {len(left)}건")
+                    script, common = fixed, left
+            except Exception as e:  # noqa: BLE001 — 문체 다듬기 실패가 영상 생성을 막으면 안 된다
+                print(f"{tag} 공통 검수 재요청 실패({e}) — 원래 결과 유지")
+            if common:
+                print(f"{tag} 공통 검수 미통과로 진행(사람 확인 필요) — {' / '.join(common)}")
 
     # 렌더 비용을 쓰기 전에 원문에 없는 고위험 수치·금액을 마지막으로 차단한다.
     # 날짜 검사는 원문 해석이 필요한 항목이 있어 경고로 남기고, 코드가 확정할 수 있는 수치만 막는다.
