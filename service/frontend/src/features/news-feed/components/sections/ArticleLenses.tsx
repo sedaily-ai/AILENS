@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { EDITORS } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import type { CmsLens, CmsLensItem } from '@/shared/lib/api/cmsPostTypes';
@@ -46,20 +47,17 @@ const onEnter = (fn: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter
 
 function Cuts({ item }: { item: CmsLensItem }) {
   const cuts = item.images ?? [];
-  const [n, setN] = useState(0);
   if (cuts.length === 0) return <span className="lv-msg">웹툰 컷을 찾지 못했어요.</span>;
-  const cut = cuts[Math.min(n, cuts.length - 1)];
-  const go = (d: number) => setN((v) => (v + d + cuts.length) % cuts.length);
+  // 웹툰은 세로로 이어 붙여 스크롤로 본다(컷 사이 간격 없이 한 장처럼).
   return (
-    <span className="lv-toon">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={cut.url} alt={cut.caption} draggable={false} />
-      {cut.text_caption && <span className="lv-cap">{cut.caption}</span>}
-      <span className="lv-pager">
-        <span role="button" tabIndex={0} aria-label="이전 컷" onClick={(e) => { swallow(e); go(-1); }} onKeyDown={onEnter(() => go(-1))}>‹</span>
-        <i>{n + 1} / {cuts.length}</i>
-        <span role="button" tabIndex={0} aria-label="다음 컷" onClick={(e) => { swallow(e); go(1); }} onKeyDown={onEnter(() => go(1))}>›</span>
-      </span>
+    <span className="lv-scroll">
+      {cuts.map((cut, i) => (
+        <span key={cut.url} className="lv-cut">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={cut.url} alt={cut.caption || `컷 ${i + 1}`} loading={i < 2 ? 'eager' : 'lazy'} draggable={false} />
+          {cut.text_caption && <span className="lv-cap">{cut.caption}</span>}
+        </span>
+      ))}
     </span>
   );
 }
@@ -84,6 +82,38 @@ function Sound({ item, title }: { item: CmsLensItem; title: string }) {
   );
 }
 
+// 가운데 모달 — 사진 위 작은 판은 보기 어려워 형식(레터·웹툰·소리·영상)은 화면 가운데에서 크게 연다.
+// 포털로 body에 그리지만 React 이벤트는 부모(<a>)로 올라가므로 바깥 .lv의 swallow가 기사 이동을 막는다.
+function FormatModal({ id, tabs, headline, body, onSelect, onClose }: { id: Format; tabs: { id: Format; word: string }[]; headline: string; body: ReactNode; onSelect: (id: Format) => void; onClose: () => void }) {
+  const closeRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    return () => { document.body.style.overflow = prev; back?.focus?.(); };
+  }, []);
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="lvm-back" onClick={(e) => { swallow(e); onClose(); }}>
+      <div className={`lvm lvm-${id}`} role="dialog" aria-modal="true" aria-label={`${tabs.find((t) => t.id === id)?.word ?? ''} 보기`} onClick={(e) => e.stopPropagation()}>
+        <div className="lvm-head">
+          <span className="lvm-tabs" role="tablist">
+            {tabs.map((t) => (
+              <span key={t.id} role="tab" tabIndex={0} aria-selected={t.id === id} className="lvm-tab" data-on={t.id === id || undefined}
+                onClick={(e) => { swallow(e); onSelect(t.id); }} onKeyDown={onEnter(() => onSelect(t.id))}>{t.word}</span>
+            ))}
+          </span>
+          <span ref={closeRef} role="button" tabIndex={0} className="lvm-x" aria-label="닫기" onClick={(e) => { swallow(e); onClose(); }} onKeyDown={onEnter(onClose)}>닫기 ×</span>
+        </div>
+        <div className="lvm-title">{headline}</div>
+        <div className="lvm-body">{body}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function ArticleLenses({ slug, headline, sentences, shown, formats }: { slug: string; headline: string; sentences: string[]; shown: string[]; formats: string[] }) {
   const takes = useMemo(() => takesOf(headline, sentences, shown), [headline, sentences, shown]);
   const have = FORMATS.filter((f) => formats.includes(f.label));
@@ -93,7 +123,8 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
 
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(null); };
+    const modal = open.kind === 'format';
+    const away = (e: PointerEvent) => { if (!modal && !root.current?.contains(e.target as Node)) setOpen(null); };
     const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
     document.addEventListener('pointerdown', away);
     document.addEventListener('keydown', esc);
@@ -125,21 +156,18 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
           </span>
         </span>
       )}
-      {fmt && (
-        <span className={`lv-sheet lv-fmt lv-${fmt}`} role="region" aria-label={`${FORMATS.find((f) => f.id === fmt)?.word} 미리 보기`}>
-          <span role="button" tabIndex={0} className="lv-x" aria-label="닫기" onClick={(e) => { swallow(e); setOpen(null); }} onKeyDown={onEnter(() => setOpen(null))}>닫기 ×</span>
-          {fmt === 'letter' && (
-            <span className="lv-letter">{letterLines.length ? letterLines.map((l, i) => <span key={i}>{l}</span>) : <span>핵심 문장을 준비 중이에요.</span>}</span>
-          )}
+      {fmt && <FormatModal
+        id={fmt} tabs={have.map((f) => ({ id: f.id, word: f.word }))} headline={headline} onSelect={openFormat} onClose={() => setOpen(null)}
+        body={<>
+          {fmt === 'letter' && <span className="lv-letter">{letterLines.length ? letterLines.map((l, i) => <span key={i}>{l}</span>) : <span>핵심 문장을 준비 중이에요.</span>}</span>}
           {fmt !== 'letter' && post === undefined && <span className="lv-msg">불러오는 중…</span>}
           {fmt !== 'letter' && post === null && <span className="lv-msg">불러오지 못했어요. 기사에서 확인해 주세요.</span>}
           {fmt === 'webtoon' && post && (item ? <Cuts item={item} /> : <span className="lv-msg">웹툰이 아직 없어요.</span>)}
-          {fmt === 'podcast' && post && (item ? <Sound item={item} title={headline} /> : <span className="lv-msg">팟캐스트가 아직 없어요.</span>)}
+          {fmt === 'podcast' && post && (item ? <Sound item={item} title="오디오 브리핑" /> : <span className="lv-msg">팟캐스트가 아직 없어요.</span>)}
           {fmt === 'video' && post && (item?.video_url
-            ? <video className="lv-video" src={item.video_url} poster={item.thumbnail_url ?? undefined} controls playsInline preload="metadata" onClick={(e) => e.stopPropagation()} />
+            ? <video className="lv-video" src={item.video_url} poster={item.thumbnail_url ?? undefined} controls playsInline preload="metadata" />
             : <span className="lv-msg">영상이 아직 없어요.</span>)}
-        </span>
-      )}
+        </>} />}
       <span className="lv-slip">
         <span className="lv-avs">
           {takes.map((t, i) => {
@@ -176,7 +204,7 @@ export const ARTICLE_LENSES_CSS = `
 .lv-slip { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 12px; padding: 5px 12px 5px 5px; border-radius: 999px; background: rgba(20,16,12,.58); backdrop-filter: blur(8px); color: #fff; }
 .lv-avs { display: flex; padding-right: 10px; }
 .lv-av { position: relative; z-index: var(--z); width: 34px; height: 34px; margin-right: -10px; border-radius: 50%; cursor: pointer; box-shadow: 0 3px 8px -2px rgba(0,0,0,.55); transition: transform .3s cubic-bezier(.22,1,.36,1); }
-.lv-av:focus-visible, .lv-words > span:focus-visible, .lv-next:focus-visible, .lv-x:focus-visible, .lv-pager > span:focus-visible, .lv-play:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lv-av:focus-visible, .lv-words > span:focus-visible, .lv-next:focus-visible, .lv-x:focus-visible, .lv-play:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .sp-ht .lv-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: none !important; transform: none !important; }
 .lv-av[data-on] { z-index: 9; transform: translateY(-4px) scale(1.14); }
 .lv-words { display: flex; gap: 2px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.22); }
@@ -195,18 +223,10 @@ export const ARTICLE_LENSES_CSS = `
 .lv-foot { display: flex; align-items: center; gap: 9px; font-size: 11px; color: #7a7266; }
 .lv-foot i { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--fg) var(--p), color-mix(in srgb, var(--fg) 18%, transparent) var(--p)); }
 .lv-next { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--fg); white-space: nowrap; }
-.lv-fmt { left: 8px; right: 8px; bottom: 62px; display: flex; flex-direction: column; padding: 10px 14px 12px; max-height: calc(100% - 70px); }
-.lv-x { align-self: flex-end; cursor: pointer; font-size: 11px; color: #7a7266; margin-bottom: 4px; }
 .lv-msg { font-size: 12.5px; color: #7a7266; padding: 6px 0; }
 .lv-letter { display: flex; flex-direction: column; gap: 6px; font: 600 14px/1.65 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; }
 .lv-letter > span { padding-left: 10px; border-left: 2px solid rgba(28,26,23,.5); }
-.lv-webtoon { top: 8px; max-height: none; }
-.lv-toon { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; }
-.lv-toon img { width: 100%; flex: 1; min-height: 0; object-fit: contain; background: #fffdf8; display: block; border-radius: 6px; }
 .lv-cap { font-size: 12.5px; line-height: 1.55; font-weight: 500; letter-spacing: -.01em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lv-pager { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: #7a7266; }
-.lv-pager > span { cursor: pointer; font-size: 20px; line-height: 1; padding: 0 8px; color: #1c1a17; }
-.lv-pager i { font-style: normal; }
 .lv-sound { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lv-play { width: 36px; height: 36px; border-radius: 50%; background: #1c1a17; color: #fff; display: grid; place-items: center; font-size: 11px; cursor: pointer; padding-left: 2px; }
 .lv-st { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.4; }
@@ -214,10 +234,30 @@ export const ARTICLE_LENSES_CSS = `
 .lv-st small { font-size: 11.5px; color: #7a7266; }
 .lv-bar { flex-basis: 100%; height: 2px; background: rgba(28,26,23,.16); border-radius: 2px; }
 .lv-bar u { display: block; height: 100%; background: #1c1a17; border-radius: 2px; }
-.lv-video { width: 100%; max-height: 100%; background: #000; display: block; border-radius: 8px; }
-.lv-fmt.lv-video { top: 8px; max-height: none; background: #000; padding: 0 0 8px; }
-.lv-fmt.lv-video .lv-x { color: #fff; padding: 8px 12px 6px; }
+.lv-video { width: 100%; max-height: 68vh; background: #000; display: block; border-radius: 10px; }
+.lvm-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(20,16,12,.62); animation: lvm-fade .2s ease-out; }
+.lvm { width: min(720px, 100%); max-height: min(86vh, 860px); display: flex; flex-direction: column; background: #fffdf8; color: #1c1a17; border-radius: 18px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.7); overflow: hidden; animation: lvm-pop .28s cubic-bezier(.22,1,.36,1); }
+.lvm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 0 14px; }
+.lvm-tabs { display: flex; gap: 4px; }
+.lvm-tab { cursor: pointer; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 999px; color: #7a7266; transition: background .2s, color .2s; }
+.lvm-tab:hover { background: rgba(28,26,23,.06); }
+.lvm-tab[data-on] { background: #1c1a17; color: #fff; }
+.lvm-tab:focus-visible { outline: 2px solid #1c1a17; outline-offset: 2px; }
+.lvm-title { padding: 12px 18px 0; font: 700 15px/1.4 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; }
+.lvm-x { cursor: pointer; font-size: 12px; color: #7a7266; white-space: nowrap; padding: 4px 2px; }
+.lvm-x:focus-visible { outline: 2px solid #1c1a17; outline-offset: 2px; }
+.lv-scroll { display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; width: 100%; }
+.lv-cut { display: block; }
+.lv-cut img { display: block; width: 100%; height: auto; background: #f1ece0; }
+.lvm-body { padding: 12px 18px 20px; overflow: auto; display: flex; flex-direction: column; min-height: 0; }
+.lvm-body .lv-cap { font-size: 14.5px; -webkit-line-clamp: unset; display: block; padding: 8px 4px 14px; }
+.lvm-body .lv-letter { font-size: 18px; gap: 12px; }
+.lvm-body .lv-play { width: 48px; height: 48px; font-size: 14px; }
+.lvm-body .lv-st b { font-size: 16px; }
+.lvm-body .lv-st small { font-size: 13px; }
+@keyframes lvm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lvm-pop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes lv-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lv-sheet { animation: none; } .lv-av { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lv-sheet, .lvm, .lvm-back { animation: none; } .lv-av { transition: none; } }
 @media (max-width: 600px) { .lv-text { -webkit-line-clamp: 3; font-size: 13px; line-height: 1.55; } .lv-words > span { width: 34px; height: 34px; } }
 `;
