@@ -3,7 +3,7 @@
 Polly 대체. 발행 설정 문서(podcast-voice / video-settings)의 `## PROVIDER`를 openai로 두면 쓴다.
 실패하면 호출부가 Polly로 다시 읽는다(podcast_voice.synthesize, 영상은 resolveAudio.ts).
 
-목소리·말투(허브 시험 2026-12-12 선택값): 남성 onyx, 해설자 톤 지시문.
+목소리·말투: 남성 onyx(허브 시험 2026-12-12). 지시문은 2026-12-21 블라인드 비교(10종)에서 고른 뉴스 앵커 톤으로 바꿈(이전: 해설자 톤).
 키: OpenAI 지원 크레딧 프로젝트 AI_LENS 키(기본 `ai-labs/openai-webtoon-image`, 2026-12-12 프로젝트 모델 전체 허용).
 `OPENAI_TTS_SECRET_ID`로 바꿀 수 있다.
 단가(developers.openai.com/api/docs/pricing): 텍스트 입력 $0.60 / 100만 토큰, 오디오 출력 $12 / 100만 토큰.
@@ -19,7 +19,7 @@ MODEL = os.environ.get("OPENAI_TTS_MODEL", "gpt-4o-mini-tts")
 VOICE = os.environ.get("OPENAI_TTS_VOICE", "onyx")
 INSTRUCTIONS = os.environ.get(
     "OPENAI_TTS_INSTRUCTIONS",
-    "친근하고 또박또박한 해설자 톤. 핵심 숫자에서 살짝 힘을 주고, 문장 사이에 짧게 쉬어 읽기.",
+    "뉴스 앵커처럼 차분하고 또렷하게. 약간 빠른 속도로, 문장 끝을 무겁게 내리지 말고 자연스럽게 이어 읽기.",
 )
 SECRET_ID = os.environ.get("OPENAI_TTS_SECRET_ID", "ai-labs/openai-webtoon-image")
 _URL = "https://api.openai.com/v1/audio/speech"
