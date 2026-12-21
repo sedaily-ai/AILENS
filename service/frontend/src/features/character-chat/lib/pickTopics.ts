@@ -1,5 +1,8 @@
 import { EDITORS } from '@ailens/domain';
 import type { ChatStory, EditorTopics } from '../types';
+import { inCast } from './editorScript';
+
+const CAST = EDITORS.filter((e) => inCast(e.id));
 
 /**
  * 에디터마다 "지금 이야기 중인 주제"를 정한다.
@@ -9,12 +12,12 @@ import type { ChatStory, EditorTopics } from '../types';
 export function pickTopics(stories: ChatStory[], picks: Record<string, { storyId: string; line: string }>): EditorTopics {
   const out: EditorTopics = {};
   const used = new Set<string>();
-  for (const e of EDITORS) {
+  for (const e of CAST) {
     const p = picks[e.id];
     if (p && stories.some((s) => s.id === p.storyId)) { out[e.id] = p; used.add(p.storyId); }
   }
   // 취향 분류가 없는 에디터는 자기 분야로 배정된 사안이 있을 때만 맡는다. 억지로 남는 사안을 붙이지 않는다(없으면 비워 두고 화면이 "오늘은 이야기 없음"으로 보인다).
-  for (const e of EDITORS) {
+  for (const e of CAST) {
     if (out[e.id]) continue;
     const s = stories.find((x) => x.mainEditor === e.id && !used.has(x.id));
     if (!s) continue;

@@ -21,3 +21,6 @@ const PORTRAITS: Record<string, string> = {
   soyul: '/characters/soyul.webp',
 };
 export const portraitOf = (id: string): string | undefined => PORTRAITS[id];
+/** 애니 일러스트 초상이 있는 에디터만 캐릭터 챗에 등장한다(기존 단순 프로필 에디터는 새 일러스트가 생길 때까지 숨긴다). */
+export const CAST_IDS: string[] = Object.keys(PORTRAITS);
+export const inCast = (id: string): boolean => id in PORTRAITS;

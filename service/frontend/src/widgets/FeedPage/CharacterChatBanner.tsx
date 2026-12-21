@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { EDITORS } from '@ailens/domain';
+import { CAST_IDS, portraitOf } from '@/features/character-chat';
 
 // 홈 → 캐릭터 챗 입구. 지면 위에서 한 줄로 조용히, 에디터 얼굴 4명 + 한마디 + 버튼.
-const FACES = EDITORS.slice(0, 4);
+const FACES = EDITORS.filter((e) => CAST_IDS.includes(e.id));
 
 export function CharacterChatBanner() {
   return (
@@ -11,7 +12,7 @@ export function CharacterChatBanner() {
       <span className="ccb-faces" aria-hidden>
         {FACES.map((e) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={e.id} src={e.image} alt="" width={40} height={40} draggable={false} style={{ background: e.tone.bg }} />
+          <img key={e.id} src={portraitOf(e.id) ?? e.image} alt="" width={40} height={40} draggable={false} style={{ background: e.tone.bg }} />
         ))}
       </span>
       <span className="ccb-tx">

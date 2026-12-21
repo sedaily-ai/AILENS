@@ -6,7 +6,7 @@ import { EDITORS, SITUATIONS } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
 import type { ChatStory, EditorTopics } from '../types';
-import { scriptOf, portraitOf } from '../lib/editorScript';
+import { scriptOf, portraitOf, inCast } from '../lib/editorScript';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
@@ -15,6 +15,7 @@ type View = { v: 'hub' } | { v: 'char'; editor: string } | { v: 'story'; id: str
 interface Ev { title: string; date?: string; link?: string }
 interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?: string }
 
+const CAST = EDITORS.filter((e) => inCast(e.id));
 const edOf = (id: string) => EDITORS.find((e) => e.id === id);
 const SAVED = 'cc-saved';
 const CONVOS = 'cc-convos';
@@ -129,14 +130,14 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                 <h1 className="cc-title">누구와 이야기할래요?</h1>
                 <div className="cc-chips" role="tablist" aria-label="에디터별로 보기">
                   <button role="tab" aria-selected={who === null} onClick={() => setWho(null)}>전체</button>
-                  {EDITORS.map((e) => (
+                  {CAST.map((e) => (
                     <button key={e.id} role="tab" aria-selected={who === e.id} onClick={() => setWho(who === e.id ? null : e.id)}>
                       <Face id={e.id} size={26} />{e.nickname}
                     </button>
                   ))}
                 </div>
                 <ul className="cc-grid">
-                  {EDITORS.filter((e) => who === null || e.id === who).map((e) => {
+                  {CAST.filter((e) => who === null || e.id === who).map((e) => {
                     const t = topics[e.id];
                     const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
                     const por = portraitOf(e.id);
@@ -234,7 +235,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
             </button>
             <h2 className="cc-h">다른 에디터</h2>
             <div className="cc-casts">
-              {EDITORS.filter((e) => e.id !== story.mainEditor).map((e) => (
+              {CAST.filter((e) => e.id !== story.mainEditor).map((e) => (
                 <button key={e.id} className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: e.id, via: 'story' })}>
                   <Face id={e.id} size={44} /><span><b>{e.nickname}</b><small>{e.name}</small></span>
                 </button>
@@ -319,7 +320,7 @@ function Room({ onChat, story, editorId, opening, initial, onSave, situation, on
             {pOpen && <div className="cc-sit">{SITUATIONS.map((s) => <button key={s.id} onClick={() => { onSituation(s.label); setPOpen(false); }}>{s.label}</button>)}</div>}
           </>}
           <h3>다른 에디터와 이야기하기</h3>
-          <div className="cc-switch">{EDITORS.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={`${e.nickname}와 이야기하기`}><Face id={e.id} size={38} /><small>{e.nickname}</small></button>)}</div>
+          <div className="cc-switch">{CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={`${e.nickname}와 이야기하기`}><Face id={e.id} size={38} /><small>{e.nickname}</small></button>)}</div>
         </section>
         <div ref={end} />
       </div>
