@@ -481,7 +481,12 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
           <>
             <button type="button" className="mpk-me-bub mpk-me-btn" onClick={() => setPickM(null)} aria-label="언제인지 다시 고르기">{curM.tag}</button>
             <div className="mpk-bot">
-              <Mascot name={mascotFor(pickM, pickG)} height={52} />
+              {askAs ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={askAs.image} alt="" style={{ height: 52, width: 52, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%', flexShrink: 0 }} draggable={false} />
+              ) : (
+                <Mascot name={mascotFor(pickM, pickG)} height={52} />
+              )}
               <div className="mpk-bub">
                 <span className="mpk-k">뉴스 습관 · 형태</span>
                 <p className="mpk-h">{curM.short} 시간이군요. 그때는 무엇부터 눈에 들어와요?</p>
@@ -515,7 +520,12 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
             </div>
             {curG && (
               <div className="mpk-bot">
+                {askAs ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={askAs.image} alt="" style={{ height: 52, width: 52, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%', flexShrink: 0 }} draggable={false} />
+              ) : (
                 <Mascot name={mascotFor(pickM, pickG)} height={52} />
+              )}
                 <div className="mpk-bub">
                   <span className="mpk-k">내 뉴스 습관 · {resultTitle(curM, curG)}</span>
                   <p className="mpk-h">{curG.hook}</p>
