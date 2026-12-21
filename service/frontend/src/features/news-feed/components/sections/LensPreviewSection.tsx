@@ -137,6 +137,9 @@ import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/pape
 import { PaperTimeMachine } from './PaperTimeMachine';
 import { PAPER_TUNE_CREAM, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
+/** 지면 '묶음' 보기 공개 여부. 공개 전에는 버튼을 COMING SOON 으로 흐리게 두고 누를 수 없게 한다. */
+const BUNDLE_OPEN = false;
+
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro }: { /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
   const items = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
@@ -167,7 +170,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   // 묶음 이야기를 보고 돌아와도 고른 보기 방식이 유지되게 기억한다(이 기기에서만).
   useEffect(() => {
     try {
-      if (localStorage.getItem('lens-paper-mode') === 'bundle') void Promise.resolve().then(() => setPaperModeState('bundle'));
+      // 묶음은 COMING SOON(2026-12-21) — 예전에 묶음을 골라 둔 기기도 1건으로 연다. 공개하면 아래 BUNDLE_OPEN 을 켠다.
+      if (BUNDLE_OPEN && localStorage.getItem('lens-paper-mode') === 'bundle') void Promise.resolve().then(() => setPaperModeState('bundle'));
     } catch { /* 저장소 차단 시 기본값 */ }
   }, []);
   function setPaperMode(m: 'single' | 'bundle') {
@@ -346,7 +350,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   };
 
   return (
-    <section style={{ padding: 'clamp(28px, 4vw, 40px) 0 0' }}>
+    <section style={{ padding: variant === 'home' ? 'clamp(14px, 2vw, 22px) 0 0' : 'clamp(28px, 4vw, 40px) 0 0' }}>
       <style>{`
         /* 지면 탭 — 세리프 라벨 + 잉크색 밑줄, 미끄러지는 인디케이터
            (2026-09-30 최종 정리). */
@@ -404,6 +408,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-mode { display: inline-flex; flex: none; margin-bottom: 7px; border: 1px solid ${PAPER.ink}; }
         .lz-mode button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 4px 12px; border: 0; background: transparent; color: ${PAPER.ink}; cursor: pointer; }
         .lz-mode button + button { border-left: 1px solid ${PAPER.ink}; }
+        .lz-mode button.lz-soon { cursor: default; opacity: .45; display: inline-flex; align-items: center; gap: 5px; }
+        .lz-mode button.lz-soon small { font-size: 9px; font-weight: 800; letter-spacing: .06em; }
         .lz-mode button[aria-pressed='true'] { background: ${PAPER.ink}; color: #f5f1e8; }
         .lz-tabs { display: flex; align-items: stretch; gap: 0; margin: 0 0 20px; border-bottom: 1px solid ${PAPER.hair}; overflow-x: auto; scrollbar-width: none; }
         .lz-tabs::-webkit-scrollbar { display: none; }
@@ -576,7 +582,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       )}
 
       {variant === 'home' && (
-      <header style={{ marginBottom: 18, borderTop: '1px solid #e5e7eb' }}>
+      <header style={{ marginBottom: 12, borderTop: '1px solid #e5e7eb' }}>
         {/* 데이트라인을 "오늘의 지면" 라벨과 한 줄로 합쳐 히어로 이미지 이전의 줄 수를 줄인다. */}
         {/* 헤더 타이포 — 제목("오늘의 이슈, 4가지 시선")은 검색·정체성 때문에 작은 머리글(kicker)로 유지하고, 페인포인트→해결 한 줄(세리프)을 주 카피로 둔다. 핵심 단어만 앰버 밑줄로 강조한다. */}
       </header>
@@ -673,7 +679,11 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         )}
           <div className="lz-mode" role="group" aria-label="보기 방식">
             <button type="button" aria-pressed={paperMode === 'single'} onClick={() => setPaperMode('single')}>1건</button>
-            <button type="button" aria-pressed={paperMode === 'bundle'} onClick={() => setPaperMode('bundle')}>묶음</button>
+            {BUNDLE_OPEN ? (
+              <button type="button" aria-pressed={paperMode === 'bundle'} onClick={() => setPaperMode('bundle')}>묶음</button>
+            ) : (
+              <button type="button" className="lz-soon" disabled aria-disabled="true" title="곧 공개돼요">묶음<small>COMING SOON</small></button>
+            )}
           </div>
         </div>
 

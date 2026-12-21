@@ -128,7 +128,7 @@ export function CurationShelf() {
       <CurationArtDefs />
       <Picker initial={profile} onCancel={profile ? () => setEditing(false) : undefined} onDone={next => { saveCurationProfile(next); setEditing(false); }} />
       <Row title="먼저 둘러보기" items={curations.filter(item => !item.team && !item.region || item.id === 'cur-seoul').slice(0, 8)} born={null} />
-      <p className={c.fine}>목업 · 취향은 이 기기에만 저장 · 사진은 사이트 보유 이미지, 날짜와 설명은 검수 전 예시</p>
+      <p className={c.fine}>취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
     </div>;
   }
   const { interests, born, home, team } = profile;
@@ -156,6 +156,6 @@ export function CurationShelf() {
       items={[...myTeam, ...homeItems, ...homeTeams]} born={born}
       pending={home && home !== 'etc' && home !== 'seoul' && !homeItems.length ? [`${label(REGIONS, home)}${josa(label(REGIONS, home), '은', '는')} 어떻게 변했나`] : undefined} />}
     <Row kicker="더 둘러보기" title="다른 사람들이 펼쳐 본 주제" items={rest} born={born} />
-    <p className={c.fine}>목업 · 취향은 이 기기에만 저장 · 사진은 사이트 보유 이미지, 날짜와 설명은 검수 전 예시</p>
+    <p className={c.fine}>취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
   </div>;
 }

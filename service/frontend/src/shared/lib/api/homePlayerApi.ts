@@ -52,7 +52,7 @@ function toItem(i: ApiHomePlayerItem): HomePlayerPost {
 
 // 홈 하단 미니 플레이어 전용 — 브라우저에서만 호출되는 위젯이라 항상
 // no-store(발행 즉시 반영, 위젯 자체엔 SSR 캐시가 필요 없다).
-export async function fetchHomePlayerPlaylist(): Promise<HomePlayerItem[]> {
+export async function fetchHomePlayerPlaylist(): Promise<HomePlayerPost[]> {
   try {
     const res = await fetch(`${CMS_API_URL}/api/v2/posts?channel=home_player&limit=50`, {
       cache: 'no-store',

@@ -726,3 +726,45 @@ def test_broad_question_keeps_todays_edition_when_it_is_empty(monkeypatch):
     monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default": "답.\n근거: 1")
     r = lens_chat.generate_lens_reply("오늘 주요 뉴스 알려줘")
     assert r["evidence"] == [] and r["notice"]
+
+
+# ---- 대화방 사안 고정 근거(2026-12-21 라이브 점검: D램 방에 무관 기사가 근거로 들어감) ----
+DRAM_CARD = {"title": "D램 평균판매가격 2.36달러", "date": "12.21", "note": "D램 평균판매가격이 내년 2.36달러에서 2030년 1.44달러로 떨어질 전망이다.", "link": "u-dram"}
+CAR = {"news_id": "car", "title_ko": "자율주행 규제 완화", "content_ko": "자율주행 시범지구를 늘린다. 숫자는 3곳이다.", "published_at": "2026-12-21T09:00:00+09:00", "original_link": "u-car"}
+
+
+def test_pinned_story_is_first_evidence_and_first_source(monkeypatch):
+    monkeypatch.setattr(lens_chat, "edition_posts", lambda date=None: [])
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"숫자": [CAR], "중요": [CAR]}))
+    seen = {}
+
+    def fake_model(prompt, hist, persona="default", agent=False):
+        seen["prompt"] = prompt
+        return "핵심 숫자는 2.36달러예요.\n근거: 2, 1"
+
+    monkeypatch.setattr(lens_chat, "_call_model", fake_model)
+    r = lens_chat.generate_lens_reply("가장 중요한 숫자가 뭐예요?", pinned=DRAM_CARD)
+    assert "[1]" in seen["prompt"] and seen["prompt"].index("D램") < seen["prompt"].index("자율주행")
+    assert r["evidence"][0]["link"] == "u-dram"
+
+
+def test_pinned_story_skips_agent_path(monkeypatch):
+    monkeypatch.setattr(lens_chat, "edition_posts", lambda date=None: [])
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    monkeypatch.setattr(lens_chat, "_call_model", lambda p, h, persona="default", agent=False: "2.36달러로 내려갈 전망이에요.\n근거: 1")
+    called = {"n": 0}
+
+    def gate():
+        called["n"] += 1
+        return True
+
+    r = lens_chat.generate_lens_reply("앞으로 D램 가격 전망은 어때요?", pinned=DRAM_CARD, agent_gate=gate)
+    assert called["n"] == 0 and r["evidence"][0]["link"] == "u-dram"
+
+
+def test_story_evidence_falls_back_to_edition_title(monkeypatch):
+    lens_chat._STORY_CACHE = lens_chat.TTLCache(max_items=8, ttl_seconds=60)
+    monkeypatch.setattr(lens_chat, "edition_posts", lambda date=None: [{"title": "D램 평균판매가격 2.36달러", "date": "12.21", "text": "D램 가격이 떨어진다.", "link": "u-dram"}])
+    card = lens_chat.story_evidence("", "D램 평균판매가격 2.36달러")
+    assert card and card["link"] == "u-dram" and card["note"]
+    assert lens_chat.story_evidence("", "") is None

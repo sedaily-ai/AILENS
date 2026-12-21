@@ -108,7 +108,7 @@ export function TopicRoom({ id }: { id: string }) {
           <strong>{entry.title}</strong>
         </Link></li>)}
       </ul>
-      <p className={r.fine}>목업 · 날짜와 설명은 검수 전 예시</p>
+      <p className={r.fine}>날짜와 설명은 편집팀이 확인하고 있어요</p>
     </section>
   </main>;
 }

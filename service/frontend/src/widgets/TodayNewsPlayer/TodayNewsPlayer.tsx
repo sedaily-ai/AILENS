@@ -3,7 +3,8 @@
 import { useEffect, useReducer, useRef, useState, type SetStateAction } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import { createPortal } from 'react-dom';
-import { fetchHomePlayerPlaylist, type HomePlayerItem } from '@/shared/lib/api/homePlayerApi';
+import { fetchHomePlayerPlaylist, type HomePlayerPost } from '@/shared/lib/api/homePlayerApi';
+import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { onPlayHomePlayerItemRequest } from '@/shared/lib/media/audioPlayerBus';
 import { extractYoutubeVideoId, loadYouTubeIframeApi, type YTPlayer } from './youtube';
 import { playerReducer } from './playerState';
@@ -22,7 +23,7 @@ const SERIF = "'Noto Serif KR', Georgia, serif";
 const DIRECT_AUDIO_RE = /\.(mp3|wav|m4a|aac|ogg)(\?|$)/i;
 
 export function TodayNewsPlayer() {
-  const [items, setItems] = useState<HomePlayerItem[] | null>(null);
+  const [items, setItems] = useState<HomePlayerPost[] | null>(null);
   const [{ index, playing, progress }, dispatchPlayback] = useReducer(playerReducer, { index: 0, playing: false, progress: 0 });
   const setIndex = (next: SetStateAction<number>) => dispatchPlayback({ type: 'index', next });
   const setPlaying = (value: boolean) => dispatchPlayback({ type: 'playing', value });
@@ -347,6 +348,8 @@ export function TodayNewsPlayer() {
             {total > 1 && (
               <p style={{ fontSize: 10, fontWeight: 600, color: '#9ca3af', letterSpacing: '0.06em', marginBottom: 1 }}>
                 {index + 1} / {total}
+                {/* 지면·요약과 기준일이 다를 수 있어(재생 목록은 발행 순으로 쌓임) 이 기사의 발행 시각을 함께 보여 준다. */}
+                {current && (kstDateTimeLabel(current.publishedAt) ?? current.date) ? ` · ${(kstDateTimeLabel(current.publishedAt) ?? current.date).slice(5).replace('-', '.')} 기사` : ''}
               </p>
             )}
             <p style={{

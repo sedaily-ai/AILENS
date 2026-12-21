@@ -284,6 +284,57 @@ def edition_posts(date: Optional[str] = None) -> List[Dict[str, Any]]:
     return rows
 
 
+_STORY_NOTE_CHARS = 600  # 대화방 사안(고정 근거)의 요지 — 이 글이 답의 중심이라 다른 근거보다 길게 싣는다
+_STORY_CACHE = TTLCache(max_items=64, ttl_seconds=300)
+
+
+def story_evidence(story_id: Any, story_title: Any = None) -> Optional[Dict[str, Any]]:
+    """캐릭터 챗 대화방의 사안(지면 글)을 근거 카드 하나로 만든다. 검색 결과보다 앞에 고정해 싣는다.
+
+    배경: 2026-12-21 라이브 점검에서 'D램 평균판매가격' 사안 방의 질문에 검색이 자율주행·주주환원 기사를 근거로 가져와
+    모델이 '근거 기사에 나오지 않는다'고 답했다. 사안 원문을 검색에 맡기지 않고 직접 싣는다.
+    slug 로 찾고, 못 찾으면 당일 지면에서 제목이 같은 글을 쓴다. 실패하면 None(기존 검색만으로 답한다).
+    """
+    sid = str(story_id or "").strip()[:200]
+    title = re.sub(r"\s+", " ", str(story_title or "")).strip()[:200]
+    if not sid and not title:
+        return None
+    key = f"{sid}|{title}"
+    if (hit := _STORY_CACHE.get(key)) is not None:
+        return hit or None
+    card: Optional[Dict[str, Any]] = None
+    try:
+        post = None
+        if sid:
+            import cms_posts_repo  # 늦게 불러온다(단위 테스트에서는 이 함수를 대체한다)
+            post = cms_posts_repo.get_published_post_by_slug(sid, "lens")
+        if post and (post.get("headline") or "").strip():
+            text = _edition_text(post)
+            card = {"title": post.get("headline") or "", "date": _short_date(post.get("publish_date") or post.get("published_at") or ""), "note": text[:_STORY_NOTE_CHARS], "link": post.get("source_url") or ""}
+        elif title:
+            for row in edition_posts():
+                if row["title"].strip() == title or title in row["title"]:
+                    card = {"title": row["title"], "date": row["date"], "note": row["text"][:_STORY_NOTE_CHARS], "link": row["link"]}
+                    break
+    except Exception as e:  # 사안 조회 실패가 대화를 막지 않게
+        logger.warning("[lens-chat] 사안 조회 실패: %s", e)
+        card = None
+    if card is not None and not card["note"]:
+        card = None
+    _STORY_CACHE.set(key, card or {})
+    return card
+
+
+def pin_story_first(reply: Dict[str, Any], pinned: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """답의 출처 카드에서 사안 원문이 항상 맨 앞에 오게 한다(근거 없음 답은 그대로 둔다)."""
+    cards = reply.get("evidence") or []
+    if not pinned or not cards:
+        return reply
+    key = _evidence_key(pinned)
+    reply["evidence"] = [pinned] + [c for c in cards if _evidence_key(c) != key]
+    return reply
+
+
 def edition_evidence(keywords: Optional[List[str]] = None, date: Optional[str] = None, diversify: bool = False) -> List[Dict[str, Any]]:
     """당일 지면을 근거 카드 형태로. 요지는 질문 키워드가 처음 나오는 대목을 잘라 쓴다(키워드가 없으면 첫머리).
 
@@ -648,9 +699,12 @@ def _try_agent(agent_gate: Optional[Callable[[], bool]], message: str, hist: Lis
         return None
 
 
-def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None, persona: str = "default", agent_gate: Optional[Callable[[], bool]] = None) -> Dict[str, Any]:
-    """agent_gate: 이 요청에 에이전트 경로를 써도 되는지(롤아웃 대상이고 한도가 남았는지) 알려 주는 함수. None이면 항상 빠른 경로."""
+def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None, persona: str = "default", agent_gate: Optional[Callable[[], bool]] = None, pinned: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """agent_gate: 이 요청에 에이전트 경로를 써도 되는지(롤아웃 대상이고 한도가 남았는지) 알려 주는 함수. None이면 항상 빠른 경로.
+    pinned: 대화방 사안 원문 카드(story_evidence). 있으면 근거 1순위로 고정하고 출처 카드도 맨 앞에 둔다. 에이전트 경로는 쓰지 않는다."""
     hist = clean_history(history)
+    if pinned:
+        agent_gate = None
     if _THANKS.match(message):
         return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
     agent_tried = False
@@ -666,7 +720,7 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     cap = 6 if timeline else _MAX_EVIDENCE
     # 이어 묻기는 방금 보여 준 근거가 대화의 중심이다 — 새 검색 결과(낱말 매칭 잡음 포함)가 그 자리를 밀어내지 않도록 이전 카드를 앞에 둔다.
     prev_cards = clean_prev_evidence(prev_evidence) if is_followup(message, hist) else []
-    evidence = merge_evidence(prev_cards, fresh, cap=cap)
+    evidence = merge_evidence(([pinned] if pinned else []) + prev_cards, fresh, cap=cap)
     planned: List[str] = []
     # 빠른 경로의 근거가 빈약하면 에이전트가 다시 찾는다(켜져 있고 아직 안 써 봤을 때). 없으면 아래에서 플래너로 한 번 더 찾는다.
     if len(evidence) < _THIN and not agent_tried and (r := _try_agent(agent_gate, message, hist, prev_evidence, persona)) is not None:
@@ -676,7 +730,7 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
         planned = plan_queries(message, hist, prev_cards)
         if planned:
             more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned), edition=edition)
-            evidence = merge_evidence(prev_cards, fresh + more, cap=cap)
+            evidence = merge_evidence(([pinned] if pinned else []) + prev_cards, fresh + more, cap=cap)
     # 질문 원문은 남기지 않고 검색 경로(키워드·플래너 검색어·근거 수)만 남긴다 — 골든셋 실패 원인 추적용
     logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d titles=%s", kws, planned, len(fresh), len(evidence), [e["title"][:24] for e in evidence])
     if not evidence:
@@ -686,7 +740,7 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
     cache_key = reply_key(message, persona, evidence) if not hist else None
     if cache_key is not None and (cached := _REPLY_CACHE.get(cache_key)) is not None:
         logger.warning("[lens-chat] reply-cache hit")
-        return cached
+        return pin_story_first(cached, pinned)
     asked_all = [message] + [m["content"] for m in hist if m["role"] == "user"]
     reply = build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist, persona)), evidence, context, asked_all)
     # 자체 점검: 후보가 있는데도 근거 부족으로 거절됐고 플래너를 아직 안 썼다면, 질문을 검색어로 풀어 새 후보로 한 번만 다시 답한다(상한 1회).
@@ -702,6 +756,7 @@ def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = 
             retried = build_reply(parse_model_text(_call_model(build_prompt(message, evidence), hist, persona)), evidence, context, asked_all)
             if retried["evidence"]:
                 reply = retried
+    reply = pin_story_first(reply, pinned)
     if cache_key is not None:
         _REPLY_CACHE.set(cache_key, reply)
     return reply

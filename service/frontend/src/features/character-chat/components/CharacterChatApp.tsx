@@ -1,5 +1,6 @@
 'use client';
 
+import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -59,6 +60,9 @@ async function ask(story: ChatStory, editorId: string, situation: string | null,
       body: JSON.stringify({
         message: `${q} (사안: ${story.headline}. ${ed?.nickname ?? '에디터'} 말투로, ${sc.focus}${situation ? `, 독자는 "${situation}"` : ''} 답해 주세요)`,
         history: hist.slice(-6).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
+        // 이 방의 사안 — 서버가 그 원문을 근거 1순위로 고정하고 출처 카드도 맨 앞에 둔다(검색이 무관 기사를 끌어오지 않게).
+        story_id: story.id,
+        story_title: story.headline,
       }),
     });
     if (res.status === 401) return { role: 'editor', text: '로그인이 풀렸어요. 다시 로그인하시면 이어서 답해 드려요.', notice: '로그인 필요' };
@@ -374,7 +378,7 @@ function Room({ autoQ, onChat, story, editorId, opening, initial, onSave, situat
             {pOpen && <div className="cc-sit">{SITUATIONS.map((s) => <button key={s.id} onClick={() => { onSituation(s.label); setPOpen(false); }}>{s.label}</button>)}</div>}
           </>}
           <h3>다른 에디터와 이야기하기</h3>
-          <div className="cc-switch">{OPEN_CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={`${e.nickname}와 이야기하기`}><Face id={e.id} size={38} /><small>{e.nickname}</small></button>)}</div>
+          <div className="cc-switch">{OPEN_CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={`${josa(e.nickname, '와/과')} 이야기하기`}><Face id={e.id} size={38} /><small>{e.nickname}</small></button>)}</div>
         </section>
         <div ref={end} />
       </div>
@@ -439,7 +443,7 @@ function CharIntro({ liked, likeCount, chats, onLike, editorId, stories, topics,
         </div>
       </div>
       <div className="cc-cta">
-        <button className="cc-go" disabled={!startId} onClick={() => startId && onStart(startId, t?.line)}>{e.nickname}와 대화 시작하기</button>
+        <button className="cc-go" disabled={!startId} onClick={() => startId && onStart(startId, t?.line)}>{josa(e.nickname, '와/과')} 대화 시작하기</button>
         {st && <button className="cc-save" aria-pressed={saved.includes(st.id)} onClick={() => onSave(st.id)} aria-label="저장">{saved.includes(st.id) ? '★' : '☆'}</button>}
       </div>
     </div>

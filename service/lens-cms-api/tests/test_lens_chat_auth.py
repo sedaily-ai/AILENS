@@ -44,7 +44,7 @@ def _public_key(monkeypatch):
     monkeypatch.setattr(cognito_auth, "_signing_key", lambda token: _KEY.public_key())
     monkeypatch.setattr(routes_lens_chat, "_CHAT_LIMIT", SlidingWindowLimiter(per_key=2, total=10))
     monkeypatch.setattr(routes_lens_chat, "_REPORT_LIMIT", SlidingWindowLimiter(per_key=1, total=10))
-    monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", lambda m, h=None, p=None, persona="default", gate=None: {"text": f"답:{m}", "chips": []})
+    monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", lambda m, h=None, p=None, persona="default", gate=None, pinned=None: {"text": f"답:{m}", "chips": []})
     monkeypatch.setattr(routes_lens_chat.lens_report, "generate_report", lambda e, t=None: {"sections": [], "sources": []})
 
 
@@ -137,7 +137,7 @@ def test_unauthenticated_requests_do_not_use_the_rate_budget(client):
 def test_agent_gate_only_for_rollout_users_and_limited_per_user(client, monkeypatch):
     seen = {}
 
-    def spy(m, h=None, p=None, persona="default", gate=None):
+    def spy(m, h=None, p=None, persona="default", gate=None, pinned=None):
         seen[m] = gate
         return {"text": "x", "chips": []}
 
