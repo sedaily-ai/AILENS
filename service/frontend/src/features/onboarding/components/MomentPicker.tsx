@@ -219,6 +219,16 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
     if (step === 0 && ahead.m) pickMoment(ahead.m);
     else if (step === 1 && ahead.g) { setPickG(ahead.g); trackEvent('home_glance_select', { glance: ahead.g }); }
   };
+  // 단계 선(질문1·질문2·결과)을 눌러 바로 그 단계로 — 뒤에 있던 답은 기억해 둔다.
+  const reach = [true, !!(pickM || ahead.m), !!((pickM || ahead.m) && (pickG || ahead.g))];
+  const goTo = (n: number) => {
+    if (leaving || !reach[n] || n === step) return;
+    const m = pickM ?? ahead.m ?? null;
+    const g = pickG ?? ahead.g ?? null;
+    if (n === 0) { setAhead({ m: m ?? undefined, g: g ?? undefined }); setPickM(null); setPickG(null); }
+    else if (n === 1) { setAhead({ g: g ?? undefined }); setPickM(m); setPickG(null); }
+    else { setAhead({}); setPickM(m); setPickG(g); }
+  };
   const canNext = !leaving && ((step === 0 && !!ahead.m) || (step === 1 && !!ahead.g));
   const chooseMoment = (id: Moment['id']) => {
     if (leaving) return;
@@ -342,7 +352,37 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
         .xv-q { margin: 0; font-size: 15px; font-weight: 700; text-align: center; }
         .xv-q small { font-size: 12px; font-weight: 500; opacity: .7; }
         .xv-sub { margin: 0; font-size: 13px; opacity: .75; }
-        .xv-result { justify-content: center; min-height: 84px; }
+        .xv-result { justify-content: center; min-height: 128px; }
+        .xr { width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+        .xr-k { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; opacity: .55; }
+        .xr-title { margin: 0; font-family: 'Noto Serif KR', serif; font-size: 26px; font-weight: 800; letter-spacing: -.035em; }
+        .xr-sub { margin: 2px 0 16px; font-size: 12.5px; opacity: .7; }
+        .xv-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px auto 0; padding: 0; width: min(520px, 100%); }
+        .xv .xv-st { width: 100%; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 8px 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: .5; transition: opacity .2s ease; }
+        .xv .xv-st:disabled { cursor: default; opacity: .3; }
+        .xv .xv-st:hover:not(:disabled) { opacity: 1; }
+        .xv .xv-st.is-on, .xv .xv-st.is-done { opacity: 1; }
+        .xv-st i { display: block; width: 100%; height: 3px; border-radius: 99px; background: rgba(17,34,58,.16); position: relative; overflow: hidden; }
+        .xv-st i::after { content: ''; position: absolute; inset: 0; background: var(--sky-accent, #4a7fe6); transform: scaleX(0); transform-origin: left; transition: transform .5s cubic-bezier(.65,0,.25,1); }
+        .xv-st.is-on i::after, .xv-st.is-done i::after { transform: scaleX(1); }
+        .xv-st.is-done i::after { opacity: .45; }
+        .xv-st span { font-size: 11.5px; font-weight: 700; letter-spacing: -.01em; }
+        .xr .xr-go { display: inline-flex; align-items: center; height: 42px; padding: 0 22px; border-radius: 99px; background: #11223a; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; transition: transform .15s ease; }
+        .xr .xr-go:hover { transform: translateY(-1px); }
+        .xr-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+        .xr .xr-seg { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px 4px; color: inherit; text-decoration: none; opacity: .62; transition: opacity .2s ease, transform .2s ease; }
+        .xr .xr-seg:hover { opacity: 1; transform: translateY(-2px); }
+        .xr .xr-seg.is-mine { opacity: 1; }
+        .xr-line { display: block; width: 100%; height: 4px; border-radius: 99px; background: rgba(17,34,58,.14); overflow: hidden; }
+        .xr-line i { display: block; height: 100%; border-radius: 99px; background: rgba(17,34,58,.5); transform-origin: left; animation: xr-grow .9s cubic-bezier(.2,.8,.2,1) both .2s; }
+        .xr-seg.is-mine .xr-line { height: 6px; }
+        .xr-seg.is-mine .xr-line i { background: var(--sky-accent, #4a7fe6); }
+        .xr-seg em { font-style: normal; font-size: 13px; font-weight: 700; }
+        .xr-seg b { font-size: 12px; font-weight: 600; opacity: .75; }
+        .xr-seg.is-mine em, .xr-seg.is-mine b { font-weight: 800; opacity: 1; }
+        @keyframes xr-grow { from { transform: scaleX(0); } }
+        @media (max-width: 700px) { .xr-title { font-size: 21px; } .xr-sub { font-size: 12px; } }
+        @media (prefers-reduced-motion: reduce) { .xr-line i { animation: none; } }
         .xv-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 640px; }
         .xv .xv-opt { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .4s ease; outline: none; -webkit-tap-highlight-color: transparent; }
         .xv .xv-opt:hover:not(:disabled) { transform: translateY(-4px); }
@@ -595,15 +635,29 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
                   </div>
                 </div>
                 <div className="xv-panel xv-result" aria-hidden={!curG}>
-                  {curM && curG && (
-                    <>
-                      <p className="xv-q"><b>{resultTitle(curM, curG)}</b></p>
-                      <p className="xv-sub">{dist ? `응답 ${dist.total}명 중 ${dist.shares.glance[curG.id]}%가 같은 형태를 골라요` : '응답을 모으는 중이에요'}</p>
-                    </>
-                  )}
+                  {curM && curG && (() => {
+                    const mine = dist?.shares.glance[curG.id];
+                    return (
+                      <div className="xr">
+                        <p className="xr-k">내 뉴스 습관 · {curM.short}</p>
+                        <p className="xr-title">{resultTitle(curM, curG)}</p>
+                        <p className="xr-sub">{dist ? `${dist.total}명 중 ${mine}%가 같은 형태를 골라요` : '응답을 모으는 중이에요'}</p>
+                        {formatHref && <Link href={formatHref(resolveFormat(curM, curG).formatIndex)} className="xr-go" tabIndex={0} onClick={() => trackEvent('home_result_go', { format: resolveFormat(curM, curG).formatIndex })}>오늘 1면을 {FORMATS[resolveFormat(curM, curG).formatIndex].name}로 열기 →</Link>}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
+            <ol className="xv-steps" aria-label="진행 단계">
+              {['언제', '무엇부터', '결과'].map((label, i) => (
+                <li key={label}>
+                  <button type="button" className={`xv-st${step === i ? ' is-on' : ''}${i < step ? ' is-done' : ''}`} disabled={!reach[i] || !!leaving} aria-current={step === i ? 'step' : undefined} onClick={() => goTo(i)}>
+                    <i /><span>{label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
             <div className="xv-bar">
               <button type="button" className="xv-arrow xv-prev" aria-label="이전 질문" disabled={step === 0 || !!leaving} onClick={goPrev}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               {curM ? <button type="button" className="mpk-fold" onClick={resetPicks}>↺ 다시 고르기</button> : <button type="button" className="mpk-fold" aria-expanded={clock} onClick={() => setClock(!clock)}>{clock ? '시계 닫기' : '시계로 보기'}</button>}
