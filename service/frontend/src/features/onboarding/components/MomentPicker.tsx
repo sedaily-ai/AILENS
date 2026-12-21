@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GlanceArt } from './GlanceArt';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
-import { MomentClock } from './MomentViews';
 import { SKY_KEY } from './SkySync';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { GLANCES, MOMENTS, resolveFormat, resultTitle, type Glance, type GlanceId, type Moment } from '../lib/moments';
@@ -79,6 +78,8 @@ const FOLD_KEY = 'home-vote-folded';
 const ASK_CHIPS = ['환율 왜 올랐어?', '전세대출 금리 영향', '오늘 중요한 것 2가지'];
 
 /** 홈에서 캐릭터를 골랐을 때 질문창이 그 캐릭터에게 묻는 모양으로 바뀐다(조립은 widgets/FeedPage). */
+/** 투표의 마지막 질문(말투) 선택지 — 고르면 그 말투에 맞는 캐릭터를 추천한다. 조립하는 쪽이 만든다. */
+export interface ToneOption { id: string; label: string; hint: string; pick: AskAs; hook: string; bg: string }
 export interface AskAs { id: string; nickname: string; image: string; greet: string; chips: string[] }
 
 // 대화 입력 — 범용 AI 서비스의 입력창처럼 큰 둥근 상자(여러 줄) + 추천 질문 칩. 보내면 /chat 에서 이어진다.
@@ -166,7 +167,7 @@ function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 �
   );
 }
 
-export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneChange }: { /** 말투 질문 선택지(없으면 질문 2개로 끝난다). */ tones?: ToneOption[]; /** 말투를 고르면 추천 캐릭터를, 건너뛰면 null 을 알린다. */ onToneChange?: (a: AskAs | null) => void; /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
@@ -185,7 +186,6 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
     }
   }, [sky]);
   // 접기·펼치기 — 기본은 펼침. 접은 상태는 이 기기에 기억한다(서버 HTML과 어긋나지 않게 마운트 후 읽음).
-  const [clock, setClock] = useState(false);
   const [folded, setFolded] = useState(false);
   useEffect(() => {
     try {
@@ -207,34 +207,41 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
   const [pickG, setPickG] = useState<GlanceId | null>(null);
   // 시간대를 고르면 그 펭귄이 뒤뚱뒤뚱 왼쪽으로 걸어 나간 뒤(약 1초) 다음 질문이 들어온다. 움직임 줄이기 설정이면 바로 넘어간다.
   const [leaving, setLeaving] = useState<Moment['id'] | null>(null);
-  // 이전·다음 화살표 — 뒤로 간 답은 기억해 두었다가 다음 화살표로 다시 앞으로 간다(새로 고르면 지운다).
-  const [ahead, setAhead] = useState<{ m?: Moment['id']; g?: GlanceId }>({});
-  const step = pickG ? 2 : pickM ? 1 : 0;
-  const goPrev = () => {
-    if (leaving) return;
-    if (pickG) { setAhead((a) => ({ ...a, g: pickG })); setPickG(null); } else if (pickM) { setAhead((a) => ({ ...a, m: pickM })); setPickM(null); }
-  };
-  const goNext = () => {
-    if (leaving) return;
-    if (step === 0 && ahead.m) pickMoment(ahead.m);
-    else if (step === 1 && ahead.g) { setPickG(ahead.g); trackEvent('home_glance_select', { glance: ahead.g }); }
-  };
-  // 단계 선(질문1·질문2·결과)을 눌러 바로 그 단계로 — 뒤에 있던 답은 기억해 둔다.
-  const reach = [true, !!(pickM || ahead.m), !!((pickM || ahead.m) && (pickG || ahead.g))];
+  // 말투 — 마지막 질문(선택). 고른 말투의 캐릭터를 추천한다.
+  const [pickT, setPickT] = useState<string | null>(null);
+  const [prevT, setPrevT] = useState(0); // 말투 질문에서 지금 미리 보는 프로필(호버·클릭)
+  const hasTone = !!tones?.length;
+  const answers: (string | null)[] = hasTone ? [pickM, pickG, pickT] : [pickM, pickG];
+  const nAns = answers.length;
+  // 이전·다음 화살표와 단계 선 — 뒤로 간 답은 기억해 두었다가(ahead) 다시 앞으로 갈 때 쓴다. 새로 고르면 지운다.
+  const [ahead, setAhead] = useState<(string | null)[]>([]);
+  const firstEmpty = answers.findIndex((v) => v === null);
+  const step = firstEmpty === -1 ? nAns : firstEmpty;
+  const full = answers.map((v, i) => v ?? ahead[i] ?? null);
+  const reach = Array.from({ length: nAns + 1 }, (_, n) => full.slice(0, n).every(Boolean));
   const goTo = (n: number) => {
-    if (leaving || !reach[n] || n === step) return;
-    const m = pickM ?? ahead.m ?? null;
-    const g = pickG ?? ahead.g ?? null;
-    if (n === 0) { setAhead({ m: m ?? undefined, g: g ?? undefined }); setPickM(null); setPickG(null); }
-    else if (n === 1) { setAhead({ g: g ?? undefined }); setPickM(m); setPickG(null); }
-    else { setAhead({}); setPickM(m); setPickG(g); }
+    if (leaving || n < 0 || n > nAns || !reach[n] || n === step) return;
+    const act = full.map((v, i) => (i < n ? v : null));
+    setAhead(full.map((v, i) => (i < n ? null : v)));
+    setPickM((act[0] as Moment['id'] | null) ?? null);
+    setPickG((act[1] as GlanceId | null) ?? null);
+    setPickT(act[2] ?? null);
   };
-  const canNext = !leaving && ((step === 0 && !!ahead.m) || (step === 1 && !!ahead.g));
+  const goPrev = () => goTo(step - 1);
+  const goNext = () => goTo(step + 1);
+  const canNext = !leaving && step < nAns && reach[step + 1];
+  const pickTone = (t: ToneOption | 'skip') => {
+    setAhead([]);
+    if (t === 'skip') { setPickT('skip'); trackEvent('home_tone_skip', {}); return; }
+    setPickT(t.id);
+    onToneChange?.(t.pick);
+    trackEvent('home_tone_select', { tone: t.id });
+  };
   const chooseMoment = (id: Moment['id']) => {
     if (leaving) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setAhead({}); pickMoment(id); return; }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setAhead([]); pickMoment(id); return; }
     setLeaving(id);
-    window.setTimeout(() => { setAhead({}); pickMoment(id); setLeaving(null); }, 1050);
+    window.setTimeout(() => { setAhead([]); pickMoment(id); setLeaving(null); }, 1050);
   };
   const pickMoment = (id: Moment['id']) => {
     setPickM(id);
@@ -327,11 +334,6 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
   const qStep: 0 | 1 | 2 = both ? 2 : pickM ? 1 : 0;
   const curM = MOMENTS.find((x) => x.id === pickM);
   const curG = GLANCES.find((x) => x.id === pickG);
-  const resetPicks = () => {
-    setPickM(null);
-    setPickG(null);
-    trackEvent('home_vote_reset', {});
-  };
 
   return (
     <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded}>
@@ -352,12 +354,52 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
         .xv-q { margin: 0; font-size: 15px; font-weight: 700; text-align: center; }
         .xv-q small { font-size: 12px; font-weight: 500; opacity: .7; }
         .xv-sub { margin: 0; font-size: 13px; opacity: .75; }
-        .xv-result { justify-content: center; min-height: 128px; }
+        .xv-result { justify-content: center; min-height: 190px; }
         .xr { width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
         .xr-k { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; opacity: .55; }
         .xr-title { margin: 0; font-family: 'Noto Serif KR', serif; font-size: 26px; font-weight: 800; letter-spacing: -.035em; }
         .xr-sub { margin: 2px 0 16px; font-size: 12.5px; opacity: .7; }
-        .xv-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px auto 0; padding: 0; width: min(520px, 100%); }
+        .xv-fold { position: absolute; right: 0; top: -2px; z-index: 6; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: inherit; opacity: .5; cursor: pointer; }
+        .xv-fold:hover { opacity: 1; }
+        .xt { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; width: 100%; max-width: 640px; text-align: left; }
+        .xt-list { display: flex; flex-direction: column; gap: 8px; }
+        .xv .xt-it { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 7px; border: 0; border-radius: 99px; background: rgba(255,255,255,.5); font: inherit; color: inherit; cursor: pointer; text-align: left; outline: none; transition: background .2s ease, transform .2s ease, box-shadow .2s ease; }
+        .xt-it img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: center 16%; flex: none; }
+        .xt-it b { display: block; font-size: 14px; font-weight: 800; }
+        .xt-it small { font-size: 11.5px; opacity: .6; }
+        .xv .xt-it.is-on, .xv .xt-it:focus-visible { background: #fff; transform: translateX(4px); box-shadow: 0 10px 22px -12px rgba(17,34,58,.5); }
+        .xt-view { position: relative; min-height: 232px; border-radius: 24px; overflow: hidden; box-shadow: 0 14px 28px -18px rgba(17,34,58,.6); }
+        .xt-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 14%; opacity: 0; transform: scale(1.04); transition: opacity .35s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+        .xt-view img.is-on { opacity: 1; transform: none; }
+        .xt-shade { position: absolute; inset: 0; display: block; background: linear-gradient(transparent 45%, rgba(8,10,16,.55)); }
+        .xt-say { position: absolute; left: 14px; right: 14px; bottom: 14px; margin: 0; padding: 12px 14px; border-radius: 18px; border-top-left-radius: 5px; background: rgba(255,255,255,.95); animation: xt-in .3s ease both; }
+        .xt-say q { quotes: none; display: block; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.03em; word-break: keep-all; }
+        .xt-say small { font-size: 11.5px; opacity: .55; font-weight: 600; }
+        @keyframes xt-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        .xt-go { margin-top: 2px; height: 42px; padding: 0 22px; border: 0; border-radius: 99px; background: #11223a; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .15s ease; }
+        .xt-go:hover { transform: translateY(-1px); }
+        @media (max-width: 700px) {
+          .xt { grid-template-columns: 1fr; gap: 12px; }
+          .xt-list { flex-direction: row; justify-content: space-between; gap: 6px; }
+          .xv .xt-it { flex-direction: column; gap: 4px; padding: 4px 2px; background: none; flex: 1; border-radius: 16px; text-align: center; }
+          .xv .xt-it.is-on { transform: none; background: rgba(255,255,255,.85); }
+          .xt-it img { width: 52px; height: 52px; }
+          .xt-it b { font-size: 11.5px; }
+          .xt-it small { display: none; }
+          .xt-view { min-height: 210px; }
+        }
+        .xv-skip { border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: inherit; opacity: .55; cursor: pointer; }
+        .xv-skip:hover { opacity: 1; }
+        .xr-ed { display: flex; align-items: center; gap: 12px; margin: 2px 0 14px; padding: 8px 18px 8px 8px; border-radius: 99px; background: rgba(255,255,255,.7); text-align: left; box-shadow: 0 8px 20px -12px rgba(17,34,58,.4); }
+        .xr-ed img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: center 18%; }
+        .xr-ed span { display: flex; flex-direction: column; line-height: 1.25; }
+        .xr-ed em { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; opacity: .55; }
+        .xr-ed b { font-size: 16px; font-weight: 800; }
+        .xr-ed small { font-size: 12px; opacity: .7; }
+        .xr-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+        .xr .xr-go2 { font-size: 13px; font-weight: 700; color: inherit; opacity: .75; text-decoration: underline; text-underline-offset: 3px; }
+        .xr .xr-go2:hover { opacity: 1; }
+        .xv-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px auto 0; padding: 0; width: min(520px, 100%); }
         .xv .xv-st { width: 100%; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 8px 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: .5; transition: opacity .2s ease; }
         .xv .xv-st:disabled { cursor: default; opacity: .3; }
         .xv .xv-st:hover:not(:disabled) { opacity: 1; }
@@ -438,7 +480,7 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
         @keyframes xv-walk { to { transform: translateX(-980px); } }
         @keyframes xv-wob { from { transform: rotate(-10deg) translateY(0); } to { transform: rotate(10deg) translateY(-4px); } }
         @media (prefers-reduced-motion: reduce) { .xv-bg, .xv-fg, .xv-opt .xv-pen-in { animation: none !important; } }
-        .xv-bar { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 8px; }
+        .xv-bar { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 8px; }
         .xv .xv-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.65); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: inherit; display: inline-grid; place-items: center; padding: 0; cursor: pointer; transition: transform .15s ease, background .15s ease, opacity .2s ease; }
         .xv .xv-arrow:hover:not(:disabled) { background: #fff; transform: scale(1.08); }
         .xv .xv-arrow:disabled { opacity: .3; cursor: default; }
@@ -608,13 +650,14 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
           <button type="button" className="mpk-fold" onClick={toggleFold}>뉴스 습관 투표 펼치기</button>
         ) : (
           <>
+            <button type="button" className="xv-fold" onClick={toggleFold}>접기</button>
             <div className="xv-view">
-              <div className="xv-track" style={{ transform: `translateX(-${(curG ? 2 : curM ? 1 : 0) * 100}%)` }}>
-                <div className="xv-panel" aria-hidden={!!curM}>
+              <div className="xv-track" style={{ transform: `translateX(-${step * 100}%)` }}>
+                <div className="xv-panel" aria-hidden={step !== 0}>
                   <p className="xv-q">뉴스는 주로 언제 보세요?{dist && <small> · {dist.total}명 참여</small>}</p>
                   <div className="xv-opts">
                     {MOMENTS.map((m) => (
-                      <button key={m.id} type="button" className={`xv-opt${leaving === m.id ? ' is-leaving' : ''}`} data-off={leaving && leaving !== m.id ? '1' : undefined} tabIndex={curM ? -1 : 0} disabled={!!leaving} onClick={() => chooseMoment(m.id)}>
+                      <button key={m.id} type="button" className={`xv-opt${leaving === m.id ? ' is-leaving' : ''}`} data-off={leaving && leaving !== m.id ? '1' : undefined} tabIndex={step === 0 ? 0 : -1} disabled={!!leaving} onClick={() => chooseMoment(m.id)}>
                         <span className={`xv-sc xv-sc-${m.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
                         <span className="xv-pen"><span className="xv-pen-in"><Mascot name={`combo-${SCENE_OF_MOMENT[m.id] as 'walk' | 'lunch' | 'commute' | 'bed'}-text`} height={84} breathe={leaving !== m.id} /></span></span>
                         <span className="xv-lb">{m.short}</span>
@@ -622,11 +665,11 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
                     ))}
                   </div>
                 </div>
-                <div className="xv-panel" aria-hidden={!curM || !!curG}>
+                <div className="xv-panel" aria-hidden={step !== 1}>
                   <p className="xv-q">{curM ? `${curM.short}엔 무엇부터 눈에 들어와요?` : ' '}</p>
                   <div className="xv-opts">
                     {GLANCES.map((g) => (
-                      <button key={g.id} type="button" className="xv-opt" tabIndex={curM && !curG ? 0 : -1} onClick={() => { setAhead({}); setPickG(g.id); trackEvent('home_glance_select', { glance: g.id }); }}>
+                      <button key={g.id} type="button" className="xv-opt" tabIndex={step === 1 ? 0 : -1} onClick={() => { setAhead([]); setPickG(g.id); trackEvent('home_glance_select', { glance: g.id }); }}>
                         <span className={`xv-sc xv-sc-glance xv-g-${g.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
                         <span className="xv-art"><GlanceArt id={g.id} size={84} /></span>
                         <span className="xv-lb">{g.label}</span>
@@ -634,23 +677,61 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
                     ))}
                   </div>
                 </div>
-                <div className="xv-panel xv-result" aria-hidden={!curG}>
+                {hasTone && (
+                  <div className="xv-panel" aria-hidden={step !== 2}>
+                    <p className="xv-q">어떤 말투가 편해요?<small> · 나에게 맞는 에디터를 찾아 드려요</small></p>
+                    <div className="xt">
+                      <div className="xt-list" role="listbox" aria-label="말투">
+                        {tones!.map((t, i) => (
+                          <button key={t.id} type="button" role="option" aria-selected={prevT === i} className={`xt-it${prevT === i ? ' is-on' : ''}`} tabIndex={step === 2 ? 0 : -1} onMouseEnter={() => setPrevT(i)} onFocus={() => setPrevT(i)} onClick={() => setPrevT(i)}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={t.pick.image} alt="" draggable={false} />
+                            <span><b>{t.label}</b><small>{t.pick.nickname}</small></span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="xt-view" style={{ background: tones![prevT]?.bg }}>
+                        {tones!.map((t, i) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={t.id} src={t.pick.image} alt="" draggable={false} className={prevT === i ? 'is-on' : ''} />
+                        ))}
+                        <i className="xt-shade" />
+                        <p className="xt-say" key={prevT}><q>{tones![prevT]?.hint}</q><small>{tones![prevT]?.pick.nickname}</small></p>
+                      </div>
+                    </div>
+                    <button type="button" className="xt-go" tabIndex={step === 2 ? 0 : -1} onClick={() => tones![prevT] && pickTone(tones![prevT])}>{tones![prevT]?.pick.nickname}로 정하기 →</button>
+                    <button type="button" className="xv-skip" tabIndex={step === 2 ? 0 : -1} onClick={() => pickTone('skip')}>말투는 나중에 →</button>
+                  </div>
+                )}
+                <div className="xv-panel xv-result" aria-hidden={step !== nAns}>
                   {curM && curG && (() => {
                     const mine = dist?.shares.glance[curG.id];
+                    const f = resolveFormat(curM, curG).formatIndex;
+                    const tone = hasTone && pickT && pickT !== 'skip' ? tones!.find((t) => t.id === pickT) : undefined;
                     return (
                       <div className="xr">
                         <p className="xr-k">내 뉴스 습관 · {curM.short}</p>
                         <p className="xr-title">{resultTitle(curM, curG)}</p>
                         <p className="xr-sub">{dist ? `${dist.total}명 중 ${mine}%가 같은 형태를 골라요` : '응답을 모으는 중이에요'}</p>
-                        {formatHref && <Link href={formatHref(resolveFormat(curM, curG).formatIndex)} className="xr-go" tabIndex={0} onClick={() => trackEvent('home_result_go', { format: resolveFormat(curM, curG).formatIndex })}>오늘 1면을 {FORMATS[resolveFormat(curM, curG).formatIndex].name}로 열기 →</Link>}
+                        {tone && (
+                          <div className="xr-ed">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={tone.pick.image} alt="" draggable={false} />
+                            <span><em>나에게 맞는 에디터</em><b>{tone.pick.nickname}</b><small>{tone.hook}</small></span>
+                          </div>
+                        )}
+                        <div className="xr-acts">
+                          {tone && <Link href={`/character-chat?v=char&e=${tone.pick.id}`} className="xr-go" tabIndex={step === nAns ? 0 : -1} onClick={() => trackEvent('home_result_editor', { editor: tone.pick.id })}>{tone.pick.nickname} 만나보기 →</Link>}
+                          {formatHref && <Link href={formatHref(f)} className={tone ? 'xr-go2' : 'xr-go'} tabIndex={step === nAns ? 0 : -1} onClick={() => trackEvent('home_result_go', { format: f })}>오늘 1면을 {FORMATS[f].name}로 열기{tone ? '' : ' →'}</Link>}
+                        </div>
                       </div>
                     );
                   })()}
                 </div>
               </div>
             </div>
-            <ol className="xv-steps" aria-label="진행 단계">
-              {['언제', '무엇부터', '결과'].map((label, i) => (
+            <ol className="xv-steps" style={{ gridTemplateColumns: `repeat(${nAns + 1}, 1fr)` }} aria-label="진행 단계">
+              {(hasTone ? ['언제', '무엇부터', '말투', '결과'] : ['언제', '무엇부터', '결과']).map((label, i) => (
                 <li key={label}>
                   <button type="button" className={`xv-st${step === i ? ' is-on' : ''}${i < step ? ' is-done' : ''}`} disabled={!reach[i] || !!leaving} aria-current={step === i ? 'step' : undefined} onClick={() => goTo(i)}>
                     <i /><span>{label}</span>
@@ -660,11 +741,8 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
             </ol>
             <div className="xv-bar">
               <button type="button" className="xv-arrow xv-prev" aria-label="이전 질문" disabled={step === 0 || !!leaving} onClick={goPrev}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
-              {curM ? <button type="button" className="mpk-fold" onClick={resetPicks}>↺ 다시 고르기</button> : <button type="button" className="mpk-fold" aria-expanded={clock} onClick={() => setClock(!clock)}>{clock ? '시계 닫기' : '시계로 보기'}</button>}
-              <button type="button" className="mpk-fold" onClick={toggleFold}>접기</button>
               <button type="button" className="xv-arrow xv-next" aria-label="다음 질문" disabled={!canNext} onClick={goNext}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
             </div>
-            {clock && !curM && <div className="mpk-clockwrap"><MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact /></div>}
           </>
         )}
       </div>
