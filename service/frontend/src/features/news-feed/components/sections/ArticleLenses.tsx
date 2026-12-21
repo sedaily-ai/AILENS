@@ -151,7 +151,7 @@ function FormatModal({ id, tabs, headline, body, onSelect, onClose }: { id: Form
   );
 }
 
-export function ArticleLenses({ slug, headline, sentences, shown, formats }: { slug: string; headline: string; sentences: string[]; shown: string[]; formats: string[] }) {
+export function ArticleLenses({ slug, headline, sentences, shown, formats, quiet = false }: { slug: string; headline: string; sentences: string[]; shown: string[]; formats: string[]; quiet?: boolean }) {
   const takes = useMemo(() => takesOf(headline, sentences, shown), [headline, sentences, shown]);
   const have = FORMATS.filter((f) => formats.includes(f.label));
   const [open, setOpen] = useState<Open>(null);
@@ -181,7 +181,7 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
   const faceEditor = EDITORS.find((e) => e.id === post?.editor_id) ?? EDITORS.find((e) => e.id === 'mincheol');
 
   return (
-    <span ref={root} className="lv" onClick={swallow} onMouseLeave={() => { if (open?.kind === 'editor' && !open.pinned) setOpen(null); }}>
+    <span ref={root} className="lv" data-quiet={quiet || undefined} data-open={open !== null || undefined} onClick={swallow} onMouseLeave={() => { if (open?.kind === 'editor' && !open.pinned) setOpen(null); }}>
       {edit && ed && open?.kind === 'editor' && (
         <span className="lv-sheet lv-bub" role="note" aria-live="polite" style={{ ['--ax' as string]: `${24 + open.i * 28}px`, ['--bg' as string]: ed.tone.bg, ['--fg' as string]: ed.tone.fg }}>
           <b>{ed.nickname}<small>{edit.label}</small></b>
@@ -250,6 +250,10 @@ export const ARTICLE_LENSES_CSS = `
 .lv-words > span svg { width: 17px; height: 17px; }
 .lv-words > span:hover { background: rgba(255,255,255,.16); }
 .lv-words > span[data-on] { background: #fff; color: #1c1a17; }
+/* 조용한 모드 — 대표 사진이 아닌 곳은 평소엔 숨어 있다가 사진에 올리거나(PC) 포커스할 때만 나타난다. 터치 기기는 올릴 수 없어 항상 보인다. */
+.lv[data-quiet] .lv-slip { opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .25s ease, transform .3s cubic-bezier(.22,1,.36,1); }
+.sp-ht:hover .lv[data-quiet] .lv-slip, .lv[data-quiet]:focus-within .lv-slip, .lv[data-quiet][data-open] .lv-slip { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover: none) { .lv[data-quiet] .lv-slip { opacity: 1; transform: none; pointer-events: auto; } }
 /* 열린 판 — 시선은 에디터 색 말풍선, 형식은 따뜻한 종이색 */
 .lv-sheet { position: absolute; background: #fffdf8; color: #1c1a17; border-radius: 14px; box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px rgba(28,26,23,.1); animation: lv-pop .26s cubic-bezier(.22,1,.36,1); }
 .lv-bub { left: 8px; bottom: 62px; display: flex; flex-direction: column; gap: 4px; width: min(400px, calc(100% - 16px)); padding: 9px 14px 8px; background: var(--bg); box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent); }

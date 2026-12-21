@@ -301,7 +301,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                       <span className="sp-second-img sp-ht">
                         <Image src={sp} alt={paperHeadline(second.headline)} fill sizes="(max-width: 900px) 100vw, 380px"
                           style={{ objectFit: 'cover' }} />
-                        <ArticleLenses slug={second.id} formats={lensFormats(second)} headline={second.headline} sentences={lensSentences(second)} shown={lensShown(second)} />
+                        <ArticleLenses quiet slug={second.id} formats={lensFormats(second)} headline={second.headline} sentences={lensSentences(second)} shown={lensShown(second)} />
                       </span>
                     )}
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
@@ -327,7 +327,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span className="sp-side-img sp-ht">
                   <Image src={sidePhoto} alt={paperHeadline(sideTop.headline)} fill sizes="(max-width: 900px) 100vw, 360px"
                     style={{ objectFit: 'cover' }} />
-                  <ArticleLenses slug={sideTop.id} formats={lensFormats(sideTop)} headline={sideTop.headline} sentences={lensSentences(sideTop)} shown={lensShown(sideTop)} />
+                  <ArticleLenses quiet slug={sideTop.id} formats={lensFormats(sideTop)} headline={sideTop.headline} sentences={lensSentences(sideTop)} shown={lensShown(sideTop)} />
                 </span>
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
