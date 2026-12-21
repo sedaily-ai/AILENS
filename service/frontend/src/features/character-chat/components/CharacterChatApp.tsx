@@ -6,7 +6,7 @@ import { EDITORS, SITUATIONS } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
 import type { ChatStory, EditorTopics } from '../types';
-import { scriptOf, portraitOf, inCast } from '../lib/editorScript';
+import { scriptOf, portraitOf, inCast, hookOf } from '../lib/editorScript';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
@@ -148,7 +148,8 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                           <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
                           <span className="cc-p-bot">
                             <i className="cc-p-role">{e.nickname}</i>
-                            <b>{st ? st.headline : '오늘은 쉬어요'}</b>
+                            <b className="cc-hook">{st ? hookOf(e.id) : '오늘은 쉬어요'}</b>
+                            {st && <span className="cc-talk">말 걸어보기 <i aria-hidden>→</i></span>}
                             {(shownLikes(e.id) > 0 || shownChats(e.id) > 0) && <span className="cc-p-stat">{shownLikes(e.id) > 0 && <>♥ {compact(shownLikes(e.id))}</>}{shownChats(e.id) > 0 && <> 💬 {compact(shownChats(e.id))}</>}</span>}
                           </span>
                         </button>

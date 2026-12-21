@@ -28,3 +28,16 @@ export const portraitOf = (id: string): string | undefined => PORTRAITS[id];
 /** 애니 일러스트 초상이 있는 에디터만 캐릭터 챗에 등장한다(기존 단순 프로필 에디터는 새 일러스트가 생길 때까지 숨긴다). */
 export const CAST_IDS: string[] = Object.keys(PORTRAITS);
 export const inCast = (id: string): boolean => id in PORTRAITS;
+
+/** 허브 카드에서 말을 거는 한 줄 — 기사 사실을 담지 않고 에디터의 관점만 드러낸다(클릭하고 싶게 만드는 미끼). */
+const HOOKS: Record<string, string> = {
+  mincheol: '오늘 숫자, 같이 볼래요?',
+  haeun: '이 뉴스 뒤에 사람이 있어요',
+  junseo: '당신한테 달라지는 것만 말해줄게요',
+  soyul: '어려운 말은 제가 풀어줄게요',
+  jihoon: '이 기술, 어디까지 갈까요?',
+  seoyeon: '제도부터 차근차근 짚어봐요',
+  yerin: '밖에서 보면 이렇게 보여요',
+  siu: '내가 챙길 것만 체크해 줄게요',
+};
+export const hookOf = (id: string): string => HOOKS[id] ?? '오늘 이야기, 같이 볼래요?';
