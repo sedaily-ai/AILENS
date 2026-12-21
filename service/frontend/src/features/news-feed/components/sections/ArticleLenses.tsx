@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { EDITORS } from '@ailens/domain';
+import { useArticleBookmark } from '@/entities/user';
+import { rememberReturnTo } from '@/shared/lib/auth/returnTo';
 import { takesOf, type LensTake } from '../../lib/paperLenses';
 
 // 지면 사진 모서리에 겹쳐 있는 '네 가지 시선' — 사진 위에 얹혀 있어 자리를 차지하지 않고, 누르거나 올리면 말풍선이 사진 위로 뜬다.
@@ -12,7 +15,25 @@ function withMarks(text: string, marks: string[]): ReactNode {
   return text.split(re).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
 }
 
-export function ArticleLenses({ headline, sentences }: { headline: string; sentences: string[] }) {
+// 말풍선이 열려 있을 때만 붙는 저장 버튼 — 기사 상세의 저장과 같은 계정 북마크(useArticleBookmark)를 쓴다. 닫혀 있으면 상태 조회 요청이 가지 않는다.
+function SaveTake({ slug }: { slug: string }) {
+  const router = useRouter();
+  const { saved, toggle, busy, authLoading } = useArticleBookmark(slug);
+  const onSave = async (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    e.preventDefault(); e.stopPropagation();
+    const outcome = await toggle();
+    if (outcome === 'login') { rememberReturnTo(window.location.pathname + window.location.search); router.push('/login'); }
+  };
+  return (
+    <span role="button" tabIndex={0} className="lv-save" aria-pressed={saved} aria-disabled={busy || authLoading}
+      onClick={(e) => { if (!(busy || authLoading)) void onSave(e); }}
+      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !(busy || authLoading)) { void onSave(e); } }}>
+      {saved ? '저장됨' : '기사 저장'}
+    </span>
+  );
+}
+
+export function ArticleLenses({ slug, headline, sentences }: { slug: string; headline: string; sentences: string[] }) {
   const takes = useMemo(() => takesOf(headline, sentences), [headline, sentences]);
   const [open, setOpen] = useState<number | null>(null);
   const [pinned, setPinned] = useState(false);
@@ -43,6 +64,7 @@ export function ArticleLenses({ headline, sentences }: { headline: string; sente
           <span className="lv-text">{withMarks(cur.text, cur.marks)}</span>
           <span className="lv-foot">
             <span>{open + 1} / {takes.length}</span>
+            <SaveTake slug={slug} />
             <i style={{ ['--p' as string]: `${((open + 1) / takes.length) * 100}%` }} />
             <span role="button" tabIndex={0} className="lv-next" onClick={(e) => { stop(e); setOpen((open + 1) % takes.length); setPinned(true); }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpen((open + 1) % takes.length); setPinned(true); } }}>다음 시선 ▶</span>
@@ -77,7 +99,7 @@ export const ARTICLE_LENSES_CSS = `
 .sp-ht .lv-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: none !important; transform: none !important; }
 .lv-av[data-on] { z-index: 9; transform: translateY(-6px) scale(1.14); }
 .lv-cnt { margin-left: 21px; font-size: 11.5px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.65); white-space: nowrap; }
-.lv-bub { position: absolute; left: 10px; bottom: 58px; display: flex; flex-direction: column; gap: 5px; width: min(320px, calc(100% - 20px)); padding: 12px 14px 10px; border-radius: 14px; background: var(--bg); color: #1c1a17; box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent); animation: lv-pop .28s cubic-bezier(.22,1,.36,1); }
+.lv-bub { position: absolute; left: 10px; bottom: 70px; display: flex; flex-direction: column; gap: 5px; width: min(320px, calc(100% - 20px)); padding: 12px 14px 10px; border-radius: 14px; background: var(--bg); color: #1c1a17; box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent); animation: lv-pop .28s cubic-bezier(.22,1,.36,1); }
 .lv-bub::after { content: ''; position: absolute; left: var(--ax); bottom: -6px; width: 12px; height: 12px; background: var(--bg); transform: rotate(45deg); box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--fg) 16%, transparent); }
 .lv-bub b { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; color: var(--fg); }
 .lv-bub b small { font-size: 11px; font-weight: 500; color: #7a7266; }
@@ -85,6 +107,10 @@ export const ARTICLE_LENSES_CSS = `
 .lv-text mark { background: linear-gradient(transparent 58%, rgba(246,215,122,.6) 58%); color: inherit; }
 .lv-foot { display: flex; align-items: center; gap: 9px; font-size: 11px; color: #7a7266; }
 .lv-foot i { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--fg) var(--p), color-mix(in srgb, var(--fg) 18%, transparent) var(--p)); }
+.lv-save { cursor: pointer; font-size: 11.5px; font-weight: 700; color: #5a5348; white-space: nowrap; padding: 2px 8px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+.lv-save[aria-pressed=true] { color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.lv-save[aria-disabled=true] { opacity: .5; }
+@media (max-width: 600px) { .lv-text { -webkit-line-clamp: 3; font-size: 13px; line-height: 1.55; } .lv-bub { padding: 10px 12px 8px; gap: 3px; } }
 .lv-next { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--fg); white-space: nowrap; }
 @keyframes lv-pop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lv-bub { animation: none; } .lv-av { transition: none; } }

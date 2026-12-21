@@ -277,7 +277,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span data-hero-img className="sp-photo-img sp-ht">
                   <Image src={photo} alt={paperHeadline(h.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
-                  <ArticleLenses headline={h.headline} sentences={lensSentences(h)} />
+                  <ArticleLenses slug={h.id} headline={h.headline} sentences={lensSentences(h)} />
                 </span>
                 {bodySentences(h).length > 2 && (
                   <span className="sp-body sp-body-2col">
@@ -299,7 +299,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                       <span className="sp-second-img sp-ht">
                         <Image src={sp} alt={paperHeadline(second.headline)} fill sizes="(max-width: 900px) 100vw, 380px"
                           style={{ objectFit: 'cover' }} />
-                        <ArticleLenses headline={second.headline} sentences={lensSentences(second)} />
+                        <ArticleLenses slug={second.id} headline={second.headline} sentences={lensSentences(second)} />
                       </span>
                     )}
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
@@ -325,7 +325,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span className="sp-side-img sp-ht">
                   <Image src={sidePhoto} alt={paperHeadline(sideTop.headline)} fill sizes="(max-width: 900px) 100vw, 360px"
                     style={{ objectFit: 'cover' }} />
-                  <ArticleLenses headline={sideTop.headline} sentences={lensSentences(sideTop)} />
+                  <ArticleLenses slug={sideTop.id} headline={sideTop.headline} sentences={lensSentences(sideTop)} />
                 </span>
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
