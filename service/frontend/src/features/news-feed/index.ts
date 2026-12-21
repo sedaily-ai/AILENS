@@ -21,6 +21,7 @@ export { MemoryCollections, JourneyDrawer, JourneyDecks } from './components/mem
 export { MyVaultPreview } from './components/memory/MyVaultSection';
 export { MyAlbum } from './components/memory/MyAlbum';
 export { CurationShelf } from './components/memory/CurationShelf';
+export { TopicRoom } from './components/memory/TopicRoom';
 export { PaperStack } from './components/memory/PaperStack';
 export { useDrawer } from './components/memory/lib/memoryStore';
 export { MemoryNav } from './components/memory/MemoryNav';

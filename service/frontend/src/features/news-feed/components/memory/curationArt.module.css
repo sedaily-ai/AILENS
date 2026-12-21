@@ -6,7 +6,7 @@
 .mark{ position:absolute; right:9px; bottom:9px; z-index:2; padding:2px 7px; border-radius:999px; background:#fbf6ea; color:#1d1a17; font:800 11.5px ui-monospace,'SF Mono',Menlo,monospace; box-shadow:0 1px 0 #0002; }
 .m{ mix-blend-mode:multiply; }
 .line{ stroke-dasharray:900; stroke-dashoffset:0; }
-button:hover .line{ animation:draw 1.6s ease forwards; }
+a:hover .line{ animation:draw 1.6s ease forwards; }
 @keyframes draw{ from{ stroke-dashoffset:900; } to{ stroke-dashoffset:0; } }
 .steam path{ stroke-dasharray:120; animation:steam 3.2s ease-in-out infinite; }
 .steam path:nth-child(2){ animation-delay:1s; } .steam path:nth-child(3){ animation-delay:2s; }

@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { newspaperThumbUrl } from '../birthday/lib/birthdayNewspaper';
 import { INTERESTS, REGIONS, TEAMS, curations, type Curation, type InterestId, type RegionId, type TeamId } from './data/curations';
@@ -29,12 +30,12 @@ const HUE: Record<InterestId, string> = {
 };
 /** 아무것도 안 골랐을 때 — 위 새벽빛(산호·분홍·파랑)의 잔광. */
 /** 앨범 표지 같은 정사각 카드 — 사진 위에 실제 지면이 겹쳐 있다. */
-function Card({ item, born, onOpen }: { item: Curation; born: number | null; onOpen: () => void }) {
+function Card({ item, born }: { item: Curation; born: number | null }) {
   const fan = item.days.slice(-3);
   const firstAge = born ? item.days.map(day => Number(day.slice(0, 4)) - born).find(age => age >= 0) : undefined;
   const title = born && item.kind === 'yearly' ? `${born}년생의 ${item.title.replace(/는 어땠을까$/, '')}` : item.title;
   return <li className={c.card}>
-    <button type="button" onClick={onOpen} aria-label={`${title} 펼쳐 보기`}>
+    <Link href={`/timemachine/topic/${item.id}`} className={c.cardLink} aria-label={`${title} 펼쳐 보기`}>
       <span className={c.cover}>
         <CurationArt interest={item.interest} label={`${EN[item.interest]} · ${period(item).replace('–', '→')}`} mark={mark(item, born)} />
         <span className={c.fan} aria-hidden="true">
@@ -49,7 +50,7 @@ function Card({ item, born, onOpen }: { item: Curation; born: number | null; onO
       </span>
       <strong className={c.title}>{title}</strong>
       <span className={c.sub}>{period(item)} · 지면 {item.days.length}장{firstAge !== undefined ? ` · ${firstAge}살부터` : ''}</span>
-    </button>
+    </Link>
   </li>;
 }
 
@@ -59,7 +60,7 @@ function Pending({ title }: { title: string }) {
 }
 
 /** 가로로 넘기는 한 줄. */
-function Row({ title, kicker, items, born, onOpen, pending }: { title: string; kicker?: string; items: readonly Curation[]; born: number | null; onOpen: (item: Curation) => void; pending?: string[] }) {
+function Row({ title, kicker, items, born, pending }: { title: string; kicker?: string; items: readonly Curation[]; born: number | null; pending?: string[] }) {
   const track = useRef<HTMLUListElement>(null);
   const slide = (dir: number) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: 'smooth' });
   if (!items.length && !pending?.length) return null;
@@ -72,7 +73,7 @@ function Row({ title, kicker, items, born, onOpen, pending }: { title: string; k
       </div>
     </div>
     <ul ref={track} className={c.track}>
-      {items.map(item => <Card key={item.id} item={item} born={born} onOpen={() => onOpen(item)} />)}
+      {items.map(item => <Card key={item.id} item={item} born={born} />)}
       {pending?.map(name => <Pending key={name} title={name} />)}
     </ul>
   </section>;
@@ -119,14 +120,14 @@ function Picker({ initial, onDone, onCancel }: { initial: CurationProfile | null
 }
 
 /** 초개인화 주제 큐레이션 — 취향·나이·고향·구단으로 선반을 엮는다. */
-export function CurationShelf({ onOpen }: { onOpen: (curation: Curation) => void }) {
+export function CurationShelf() {
   const profile = useCurationProfile();
   const [editing, setEditing] = useState(false);
   if (!profile || editing) {
     return <div className={c.root}>
       <CurationArtDefs />
       <Picker initial={profile} onCancel={profile ? () => setEditing(false) : undefined} onDone={next => { saveCurationProfile(next); setEditing(false); }} />
-      <Row title="먼저 둘러보기" items={curations.filter(item => !item.team && !item.region || item.id === 'cur-seoul').slice(0, 8)} born={null} onOpen={onOpen} />
+      <Row title="먼저 둘러보기" items={curations.filter(item => !item.team && !item.region || item.id === 'cur-seoul').slice(0, 8)} born={null} />
       <p className={c.fine}>목업 · 취향은 이 기기에만 저장 · 사진은 사이트 보유 이미지, 날짜와 설명은 검수 전 예시</p>
     </div>;
   }
@@ -149,12 +150,12 @@ export function CurationShelf({ onOpen }: { onOpen: (curation: Curation) => void
       </div>
       <button type="button" className={c.ghost} onClick={() => setEditing(true)}><Pencil size={14} /> 취향 바꾸기</button>
     </div>
-    <Row kicker="당신을 위해 엮은" title="좋아하는 것들의 시간" items={mine} born={born} onOpen={onOpen} />
+    <Row kicker="당신을 위해 엮은" title="좋아하는 것들의 시간" items={mine} born={born} />
     {(myTeam.length > 0 || (home && home !== 'etc')) && <Row kicker="내 고향 · 내 팀"
       title={[home && home !== 'etc' ? `${label(REGIONS, home)}의 시간` : '', team ? `${teamName(team)}와 함께한 날들` : ''].filter(Boolean).join(', ')}
-      items={[...myTeam, ...homeItems, ...homeTeams]} born={born} onOpen={onOpen}
+      items={[...myTeam, ...homeItems, ...homeTeams]} born={born}
       pending={home && home !== 'etc' && home !== 'seoul' && !homeItems.length ? [`${label(REGIONS, home)}${josa(label(REGIONS, home), '은', '는')} 어떻게 변했나`] : undefined} />}
-    <Row kicker="더 둘러보기" title="다른 사람들이 펼쳐 본 주제" items={rest} born={born} onOpen={onOpen} />
+    <Row kicker="더 둘러보기" title="다른 사람들이 펼쳐 본 주제" items={rest} born={born} />
     <p className={c.fine}>목업 · 취향은 이 기기에만 저장 · 사진은 사이트 보유 이미지, 날짜와 설명은 검수 전 예시</p>
   </div>;
 }

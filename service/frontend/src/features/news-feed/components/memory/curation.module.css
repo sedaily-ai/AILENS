@@ -23,18 +23,18 @@
 .track::-webkit-scrollbar{ display:none; }
 .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:22px 18px; margin:22px 0 0; padding:0; list-style:none; }
 .card{ scroll-snap-align:start; min-width:0; }
-.root .card>button{ display:flex; flex-direction:column; gap:4px; width:100%; padding:8px; margin:-8px; border:0; border-radius:10px; background:transparent; text-align:left; transition:background .25s; }
-.root .card>button:hover{ background:#0000000a; }
+.root .card>.cardLink{ display:flex; flex-direction:column; gap:4px; width:100%; padding:8px; margin:-8px; border:0; border-radius:10px; background:transparent; text-align:left; transition:background .25s; }
+.root .card>.cardLink:hover{ background:#0000000a; }
 .cover{ position:relative; display:block; aspect-ratio:1; margin-bottom:8px; border-radius:8px; overflow:hidden; background:#2a2520; box-shadow:0 8px 24px #00000026; }
 .photo{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:saturate(.9) brightness(.62); transition:transform .8s cubic-bezier(.2,.7,.2,1), filter .5s; }
-.card>button:hover .photo{ transform:scale(1.06); filter:saturate(1) brightness(.72); }
+.card>.cardLink:hover .photo{ transform:scale(1.06); filter:saturate(1) brightness(.72); }
 .fan{ position:absolute; left:50%; top:16%; height:66%; width:0; }
 .root .fan img{ position:absolute; left:0; top:0; height:100%; width:auto; max-width:none; border-radius:1px; box-shadow:0 10px 22px #000a;
   transform:translateX(calc(-50% + var(--i) * 30%)) rotate(calc(var(--i) * 7deg)); transform-origin:50% 100%; transition:transform .5s cubic-bezier(.22,1.2,.36,1); }
-.card>button:hover .fan img{ transform:translateX(calc(-50% + var(--i) * 42%)) rotate(calc(var(--i) * 11deg)) translateY(-4px); }
+.card>.cardLink:hover .fan img{ transform:translateX(calc(-50% + var(--i) * 42%)) rotate(calc(var(--i) * 11deg)) translateY(-4px); }
 .badge{ position:absolute; top:10px; left:10px; z-index:5; padding:3px 8px; border-radius:999px; background:#ffffffe6; font-size:11px; font-weight:700; color:var(--ink); }
 .play{ position:absolute; right:10px; bottom:10px; z-index:5; display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:#fff; color:var(--ink); box-shadow:0 6px 16px #0006; opacity:0; transform:translateY(8px); transition:all .25s; }
-.card>button:hover .play,.card>button:focus-visible .play{ opacity:1; transform:none; }
+.card>.cardLink:hover .play,.card>.cardLink:focus-visible .play{ opacity:1; transform:none; }
 .root .title{ font-size:15px; font-weight:700; line-height:1.35; letter-spacing:-.02em; color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:keep-all; }
 .root .sub{ font-size:12.5px; color:var(--sub); }
 .fine{ margin:26px 0 0; font-size:12px; color:#9a9a9a; }
@@ -95,7 +95,7 @@
 /* 일러스트 표지 + 지면은 마우스를 올리면 아래에서 올라온다 */
 .cover{ background:#f3ecdf; }
 .root .fan{ top:auto; bottom:-62%; height:60%; z-index:3; transition:bottom .55s cubic-bezier(.22,1.2,.36,1); }
-.card>button:hover .fan,.card>button:focus-visible .fan{ bottom:-8%; }
+.card>.cardLink:hover .fan,.card>.cardLink:focus-visible .fan{ bottom:-8%; }
 .badge{ display:none; }
 
 /* 리소 5색으로 통일 — 빛은 은은하게 */
@@ -120,3 +120,6 @@
 .rowHead h3,.root .title{ color:var(--ink); }
 .root .sub,.note,.step small{ color:var(--sub); }
 .fine{ color:#1d1a1766; }
+
+.root .card>.cardLink{ display:flex; flex-direction:column; gap:4px; width:100%; padding:8px; margin:-8px; border-radius:10px; text-align:left; color:inherit; text-decoration:none; transition:background .25s; }
+.root .card>.cardLink:hover{ background:#0000000a; }

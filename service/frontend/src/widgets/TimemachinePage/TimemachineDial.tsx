@@ -7,8 +7,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, 
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
-import { CurationShelf, JourneyDrawer, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
-import type { Journey } from '@/features/news-feed/components/memory/data/journeys';
+import { CurationShelf, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
 import { PageTurn } from './PageTurn';
@@ -64,7 +63,6 @@ export function TimemachineDial() {
   const [index, setIndex] = useState(0);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState(false);
-  const [drawer, setDrawer] = useState<Journey | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [picked, setPicked] = useState(false);
   const [exact, setExact] = useState<string | null>(null);
@@ -582,7 +580,7 @@ export function TimemachineDial() {
             컬렉션 더보기 <ArrowRight />
           </Link>
         </div>
-        <CurationShelf onOpen={setDrawer} />
+        <CurationShelf />
       </section>
       <section className={s.shelf} id="vault">
         <p className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 MY VAULT</p>
@@ -633,11 +631,6 @@ export function TimemachineDial() {
           <button type="button" className={s.zoomNext} aria-label="다음 지면" disabled={index === last} onClick={(e) => { e.stopPropagation(); go(1); }}>
             <ChevronRight />
           </button>
-        </div>
-      )}
-      {drawer && (
-        <div className={memoryRootClass}>
-          <JourneyDrawer key={drawer.id} journey={drawer} onClose={() => setDrawer(null)} />
         </div>
       )}
     </main>

@@ -34,14 +34,13 @@ type Open = { kind: 'seed'; seed: SeedCollection } | { kind: 'mine'; item: Drawe
 /** 사람들의 컬렉션(스펙 3.3) — 신문·영수증이 겹쳐 쌓인 덱 그리드. 덱을 누르면 서랍이 열린다. */
 export function MemoryCollections() {
   const [open, setOpen] = useState<Open | null>(null);
-  const [topic, setTopic] = useState<Journey | null>(null);
   return <div>
     <InkFilter />
     <header className={styles.pageHead}>
       <h1>주제로 읽는 시간</h1>
       <p className={styles.sectionSub}>자동차, 서울, 크리스마스처럼 하나의 주제로 엮은 서울경제 지면을 펼쳐 보세요.</p>
     </header>
-    <CurationShelf onOpen={setTopic} />
+    <CurationShelf />
     <p className={styles.editionNote}>독자의 하루 컬렉션 · 예시</p>
     <ul className={styles.deckGrid}>
       {SEED_COLLECTIONS.map(seed => <li key={seed.id}>
@@ -59,7 +58,6 @@ export function MemoryCollections() {
       </li>)}
     </ul>
     {open && open.kind === 'seed' && <Drawer open={open} level={open.seed.level} onClose={() => setOpen(null)} />}
-    {topic && <JourneyDrawer key={topic.id} journey={topic} onClose={() => setTopic(null)} />}
   </div>;
 }
 
