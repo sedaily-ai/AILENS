@@ -7,6 +7,8 @@ import { CurationArt, CurationArtDefs } from './CurationArt';
 import { curations, type Curation } from './data/curations';
 import { useCurationProfile } from './lib/curationProfile';
 import { useDrawer } from './lib/memoryStore';
+import { DramaRoom } from './DramaRoom';
+import { VenueRoom } from './VenueRoom';
 import { ChristmasRoom } from './ChristmasRoom';
 import r from './topicRoom.module.css';
 
@@ -34,6 +36,8 @@ export function TopicRoom({ id }: { id: string }) {
   if (!item) return <main className={r.missing}><p>찾는 주제가 없어요.</p><Link href="/timemachine">타임머신으로 돌아가기</Link></main>;
 
   const born = profile?.born ?? null;
+  if (item.id === 'cur-drama') return <DramaRoom item={item} born={born} />;
+  if (item.interest === 'movies' || item.interest === 'baseball') return <VenueRoom key={id} item={item} born={born} />;
   if (id === 'cur-christmas') return <ChristmasRoom born={born} />;
   const first = item.days[0];
   const last = item.days[item.days.length - 1];
