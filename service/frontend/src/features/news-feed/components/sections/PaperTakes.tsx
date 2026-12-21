@@ -1,5 +1,6 @@
 'use client';
 
+import { EditorPortrait } from '@/entities/editor';
 import Link from 'next/link';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { EDITORS } from '@ailens/domain';
@@ -35,8 +36,7 @@ export function PaperTakes({ date, hrefOf }: { date: string; hrefOf: (key: strin
           return (
             <li key={id} className="pt-cell">
               <button type="button" className="pt-head" onClick={() => setChatId(id)} aria-label={`${e.nickname} 소개 보기`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={optimizedImageUrl(portraitUrl(id), 36 * 3)} alt="" width={36} height={36} draggable={false} loading="lazy" decoding="async" className="pt-av" />
+                <EditorPortrait editorId={id} size={36} src={optimizedImageUrl(portraitUrl(id), 36 * 3)} className="pt-av" />
                 <b>{e.nickname}</b><small>{LABELS[id]}</small>
                 <span className="pt-talk">소개 ▸</span>
               </button>

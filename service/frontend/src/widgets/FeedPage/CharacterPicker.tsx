@@ -1,5 +1,6 @@
 'use client';
 
+import { EditorPortrait } from '@/entities/editor';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CAST, portraitOf } from '@/features/character-chat';
@@ -25,8 +26,7 @@ export function CharacterPicker({ selected, onSelect }: { selected: string | nul
     <div className="cpk" ref={box} style={{ ['--ac' as string]: cur.tone.fg }}>
       <style>{CSS}</style>
       <button type="button" className="cpk-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={`답하는 캐릭터: ${cur.nickname}. 바꾸려면 누르세요`} onClick={() => setOpen(!open)} style={{ background: cur.tone.bg }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={img(cur.id, cur.image)} alt="" draggable={false} className={portraitOf(cur.id) ? '' : 'cpk-flat'} />
+        <EditorPortrait editorId={cur.id} src={img(cur.id, cur.image)} className={portraitOf(cur.id) ? '' : 'cpk-flat'} />
         <span className="cpk-chev" aria-hidden><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 2.5 4 5.5 7 2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
       </button>
       {open && (
@@ -38,8 +38,7 @@ export function CharacterPicker({ selected, onSelect }: { selected: string | nul
               return (
                 <button key={c.id} type="button" role="option" aria-selected={on} disabled={c.soon} className={`cpk-i${on ? ' is-on' : ''}${c.soon ? ' is-soon' : ''}`} style={{ ['--ac' as string]: c.tone.fg }} onClick={() => { onSelect(c.id === 'penguin' ? null : c.id); setOpen(false); }}>
                   <span className="cpk-face" style={{ background: c.tone.bg }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img(c.id, c.image)} alt="" draggable={false} className={portraitOf(c.id) ? '' : 'cpk-flat'} />
+                    <EditorPortrait editorId={c.id} src={img(c.id, c.image)} className={portraitOf(c.id) ? '' : 'cpk-flat'} />
                   </span>
                   <em>{c.nickname}</em>
                   {c.soon && <small>곧 만나요</small>}

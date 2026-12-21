@@ -1,5 +1,6 @@
 'use client';
 
+import { EditorPortrait } from '@/entities/editor';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -39,8 +40,7 @@ export function EditorChat({ id, lines, hrefOf, onClose }: { id: LensId; lines: 
       <section className="ec" role="dialog" aria-modal="true" aria-label={`${ed.nickname} 소개`} onClick={(e) => e.stopPropagation()}>
         <button ref={closeRef} type="button" className="ec-x" onClick={onClose}>닫기 ×</button>
         <div className="ec-hero" style={{ background: ed.tone.bg }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={portraitUrl(id)} alt="" draggable={false} />
+          <EditorPortrait editorId={id} large src={portraitUrl(id)} />
           <i />
         </div>
         <div className="ec-body">
