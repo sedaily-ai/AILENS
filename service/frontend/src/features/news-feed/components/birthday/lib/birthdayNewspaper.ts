@@ -38,10 +38,10 @@ export function newspaperThumbUrl(date: string) {
   const original = `${SITE_URL}${newspaperImageUrl(date)}`;
   return `/_next/image?url=${encodeURIComponent(original)}&w=640&q=75`;
 }
-/** 크게 펼쳐 보는 용도(폭 1920) — 글자를 읽을 수 있는 크기. */
+/** 크게 펼쳐 보는 용도 — 글자를 읽을 수 있는 크기. 폭은 next.config의 images.deviceSizes 최댓값(1600)만 쓴다 — 1920은 설정 목록 밖이라 /_next/image가 HTTP 400을 돌려줬다. */
 export function newspaperLargeUrl(date: string) {
   const original = `${SITE_URL}${newspaperImageUrl(date)}`;
-  return `/_next/image?url=${encodeURIComponent(original)}&w=1920&q=75`;
+  return `/_next/image?url=${encodeURIComponent(original)}&w=1600&q=75`;
 }
 export const newspaperYearUrl = (year: number) => `${NEWSPAPER_BASE}/index/v1/${year}.json`;
 export const newspaperMonthUrl = (year: number, month: number) => `${NEWSPAPER_BASE}/index/v2/${year}/${String(month).padStart(2, '0')}.json`;

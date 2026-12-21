@@ -8,6 +8,7 @@ import { GlanceObject } from './GlanceObject';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
 import { SKY_KEY } from './SkySync';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
+import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 import { GLANCES, MOMENTS, resolveFormat, resultTitle, type Glance, type GlanceId, type Moment } from '../lib/moments';
 import { toShares, type Shares } from '../lib/distribution';
 import { fetchOnboardingDistribution, recordOnboardingChoice } from '@/shared/lib/api/onboardingApi';
@@ -327,7 +328,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
           /* '다시 고르기'는 습관을 바꾸는 유일한 길이라 밑줄 글씨가 아니라 보조(외곽선) 버튼으로 — 주 버튼(검정) 바로 아래, 같은 폭. */
           .mpk-me-re { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border-radius: 999px; background: rgba(255,255,255,.42); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.75); font: inherit; font-size: 13px; font-weight: 700; color: ${INK}; cursor: pointer; transition: background .15s ease; }
           .mpk-me-re:hover { background: rgba(255,255,255,.8); }
-          @media (max-width: 760px) { .mpk-me { grid-template-columns: 1fr; } .mpk-me-art svg { width: 96px; } .mpk-me-cta { flex-direction: row; align-items: center; justify-content: space-between; } }
+          @media (max-width: 760px) { .mpk-me { grid-template-columns: minmax(0, 1fr); } .mpk-me-art svg { width: 96px; } .mpk-me-cta { flex-direction: row; align-items: center; justify-content: space-between; } }
         `}</style>
         <div className="mpk-me-art" aria-hidden>
           {askAs ? (
@@ -418,7 +419,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .xt-go { margin-top: 2px; height: 42px; padding: 0 22px; border: 0; border-radius: 99px; background: #11223a; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .15s ease; }
         .xt-go:hover { transform: translateY(-1px); }
         @media (max-width: 700px) {
-          .xt { grid-template-columns: 1fr; gap: 12px; }
+          .xt { grid-template-columns: minmax(0, 1fr); gap: 12px; }
           .xt-list { flex-direction: row; justify-content: space-between; gap: 6px; }
           .xv .xt-it { flex-direction: column; gap: 4px; padding: 4px 2px; background: none; flex: 1; border-radius: 16px; text-align: center; }
           .xv .xt-it.is-on { transform: none; background: rgba(255,255,255,.85); }
@@ -655,7 +656,9 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .dc-bar { transform-origin: left center; animation: dc-grow .7s cubic-bezier(.22,.8,.22,1) both; }
         @media (prefers-reduced-motion: reduce) { .dc-bar { animation: none; } }
         @media (max-width: 1000px) {
-          .mpk { grid-template-columns: 1fr; row-gap: 22px; }
+          /* 1fr(minmax(auto,1fr))은 안쪽 넓은 요소의 최소 폭까지 트랙을 늘려 390px 화면에서 409px로 넘쳤다. */
+          .mpk { grid-template-columns: minmax(0, 1fr); row-gap: 22px; }
+          .mpk > * { min-width: 0; }
           .mpk-mail { padding-left: 0; border-left: none; padding-top: 14px; border-top: 1px solid #eef1f6; }
           .mpk-ask-col { margin-top: 14px; }
         }
@@ -693,7 +696,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
       <div className="mpk-welcome">
         {askAs ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={askAs.image} alt="" style={{ height: 56, width: 56, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%' }} draggable={false} />
+          <img src={optimizedImageUrl(askAs.image, 56 * 3)} alt="" style={{ height: 56, width: 56, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%' }} draggable={false} />
         ) : (
           <Mascot name={pickM ? SCENE_OF_MOMENT[pickM] : 'read'} height={80} />
         )}
