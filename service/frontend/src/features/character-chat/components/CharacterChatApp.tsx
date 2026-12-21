@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { EDITORS, SITUATIONS } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
@@ -16,6 +17,17 @@ interface Ev { title: string; date?: string; link?: string }
 interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?: string }
 
 const CAST = EDITORS.filter((e) => inCast(e.id));
+// 화면 상태를 주소의 쿼리(?v=char&e=…)에 담아 브라우저 뒤로·앞으로 가기가 화면 단위로 동작하게 한다.
+// window.history.pushState 는 Next 가 useSearchParams 와 동기화해 주므로 서버 재요청 없이 화면만 바뀐다.
+const viewToQuery = (v: View): string => {
+  const q = new URLSearchParams();
+  if (v.v === 'hub') return '';
+  q.set('v', v.v);
+  if (v.v === 'char') q.set('e', v.editor);
+  if (v.v === 'story') q.set('s', v.id);
+  if (v.v === 'room') { q.set('s', v.id); q.set('e', v.editor); if (v.via) q.set('via', v.via); if (v.opening) q.set('o', '1'); }
+  return `?${q.toString()}`;
+};
 const edOf = (id: string) => EDITORS.find((e) => e.id === id);
 const SAVED = 'cc-saved';
 const CONVOS = 'cc-convos';
@@ -69,7 +81,25 @@ function Face({ id, size }: { id: string; size: number }) {
 }
 
 export function CharacterChatApp({ stories, topics, stats = {} }: { stories: ChatStory[]; topics: EditorTopics; stats?: EditorStats }) {
-  const [view, setView] = useState<View>({ v: 'hub' });
+  const sp = useSearchParams();
+  const view = ((): View => {
+    const v = sp.get('v'), s = sp.get('s') ?? '', e = sp.get('e') ?? '';
+    const hasStory = stories.some((x) => x.id === s), hasEd = EDITORS.some((x) => x.id === e);
+    if (v === 'char' && hasEd) return { v: 'char', editor: e };
+    if (v === 'story' && hasStory) return { v: 'story', id: s };
+    if (v === 'room' && hasStory && hasEd) {
+      const via = sp.get('via') === 'story' ? 'story' : sp.get('via') === 'char' ? 'char' : undefined;
+      const t = topics[e];
+      return { v: 'room', id: s, editor: e, via, opening: sp.get('o') && t?.storyId === s ? t.line : undefined };
+    }
+    return { v: 'hub' };
+  })();
+  const steps = useRef(0); // 이 화면 안에서 앞으로 간 횟수 — 0이면 뒤로 갈 앱 내 기록이 없다(직접 들어온 주소).
+  const setView = (next: View) => { steps.current += 1; window.history.pushState(null, '', `${window.location.pathname}${viewToQuery(next)}`); };
+  /** 화면의 "뒤로" 버튼 — 앱 안에서 온 길이면 브라우저 뒤로 가기와 똑같이, 직접 들어왔으면 지정한 곳으로. */
+  const goBack = (fallback: View) => { if (steps.current > 0) { steps.current -= 1; window.history.back(); } else setView(fallback); };
+  const viewKey = `${view.v}:${'id' in view ? view.id : ''}:${'editor' in view ? view.editor : ''}`;
+  useEffect(() => { window.scrollTo(0, 0); }, [viewKey]);
   const [nav, setNav] = useState<'home' | 'chats' | 'saved'>('home');
   const [who, setWho] = useState<string | null>(null);
   // 저장 표시는 사안 소개 화면에서만 쓰므로(서버 렌더에는 안 나옴) 처음부터 저장소 값을 읽어도 하이드레이션이 어긋나지 않는다.
@@ -118,12 +148,21 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   return (
     <div className="cc">
       <style>{CHARACTER_CHAT_CSS}</style>
-      <div className="cc-col">
+      <div className={`cc-col${view.v === 'hub' ? ' cc-wide' : ''}`}>
         {view.v === 'hub' && (
           <>
             <header className="cc-brand">
               <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS</Link>
-              <Link href="/my-lens" className="cc-mine" aria-label="나의 LENS">나의 LENS</Link>
+              <nav className="cc-nav" aria-label="캐릭터 챗 메뉴">
+              <div className="cc-pill">
+                {NAV_ITEMS.map(([k, l, d]) => (
+                  <button key={k} aria-current={nav === k ? 'page' : undefined} onClick={() => setNav(k)}>
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+                    <span>{l}</span>
+                  </button>
+                ))}
+              </div>
+              </nav>
             </header>
             {nav === 'home' && (
               <>
@@ -132,17 +171,17 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                   <button role="tab" aria-selected={who === null} onClick={() => setWho(null)}>전체</button>
                   {CAST.map((e) => (
                     <button key={e.id} role="tab" aria-selected={who === e.id} onClick={() => setWho(who === e.id ? null : e.id)}>
-                      <Face id={e.id} size={26} />{e.nickname}
+                      <Face id={e.id} size={32} /><span className="cc-cn">{e.nickname}</span>
                     </button>
                   ))}
                 </div>
                 <ul className="cc-grid">
-                  {[...CAST].sort((x, y) => Number(!!topics[y.id]) - Number(!!topics[x.id])).filter((e) => who === null || e.id === who).map((e) => {
+                  {[...CAST].sort((x, y) => Number(!!topics[y.id]) - Number(!!topics[x.id])).filter((e) => who === null || e.id === who).map((e, idx) => {
                     const t = topics[e.id];
                     const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
                     const por = portraitOf(e.id);
                     return (
-                      <li key={e.id} className="cc-pli">
+                      <li key={e.id} className={`cc-pli${idx === 0 && who === null && topics[e.id] ? ' cc-feat' : ''}`} style={{ ['--ac' as string]: e.tone.fg, animationDelay: `${idx * 60}ms` }}>
                         <button className={`cc-poster${st ? '' : ' cc-poster-off'}`} style={{ background: e.tone.bg }} onClick={() => setView({ v: 'char', editor: e.id })}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
@@ -193,28 +232,17 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                 </ul>
               )
             )}
-            <nav className="cc-nav" aria-label="캐릭터 챗 메뉴">
-              <div className="cc-pill">
-                {NAV_ITEMS.map(([k, l, d]) => (
-                  <button key={k} aria-current={nav === k ? 'page' : undefined} onClick={() => setNav(k)}>
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
-                    <span>{l}</span>
-                  </button>
-                ))}
-              </div>
-              <Link href="/" className="cc-round" aria-label="LENS 뉴스 홈으로">LENS</Link>
-            </nav>
           </>
         )}
 
-        {view.v === 'char' && <CharIntro liked={likes.includes(view.editor)} likeCount={shownLikes(view.editor)} chats={shownChats(view.editor)} onLike={() => toggleLike(view.editor)} editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => setView({ v: 'hub' })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
+        {view.v === 'char' && <CharIntro liked={likes.includes(view.editor)} likeCount={shownLikes(view.editor)} chats={shownChats(view.editor)} onLike={() => toggleLike(view.editor)} editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => goBack({ v: 'hub' })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
 
         {view.v === 'story' && story && (
           <>
             <div className={`cc-hero cc-hero-char${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className={portraitOf(story.mainEditor) ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={portraitOf(story.mainEditor) ?? edOf(story.mainEditor)?.image} alt="" draggable={false} />
-              <button className="cc-back cc-float" onClick={() => setView({ v: 'hub' })} aria-label="뒤로">‹</button>
+              <button className="cc-back cc-float" onClick={() => goBack({ v: 'hub' })} aria-label="뒤로">‹</button>
               <span className="cc-hero-tag">{edOf(story.mainEditor)?.nickname} · {edOf(story.mainEditor)?.name}</span>
             </div>
             <section className="cc-sheet">
@@ -246,7 +274,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
           </>
         )}
 
-        {view.v === 'room' && story && <Room onChat={() => markChat(view.editor)} key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
+        {view.v === 'room' && story && <Room onChat={() => markChat(view.editor)} key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => goBack(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
       </div>
     </div>
   );

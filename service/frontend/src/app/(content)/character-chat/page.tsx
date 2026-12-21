@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { fetchLensPosts } from '@/shared/lib/api/cmsPostsApi';
 import { CMS_API_URL } from '@/shared/config/apiClient';
@@ -30,5 +31,6 @@ export default async function CharacterChatPage() {
   const takes = dayTakesOf(stories.map((s) => ({ key: s.id, headline: s.headline, sentences: [...s.bullets, s.deck].filter(Boolean) })));
   const picks: Record<string, { storyId: string; line: string }> = {};
   for (const t of takes) if (t.text) picks[t.id] = { storyId: t.key, line: t.text };
-  return <CharacterChatApp stories={stories} topics={pickTopics(stories, picks)} stats={stats} />;
+  // 화면 상태를 주소 쿼리로 읽는 클라이언트 컴포넌트라 Suspense 경계가 필요하다.
+  return <Suspense fallback={null}><CharacterChatApp stories={stories} topics={pickTopics(stories, picks)} stats={stats} /></Suspense>;
 }
