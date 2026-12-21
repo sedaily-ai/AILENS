@@ -9,6 +9,7 @@ stat/diagram/chart 컷의 data가 비었거나 chart.points가 2개 미만이면
 import datetime as dt
 import json
 import math
+import os
 import re
 import sys
 import urllib.request
@@ -518,6 +519,8 @@ def generate_script(
     *,
     photo_url: str | None = None,
     photo_caption: str | None = None,
+    headline: str | None = None,
+    published_at: str | None = None,
 ) -> Path:
     out = output_root / name
     out.mkdir(parents=True, exist_ok=True)
@@ -603,6 +606,28 @@ def generate_script(
                 errors = retry_errors
         except Exception as e:
             print(f"{tag} 재시도 자체가 실패({e}) — 원래 에러로 처리")
+
+    # 문체 패스(2026-12-21, 기본 꺼짐) — VIDEO_STYLE_PASS=1 일 때만. 원문 + 기준일만으로 컷별 나레이션을 습니다체 입말 단문으로
+    # 다시 쓰고(1층 가드 + 재요청 최대 2회, 최선본 유지) 기존 컷의 narration 만 덮어쓴다. 통과하지 못하거나 컷 수가 다르면 원본 유지.
+    if not errors and os.environ.get("VIDEO_STYLE_PASS") == "1":
+        try:
+            from script_style_pass import merge_narration, style_pass
+            cuts = script.get("cuts") or []
+            if 6 <= len(cuts) <= 8:
+                first_line = next((ln.strip() for ln in article.splitlines() if ln.strip()), "")
+                sp = style_pass(
+                    article, headline or first_line,
+                    published_at or dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d"),
+                    n_cuts=len(cuts), cuts_hint=[{"type": c.get("type"), "caption": _caption_text(c.get("caption"))} for c in cuts],
+                )
+                merged = merge_narration(script, sp["script"]) if sp["passed"] else None
+                if merged is not None and not validate_script(merged):
+                    script = merged
+                    print(f"{tag} 문체 패스 적용 — 호출 {sp['calls']}회")
+                else:
+                    print(f"{tag} 문체 패스 미적용(원본 유지) — 통과={sp['passed']}, 호출 {sp['calls']}회")
+        except Exception as e:  # noqa: BLE001 — 문체 패스 실패가 영상 생성을 막으면 안 된다
+            print(f"{tag} 문체 패스 실패({e}) — 원본 유지")
 
     # 스타일(길이·구성) 규칙 위반이 있으면 한 번만 다시 요청한다. 30초 숏폼 프롬프트일 때만.
     if not errors and "30초 이내" in guide:
