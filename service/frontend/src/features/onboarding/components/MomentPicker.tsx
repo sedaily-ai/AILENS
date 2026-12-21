@@ -252,11 +252,16 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
           @media (max-width: 760px) { .mpk-me { grid-template-columns: 1fr; } .mpk-me-art svg { width: 96px; } .mpk-me-cta { flex-direction: row; align-items: center; justify-content: space-between; } }
         `}</style>
         <div className="mpk-me-art" aria-hidden>
-          <Mascot name={mascotFor(saved.moment.id, saved.glance.id)} height={132} />
+          {askAs ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={askAs.image} alt="" style={{ height: 132, width: 132, borderRadius: 22, objectFit: 'cover', objectPosition: 'center 18%' }} draggable={false} />
+          ) : (
+            <Mascot name={mascotFor(saved.moment.id, saved.glance.id)} height={132} />
+          )}
         </div>
         <div>
-          <span className="mpk-me-k">내 뉴스 습관</span>
-          <p className="mpk-me-h">{resultTitle(saved.moment, saved.glance)}</p>
+          <span className="mpk-me-k">{askAs ? `${askAs.nickname}에게 물어보기` : '내 뉴스 습관'}</span>
+          <p className="mpk-me-h">{askAs ? askAs.greet : resultTitle(saved.moment, saved.glance)}</p>
           <p className="mpk-me-d">
             {saved.moment.tag} · 오늘 지면은 {FORMATS[f].name}로 열어 드려요.
             {share !== undefined && dist ? ` 응답 ${dist.total}명 중 ${share}%가 같은 때 뉴스를 봐요.` : ''}
