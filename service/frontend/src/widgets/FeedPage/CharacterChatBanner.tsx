@@ -24,14 +24,14 @@ export function CharacterChatBanner() {
 }
 
 const CSS = `
-.ccb { display: flex; align-items: center; gap: 16px; margin: 14px 0 6px; padding: 12px 18px; border: 1px solid #1c1a17; background: rgba(250,248,243,.92); color: #1c1a17; text-decoration: none; }
-.ccb:hover, .ccb:focus-visible { background: #fff; }
+.ccb { display: flex; align-items: center; gap: 16px; margin: 16px 0 8px; padding: 14px 16px 14px 18px; border-radius: 22px; background: #15130f; color: #f1ece2; text-decoration: none; transition: transform .15s ease; }
+.ccb:hover, .ccb:focus-visible { transform: translateY(-1px); }
 .ccb-faces { display: flex; flex: none; }
-.ccb-faces img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid #faf8f3; margin-left: -10px; }
+.ccb-faces img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid #15130f; margin-left: -12px; }
 .ccb-faces img:first-child { margin-left: 0; }
-.ccb-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ccb-tx small { font-size: 11.5px; color: #8a8172; }
-.ccb-tx b { font-size: 16px; letter-spacing: -.02em; font-family: var(--font-serif, 'Noto Serif KR', serif); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ccb-go { flex: none; font-size: 13px; background: #1c1a17; color: #faf8f3; padding: 9px 16px; border-radius: 999px; }
-@media (max-width: 600px) { .ccb { padding: 10px 12px; gap: 10px; } .ccb-go { display: none; } .ccb-faces img { width: 34px; height: 34px; } }
+.ccb-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ccb-tx small { font-size: 11.5px; color: #d9b45a; font-weight: 600; }
+.ccb-tx b { font-size: 16px; font-weight: 800; letter-spacing: -.03em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ccb-go { flex: none; font-size: 13px; font-weight: 700; background: #f1ece2; color: #15130f; padding: 10px 16px; border-radius: 999px; }
+@media (max-width: 600px) { .ccb { padding: 12px 14px; gap: 12px; } .ccb-go { display: none; } .ccb-faces img { width: 36px; height: 36px; } }
 `;
