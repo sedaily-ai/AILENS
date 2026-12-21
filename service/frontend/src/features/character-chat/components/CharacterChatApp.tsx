@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { SITUATIONS } from '@ailens/domain';
-import { CAST, castOf } from '../lib/cast';
+import { CAST, OPEN_CAST, castOf } from '../lib/cast';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
 import type { ChatStory, EditorTopics } from '../types';
@@ -84,7 +84,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   const sp = useSearchParams();
   const view = ((): View => {
     const v = sp.get('v'), e = sp.get('e') ?? '';
-    const hasEd = CAST.some((x) => x.id === e);
+    const hasEd = OPEN_CAST.some((x) => x.id === e);
     // 홈 질문창에서 넘어온 자유 질문(t) — 사안을 따로 고르지 않았으면 그 캐릭터의 오늘 사안(없으면 맨 앞 사안)으로 연다.
     const free = (sp.get('t') ?? '').trim().slice(0, 200);
     const s = sp.get('s') ?? (free && hasEd ? (topics[e]?.storyId ?? stories[0]?.id ?? '') : '');
@@ -174,17 +174,27 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                 <h1 className="cc-title">누구와 이야기할래요?</h1>
                 <div className="cc-chips" role="tablist" aria-label="에디터별로 보기">
                   <button role="tab" aria-selected={who === null} onClick={() => setWho(null)}>전체</button>
-                  {CAST.map((e) => (
+                  {OPEN_CAST.map((e) => (
                     <button key={e.id} role="tab" aria-selected={who === e.id} onClick={() => setWho(who === e.id ? null : e.id)}>
                       <Face id={e.id} size={32} /><span className="cc-cn">{e.nickname}</span>
                     </button>
                   ))}
                 </div>
                 <ul className="cc-grid">
-                  {[...CAST].sort((x, y) => (Number(!!topics[y.id]) - Number(!!topics[x.id])) || (Number(!!x.guide) - Number(!!y.guide))).filter((e) => who === null || e.id === who).map((e, idx) => {
+                  {[...CAST].sort((x, y) => (Number(!!topics[y.id]) - Number(!!topics[x.id])) || (Number(!!x.guide) - Number(!!y.guide))).sort((x, y) => Number(!!x.soon) - Number(!!y.soon)).filter((e) => who === null || e.id === who).map((e, idx) => {
                     const t = topics[e.id];
                     const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
                     const por = portraitOf(e.id);
+                    if (e.soon) return (
+                      <li key={e.id} className="cc-pli cc-soon" style={{ ['--ac' as string]: e.tone.fg, animationDelay: `${idx * 60}ms` }}>
+                        <div className="cc-poster cc-poster-off" style={{ background: e.tone.bg }} aria-disabled="true">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img className="cc-p-img" src={por ?? e.image} alt="" draggable={false} />
+                          <span className="cc-soon-tag">COMING SOON</span>
+                          <span className="cc-p-bot"><b className="cc-hook">{e.nickname}</b><span className="cc-p-line">곧 만나요</span></span>
+                        </div>
+                      </li>
+                    );
                     return (
                       <li key={e.id} className={`cc-pli${idx === 0 && who === null && topics[e.id] ? ' cc-feat' : ''}`} style={{ ['--ac' as string]: e.tone.fg, animationDelay: `${idx * 60}ms` }}>
                         <button className={`cc-poster${st ? '' : ' cc-poster-off'}`} style={{ background: e.tone.bg }} onClick={() => setView({ v: 'char', editor: e.id })}>
@@ -266,7 +276,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
             </button>
             <h2 className="cc-h">다른 에디터</h2>
             <div className="cc-casts">
-              {CAST.filter((e) => e.id !== story.mainEditor).map((e) => (
+              {OPEN_CAST.filter((e) => e.id !== story.mainEditor).map((e) => (
                 <button key={e.id} className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: e.id, via: 'story' })}>
                   <Face id={e.id} size={44} /><span><b>{e.nickname}</b><small>{e.role}</small></span>
                 </button>
@@ -364,7 +374,7 @@ function Room({ autoQ, onChat, story, editorId, opening, initial, onSave, situat
             {pOpen && <div className="cc-sit">{SITUATIONS.map((s) => <button key={s.id} onClick={() => { onSituation(s.label); setPOpen(false); }}>{s.label}</button>)}</div>}
           </>}
           <h3>다른 에디터와 이야기하기</h3>
-          <div className="cc-switch">{CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={`${e.nickname}와 이야기하기`}><Face id={e.id} size={38} /><small>{e.nickname}</small></button>)}</div>
+          <div className="cc-switch">{OPEN_CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={`${e.nickname}와 이야기하기`}><Face id={e.id} size={38} /><small>{e.nickname}</small></button>)}</div>
         </section>
         <div ref={end} />
       </div>

@@ -28,6 +28,9 @@ const PORTRAITS: Record<string, string> = {
 export const portraitOf = (id: string): string | undefined => PORTRAITS[id];
 /** 애니 일러스트 초상이 있는 에디터만 캐릭터 챗에 등장한다(기존 단순 프로필 에디터는 새 일러스트가 생길 때까지 숨긴다). */
 export const CAST_IDS: string[] = Object.keys(PORTRAITS);
+/** 지금 대화할 수 있는 캐릭터(그 밖의 에디터는 "곧 만나요"로 흐리게만 보인다). 늘릴 때 여기에 id 를 추가한다. */
+export const OPEN_IDS: string[] = ['mincheol', 'haeun', 'junseo', 'soyul'];
+export const isOpen = (id: string): boolean => id === 'penguin' || OPEN_IDS.includes(id);
 export const inCast = (id: string): boolean => id in PORTRAITS;
 
 /** 허브 카드에서 말을 거는 한 줄 — 기사 사실을 담지 않고 에디터의 관점만 드러낸다(클릭하고 싶게 만드는 미끼). */

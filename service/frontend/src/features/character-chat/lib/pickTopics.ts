@@ -1,7 +1,7 @@
 import type { ChatStory, EditorTopics } from '../types';
 import { CAST } from './cast';
 
-const EDITOR_CAST = CAST.filter((c) => !c.guide);
+const EDITOR_CAST = CAST.filter((c) => !c.guide && !c.soon);
 
 /**
  * 에디터마다 "지금 이야기 중인 주제"를 정한다.

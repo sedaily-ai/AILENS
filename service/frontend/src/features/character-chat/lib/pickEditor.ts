@@ -1,7 +1,7 @@
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { displayHeadline } from '@ailens/domain';
 import type { ChatStory } from '../types';
-import { CAST_IDS, inCast } from './editorScript';
+import { OPEN_IDS, isOpen } from './editorScript';
 
 // 사안에 맞는 메인 에디터 — 분야로 정하는 임시 규칙(편집팀 확정 전). 대표 4명 + 확장 4명.
 const BY_CATEGORY: Record<string, string[]> = {
@@ -10,8 +10,8 @@ const BY_CATEGORY: Record<string, string[]> = {
 };
 /** 같은 분야 안에서도 에디터가 돌아가며 맡도록 순번(n)으로 후보를 고른다. */
 export const editorForCategory = (c?: string | null, n = 0): string => {
-  const l = (BY_CATEGORY[c ?? ''] ?? ['mincheol', 'soyul']).filter(inCast);
-  return l.length ? l[n % l.length] : CAST_IDS[n % CAST_IDS.length];
+  const l = (BY_CATEGORY[c ?? ''] ?? ['mincheol', 'soyul']).filter(isOpen);
+  return l.length ? l[n % l.length] : OPEN_IDS[n % OPEN_IDS.length];
 };
 
 export function toStories(posts: CmsLens[], limit = 8): ChatStory[] {

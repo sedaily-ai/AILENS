@@ -50,6 +50,10 @@ export const CHARACTER_CHAT_CSS = `
   .cc-ci .cc-go { max-width: 420px; }
   .cc-ci-body { padding-bottom: 60px; }
 }
+.cc-soon .cc-poster { cursor: default; pointer-events: none; }
+.cc-soon .cc-p-img { filter: grayscale(1) blur(1.5px); opacity: .38; }
+.cc-soon .cc-poster::before { background: linear-gradient(transparent 40%, rgba(0,0,0,.55)); }
+.cc-soon-tag { position: absolute; top: 12px; left: 12px; z-index: 3; padding: 4px 9px; border-radius: 999px; background: rgba(12,11,10,.72); color: #f1ece2; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
 .cc-who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px; }
 .cc-who span { display: flex; flex-direction: column; min-width: 0; }
 .cc-top .cc-who b { padding: 0; text-align: left; font-size: 14.5px; }

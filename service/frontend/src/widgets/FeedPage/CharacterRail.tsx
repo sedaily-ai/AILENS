@@ -15,13 +15,14 @@ export function CharacterRail({ selected, onSelect }: { selected: string | null;
         {CAST.map((c) => {
           const on = selected === c.id;
           return (
-            <button key={c.id} type="button" role="radio" aria-checked={on} className={`ccr-i${on ? ' is-on' : ''}${selected && !on ? ' is-off' : ''}`} onClick={() => onSelect(on ? null : c.id)} style={{ ['--ac' as string]: c.tone.fg }}>
+            <button key={c.id} type="button" role="radio" aria-checked={on} disabled={c.soon} className={`ccr-i${on ? ' is-on' : ''}${selected && !on && !c.soon ? ' is-off' : ''}${c.soon ? ' is-soon' : ''}`} onClick={() => onSelect(on ? null : c.id)} style={{ ['--ac' as string]: c.tone.fg }}>
               <span className="ccr-face" style={{ background: c.tone.bg }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={portraitOf(c.id) ?? c.image} alt="" width={64} height={64} draggable={false} className={portraitOf(c.id) ? '' : 'ccr-flat'} />
               </span>
               <em>{c.nickname}</em>
               {c.guide && <i>길잡이</i>}
+              {c.soon && <i className="ccr-soon">곧</i>}
             </button>
           );
         })}
@@ -48,6 +49,10 @@ const CSS = `
 .ccr-i.is-on .ccr-face { transform: translateY(-2px) scale(1.12); box-shadow: 0 14px 24px -8px color-mix(in srgb, var(--ac) 75%, transparent); }
 .ccr-i.is-on::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--ac); margin-top: -2px; }
 .ccr-i.is-off .ccr-face { opacity: .55; filter: saturate(.6); transform: scale(.94); }
+.ccr .ccr-i.is-soon { cursor: default; }
+.ccr-i.is-soon .ccr-face { opacity: .35; filter: grayscale(1); box-shadow: none; transform: none; }
+.ccr-i.is-soon em { color: rgba(17,34,58,.4); }
+.ccr-i i.ccr-soon { background: rgba(17,34,58,.55); box-shadow: none; }
 .ccr-i em { font-style: normal; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: rgba(17,34,58,.62); transition: color .2s ease; }
 .ccr-i.is-on em { color: #11223a; font-weight: 800; }
 .ccr-i i { position: absolute; top: -6px; right: -6px; font-style: normal; font-size: 9px; font-weight: 800; background: #2f7fd6; color: #fff; padding: 2px 6px; border-radius: 999px; box-shadow: 0 2px 6px -2px rgba(47,127,214,.6); }
