@@ -99,3 +99,38 @@ export function dayTakesOf(items: DayItem[]): DayTake[] {
     return pick;
   });
 }
+
+const CLAUSE_MAX = 38;
+/** 3줄 요약용 짧은 문장 — 첫 문장만 쓰고, 길면 쉼표 앞에서 끊거나 낱말 경계에서 줄인다. */
+export function shortLine(s: string): string {
+  const first = s.split(/(?<=[다요])\.\s+/)[0].replace(/\.$/, '');
+  if (first.length <= CLAUSE_MAX) return first;
+  const head = first.slice(0, CLAUSE_MAX);
+  const comma = Math.max(head.lastIndexOf(','), head.lastIndexOf('，'));
+  if (comma >= 14) return head.slice(0, comma);
+  const sp = head.lastIndexOf(' ');
+  return `${head.slice(0, sp > 14 ? sp : CLAUSE_MAX).trimEnd()}…`;
+}
+
+/** 에디터마다 3줄 — 같은 문장은 한 번만, 가능하면 다른 에디터와 같은 기사도 피한다. */
+export function dayTripletsOf(items: DayItem[], n = 3): Record<LensId, DayTake[]> {
+  const usedS = new Set<string>(), usedK = new Set<string>();
+  const out = {} as Record<LensId, DayTake[]>;
+  for (const id of LENS_ORDER) {
+    const list = dayListOf(items, id, 30);
+    const picked: DayTake[] = [];
+    const myKeys = new Set<string>();
+    for (const pass of [0, 1, 2]) {
+      for (const t of list) {
+        if (picked.length >= n) break;
+        if (usedS.has(t.text) || picked.includes(t)) continue;
+        if (pass === 0 && (usedK.has(t.key) || myKeys.has(t.key))) continue;
+        if (pass === 1 && myKeys.has(t.key)) continue;
+        picked.push(t); myKeys.add(t.key);
+      }
+    }
+    picked.forEach((t) => { usedS.add(t.text); usedK.add(t.key); });
+    out[id] = picked.map((t) => ({ ...t, text: shortLine(t.text), marks: t.marks }));
+  }
+  return out;
+}

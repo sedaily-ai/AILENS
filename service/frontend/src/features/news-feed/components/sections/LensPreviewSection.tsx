@@ -13,7 +13,6 @@ import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
 import { PaperBundles } from './PaperBundles';
 import { ArticleLenses, ARTICLE_LENSES_CSS } from './ArticleLenses';
 import { PaperTakes, PAPER_TAKES_CSS } from './PaperTakes';
-import { dayTakesOf } from '../../lib/paperLenses';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -240,7 +239,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
 
   const hero = sectionArticles[0] ?? null;
   const dayPool = hero ? allItems.filter((l) => l.paper_section && l.date === hero.date) : [];
-  const dayTakes = dayTakesOf(dayPool.map((l) => ({ key: l.id, headline: l.headline, sentences: lensSentences(l) })));
 
   // 한 면의 내용을 그리는 함수. 날짜 전환 중 두 날짜의 면을 동시에 그려야 해서 분리했다.
   // 2026-12-16 시안 B-2 — 서울경제 종이 지면 1면(e-Paper)과 같은 구성으로 조판한다.
@@ -644,7 +642,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         {variant === 'home' && paperMode === 'single' && hero && (
           <PaperTakes
             key={hero.date}
-            takes={dayTakes}
             date={hero.date}
             hrefOf={(key) => { const a = dayPool.find((x) => x.id === key); return a ? articleHref(a) : null; }}
           />
