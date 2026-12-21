@@ -11,11 +11,11 @@ import { takesOf } from '../../lib/paperLenses';
 //  · 웹툰·소리·영상은 처음 열 때만 그 기사 하나를 가져온다(홈 목록은 용량 때문에 이 데이터를 싣지 않는다). 자동 재생은 하지 않는다.
 //  · 사진은 <a> 안에 있어 클릭이 기사 이동으로 번지지 않게 막는다(role=button 요소).
 type Format = 'letter' | 'webtoon' | 'podcast' | 'video';
-const FORMATS: { id: Format; word: string; label: string }[] = [
-  { id: 'letter', word: '레터', label: '레터' },
-  { id: 'webtoon', word: '웹툰', label: '웹툰' },
-  { id: 'podcast', word: '소리', label: '팟캐스트' },
-  { id: 'video', word: '영상', label: '영상' },
+const FORMATS: { id: Format; word: string; label: string; icon: ReactNode }[] = [
+  { id: 'letter', word: '레터', label: '레터', icon: <path d="M4 5h16v14H4zM4 7l8 6 8-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /> },
+  { id: 'webtoon', word: '웹툰', label: '웹툰', icon: <path d="M3 4h8v8H3zM13 4h8v5h-8zM13 11h8v9h-8zM3 14h8v6H3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /> },
+  { id: 'podcast', word: '소리', label: '팟캐스트', icon: <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /> },
+  { id: 'video', word: '영상', label: '영상', icon: <><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" /></> },
 ];
 type Open = { kind: 'editor'; i: number; pinned: boolean } | { kind: 'format'; id: Format } | null;
 
@@ -114,7 +114,7 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
   return (
     <span ref={root} className="lv" onClick={swallow} onMouseLeave={() => { if (open?.kind === 'editor' && !open.pinned) setOpen(null); }}>
       {edit && ed && open?.kind === 'editor' && (
-        <span className="lv-sheet lv-bub" role="note" aria-live="polite" style={{ ['--ax' as string]: `${22 + open.i * 26}px` }}>
+        <span className="lv-sheet lv-bub" role="note" aria-live="polite" style={{ ['--ax' as string]: `${24 + open.i * 28}px`, ['--bg' as string]: ed.tone.bg, ['--fg' as string]: ed.tone.fg }}>
           <b>{ed.nickname}<small>{edit.label}</small></b>
           <span className="lv-text">{withMarks(edit.text, edit.marks)}</span>
           <span className="lv-foot">
@@ -153,7 +153,7 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
                 onKeyDown={onEnter(() => setOpen({ kind: 'editor', i, pinned: true }))}
                 onMouseEnter={() => { if (canHover() && !(open?.kind === 'editor' && open.pinned)) setOpen({ kind: 'editor', i, pinned: false }); }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={e.image} alt="" width={28} height={28} draggable={false} />
+                <img src={e.image} alt="" width={34} height={34} draggable={false} />
               </span>
             );
           })}
@@ -161,7 +161,7 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
         <span className="lv-words">
           {have.map((f) => (
             <span key={f.id} role="button" tabIndex={0} aria-expanded={fmt === f.id} data-on={fmt === f.id || undefined}
-              onClick={(e) => { swallow(e); if (fmt === f.id) setOpen(null); else openFormat(f.id); }} onKeyDown={onEnter(() => openFormat(f.id))}>{f.word}</span>
+              onClick={(e) => { swallow(e); if (fmt === f.id) setOpen(null); else openFormat(f.id); }} onKeyDown={onEnter(() => openFormat(f.id))} aria-label={f.word} title={f.word}><svg viewBox="0 0 24 24" aria-hidden>{f.icon}</svg></span>
           ))}
         </span>
       </span>
@@ -172,52 +172,52 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
 export const ARTICLE_LENSES_CSS = `
 .lv { position: absolute; inset: 0; z-index: 3; pointer-events: none; font-family: inherit; }
 .lv > * { pointer-events: auto; }
-/* 사진 모서리 캡션 띠 — 사진 크레딧 띠처럼 종이색 바탕에 잉크색 글자 */
-.lv-slip { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px; background: #f6f1e5; color: #1c1a17; box-shadow: 0 -1px 0 rgba(28,26,23,.12); }
-.lv-avs { display: flex; }
-.lv-av { position: relative; z-index: var(--z); width: 26px; height: 26px; margin-right: -7px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1.5px #f6f1e5; transition: transform .25s cubic-bezier(.22,1,.36,1); }
-.lv-av:focus-visible, .lv-words > span:focus-visible, .lv-next:focus-visible, .lv-x:focus-visible, .lv-pager > span:focus-visible, .lv-play:focus-visible { outline: 2px solid #1c1a17; outline-offset: 2px; }
+/* 사진 모서리의 알약 — 어두운 반투명 바탕, 아바타 4명 + 형식 아이콘 */
+.lv-slip { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 12px; padding: 5px 12px 5px 5px; border-radius: 999px; background: rgba(20,16,12,.58); backdrop-filter: blur(8px); color: #fff; }
+.lv-avs { display: flex; padding-right: 10px; }
+.lv-av { position: relative; z-index: var(--z); width: 34px; height: 34px; margin-right: -10px; border-radius: 50%; cursor: pointer; box-shadow: 0 3px 8px -2px rgba(0,0,0,.55); transition: transform .3s cubic-bezier(.22,1,.36,1); }
+.lv-av:focus-visible, .lv-words > span:focus-visible, .lv-next:focus-visible, .lv-x:focus-visible, .lv-pager > span:focus-visible, .lv-play:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .sp-ht .lv-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: none !important; transform: none !important; }
-.lv-av[data-on] { z-index: 9; transform: translateY(-3px) scale(1.12); }
-.lv-words { display: flex; gap: 0; margin-left: 8px; font-size: 12px; font-weight: 600; letter-spacing: -.01em; }
-.lv-words > span { cursor: pointer; padding: 2px 0; color: #1c1a17; }
-.lv-words > span + span::before { content: '·'; display: inline-block; text-decoration: none; margin: 0 7px; color: rgba(28,26,23,.4); font-weight: 400; }
-.lv-words > span:hover, .lv-words > span[data-on] { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-/* 열린 판 — 같은 종이색, 잉크 글자. 유리·블러 없음 */
-.lv-sheet { position: absolute; background: #f6f1e5; color: #1c1a17; box-shadow: 0 0 0 1px rgba(28,26,23,.14), 0 10px 22px -12px rgba(0,0,0,.5); animation: lv-pop .22s ease-out; }
-.lv-bub { left: 8px; bottom: 44px; display: flex; flex-direction: column; gap: 4px; width: min(380px, calc(100% - 16px)); padding: 9px 14px 8px; }
-.lv-bub::after { content: ''; position: absolute; left: var(--ax); bottom: -5px; width: 10px; height: 10px; background: #f6f1e5; transform: rotate(45deg); box-shadow: 1px 1px 0 0 rgba(28,26,23,.14); }
-.lv-bub b { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; }
+.lv-av[data-on] { z-index: 9; transform: translateY(-4px) scale(1.14); }
+.lv-words { display: flex; gap: 2px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.22); }
+.lv-words > span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: rgba(255,255,255,.82); transition: background .2s, color .2s; }
+.lv-words > span svg { width: 17px; height: 17px; }
+.lv-words > span:hover { background: rgba(255,255,255,.16); }
+.lv-words > span[data-on] { background: #fff; color: #1c1a17; }
+/* 열린 판 — 시선은 에디터 색 말풍선, 형식은 따뜻한 종이색 */
+.lv-sheet { position: absolute; background: #fffdf8; color: #1c1a17; border-radius: 14px; box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px rgba(28,26,23,.1); animation: lv-pop .26s cubic-bezier(.22,1,.36,1); }
+.lv-bub { left: 8px; bottom: 62px; display: flex; flex-direction: column; gap: 4px; width: min(400px, calc(100% - 16px)); padding: 9px 14px 8px; background: var(--bg); box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent); }
+.lv-bub::after { content: ''; position: absolute; left: var(--ax); bottom: -6px; width: 12px; height: 12px; background: var(--bg); transform: rotate(45deg); box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--fg) 16%, transparent); }
+.lv-bub b { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; color: var(--fg); }
 .lv-bub b small { font-size: 11px; font-weight: 500; color: #7a7266; }
 .lv-text { font-size: 13.5px; font-weight: 600; line-height: 1.65; letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lv-text mark { background: linear-gradient(transparent 58%, rgba(236,196,92,.55) 58%); color: inherit; }
+.lv-text mark { background: linear-gradient(transparent 58%, rgba(246,215,122,.6) 58%); color: inherit; }
 .lv-foot { display: flex; align-items: center; gap: 9px; font-size: 11px; color: #7a7266; }
-.lv-foot i { flex: 1; height: 1px; background: linear-gradient(90deg, #1c1a17 var(--p), rgba(28,26,23,.2) var(--p)); }
-.lv-next { cursor: pointer; font-size: 11.5px; font-weight: 700; color: #1c1a17; white-space: nowrap; }
-.lv-fmt { left: 8px; right: 8px; bottom: 44px; display: flex; flex-direction: column; padding: 10px 14px 12px; max-height: calc(100% - 52px); }
+.lv-foot i { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--fg) var(--p), color-mix(in srgb, var(--fg) 18%, transparent) var(--p)); }
+.lv-next { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--fg); white-space: nowrap; }
+.lv-fmt { left: 8px; right: 8px; bottom: 62px; display: flex; flex-direction: column; padding: 10px 14px 12px; max-height: calc(100% - 70px); }
 .lv-x { align-self: flex-end; cursor: pointer; font-size: 11px; color: #7a7266; margin-bottom: 4px; }
 .lv-msg { font-size: 12.5px; color: #7a7266; padding: 6px 0; }
 .lv-letter { display: flex; flex-direction: column; gap: 6px; font: 600 14px/1.65 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; }
 .lv-letter > span { padding-left: 10px; border-left: 2px solid rgba(28,26,23,.5); }
 .lv-webtoon { top: 8px; max-height: none; }
 .lv-toon { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; }
-.lv-toon img { width: 100%; flex: 1; min-height: 0; object-fit: contain; background: #f6f1e5; display: block; }
+.lv-toon img { width: 100%; flex: 1; min-height: 0; object-fit: contain; background: #fffdf8; display: block; border-radius: 6px; }
 .lv-cap { font-size: 12.5px; line-height: 1.55; font-weight: 500; letter-spacing: -.01em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lv-pager { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: #7a7266; }
 .lv-pager > span { cursor: pointer; font-size: 20px; line-height: 1; padding: 0 8px; color: #1c1a17; }
 .lv-pager i { font-style: normal; }
 .lv-sound { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.lv-play { width: 34px; height: 34px; border-radius: 50%; background: #1c1a17; color: #f6f1e5; display: grid; place-items: center; font-size: 11px; cursor: pointer; padding-left: 2px; }
+.lv-play { width: 36px; height: 36px; border-radius: 50%; background: #1c1a17; color: #fff; display: grid; place-items: center; font-size: 11px; cursor: pointer; padding-left: 2px; }
 .lv-st { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.4; }
 .lv-st b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-st small { font-size: 11.5px; color: #7a7266; }
-.lv-bar { flex-basis: 100%; height: 2px; background: rgba(28,26,23,.18); }
-.lv-bar u { display: block; height: 100%; background: #1c1a17; }
-.lv-video { width: 100%; max-height: 100%; background: #000; display: block; }
-.lv-video ~ *, .lv-fmt.lv-video { padding: 0; }
-.lv-fmt.lv-video { top: 8px; max-height: none; background: #000; }
-.lv-fmt.lv-video .lv-x { color: #fff; padding: 6px 10px 0; }
-@keyframes lv-pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.lv-bar { flex-basis: 100%; height: 2px; background: rgba(28,26,23,.16); border-radius: 2px; }
+.lv-bar u { display: block; height: 100%; background: #1c1a17; border-radius: 2px; }
+.lv-video { width: 100%; max-height: 100%; background: #000; display: block; border-radius: 8px; }
+.lv-fmt.lv-video { top: 8px; max-height: none; background: #000; padding: 0 0 8px; }
+.lv-fmt.lv-video .lv-x { color: #fff; padding: 8px 12px 6px; }
+@keyframes lv-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lv-sheet { animation: none; } .lv-av { transition: none; } }
-@media (max-width: 600px) { .lv-text { -webkit-line-clamp: 3; font-size: 13px; line-height: 1.55; } .lv-words { font-size: 12.5px; } .lv-words > span { padding: 8px 0; } .lv-av { width: 30px; height: 30px; } }
+@media (max-width: 600px) { .lv-text { -webkit-line-clamp: 3; font-size: 13px; line-height: 1.55; } .lv-words > span { width: 34px; height: 34px; } }
 `;
