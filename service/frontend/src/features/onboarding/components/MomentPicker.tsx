@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GlanceArt } from './GlanceArt';
@@ -162,7 +162,7 @@ function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 
   );
 }
 
-export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+export function MomentPicker({ formatHref, askAs, belowAsk }: { /** 질문창 바로 아래에 끼워 넣을 영역(조립하는 쪽이 정한다). */ belowAsk?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
@@ -284,6 +284,7 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
           </button>
         </div>
         <AskBar as={askAs} />
+        {belowAsk}
       </section>
     );
   }
@@ -463,6 +464,7 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
         <h2 style={askAs ? { fontSize: 'clamp(17px, 2.4vw, 22px)' } : undefined}>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
       <AskBar as={askAs} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
+      {belowAsk}
       <div className="mpk-poll">
         <span>뉴스는 주로 언제 보세요? {dist && <small>· {dist.total}명 참여</small>}</span>
         {!folded && <div className="mpk-slots">
