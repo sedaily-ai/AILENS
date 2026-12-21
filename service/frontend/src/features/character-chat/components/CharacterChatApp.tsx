@@ -98,11 +98,23 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
                 {EDITORS.map((e) => {
                   const t = topics[e.id];
                   const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
-                  if (!t || !st) return null;
+                  if (!t || !st) {
+                    // 오늘 이 에디터의 분야 사안이 없다 — 억지로 배정하지 않고 쉬는 상태로 보여 주되, 원하면 다른 사안으로 이야기할 수 있다.
+                    const any = stories[0];
+                    return (
+                      <li key={e.id}>
+                        <button className="cc-char cc-rest" disabled={!any} onClick={() => any && setView({ v: 'story', id: any.id })}>
+                          <span className="cc-char-top"><Face id={e.id} size={64} /><span><b>{e.nickname}</b><small>{e.name}</small></span><i className="cc-live cc-live-off">오늘은 쉬어요</i></span>
+                          <span className="cc-topic cc-topic-off">오늘 지면에 {e.nickname}의 분야 소식이 없어요</span>
+                          <span className="cc-join">다른 사안으로 이야기해 볼까요? →</span>
+                        </button>
+                      </li>
+                    );
+                  }
                   return (
                     <li key={e.id}>
                       <button className="cc-char" onClick={() => setView({ v: 'room', id: st.id, editor: e.id, opening: t.line })}>
-                        <span className="cc-char-top"><Face id={e.id} size={64} /><span><b>{e.nickname}</b><small>{e.name}</small></span><i className="cc-live">이야기 중</i></span>
+                        <span className="cc-char-top"><Face id={e.id} size={64} /><span><b>{e.nickname}</b><small>{e.name}</small></span><i className="cc-live">오늘 고른 주제</i></span>
                         <span className="cc-topic">{st.headline}</span>
                         <span className="cc-say" style={{ background: e.tone.bg, color: e.tone.fg }}>{t.line}</span>
                         <span className="cc-join">이 이야기에 끼기 →</span>

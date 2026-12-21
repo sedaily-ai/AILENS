@@ -4,7 +4,7 @@ import type { ChatStory, EditorTopics } from '../types';
 /**
  * 에디터마다 "지금 이야기 중인 주제"를 정한다.
  * 취향 분류가 있는 에디터는 호출부가 넘긴 picks(에디터 id → {사안 id, 한 줄})를 먼저 쓰고,
- * 나머지는 메인 에디터로 배정된 사안, 그다음 아직 안 쓰인 사안 순으로 채운다. 한 사안은 가능하면 한 에디터만 맡는다.
+ * 나머지는 메인 에디터로 배정된 사안만 맡는다. 한 사안은 한 에디터만 맡는다.
  */
 export function pickTopics(stories: ChatStory[], picks: Record<string, { storyId: string; line: string }>): EditorTopics {
   const out: EditorTopics = {};
@@ -13,9 +13,10 @@ export function pickTopics(stories: ChatStory[], picks: Record<string, { storyId
     const p = picks[e.id];
     if (p && stories.some((s) => s.id === p.storyId)) { out[e.id] = p; used.add(p.storyId); }
   }
+  // 취향 분류가 없는 에디터는 자기 분야로 배정된 사안이 있을 때만 맡는다. 억지로 남는 사안을 붙이지 않는다(없으면 비워 두고 화면이 "오늘은 이야기 없음"으로 보인다).
   for (const e of EDITORS) {
     if (out[e.id]) continue;
-    const s = stories.find((x) => x.mainEditor === e.id && !used.has(x.id)) ?? stories.find((x) => !used.has(x.id)) ?? stories.find((x) => x.mainEditor === e.id) ?? stories[0];
+    const s = stories.find((x) => x.mainEditor === e.id && !used.has(x.id));
     if (!s) continue;
     out[e.id] = { storyId: s.id, line: s.bullets[0] ?? s.deck ?? s.headline };
     used.add(s.id);

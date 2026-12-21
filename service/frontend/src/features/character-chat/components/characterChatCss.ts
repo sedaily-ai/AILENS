@@ -88,6 +88,10 @@ export const CHARACTER_CHAT_CSS = `
 .cc-topic { font-size: 12.5px; color: #a79f90; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-topic::before { content: '주제 · '; color: #d9b45a; }
 .cc-say { padding: 12px 15px; border-radius: 16px; border-top-left-radius: 5px; font-size: 14px; line-height: 1.6; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-rest { background: transparent; border: 1px dashed rgba(241,236,226,.2); }
+.cc-rest:hover, .cc-rest:focus-visible { background: #181614; }
+.cc-live-off { background: transparent; color: #a79f90; border: 1px solid rgba(241,236,226,.25); }
+.cc-topic-off::before { content: ''; }
 .cc-join { font-size: 12.5px; color: #cfc7b8; }
 @media (prefers-reduced-motion: no-preference) { .cc-msg { animation: cc-in .25s ease both; } }
 @keyframes cc-in { from { opacity: 0; transform: translateY(6px); } }
