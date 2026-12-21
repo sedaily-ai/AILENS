@@ -37,6 +37,8 @@ export type HeaderTab = {
   // 'more': 콘텐츠 브라우징이 아닌 부가 기능(타임라인·게임 등)으로, 데스크톱 1차 줄에는 두지 않는다.
   // 생략하면 'core'.
   tier?: 'core' | 'more';
+  /** 글자 앞 작은 아이콘(public 경로). */
+  icon?: string;
 };
 
 interface HeaderProps {
@@ -153,6 +155,10 @@ function TabLabel({ tab }: { tab: HeaderTab }) {
         <span className="col-start-1 row-start-1">{tab.label}</span>
         <span aria-hidden className="col-start-1 row-start-1 invisible font-bold">{tab.label}</span>
       </span>
+      {tab.icon && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={tab.icon} alt="" width={20} height={20} draggable={false} className="w-[20px] h-[20px] flex-shrink-0 -mt-px" />
+      )}
       {tab.key === 'letter' && <LetterMailboxIcon className="w-[40px] h-[22px] flex-shrink-0 -mt-px" />}
     </span>
   );
