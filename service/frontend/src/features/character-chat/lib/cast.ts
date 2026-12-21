@@ -20,7 +20,11 @@ export interface CastMember {
 
 // 길잡이 — 이름은 미정이라 "펭귄"으로 표시한다(확정되면 nickname 만 바꾼다). "펭수"는 쓰지 않는다.
 const GUIDES: CastMember[] = [
-  { id: 'penguin', nickname: '펭귄', role: '오늘 지면 길잡이', image: '/mascot/idle.webp', tone: { bg: '#e8f1fb', fg: '#1d4f8f' }, guide: true },
+  { id: 'penguin', nickname: '펭귄', role: '오늘 지면 길잡이', image: '/mascot/idle.webp', tone: { bg: '#e8f1fb', fg: '#1d4f8f' }, guide: true,
+    // 자기소개 대본(A안 확정). 음성 mp3 를 /editors/voice/penguin.mp3 로 두면 아래 voice 한 줄만 켜면 된다 — 말풍선은 voice 가 있을 때 이 대본을 보여 준다.
+    voiceText: '안녕하세요. 저는 오늘 지면을 안내하는 펭귄이에요.\n\n어디부터 볼지 모르겠을 땐 불러 주세요. 딱 맞는 에디터를 소개해 드릴게요.',
+    // voice: '/editors/voice/penguin.mp3',
+  },
 ];
 
 export const CAST: CastMember[] = [
