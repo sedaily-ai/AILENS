@@ -1,0 +1,103 @@
+.living {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 3 / 2;
+  background: #302019 url('/timemachine/living-room.webp') center / cover;
+}
+.living::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 90%, var(--bg));
+}
+.living[data-power='false']::after { background: #0a03062e; }
+/* 브라운관 유리의 외곽에 맞춘 위치. 화면만 바꾸고 거실과 TV 프레임은 고정한다. */
+.living .tube {
+  position: absolute;
+  inset: 6.65% 28.95% 47.65% 28.35%;
+  overflow: hidden;
+  display: block;
+  border-radius: 28% 28% 15% 15% / 5% 5% 3% 3%;
+  clip-path: inset(0 round 5%);
+  background: radial-gradient(ellipse at 35% 20%, #334047, #090f15);
+  cursor: pointer;
+}
+.living .tube:focus-visible { outline-offset: -6px; }
+.tube::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: repeating-linear-gradient(#0a181e12 0 1px, transparent 1px 3px),
+    linear-gradient(145deg, #e7faff30, transparent 28%);
+  box-shadow: inset 0 0 3cqw #02121ab0;
+  border-radius: inherit;
+}
+.signal, .program, .signal img { width: 100%; height: 100%; display: block; }
+.signal { background: #f4f6e7; animation: tune .33s ease-out; color: #171a19; }
+.signal img { object-fit: cover; object-position: top center; }
+.program { background: url('/timemachine/channels.webp') center 0 / auto 305%; }
+.program[data-year='2003'] { background-position-y: 50%; }
+.program[data-year='2021'] { background-position-y: 100%; }
+.osd {
+  position: absolute;
+  z-index: 1;
+  left: 7%;
+  bottom: 9%;
+  color: #b6ff91;
+  font: 900 3.2cqw/1 monospace;
+  text-shadow: 1px 1px 2px black, 0 0 3px #07251f;
+}
+.remote {
+  background: linear-gradient(155deg, #f9f3e2, #ccc5b8 80%, #bdb6ae);
+  border: 1px solid #fff7dc73;
+  padding: 12px 15px 17px;
+  border-radius: 25px;
+  box-shadow: inset 0 2px 1px white, inset 0 -5px 2px #9c9488, 0 5px #645b52, 0 12px 24px #0b000762;
+  color: #272926;
+  margin: 15px auto 24px;
+}
+.row, .buttons { display: grid; grid-template-columns: 44px 1fr auto; gap: 9px; align-items: center; }
+.buttons { grid-template-columns: 44px repeat(3, 1fr) 44px; margin-top: 12px; }
+.remote button {
+  min-height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(#484b4c, #262b2c);
+  box-shadow: inset 0 1px 1px #ffffff72, 0 3px 0 #141919, 0 4px 5px #0004;
+  color: #fff;
+  font-weight: 700;
+}
+.remote button:active { box-shadow: inset 0 2px 4px #0004; }
+.remote .power { background: linear-gradient(#f56c52,#b73427); box-shadow: inset 0 1px 2px #ffdabd, 0 3px #80271e; border-radius: 50%; }
+.power[aria-pressed='false'] { background: #803730; }
+.panel {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  height: 38px;
+  background: #172f2b;
+  color: #c1ffb6;
+  font: 700 clamp(12px, 3.4vw, 15px)/1 monospace;
+  box-shadow: inset 0 2px 4px #03130a;
+}
+.remote .source { padding: 0 10px; font-size: 13px; background: linear-gradient(#506f6c, #21413c); }
+.buttons button { flex-direction: column; gap: 2px; height: 52px; font: bold clamp(15px,4vw,19px)/1.1 monospace; }
+.buttons button small { font-size: 10px; }
+.buttons button[aria-pressed='true'] { background: #ffd487; color: #452913; box-shadow: inset 0 1px #fff3c9, 0 3px #966338, 0 0 11px #ffa946a8; }
+.memory { text-align: center; font-size: 14px; line-height: 1.65; margin: 20px 0 0; color: #ffe2bb; }
+@keyframes tune {
+  0% { transform: scaleY(.045); filter: brightness(1.5); }
+  45% { transform: scaleY(.98); filter: grayscale(1) blur(2px); }
+  100% { transform: none; filter: none; }
+}
+@media (max-width: 540px) {
+  .living { width: 113%; margin-left: -6.5%; }
+}
+@media (max-width: 359px) {
+  .remote { padding-inline: 11px; }
+  .row, .buttons { gap: 6px; }
+  .remote .source { padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal { animation: none; }
+}
