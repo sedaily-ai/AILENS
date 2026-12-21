@@ -1,0 +1,46 @@
+{
+ "title": "deposit_v1",
+ "note": "시험용 손작성 각본(LLM 생성물 아님)",
+ "cuts": [
+  {
+   "type": "highlight",
+   "narration": "17일 기준 투자자예탁금은 87조 3127억 원입니다.",
+   "caption": "예탁금 87조"
+  },
+  {
+   "type": "highlight",
+   "narration": "하루 전보다 6800억 원 줄었습니다.",
+   "caption": "전일 대비 감소"
+  },
+  {
+   "type": "highlight",
+   "narration": "15일에 90조 원선이 무너진 뒤 감소세가 이어지고 있습니다.",
+   "caption": "90조 원선 붕괴"
+  },
+  {
+   "type": "highlight",
+   "narration": "증권사들은 연말 고객 확보에 나섰습니다.",
+   "caption": "증권사 이벤트"
+  },
+  {
+   "type": "highlight",
+   "narration": "키움증권은 신규 계좌 고객에게 30일간 자체 수수료를 면제합니다.",
+   "caption": "키움 수수료 면제"
+  },
+  {
+   "type": "highlight",
+   "narration": "삼성증권은 31일까지 신규 고객에게 2만 원을 줍니다.",
+   "caption": "삼성증권 지원금"
+  },
+  {
+   "type": "highlight",
+   "narration": "하나증권은 30일까지 최대 4만 원 매수쿠폰을 줍니다.",
+   "caption": "하나증권 쿠폰"
+  },
+  {
+   "type": "highlight",
+   "narration": "업계는 증시 부진에 따른 거래 위축을 우려한 것으로 풀이합니다.",
+   "caption": "업계 해석"
+  }
+ ]
+}
