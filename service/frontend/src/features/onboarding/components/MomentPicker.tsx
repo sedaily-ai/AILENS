@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GlanceArt } from './GlanceArt';
@@ -79,7 +79,7 @@ const ASK_CHIPS = ['환율 왜 올랐어?', '전세대출 금리 영향', '오�
 
 /** 홈에서 캐릭터를 골랐을 때 질문창이 그 캐릭터에게 묻는 모양으로 바뀐다(조립은 widgets/FeedPage). */
 /** 투표의 마지막 질문(말투) 선택지 — 고르면 그 말투에 맞는 캐릭터를 추천한다. 조립하는 쪽이 만든다. */
-export interface ToneOption { id: string; label: string; hint: string; pick: AskAs; hook: string; bg: string }
+export interface ToneOption { id: string; label: string; hint: string; pick: AskAs; hook: string; bg: string; voice?: string }
 export interface AskAs { id: string; nickname: string; image: string; greet: string; chips: string[] }
 
 // 대화 입력 — 범용 AI 서비스의 입력창처럼 큰 둥근 상자(여러 줄) + 추천 질문 칩. 보내면 /chat 에서 이어진다.
@@ -209,7 +209,23 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
   const [leaving, setLeaving] = useState<Moment['id'] | null>(null);
   // 말투 — 마지막 질문(선택). 고른 말투의 캐릭터를 추천한다.
   const [pickT, setPickT] = useState<string | null>(null);
-  const [prevT, setPrevT] = useState(0); // 말투 질문에서 지금 미리 보는 프로필(호버·클릭)
+  const toneAudio = useRef<HTMLAudioElement | null>(null);
+  const [toneVoice, setToneVoice] = useState<string | null>(null); // 재생 중인 말투 id
+  const stopVoice = () => { toneAudio.current?.pause(); toneAudio.current = null; setToneVoice(null); };
+  const playVoice = (t: ToneOption) => {
+    if (!t.voice) return;
+    if (toneVoice === t.id) { stopVoice(); return; }
+    toneAudio.current?.pause();
+    const a = new Audio(t.voice);
+    a.onended = () => { toneAudio.current = null; setToneVoice(null); };
+    toneAudio.current = a; setToneVoice(t.id);
+    a.play().catch(() => setToneVoice(null));
+    trackEvent('home_tone_voice', { tone: t.id });
+  };
+  const [prevT, setPrevRaw] = useState(0);
+  const setPrevT = (i: number) => { if (i !== prevT) stopVoice(); setPrevRaw(i); }; // 말투 질문에서 지금 미리 보는 프로필(호버·클릭)
+  // 다른 프로필로 옮기거나 말투 단계를 벗어나거나 화면을 떠나면 재생을 멈춘다.
+  useEffect(() => () => { toneAudio.current?.pause(); }, []);
   const hasTone = !!tones?.length;
   const answers: (string | null)[] = hasTone ? [pickM, pickG, pickT] : [pickM, pickG];
   const nAns = answers.length;
@@ -371,6 +387,9 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .xt-view { position: relative; min-height: 232px; border-radius: 24px; overflow: hidden; box-shadow: 0 14px 28px -18px rgba(17,34,58,.6); }
         .xt-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 14%; opacity: 0; transform: scale(1.04); transition: opacity .35s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
         .xt-view img.is-on { opacity: 1; transform: none; }
+        .xt-voice { position: absolute; top: 12px; right: 12px; z-index: 3; height: 34px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(255,255,255,.92); color: #11223a; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 16px -8px rgba(0,0,0,.5); transition: transform .15s ease; }
+        .xt-voice:hover { transform: scale(1.05); }
+        .xt-voice.is-on { background: #11223a; color: #fff; }
         .xt-shade { position: absolute; inset: 0; display: block; background: linear-gradient(transparent 45%, rgba(8,10,16,.55)); }
         .xt-say { position: absolute; left: 14px; right: 14px; bottom: 14px; margin: 0; padding: 12px 14px; border-radius: 18px; border-top-left-radius: 5px; background: rgba(255,255,255,.95); animation: xt-in .3s ease both; }
         .xt-say q { quotes: none; display: block; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.03em; word-break: keep-all; }
@@ -696,6 +715,11 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
                           <img key={t.id} src={t.pick.image} alt="" draggable={false} className={prevT === i ? 'is-on' : ''} />
                         ))}
                         <i className="xt-shade" />
+                        {tones![prevT]?.voice && (
+                          <button type="button" className={`xt-voice${toneVoice === tones![prevT].id ? ' is-on' : ''}`} tabIndex={step === 2 ? 0 : -1} aria-label={toneVoice === tones![prevT].id ? '멈추기' : `${tones![prevT].pick.nickname} 목소리 듣기`} onClick={() => playVoice(tones![prevT])}>
+                            {toneVoice === tones![prevT].id ? '■ 멈추기' : '▶ 목소리'}
+                          </button>
+                        )}
                         <p className="xt-say" key={prevT}><q>{tones![prevT]?.hint}</q><small>{tones![prevT]?.pick.nickname}</small></p>
                       </div>
                     </div>

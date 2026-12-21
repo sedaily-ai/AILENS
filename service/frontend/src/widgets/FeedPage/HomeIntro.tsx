@@ -24,7 +24,7 @@ export function HomeIntro({ formatHref }: { formatHref?: (i: number) => string }
     const m = CAST.find((x) => x.id === t.editor);
     if (!m || m.soon) return [];
     const pitch = homePitchOf(m.id);
-    return [{ id: t.id, label: t.label, hint: t.hint, hook: pitch.hook, bg: m.tone.bg, pick: { id: m.id, nickname: m.nickname, image: portraitOf(m.id) ?? m.image, greet: pitch.greet, chips: pitch.chips } }];
+    return [{ id: t.id, label: t.label, hint: t.hint, hook: pitch.hook, bg: m.tone.bg, voice: m.voice, pick: { id: m.id, nickname: m.nickname, image: portraitOf(m.id) ?? m.image, greet: pitch.greet, chips: pitch.chips } }];
   });
   return <MomentPicker formatHref={formatHref} askAs={askAs} tones={tones} onToneChange={(a) => { if (a) setSel(a.id); }} composerLead={<CharacterPicker selected={sel} onSelect={setSel} />} />;
 }
