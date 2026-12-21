@@ -51,7 +51,8 @@ function Face({ id, size }: { id: string; size: number }) {
 
 export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; topics: EditorTopics }) {
   const [view, setView] = useState<View>({ v: 'hub' });
-  const [tab, setTab] = useState<'story' | 'editor'>('editor');
+  const [nav, setNav] = useState<'home' | 'editor' | 'saved'>('home');
+  const [who, setWho] = useState<string | null>(null);
   // 저장 표시는 사안 소개 화면에서만 쓰므로(서버 렌더에는 안 나옴) 처음부터 저장소 값을 읽어도 하이드레이션이 어긋나지 않는다.
   const [saved, setSaved] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -63,6 +64,11 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
     setSaved(next);
     try { localStorage.setItem(SAVED, JSON.stringify(next)); } catch { /* 무시 */ }
   };
+  // 홈 포스터 카드 — 사안마다 맡은 에디터(오늘 고른 주제의 주인, 없으면 분야 메인 에디터)와 그가 꺼내는 한 줄.
+  const cards = stories.map((st) => {
+    const owner = Object.entries(topics).find(([, t]) => t.storyId === st.id);
+    return { story: st, editor: owner?.[0] ?? st.mainEditor, line: owner?.[1].line ?? st.deck };
+  });
   const story = view.v !== 'hub' ? stories.find((s) => s.id === view.id) : undefined;
 
   return (
@@ -71,29 +77,42 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
       <div className="cc-col">
         {view.v === 'hub' && (
           <>
-            <header className="cc-top"><Link href="/" className="cc-back" aria-label="홈으로">‹</Link><b>캐릭터 챗</b><span /></header>
-            <p className="cc-lead">오늘 지면을 본 에디터들과 이야기해요</p>
-            <div className="cc-tabs" role="tablist">
-              <button role="tab" aria-selected={tab === 'editor'} onClick={() => setTab('editor')}>에디터 {EDITORS.length}</button>
-              <button role="tab" aria-selected={tab === 'story'} onClick={() => setTab('story')}>오늘의 사안</button>
-            </div>
-            {tab === 'story' ? (
-              <ul className="cc-list">
-                {stories.map((s) => (
-                  <li key={s.id}>
-                    <button className="cc-card" onClick={() => setView({ v: 'story', id: s.id })}>
-                      <span className="cc-thumb" style={s.photo ? { backgroundImage: `url(${s.photo})` } : undefined} />
-                      <span className="cc-card-tx">
-                        <span className="cc-cat">{s.category || '오늘의 사안'}</span>
-                        <b>{s.headline}</b>
-                        <span className="cc-deck">{s.deck}</span>
-                        <span className="cc-by"><Face id={s.mainEditor} size={22} /><em>{edOf(s.mainEditor)?.nickname}</em></span>
-                      </span>
+            <header className="cc-brand">
+              <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS <em>캐릭터 챗</em></Link>
+              <Link href="/my-lens" className="cc-mine" aria-label="나의 LENS">나의 LENS</Link>
+            </header>
+            {nav === 'home' && (
+              <>
+                <h1 className="cc-title">오늘 에디터들이 고른 이야기</h1>
+                <div className="cc-chips" role="tablist" aria-label="에디터별로 보기">
+                  <button role="tab" aria-selected={who === null} onClick={() => setWho(null)}>전체</button>
+                  {EDITORS.map((e) => (
+                    <button key={e.id} role="tab" aria-selected={who === e.id} onClick={() => setWho(who === e.id ? null : e.id)}>
+                      <Face id={e.id} size={26} />{e.nickname}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
+                  ))}
+                </div>
+                <ul className="cc-grid">
+                  {cards.filter((c) => who === null || c.editor === who).map((c) => {
+                    const ed = edOf(c.editor);
+                    return (
+                      <li key={c.story.id}>
+                        <button className="cc-poster" onClick={() => setView({ v: 'story', id: c.story.id })} style={c.story.photo ? { backgroundImage: `url(${c.story.photo})` } : undefined}>
+                          <span className="cc-p-top"><Face id={c.editor} size={30} /><em>{ed?.nickname}</em></span>
+                          <span className="cc-p-bot">
+                            <b>{c.story.headline}</b>
+                            <span className="cc-p-line">{c.line}</span>
+                            <span className="cc-p-tags">#{c.story.category || '오늘의사안'} #{ed?.nickname}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {who !== null && !cards.some((c) => c.editor === who) && <p className="cc-empty">오늘은 {edOf(who)?.nickname}가 고른 이야기가 없어요. 다른 에디터를 눌러 보세요.</p>}
+              </>
+            )}
+            {nav === 'editor' && (
               <ul className="cc-list">
                 {EDITORS.map((e) => {
                   const t = topics[e.id];
@@ -124,6 +143,25 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
                 })}
               </ul>
             )}
+            {nav === 'saved' && (
+              saved.length === 0 ? <p className="cc-empty">저장한 이야기가 없어요. 사안 소개 화면의 별을 눌러 담아 보세요.</p> : (
+                <ul className="cc-list">
+                  {stories.filter((x) => saved.includes(x.id)).map((x) => (
+                    <li key={x.id}>
+                      <button className="cc-card" onClick={() => setView({ v: 'story', id: x.id })}>
+                        <span className="cc-thumb" style={x.photo ? { backgroundImage: `url(${x.photo})` } : undefined} />
+                        <span className="cc-card-tx"><span className="cc-cat">{x.category}</span><b>{x.headline}</b><span className="cc-deck">{x.deck}</span></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+            <nav className="cc-nav" aria-label="캐릭터 챗 메뉴">
+              {([['home', '홈'], ['editor', '에디터'], ['saved', '저장']] as const).map(([k, l]) => (
+                <button key={k} aria-current={nav === k ? 'page' : undefined} onClick={() => setNav(k)}>{l}</button>
+              ))}
+            </nav>
           </>
         )}
 
