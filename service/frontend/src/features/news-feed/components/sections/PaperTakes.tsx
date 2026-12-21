@@ -75,9 +75,10 @@ export function PaperTakes({ takes, date, hrefOf }: { takes: DayTake[]; date: st
 
 export const PAPER_TAKES_CSS = `
 .pt { border-bottom: 1px solid rgba(28,26,23,.18); margin: 0 0 4px; }
-.pt-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.pt-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pt-cell { min-width: 0; }
 .pt-cell + .pt-cell { border-left: 1px solid rgba(28,26,23,.12); }
-.pt-link { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px 13px; color: inherit; text-decoration: none; height: 100%; }
+.pt-link { all: unset; box-sizing: border-box; cursor: pointer; display: flex; width: 100%; gap: 11px; align-items: flex-start; padding: 12px 14px 13px; color: inherit; text-decoration: none; height: 100%; }
 .pt-link:hover .pt-line { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .pt-cell[data-on] { background: rgba(28,26,23,.045); }
 .pt-panel { padding: 14px 18px 16px; border-top: 1px solid rgba(28,26,23,.12); background: rgba(28,26,23,.03); }
@@ -93,7 +94,7 @@ export const PAPER_TAKES_CSS = `
 .pt-panel .pt-line { -webkit-line-clamp: 3; }
 .pt-link:focus-visible { outline: 2px solid #1c1a17; outline-offset: -2px; }
 .pt-av { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
-.pt-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pt-tx { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .pt-tx b { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; letter-spacing: -.01em; }
 .pt-tx small { font-size: 11px; font-weight: 500; color: #8a8172; }
 .pt-line { font: 500 13px/1.55 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
