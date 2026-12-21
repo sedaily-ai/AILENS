@@ -59,29 +59,58 @@ function Newspaper({ g }: G) {
   );
 }
 
-/** 펼친 만화책 — 두 쪽에 컷 나눔, 말풍선이 책 밖으로 튀어나온다. */
+/** 웹툰 — 세로로 긴 폰 화면에 컷이 위아래로 이어진다(세로 스크롤 연출). 놀란 얼굴 컷 + 말풍선,
+ *  집중선·망점(스크린톤) 위 효과음 "두둥", 다음 컷이 아래로 잘려 보인다. 화면 밖으로 말풍선 하나가 튀어나온다. */
 function Comic({ g }: G) {
+  const INK = '#1d1b22';
+  const clip = g('toonclip');
+  const tone = g('tone');
   return (
     <g>
-      <path d="M14 26 Q36 20 60 27 Q84 20 106 26 L106 82 Q84 76 60 83 Q36 76 14 82 Z" fill={url(g, 'cover')} />
-      <path d="M18 24 Q38 18 59 25 L59 79 Q38 73 18 78 Z" fill={url(g, 'paper')} />
-      <path d="M61 25 Q82 18 102 24 L102 78 Q82 73 61 79 Z" fill={url(g, 'paper')} />
-      <path d="M59 25 L61 25 L61 79 L59 79 Z" fill="#d9ccb0" />
-      {/* 왼쪽 컷 */}
-      <rect x="22" y="28" width="16" height="20" rx="1.5" fill="#ffd6df" stroke="#17263a" strokeWidth="1.1" />
-      <rect x="40" y="29" width="16" height="20" rx="1.5" fill="#cfe6ff" stroke="#17263a" strokeWidth="1.1" />
-      <rect x="22" y="51" width="34" height="22" rx="1.5" fill="#fff4d6" stroke="#17263a" strokeWidth="1.1" />
-      <circle cx="30" cy="39" r="4" fill="#17263a" /><circle cx="48" cy="41" r="3.2" fill="#e2563f" />
-      <path d="M26 68 L34 58 L40 64 L46 57 L53 68 Z" fill="#f2a72c" />
-      {/* 오른쪽 컷 */}
-      <rect x="64" y="28" width="34" height="18" rx="1.5" fill="#e8f4ec" stroke="#17263a" strokeWidth="1.1" />
-      <rect x="64" y="49" width="15" height="24" rx="1.5" fill="#ffe7c2" stroke="#17263a" strokeWidth="1.1" />
-      <rect x="81" y="49" width="17" height="24" rx="1.5" fill="#ffd6df" stroke="#17263a" strokeWidth="1.1" />
-      {[60, 64, 68].map((y) => <rect key={y} x="84" y={y} width="11" height="1.6" rx=".8" fill="#17263a" opacity=".5" />)}
-      {/* 튀어나온 말풍선 */}
-      <g transform="translate(78 4) rotate(8)">
-        <path d="M2 10 Q2 0 16 0 Q30 0 30 10 Q30 20 16 20 L10 20 L4 27 L6 19 Q2 17 2 10 Z" fill="#fff" stroke="#17263a" strokeWidth="1.4" strokeLinejoin="round" />
-        <rect x="14.5" y="4" width="3" height="8.5" rx="1.5" fill="#e2563f" /><circle cx="16" cy="15.5" r="1.7" fill="#e2563f" />
+      <defs>
+        <clipPath id={clip}><rect x="39" y="7" width="42" height="84" rx="3" /></clipPath>
+        <pattern id={tone} width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".7" fill="#9aa3b5" /></pattern>
+      </defs>
+      {/* 폰 */}
+      <rect x="35" y="1" width="50" height="96" rx="8" fill="#252a3a" />
+      <rect x="39" y="7" width="42" height="84" rx="3" fill="#eef0f4" />
+      <g clipPath={`url(#${clip})`}>
+        {/* 컷 1: 놀란 얼굴 */}
+        <rect x="39" y="7" width="42" height="31" fill="#ffe3b8" />
+        <path d="M44.5 38 Q44 22 53 21.5 Q62 22 61.5 38 Z" fill="#ffe2cc" stroke={INK} strokeWidth="1.1" />
+        <path d="M43.6 28 Q43.6 18.5 53 18 Q62.4 18.5 62.4 28 Q60 23.4 56 24.6 Q53 22.4 50 24.6 Q46 23.4 43.6 28 Z" fill={INK} />
+        <ellipse cx="47.4" cy="34" rx="1.6" ry=".9" fill="#f5a3a3" opacity=".8" /><ellipse cx="58.6" cy="34" rx="1.6" ry=".9" fill="#f5a3a3" opacity=".8" />
+        <ellipse cx="49.5" cy="31" rx="1.7" ry="2.4" fill={INK} /><ellipse cx="56.5" cy="31" rx="1.7" ry="2.4" fill={INK} />
+        <circle cx="50" cy="30.2" r=".6" fill="#fff" /><circle cx="57" cy="30.2" r=".6" fill="#fff" />
+        <ellipse cx="53" cy="35.6" rx="1.3" ry="1" fill={INK} />
+        <path d="M64 24 Q66.5 27.5 64 29.5 Q61.5 27.5 64 24 Z" fill="#7cc4f2" />
+        <ellipse cx="72" cy="15" rx="7.5" ry="5" fill="#fff" stroke={INK} strokeWidth="1" />
+        <path d="M68 19 L66 22.5 L70.5 19.6 Z" fill="#fff" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
+        <text x="72" y="17" textAnchor="middle" fontSize="5.6" fontWeight="900" fill={INK}>헉!</text>
+        {/* 컷 2: 집중선 + 망점 + 효과음 */}
+        <rect x="39" y="41" width="42" height="27" fill="#fff" />
+        <rect x="39" y="41" width="42" height="27" fill={`url(#${tone})`} opacity=".55" />
+        <g stroke={INK} strokeWidth=".5" opacity=".55">
+          {[0, 25, 50, 75, 105, 130, 155, 180, 205, 230, 255, 285, 310, 335].map((d) => {
+            const r = (d * Math.PI) / 180;
+            return <line key={d} x1={60 + Math.cos(r) * 9} y1={54.5 + Math.sin(r) * 6} x2={60 + Math.cos(r) * 30} y2={54.5 + Math.sin(r) * 20} />;
+          })}
+        </g>
+        <text x="60" y="58.5" textAnchor="middle" fontSize="11" fontWeight="900" fill="#e0503a" stroke="#fff" strokeWidth="2.2" paintOrder="stroke" transform="rotate(-8 60 55)" letterSpacing="-.5">두둥</text>
+        {/* 컷 3: 다음 컷이 잘려 보인다 */}
+        <rect x="39" y="71" width="42" height="24" fill="#cfe2f7" />
+        <path d="M39 86 Q50 80 60 84 Q70 79 81 83 L81 95 L39 95 Z" fill="#9dbbe0" />
+        <circle cx="70" cy="78" r="3.4" fill="#fff6d8" />
+      </g>
+      {/* 컷 사이 여백선 */}
+      <rect x="39" y="38" width="42" height="3" fill="#252a3a" opacity=".12" />
+      <rect x="39" y="68" width="42" height="3" fill="#252a3a" opacity=".12" />
+      {/* 스크롤 막대 */}
+      <rect x="82.2" y="12" width="1.4" height="22" rx=".7" fill="#fff" opacity=".55" />
+      {/* 화면 밖으로 튀어나온 말풍선 */}
+      <g transform="translate(8 36) rotate(-10)">
+        <path d="M2 9 Q2 0 13 0 Q24 0 24 9 Q24 18 13 18 L11 18 L16 25 L7 17.5 Q2 15.5 2 9 Z" fill="#fff" stroke={INK} strokeWidth="1.3" strokeLinejoin="round" />
+        <text x="13" y="12.4" textAnchor="middle" fontSize="9" fontWeight="900" fill={INK}>!?</text>
       </g>
     </g>
   );
