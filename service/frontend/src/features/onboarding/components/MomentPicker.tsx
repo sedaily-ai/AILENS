@@ -260,8 +260,8 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
           )}
         </div>
         <div>
-          <span className="mpk-me-k">{askAs ? `${askAs.nickname}에게 물어보기` : '내 뉴스 습관'}</span>
-          <p className="mpk-me-h">{askAs ? askAs.greet : resultTitle(saved.moment, saved.glance)}</p>
+          <span className="mpk-me-k">내 뉴스 습관</span>
+          <p className="mpk-me-h">{resultTitle(saved.moment, saved.glance)}</p>
           <p className="mpk-me-d">
             {saved.moment.tag} · 오늘 지면은 {FORMATS[f].name}로 열어 드려요.
             {share !== undefined && dist ? ` 응답 ${dist.total}명 중 ${share}%가 같은 때 뉴스를 봐요.` : ''}
@@ -456,11 +456,11 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
       <div className="mpk-welcome">
         {askAs ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={askAs.image} alt="" height={88} style={{ height: 88, width: 'auto', borderRadius: 18, objectFit: 'cover' }} draggable={false} />
+          <img src={askAs.image} alt="" style={{ height: 56, width: 56, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%' }} draggable={false} />
         ) : (
           <Mascot name={pickM ? SCENE_OF_MOMENT[pickM] : 'read'} height={80} />
         )}
-        <h2>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
+        <h2 style={askAs ? { fontSize: 'clamp(17px, 2.4vw, 22px)' } : undefined}>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
       <AskBar as={askAs} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
       <div className="mpk-poll">
@@ -481,12 +481,7 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
           <>
             <button type="button" className="mpk-me-bub mpk-me-btn" onClick={() => setPickM(null)} aria-label="언제인지 다시 고르기">{curM.tag}</button>
             <div className="mpk-bot">
-              {askAs ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={askAs.image} alt="" style={{ height: 52, width: 52, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%', flexShrink: 0 }} draggable={false} />
-              ) : (
-                <Mascot name={mascotFor(pickM, pickG)} height={52} />
-              )}
+              <Mascot name={mascotFor(pickM, pickG)} height={52} />
               <div className="mpk-bub">
                 <span className="mpk-k">뉴스 습관 · 형태</span>
                 <p className="mpk-h">{curM.short} 시간이군요. 그때는 무엇부터 눈에 들어와요?</p>
@@ -520,12 +515,7 @@ export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 �
             </div>
             {curG && (
               <div className="mpk-bot">
-                {askAs ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={askAs.image} alt="" style={{ height: 52, width: 52, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%', flexShrink: 0 }} draggable={false} />
-              ) : (
                 <Mascot name={mascotFor(pickM, pickG)} height={52} />
-              )}
                 <div className="mpk-bub">
                   <span className="mpk-k">내 뉴스 습관 · {resultTitle(curM, curG)}</span>
                   <p className="mpk-h">{curG.hook}</p>

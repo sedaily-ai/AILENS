@@ -14,8 +14,8 @@ export function HomeIntro({ formatHref }: { formatHref?: (i: number) => string }
   const askAs: AskAs | undefined = c ? { id: c.id, nickname: c.nickname, image: portraitOf(c.id) ?? c.image, ...homePitchOf(c.id) } : undefined;
   return (
     <>
-      <MomentPicker formatHref={formatHref} askAs={askAs} />
       <CharacterRail selected={sel} onSelect={setSel} />
+      <MomentPicker formatHref={formatHref} askAs={askAs} />
     </>
   );
 }

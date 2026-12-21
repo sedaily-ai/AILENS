@@ -31,7 +31,7 @@ export function CharacterRail({ selected, onSelect }: { selected: string | null;
 }
 
 const CSS = `
-.ccr { margin: 18px 0 8px; padding: 14px 0 12px 16px; border-radius: 22px; background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #11223a; overflow: hidden; }
+.ccr { margin: 16px auto 0; max-width: 960px; padding: 14px 0 12px 16px; border-radius: 22px; background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #11223a; overflow: hidden; }
 .ccr-head { display: flex; justify-content: space-between; align-items: baseline; padding-right: 16px; margin-bottom: 10px; }
 .ccr-head b { font-size: 15px; font-weight: 800; letter-spacing: -.03em; }
 .ccr-head a { font-size: 12.5px; color: #4b5563; text-decoration: none; white-space: nowrap; }
@@ -47,5 +47,5 @@ const CSS = `
 .ccr-i.is-dim { opacity: .5; }
 .ccr-i em { font-style: normal; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .ccr-i i { position: absolute; top: -5px; right: 0; font-style: normal; font-size: 9.5px; font-weight: 800; background: #2f7fd6; color: #fff; padding: 2px 6px; border-radius: 999px; }
-@media (min-width: 900px) { .ccr { padding: 16px 0 14px 22px; } .ccr-head { padding-right: 22px; } .ccr-rail { gap: 22px; justify-content: flex-start; } .ccr button.ccr-i { width: 92px; } .ccr-face { width: 88px; height: 88px; } }
+@media (min-width: 900px) { .ccr { padding: 16px 0 14px 22px; } .ccr-head { padding-right: 22px; } .ccr-rail { gap: 16px; justify-content: space-between; } .ccr button.ccr-i { width: 86px; } .ccr-face { width: 82px; height: 82px; } }
 `;
