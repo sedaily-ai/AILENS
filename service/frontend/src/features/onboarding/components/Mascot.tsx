@@ -1,6 +1,7 @@
 'use client';
 
 import type { GlanceId, MomentId } from '../lib/moments';
+import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 
 // 마스코트(파란 니트 모자 펭귄). 투명 WebP를 public/mascot에 두고 쓴다 — 포즈 5종(홈 질문 2·결과)과 시간대 장면 4종(홈 질문 1).
 // 포즈 5종은 같은 박스로 잘라서 바꿔도 크기와 발 위치가 같다. 가만히 있을 때는 숨 쉬듯 아래 기준으로 살짝 늘었다 줄어든다(움직임 줄이기 설정이면 멈춤).
@@ -39,10 +40,12 @@ export const SCENE_OF_MOMENT: Record<MomentId, MascotName> = { walk: 'walk', lun
 /** height(px)를 기준으로 그린다. 너비는 원본 비율로 따라온다. */
 export function Mascot({ name, height, breathe = true }: { name: MascotName; height: number; breathe?: boolean }) {
   const [w, h] = DIM[name] ?? [520, 600];
+  // 80~132px 높이로 그리는 그림이라 원본(480~560px) 대신 표시 폭×3에 맞는 크기만 받는다.
+  const targetWidth = Math.ceil((w / h) * height * 3);
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={breathe ? 'mascot mascot-breathe' : 'mascot'} src={`/mascot/${name}.webp`} alt="" width={w} height={h} draggable={false} style={{ height, width: 'auto', display: 'block', maxWidth: '100%', objectFit: 'contain', userSelect: 'none' }} />
+      <img className={breathe ? 'mascot mascot-breathe' : 'mascot'} src={optimizedImageUrl(`/mascot/${name}.webp`, targetWidth)} alt="" width={w} height={h} draggable={false} style={{ height, width: 'auto', display: 'block', maxWidth: '100%', objectFit: 'contain', userSelect: 'none' }} />
       <style>{`
         .mascot-breathe { transform-origin: 50% 100%; animation: mascot-breathe 3.2s ease-in-out infinite; }
         @keyframes mascot-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.028); } }

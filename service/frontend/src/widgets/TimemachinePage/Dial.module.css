@@ -1179,12 +1179,18 @@
 @media(max-width:720px){
   .street { left:12%; transform:translate(-12%,-64%); }
   .dial .scrub { width:86%; }
-  .root .landscape { padding-bottom:14px; }
+  /* 390×844에서 첫 화면(헤드라인·지면 카드·연도 슬라이더·날짜/행동 막대)이 한눈에 들어오게 모바일 세로 여백과 연도 크기를 줄인다.
+     지면 카드(--w)는 48vw·25svh → 44vw·22svh(390×844에서 187px→172px)로 줄여도 흰 테두리와 지면 글자 비율은 그대로다. */
+  .root .landscape { padding-top:10px; padding-bottom:8px; }
+  .landscape .year { margin-top:2px; }
+  .landscape .yearText b { font-size:56px; }
+  .landscape .stage { margin-top:10px; }
+  .landscape .credit { margin-top:2px; }
   .root .pauseScene { top:auto; bottom:12px; font-size:10px; padding:5px; }
   .root .pocket { margin:10px 6vw 0 0; }
   .dial .scrub { margin-block:6px; }
   .root .dial .controls { row-gap:5px; }
-  .root .dial { --w:min(48vw,25svh); }
+  .root .dial { --w:min(44vw,22svh); }
   .root .dial { padding-bottom:30px; }
   .root .controls .draw > * { padding:0 7px; }
 }
