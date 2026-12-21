@@ -4,7 +4,6 @@ import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GlanceArt } from './GlanceArt';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
 import { SKY_KEY } from './SkySync';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
@@ -270,6 +269,15 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
     setLeaving(id);
     window.setTimeout(() => { setAhead([]); pickMoment(id); setLeaving(null); }, 1050);
   };
+  // 형태를 고르면 그 펭귄이 폴짝 두 번 뛰고(약 0.6초) 다음 질문으로 넘어간다. 움직임 줄이기 설정이면 바로 넘어간다.
+  const [hopG, setHopG] = useState<GlanceId | null>(null);
+  const chooseGlance = (id: GlanceId) => {
+    if (hopG) return;
+    const go = () => { setAhead([]); setPickG(id); setHopG(null); trackEvent('home_glance_select', { glance: id }); };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
+    setHopG(id);
+    window.setTimeout(go, 620);
+  };
   const pickMoment = (id: Moment['id']) => {
     setPickM(id);
     trackEvent('home_moment_select', { moment: id });
@@ -485,17 +493,28 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .xv-sc-bed .xv-bg { background: radial-gradient(1.6px 1.6px at 18% 24%, #fff, transparent), radial-gradient(1.4px 1.4px at 38% 14%, #fff, transparent), radial-gradient(1.8px 1.8px at 62% 28%, #fff, transparent), radial-gradient(1.4px 1.4px at 80% 16%, #fff, transparent), radial-gradient(1.2px 1.2px at 90% 40%, #fff, transparent); animation: xv-twinkle 2.6s ease-in-out infinite; }
         .xv-sc-bed .xv-fg { background: linear-gradient(transparent 80%, #232c59 80%); }
         @keyframes xv-twinkle { 50% { opacity: .35; } }
-        .xv-sc-glance { background: linear-gradient(160deg, var(--g1), var(--g2)); }
-        .xv-sc-glance .xv-bg { background: radial-gradient(120px 90px at 22% 12%, rgba(255,255,255,.75), transparent 70%); }
-        .xv-sc-glance .xv-fg { background: radial-gradient(70px 40px at 80% 100%, var(--g3), transparent 75%); opacity: .55; }
-        .xv-g-text { --g1: #fff3df; --g2: #f6dcb4; --g3: #f0b46a; }
-        .xv-g-comic { --g1: #ffe6ee; --g2: #f6c3d3; --g3: #ef8fb0; }
-        .xv-g-sound { --g1: #ece6ff; --g2: #cfc3f5; --g3: #9b86e6; }
-        .xv-g-video { --g1: #dff6f3; --g2: #b3e3dd; --g3: #5fc3b8; }
-        .xv-art img, .xv-art svg { filter: drop-shadow(0 10px 10px rgba(17,34,58,.22)); }
-        .xv-opt:hover:not(:disabled) .xv-sc-glance { box-shadow: 0 16px 28px -14px rgba(17,34,58,.5), inset 0 0 0 1px rgba(255,255,255,.7); }
-        .xv-art { position: absolute; left: 0; right: 0; top: 0; height: 118px; display: grid; place-items: center; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
-        .xv-opt:hover:not(:disabled) .xv-art { transform: scale(1.08) rotate(-1.5deg); }
+        /* 2단계 장면 — 형태마다 그 형태가 떠오르는 배경(창밖 건물, 만화 집중선, 밤하늘 음표, 화면 빛) */
+        .xv-g-text { background: linear-gradient(#cfe3f4, #eef5fb 62%, #d9cbb6 62%); }
+        .xv-g-text .xv-bg { position: absolute; left: 10%; right: 10%; top: 20%; height: 34%; border-radius: 4px; background: repeating-linear-gradient(90deg, #9fb6c9 0 22px, transparent 22px 30px); opacity: .45; }
+        .xv-g-comic { background: #fde3ea; }
+        .xv-g-comic .xv-bg { position: absolute; inset: 0; background: radial-gradient(circle at 50% 58%, transparent 0 30%, #fff 30% 31%, transparent 31%), repeating-conic-gradient(from 0deg at 50% 58%, #ffd1dd 0 6deg, #fde3ea 6deg 12deg); }
+        .xv-g-sound { background: linear-gradient(#2c3a63, #5b5f97); }
+        .xv-g-sound .xv-bg { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(transparent, rgba(255,180,140,.35)); }
+        .xv-g-sound .xv-fg::after { content: '♪ ♫ ♪'; position: absolute; left: 12%; top: 12%; color: #ffd38a; font-size: 15px; letter-spacing: 4px; animation: xv-note 3.2s ease-in-out infinite; }
+        .xv-g-video { background: #1f2433; }
+        .xv-g-video .xv-bg { position: absolute; left: 12%; right: 12%; top: 12%; height: 38%; border-radius: 8px; background: linear-gradient(135deg, #5bc0be, #3a7ca5); box-shadow: 0 0 40px rgba(91,192,190,.45); }
+        @keyframes xv-note { 50% { transform: translateY(-5px); } }
+        /* 처음 한 번 — 카드가 조금씩 어긋난 박자로 떨어진다(같은 박자로 움직이지 않게) */
+        .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt { animation: xv-drop .7s cubic-bezier(.2,.9,.3,1.25) both; }
+        .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt:nth-child(2) { animation-delay: .09s; }
+        .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt:nth-child(3) { animation-delay: .2s; }
+        .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt:nth-child(4) { animation-delay: .27s; }
+        @keyframes xv-drop { from { opacity: 0; transform: translateY(-22px) rotate(-3deg); } to { opacity: 1; transform: none; } }
+        /* 고르면 폴짝 두 번 */
+        .xv-opt.is-hop .xv-pen-in { animation: xv-hop2 .6s cubic-bezier(.3,.7,.4,1) both; }
+        .xv-opt.is-hop { opacity: 1 !important; }
+        @keyframes xv-hop2 { 0% { transform: none; } 25% { transform: translateY(-16px) rotate(-6deg); } 50% { transform: none; } 72% { transform: translateY(-8px) rotate(5deg); } 100% { transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .xv-panel-g .xv-opts .xv-opt, .xv-g-sound .xv-fg::after { animation: none !important; } }
         /* 펭귄 — 카드 위에 서 있고, 고르면 뒤뚱뒤뚱 왼쪽으로 걸어 나간다 */
         .xv-pen { position: absolute; left: 0; right: 0; top: 0; height: 118px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; pointer-events: none; z-index: 2; }
         .xv-pen-in { display: block; transform-origin: 50% 100%; }
@@ -695,13 +714,14 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
                     ))}
                   </div>
                 </div>
-                <div className="xv-panel" aria-hidden={step !== 1}>
+                <div className="xv-panel xv-panel-g" aria-hidden={step !== 1}>
                   <p className="xv-q">{curM ? `${curM.short}엔 무엇부터 눈에 들어와요?` : ' '}</p>
                   <div className="xv-opts">
                     {GLANCES.map((g) => (
-                      <button key={g.id} type="button" className="xv-opt" tabIndex={step === 1 ? 0 : -1} onClick={() => { setAhead([]); setPickG(g.id); trackEvent('home_glance_select', { glance: g.id }); }}>
+                      <button key={g.id} type="button" className={`xv-opt${hopG === g.id ? ' is-hop' : ''}`} tabIndex={step === 1 ? 0 : -1} disabled={!!hopG} onClick={() => chooseGlance(g.id)}>
+                        {/* 1단계와 같은 펭귄이 그 형태를 즐기는 장면(시안 A, 2026-12-21). 시간대 장면(walk·lunch·commute·bed)을 이어받는다. */}
                         <span className={`xv-sc xv-sc-glance xv-g-${g.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
-                        <span className="xv-art"><GlanceArt id={g.id} size={84} /></span>
+                        <span className="xv-pen"><span className="xv-pen-in"><Mascot name={`combo-${(curM ? SCENE_OF_MOMENT[curM.id] : 'walk') as 'walk' | 'lunch' | 'commute' | 'bed'}-${g.id}`} height={84} breathe={false} /></span></span>
                         <span className="xv-lb">{g.label}</span>
                       </button>
                     ))}
