@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -41,6 +41,8 @@ export type HeaderTab = {
   icon?: string;
   /** 외부 사이트 링크면 true — <a target="_blank">로 새 탭에서 연다. */
   external?: boolean;
+  /** 'service'면 분류 탭 뒤에 구분선을 두고 이어 붙인다. */
+  section?: 'news' | 'service';
 };
 
 interface HeaderProps {
@@ -158,6 +160,11 @@ function LetterMailboxIcon({ className }: { className?: string }) {
   );
 }
 
+/** i번째 탭이 서비스 묶음의 첫 탭이면 true — 앞에 구분선(데스크톱)·소제목(모바일)을 둔다. */
+function startsServiceSection(list: HeaderTab[], i: number): boolean {
+  return list[i].section === 'service' && i > 0 && list[i - 1].section !== 'service';
+}
+
 function TabLabel({ tab }: { tab: HeaderTab }) {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -168,6 +175,11 @@ function TabLabel({ tab }: { tab: HeaderTab }) {
       {tab.icon && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={tab.icon} alt="" width={20} height={20} draggable={false} className="w-[20px] h-[20px] flex-shrink-0 -mt-px" />
+      )}
+      {tab.external && (
+        <svg aria-hidden viewBox="0 0 12 12" width={10} height={10} className="flex-shrink-0 opacity-60" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 2h6v6M10 2 3 9" />
+        </svg>
       )}
       {tab.key === 'letter' && <LetterMailboxIcon className="w-[40px] h-[22px] flex-shrink-0 -mt-px" />}
     </span>
@@ -288,22 +300,28 @@ function MobileDrawer({
           <UserMenu />
         </div>
         <nav className="flex-1 overflow-y-auto p-3 flex flex-col gap-1">
-          {tabs.map((tab) => {
+          {tabs.map((tab, i) => {
             const cls = `${rowCls} ${tab.active ? TAB_ACTIVE : 'font-semibold text-gray-600 hover:text-gray-900'}`;
             // 메뉴 닫기를 다음 frame 으로 미뤄 Link 의 navigation 이 먼저 commit 되도록.
             // (동기로 close 하면 panel unmount → navigation race cancel 가능)
             const deferClose = () => requestAnimationFrame(onClose);
-            if (tab.external) {
-              return (
-                <a key={tab.key} href={tab.href} target="_blank" rel="noopener noreferrer" onClick={deferClose} className={cls}>
-                  <TabLabel tab={tab} />
-                </a>
-              );
-            }
-            return (
-              <Link key={tab.key} href={tab.href} onClick={deferClose} className={cls} aria-current={tab.active ? 'page' : undefined}>
+            const row = tab.external ? (
+              <a href={tab.href} target="_blank" rel="noopener noreferrer" onClick={deferClose} className={cls}>
+                <TabLabel tab={tab} />
+              </a>
+            ) : (
+              <Link href={tab.href} onClick={deferClose} className={cls} aria-current={tab.active ? 'page' : undefined}>
                 <TabLabel tab={tab} />
               </Link>
+            );
+            return (
+              <Fragment key={tab.key}>
+                {/* 서비스 묶음 앞 소제목(데스크톱의 구분선에 해당). */}
+                {startsServiceSection(tabs, i) && (
+                  <div className="mt-3 mb-1 px-3 pt-3 border-t border-gray-100 text-[12px] font-semibold text-gray-400">서비스</div>
+                )}
+                {row}
+              </Fragment>
             );
           })}
         </nav>
@@ -355,8 +373,14 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
 
           {/* 공통 탐색을 유지하고 현재 탭은 파랑·굵기로 표시한다. */}
           <nav ref={primaryNavRef} aria-label="주요 서비스" className="hdr-nav hidden md:flex min-w-0 items-stretch self-stretch gap-0 flex-1 overflow-x-auto scrollbar-hide">
-              {primaryTabs.map((tab) => (
-                <DesktopTab key={tab.key} tab={tab} />
+              {primaryTabs.map((tab, i) => (
+                <Fragment key={tab.key}>
+                  {/* 분류 탭과 서비스 탭 사이 구분선. */}
+                  {startsServiceSection(primaryTabs, i) && (
+                    <span aria-hidden className="mx-1.5 lg:mx-2 h-4 w-px flex-shrink-0 self-center bg-[#d9d3c7]" />
+                  )}
+                  <DesktopTab tab={tab} />
+                </Fragment>
               ))}
           </nav>
 
