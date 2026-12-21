@@ -80,14 +80,18 @@ const FOLD_KEY = 'home-vote-folded';
 
 const ASK_CHIPS = ['환율 왜 올랐어?', '전세대출 금리 영향', '오늘 중요한 것 2가지'];
 
+/** 홈에서 캐릭터를 골랐을 때 질문창이 그 캐릭터에게 묻는 모양으로 바뀐다(조립은 widgets/FeedPage). */
+export interface AskAs { id: string; nickname: string; image: string; greet: string; chips: string[] }
+
 // 대화 입력 — 범용 AI 서비스의 입력창처럼 큰 둥근 상자(여러 줄) + 추천 질문 칩. 보내면 /chat 에서 이어진다.
-function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
+function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
   const router = useRouter();
   const [text, setText] = useState('');
   const go = (q: string) => {
     const v = q.trim();
     if (!v) return;
     trackEvent('home_ask_submit', {});
+    if (as) { router.push(`/character-chat?v=room&e=${encodeURIComponent(as.id)}&via=char&t=${encodeURIComponent(v.slice(0, 200))}`); return; }
     router.push(`/chat?${voteQs ? `${voteQs}&` : ''}q=${encodeURIComponent(v)}`);
   };
   return (
@@ -116,7 +120,7 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
         @media (max-width: 760px) { .mpk-me-ask { grid-column: 1 / -1; } .mpk-me-ask.is-flow { margin-left: 0; } }
       `}</style>
       <div className="mpk-ask-chips">
-        {ASK_CHIPS.map((c) => (
+        {(as?.chips ?? ASK_CHIPS).map((c) => (
           <button key={c} type="button" className="mpk-ask-chip" onClick={() => go(c)}>
             <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
             {c}
@@ -143,7 +147,7 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
               go(text);
             }
           }}
-          placeholder={voting ? '예) 오늘 환율은 왜 올랐나요?' : '오늘 뉴스에서 궁금한 걸 물어보세요. 예) 환율 왜 올랐어?'}
+          placeholder={as ? `${as.nickname}에게 물어보세요. 예) ${as.chips[0]}` : voting ? '예) 오늘 환율은 왜 올랐나요?' : '오늘 뉴스에서 궁금한 걸 물어보세요. 예) 환율 왜 올랐어?'}
           aria-label="대화로 질문하기"
         />
         <button type="submit" disabled={!text.trim()} aria-label="보내기">
@@ -158,7 +162,7 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
   );
 }
 
-export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+export function MomentPicker({ formatHref, askAs }: { /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
@@ -274,7 +278,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
             <span aria-hidden>↺</span> 다시 고르기
           </button>
         </div>
-        <AskBar />
+        <AskBar as={askAs} />
       </section>
     );
   }
@@ -445,10 +449,15 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         }
       `}</style>
       <div className="mpk-welcome">
-        <Mascot name={pickM ? SCENE_OF_MOMENT[pickM] : 'read'} height={80} />
-        <h2>오늘은 어떤 뉴스가 궁금하세요?</h2>
+        {askAs ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={askAs.image} alt="" height={88} style={{ height: 88, width: 'auto', borderRadius: 18, objectFit: 'cover' }} draggable={false} />
+        ) : (
+          <Mascot name={pickM ? SCENE_OF_MOMENT[pickM] : 'read'} height={80} />
+        )}
+        <h2>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
-      <AskBar flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
+      <AskBar as={askAs} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
       <div className="mpk-poll">
         <span>뉴스는 주로 언제 보세요? {dist && <small>· {dist.total}명 참여</small>}</span>
         {!folded && <div className="mpk-slots">

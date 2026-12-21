@@ -13,7 +13,7 @@ import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
 // 대화의 재료는 오늘 지면이고 답은 기사 근거로만 한다. 말투 서버 지원 전 1단계라 질문 뒤에 에디터 시점 지시를 붙여 기존 챗으로 보낸다.
-type View = { v: 'hub' } | { v: 'char'; editor: string } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string; opening?: string; via?: 'story' | 'char'; q?: number };
+type View = { v: 'hub' } | { v: 'char'; editor: string } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string; opening?: string; via?: 'story' | 'char'; q?: number; ask?: string };
 interface Ev { title: string; date?: string; link?: string }
 interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?: string }
 
@@ -25,7 +25,7 @@ const viewToQuery = (v: View): string => {
   q.set('v', v.v);
   if (v.v === 'char') q.set('e', v.editor);
   if (v.v === 'story') q.set('s', v.id);
-  if (v.v === 'room') { q.set('s', v.id); q.set('e', v.editor); if (v.via) q.set('via', v.via); if (v.opening) q.set('o', '1'); if (v.q !== undefined) q.set('q', String(v.q)); }
+  if (v.v === 'room') { q.set('s', v.id); q.set('e', v.editor); if (v.via) q.set('via', v.via); if (v.opening) q.set('o', '1'); if (v.q !== undefined) q.set('q', String(v.q)); if (v.ask) q.set('t', v.ask); }
   return `?${q.toString()}`;
 };
 const edOf = castOf;
@@ -83,15 +83,19 @@ function Face({ id, size }: { id: string; size: number }) {
 export function CharacterChatApp({ stories, topics, stats = {} }: { stories: ChatStory[]; topics: EditorTopics; stats?: EditorStats }) {
   const sp = useSearchParams();
   const view = ((): View => {
-    const v = sp.get('v'), s = sp.get('s') ?? '', e = sp.get('e') ?? '';
-    const hasStory = stories.some((x) => x.id === s), hasEd = CAST.some((x) => x.id === e);
+    const v = sp.get('v'), e = sp.get('e') ?? '';
+    const hasEd = CAST.some((x) => x.id === e);
+    // 홈 질문창에서 넘어온 자유 질문(t) — 사안을 따로 고르지 않았으면 그 캐릭터의 오늘 사안(없으면 맨 앞 사안)으로 연다.
+    const free = (sp.get('t') ?? '').trim().slice(0, 200);
+    const s = sp.get('s') ?? (free && hasEd ? (topics[e]?.storyId ?? stories[0]?.id ?? '') : '');
+    const hasStory = stories.some((x) => x.id === s);
     if (v === 'char' && hasEd) return { v: 'char', editor: e };
     if (v === 'story' && hasStory) return { v: 'story', id: s };
     if (v === 'room' && hasStory && hasEd) {
       const via = sp.get('via') === 'story' ? 'story' : sp.get('via') === 'char' ? 'char' : undefined;
       const t = topics[e];
       const qn = Number(sp.get('q'));
-      return { v: 'room', id: s, editor: e, via, q: sp.get('q') !== null && qn >= 0 && qn < 3 ? qn : undefined, opening: sp.get('o') && t?.storyId === s ? t.line : undefined };
+      return { v: 'room', id: s, editor: e, via, q: sp.get('q') !== null && qn >= 0 && qn < 3 ? qn : undefined, ask: free || undefined, opening: sp.get('o') && t?.storyId === s ? t.line : undefined };
     }
     return { v: 'hub' };
   })();
@@ -275,7 +279,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
           </>
         )}
 
-        {view.v === 'room' && story && <Room autoQ={view.q !== undefined ? scriptOf(view.editor).replies[view.q] : undefined} onChat={() => markChat(view.editor)} key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => goBack(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
+        {view.v === 'room' && story && <Room autoQ={view.ask ?? (view.q !== undefined ? scriptOf(view.editor).replies[view.q] : undefined)} onChat={() => markChat(view.editor)} key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => goBack(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { EDITORS } from '@ailens/domain';
-import { inCast } from './editorScript';
+import { inCast, personaOf, scriptOf } from './editorScript';
 
 /** 캐릭터 챗에 등장하는 캐릭터 한 명 — 에디터(도메인)와 길잡이(펭귄) 같은 특별 캐릭터를 같은 모양으로 다룬다.
  *  캐릭터가 늘어나면 이 목록(과 editorScript 의 대본·초상)만 늘리면 허브·칩·홈 줄이 그대로 따라온다. */
@@ -24,3 +24,6 @@ export const CAST: CastMember[] = [
   ...EDITORS.filter((e) => inCast(e.id)).map((e) => ({ id: e.id, nickname: e.nickname, role: e.role, image: e.image ?? '', tone: e.tone, voice: e.voice })),
 ];
 export const castOf = (id: string): CastMember | undefined => CAST.find((c) => c.id === id);
+
+/** 홈 질문창에서 캐릭터를 골랐을 때 보여줄 인사와 예시 질문. */
+export const homePitchOf = (id: string) => ({ greet: personaOf(id).greet, chips: scriptOf(id).replies });
