@@ -128,6 +128,27 @@ function bodySentences(l: CmsLens): string[] {
   const letter = (l.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
   return (letter?.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean);
 }
+// 지면 칸에 맞춰 본문 일부만 — 글자 수 예산(budget) 안에서 문단을 앞에서부터 담고, 넘치는 문단은 문장 끝에서 자른다.
+// 다 꺼내면 지면이 기사 전문처럼 길어져서(2026-12-21 피드백) 칸마다 예산을 둔다. 나머지는 rest로 넘겨 다음 칸이 이어 쓴다.
+function fitParas(paras: string[], budget: number): { take: string[]; rest: string[] } {
+  const take: string[] = [];
+  let used = 0;
+  for (let i = 0; i < paras.length; i++) {
+    const p = paras[i];
+    if (used + p.length <= budget) { take.push(p); used += p.length; continue; }
+    const sents = p.match(/.+?[.!?。]["”’)]*(?=\s|$)\s*|.+$/g) ?? [p];
+    let part = '';
+    let k = 0;
+    while (k < sents.length && used + part.length + sents[k].length <= budget) { part += sents[k]; k++; }
+    if (part.trim()) take.push(part.trim());
+    const left = sents.slice(k).join('').trim();
+    return { take, rest: [...(left ? [left] : []), ...paras.slice(i + 1)] };
+  }
+  return { take, rest: [] };
+}
+// 칸별 글자 수 예산 — 톱 부제 옆, 톱 사진 아래(2단), 둘째·셋째 기사, 오른쪽 톱(사진 있을 때/없을 때)
+// 톱·둘째·셋째는 글을 넉넉히 주고 칸 높이에 맞춰 아래를 흐리게 끊는다(.sp-fill). 오른쪽 톱만 글자 수로 자른다.
+const FIT = { lead: 900, second: 600, sidePhoto: 170, sideNoPhoto: 420 };
 // 네 가지 시선이 뽑아 쓸 기사 문장 — 부제 줄과 본문 문장.
 const lensSentences = (l: CmsLens) => [...bodySentences(l), ...deckLines(l.context)];
 const lensFormats = (l: CmsLens) => (l.lenses ?? []).map((f) => f.label);
@@ -271,6 +292,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     const secondPhotos = seconds.map((x) => once(pickLensPhoto(x)));
     const sideTop = sa[3] ?? null;
     const sidePhoto = sideTop ? once(pickLensPhoto(sideTop)) : null;
+    const leadFit = fitParas(bodySentences(h), FIT.lead);
     return (
       <div className="sp-page">
         <div className="sp-main">
@@ -285,8 +307,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                   <span key={k} className="sp-deck-line">{line}</span>
                 ))}
               </span>
-              <span className="sp-body">
-                {bodySentences(h).slice(0, photo ? 2 : 4).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+              <span className="sp-body sp-fill">
+                {leadFit.take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
               </span>
               <span className="sp-byline">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
               <span className="sp-more">기사 전문 <span aria-hidden>→</span></span>
@@ -298,11 +320,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
                   <ArticleLenses slug={h.id} formats={lensFormats(h)} headline={h.headline} sentences={lensSentences(h)} />
                 </span>
-                {bodySentences(h).length > 2 && (
-                  <span className="sp-body sp-body-2col">
-                    {bodySentences(h).slice(2).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
-                  </span>
-                )}
               </Link>
             )}
           </div>
@@ -324,8 +341,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
                       <span key={k} className="sp-deck-line sp-second-line">{line}</span>
                     ))}
-                    <span className="sp-body">
-                      {bodySentences(second).slice(0, 3).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+                    <span className="sp-body sp-fill">
+                      {fitParas(bodySentences(second), FIT.second).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
                     </span>
                     <span className="sp-byline">{kstDateTimeLabel(second.published_at) ?? second.date.replaceAll('-', '.')}</span>
                   </Link>
@@ -349,7 +366,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
               <span className="sp-body">
-                {bodySentences(sideTop).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+                {fitParas(bodySentences(sideTop), sidePhoto ? FIT.sidePhoto : FIT.sideNoPhoto).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
               </span>
               <span className="sp-byline">{kstDateTimeLabel(sideTop.published_at) ?? sideTop.date.replaceAll('-', '.')}</span>
             </Link>
@@ -468,6 +485,13 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-lead-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 0 18px; border-bottom: 1px solid ${PAPER.hair}; }
         @media (min-width: 640px) { .sp-lead-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 20px; } .sp-lead-row.no-photo { grid-template-columns: minmax(0, 1fr); } }
         .sp-deck-col { display: flex; flex-direction: column; gap: 12px; }
+        /* 칸 높이에 맞춰 본문 채우기(2026-12-21) — 넓은 화면: 본문은 자기 크기를 주장하지 않고(contain: size) 남은 높이를 채운 뒤 아래를 흐리게.
+           톱은 사진 높이, 둘째·셋째는 두 칸 중 긴 쪽에 맞춰 바닥선이 맞는다. 좁은 화면: 8줄까지만. */
+        .sp-fill { overflow: hidden; max-height: calc(1.62em * 8); -webkit-mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); }
+        @media (min-width: 640px) {
+          .sp-fill { contain: size; flex: 1 1 0; max-height: none; min-height: calc(1.62em * 6); }
+          .sp-second .sp-fill { min-height: calc(1.62em * 7); }
+        }
         .sp-deck-box { align-self: flex-start; padding: 3px 10px 2px; background: ${PAPER.ink}; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; color: ${PAPER.bg}; }
         .sp-deck-lines { display: flex; flex-direction: column; gap: 6px; }
         .sp-deck-line { display: block; position: relative; padding-left: 1.05em; font-size: 15.5px; font-weight: 700; line-height: 1.55; letter-spacing: -.035em; color: ${PAPER.ink}; word-break: keep-all; }
