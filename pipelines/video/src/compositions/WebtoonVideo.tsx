@@ -42,19 +42,23 @@ const CutScene: React.FC<{ cut: WebtoonCut; index: number; total: number; script
         {cut.narration}
       </div>
       <div style={{ position: 'absolute', left: 0, bottom: 0, height: 8, width: `${((index + t) / total) * 100}%`, background: COLORS.accent }} />
-      {cut.audioFile ? <Audio src={resolve(cut.audioFile)} /> : null}
+      {cut.audioFile && !script.audioFile ? <Audio src={resolve(cut.audioFile)} /> : null}
     </AbsoluteFill>
   );
 };
 
+// 엔딩: 서비스 제호 LENS(2026-12-16 통일)와 한 줄 문구만. 고지 문구·로고 장식 없이 깔끔하게.
 const EndCard: React.FC<{ script: WebtoonScript }> = ({ script }) => {
   const f = useCurrentFrame();
   const o = interpolate(f, [0, 12], [0, 1], { extrapolateRight: 'clamp' });
+  const line = interpolate(f, [8, 30], [0, 1], { extrapolateRight: 'clamp', extrapolateLeft: 'clamp' });
+  const sub = interpolate(f, [18, 36], [0, 1], { extrapolateRight: 'clamp', extrapolateLeft: 'clamp' });
   return (
-    <AbsoluteFill style={{ background: COLORS.background, opacity: o, justifyContent: 'center', padding: 80, fontFamily: FONT_FAMILY, color: COLORS.text }}>
-      <div style={{ fontWeight: FONT_WEIGHT.extrabold, fontSize: 120, letterSpacing: 4 }}>{script.brand}</div>
-      <div style={{ marginTop: 36, fontWeight: FONT_WEIGHT.medium, fontSize: 38, color: COLORS.muted }}>{script.source}</div>
-      {script.disclaimer ? <div style={{ marginTop: 14, fontSize: 30, color: COLORS.muted, opacity: 0.85, lineHeight: 1.5 }}>{script.disclaimer}</div> : null}
+    <AbsoluteFill style={{ background: COLORS.background, opacity: o, justifyContent: 'center', alignItems: 'center', fontFamily: FONT_FAMILY, color: COLORS.text }}>
+      <div style={{ fontWeight: FONT_WEIGHT.extrabold, fontSize: 168, letterSpacing: 18, paddingLeft: 18 }}>{script.brand}</div>
+      <div style={{ marginTop: 40, height: 4, width: 120 * line, background: COLORS.accent }} />
+      <div style={{ marginTop: 40, opacity: sub, fontWeight: FONT_WEIGHT.medium, fontSize: 44, letterSpacing: 2 }}>{script.tagline ?? '같은 뉴스, 다른 시선'}</div>
+      <div style={{ position: 'absolute', bottom: 140, opacity: sub, fontWeight: FONT_WEIGHT.medium, fontSize: 30, color: COLORS.muted, letterSpacing: 1 }}>{script.source}</div>
     </AbsoluteFill>
   );
 };
@@ -64,8 +68,9 @@ export const WebtoonVideo: React.FC<{ script: WebtoonScript }> = ({ script }) =>
   let at = 0;
   return (
     <AbsoluteFill style={{ background: COLORS.background }}>
+      {script.audioFile ? <Audio src={resolve(script.audioFile)} /> : null}
       {script.cuts.map((cut, i) => {
-        const frames = webtoonCutFrames(cut, fps);
+        const frames = webtoonCutFrames(cut, fps, !!script.audioFile);
         const from = at;
         at += frames;
         return (

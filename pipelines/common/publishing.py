@@ -29,6 +29,9 @@ from letter_parse import (  # noqa: F401  (publish_article 과 외부 스크립�
 
 _ROOT = Path(__file__).resolve().parent.parent  # pipelines/
 VIDEO_DIR = _ROOT / "video"
+# 영상 방식(2026-12-21). "webtoon": 웹툰 8컷으로 세로 영상(pipelines/video/webtoon_video.py), 실패하면 기존 영상.
+# 그 밖의 값(기본 "news"): 기존 NewsVideo. 태스크 정의 환경변수로 켠다.
+VIDEO_MODE = os.environ.get("VIDEO_MODE", "news").strip().lower()
 
 _NON_SLUG = re.compile(r"[^0-9A-Za-z가-힣]+")
 
@@ -410,6 +413,16 @@ def publish_article(
             return {}, [], []
         return webtoon_script, webtoon_bullets, webtoon_images
 
+    def _make_video_from_webtoon(webtoon_script: dict) -> dict | None:
+        """VIDEO_MODE=webtoon 일 때: 웹툰 8컷으로 영상을 만들고, 안 되면 기존 영상으로 대신한다."""
+        if webtoon_script.get("cuts"):
+            from webtoon_video import generate_webtoon_video  # pipelines/video/ — 호출부가 sys.path 세팅 완료 후 부름
+            video = generate_webtoon_video(name, article["content"], article["title"], f"{today_kst[:4]}-{today_kst[4:6]}-{today_kst[6:8]}", webtoon_script, out_dir,
+                                           log_prefix=log_prefix)
+            if video:
+                return video
+        return _make_video()
+
     def _make_video() -> dict | None:
         return generate_video(
             name, article_path, out_dir,
@@ -537,16 +550,21 @@ def publish_article(
             letters_raw, paragraphs = f_letter.result()  # 실패하면 여기서 예외 — 2단계를 시작하지 않는다
             podcast_mp3 = f_podcast.result()
             # 2단계 — 통과한 기사만 웹툰·영상을 만든다. 둘은 각자 실패를 흡수한다(웹툰 없이·영상 없이 발행).
-            with ThreadPoolExecutor(max_workers=2, thread_name_prefix=f"{log_prefix}-media") as pool:
-                f_webtoon = pool.submit(_timed, "웹툰", _make_webtoon)
-                f_video = pool.submit(_timed, "영상", _make_video)
-            webtoon_script, webtoon_bullets, webtoon_images = f_webtoon.result()
-            video = f_video.result()
+            if VIDEO_MODE == "webtoon":
+                # 웹툰 영상은 웹툰 컷 그림이 있어야 하므로 웹툰 다음에 만든다(병렬 아님).
+                webtoon_script, webtoon_bullets, webtoon_images = _timed("웹툰", _make_webtoon)
+                video = _timed("영상", lambda: _make_video_from_webtoon(webtoon_script))
+            else:
+                with ThreadPoolExecutor(max_workers=2, thread_name_prefix=f"{log_prefix}-media") as pool:
+                    f_webtoon = pool.submit(_timed, "웹툰", _make_webtoon)
+                    f_video = pool.submit(_timed, "영상", _make_video)
+                webtoon_script, webtoon_bullets, webtoon_images = f_webtoon.result()
+                video = f_video.result()
         else:
             letters_raw, paragraphs = _timed("레터", _make_letter)
             podcast_mp3 = _timed("팟캐스트", _make_podcast)
             webtoon_script, webtoon_bullets, webtoon_images = _timed("웹툰", _make_webtoon)
-            video = _timed("영상", _make_video)
+            video = _timed("영상", (lambda: _make_video_from_webtoon(webtoon_script)) if VIDEO_MODE == "webtoon" else _make_video)
 
         return _timed("업로드·발행", lambda: _publish(letters_raw, paragraphs, podcast_mp3,
                                                    webtoon_script, webtoon_bullets, webtoon_images, video))
