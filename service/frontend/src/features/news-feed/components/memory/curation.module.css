@@ -123,3 +123,60 @@
 
 .root .card>.cardLink{ display:flex; flex-direction:column; gap:4px; width:100%; padding:8px; margin:-8px; border-radius:10px; text-align:left; color:inherit; text-decoration:none; transition:background .25s; }
 .root .card>.cardLink:hover{ background:#0000000a; }
+
+/* 주제별 판화 표지 */
+.root .hello{align-items:center;flex-wrap:wrap;padding:4px 0 16px;border:none;gap:10px}
+.root .hello h3{font-size:clamp(20px,2vw,27px);word-break:keep-all}
+.actions,.actions button{display:flex;align-items:center;gap:7px}
+.actions button{font-size:14px;font-weight:600;padding:8px 4px;white-space:nowrap;background:none;border:none;cursor:pointer;color:var(--ink)}
+.actions .motion{font-size:12px;color:#735b44}
+.features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;list-style:none;margin:0;padding:0}
+.root .card>.cardLink{padding:0;margin:0;gap:10px;border-radius:0}
+.root .card>.cardLink:hover{background:none;color:#974024}
+.root .cardLink:hover .title{text-decoration:underline;text-underline-offset:4px}
+.poster{position:relative;isolation:isolate;display:block;width:100%;aspect-ratio:1;overflow:hidden;container-type:inline-size;background:#ebe0c9 no-repeat}
+.features .poster{aspect-ratio:2}
+.caption{display:grid;gap:4px}
+.features .caption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px}
+.root .features .title{font:800 clamp(20px,2vw,28px)/1.35 'Noto Serif KR',serif}
+.root .sub,.root .fine{color:#665d53}
+.root .row{padding-top:20px;border-top:1px solid #665d5399}
+.root .row,.root .card{animation:none}
+.root .track{grid-auto-columns:max(150px,calc((100% - 75px)/6));gap:15px}
+.poster small{position:absolute;bottom:5%;right:5%;font:bold 12px monospace;background:#fff6de;color:#241f1d;padding:2px 6px}
+.sign{position:absolute;left:57.5%;top:27%;width:25%;transform:rotate(-7deg);text-align:center;color:#382030;font:900 4.9cqw/1.35 'Noto Serif KR',serif}
+.reel{position:absolute;left:2.2%;top:14.5%;width:7.8%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 21%,#301d30 11%,transparent 12%),radial-gradient(circle at 50% 79%,#301d30 11%,transparent 12%),radial-gradient(circle at 21% 50%,#301d30 11%,transparent 12%),radial-gradient(circle at 79% 50%,#301d30 11%,transparent 12%),radial-gradient(circle,#301d30 8%,#ffe7b7 10%)}
+.reel+.reel{left:9.6%;top:13%;width:7.1%}
+@media(prefers-reduced-motion:no-preference){
+ .reel{animation:project 9s linear infinite}
+ .poster::after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
+ .poster[data-spread="0"]::after{background:radial-gradient(ellipse 21% 22% at 71% 36%,#ffba47,transparent);animation:light 2.6s ease-in-out infinite alternate}
+ .poster[data-spread="1"]::after{background:radial-gradient(ellipse 18% 27% at 53% 38%,#91d6ff,transparent);animation:light 1.9s ease-in-out infinite alternate}
+ .poster[data-scene="baseball"]::after,.poster[data-scene="seoul"]::after{background:linear-gradient(110deg,transparent 35%,#fff4cd42,transparent 65%) 100% 0/300% 100%;animation:gleam 8s ease-in-out infinite}
+ .poster[data-scene="christmas"]::after{background:radial-gradient(circle,white 1px,transparent 1.5px) 0 0/43px 57px,radial-gradient(circle,white 1px,transparent 2px) 0 0/73px 87px;animation:flake 9s linear infinite}
+ .root[data-paused="true"] .poster::after,.root[data-paused="true"] .reel{animation-play-state:paused}
+}
+@keyframes project{to{transform:rotate(360deg)}}
+@keyframes light{0%,55%{opacity:.12}35%{opacity:.48}100%{opacity:.75}}
+@keyframes flake{to{background-position:43px 114px,0 174px}}
+@keyframes gleam{60%,100%{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.actions .motion{display:none}}
+@media(max-width:720px){
+ .features{grid-template-columns:1fr;gap:22px}
+ .root .track{grid-auto-columns:44%}
+ .root .hello{align-items:flex-start;flex-direction:column}
+ .actions{width:100%;justify-content:space-between}
+}
+.summary{display:none}
+.features .card:only-child{grid-column:1/-1}
+.features .card:only-child .summary{display:block;color:#65594b;line-height:1.7;word-break:keep-all}
+@media(min-width:721px){
+ .root .features .card:only-child .cardLink{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:18px}
+ .features .card:only-child .caption{display:grid;gap:12px;padding:0 7%}
+}
+.hub{position:absolute;left:12.6%;top:77%;width:6%;aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#182033 0 12deg,#fff0ca 12deg 60deg)}
+.hub+.hub{left:39.6%;top:75%}
+@media(prefers-reduced-motion:no-preference){
+ .hub{animation:project 7s linear infinite reverse}
+ .root[data-paused="true"] .hub{animation-play-state:paused}
+}

@@ -13,18 +13,19 @@ import { ArticleModal } from './ArticleModal';
 import { MEMORY_PATHS } from './data/memoryRoutes';
 import { ArchiveIssue } from './ArchiveIssue';
 import { newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
-import { StreetPost } from './StreetPost';
-import { SnackShop } from './SnackShop';
+import { ITEM_PRICES, itemMultiples } from '../birthday/lib/birthdayItemPrices';
+import { CPI_MONTHLY } from '../birthday/data/birthdayCatalog';
+import { PriceIcon } from './PriceIcon';
+import { issues } from './data/dialIssues';
 import archive from './ArchiveIssue.module.css';
 import { MemoryFrontPage } from './MemoryFrontPage';
 import { StoryCanvas, type SheetData } from './StoryCanvas';
 import { journeys, type Journey } from './data/journeys';
-import { MemoryNav } from './MemoryNav';
 import { MemoryMaker } from './MemoryMaker';
 import { useBirthdayToday } from '../birthday/lib/useBirthdayToday';
 import field from './IssueDate.module.css';
 import { parseDate } from '../birthday/lib/birthdayModel';
-import { Archive, Printer, Download, Share2, Link2, X, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Bookmark, Check, ImagePlus, Printer, Download, Share2, Link2, X, Volume2, VolumeX } from 'lucide-react';
 
 import { MemoryReceipt } from './MemoryReceipt';
 import { loadDayArticles, type ArticlesState, type MemoryArticle } from './lib/dayArticles';
@@ -324,19 +325,19 @@ function ResultBody({
     const added = save(target);
     if (!added) {
       setStatus(
-        savedItem ? '이미 서랍에 있어요.' : '아카이브가 가득 찼어요. 아카이브에서 기록을 빼고 다시 저장해 주세요.',
+        savedItem ? '이미 보관함에 있어요.' : '보관함이 가득 찼어요. 보관함에서 기록을 빼고 다시 저장해 주세요.',
       );
       return;
     }
     const up = levelUpAt(items.length);
-    setStatus(`내 아카이브에 저장했어요. (${items.length + 1}장)`);
+    setStatus(`내 보관함에 담았어요. (${items.length + 1}장)`);
     if (up) {
       setCelebrate({
         label: '영수증 수집가',
         big: `Lv.${up}`,
         foot: up === 1 ? '첫 기록' : '승급',
         title: `수집가 Lv.${up} 달성!`,
-        sub: up === 1 ? '첫 기록을 서랍에 넣었어요' : `서랍에 ${items.length + 1}장을 모았어요`,
+        sub: up === 1 ? '첫 기록을 보관함에 넣었어요' : `보관함에 ${items.length + 1}장을 모았어요`,
       });
       if (soundOn) printerSound.fanfare();
     }
@@ -352,20 +353,24 @@ function ResultBody({
     if (!original) writeDraft({ ...draft, date, createdAt: new Date().toISOString() });
     navigate(date, !original);
   }
-  function focusPrinter() {
-    machine.current?.scrollIntoView({ block: 'start' });
-    machine.current?.querySelector('input')?.focus({ preventScroll: true });
-  }
   useEffect(() => {
     if (!status) return;
     const id = window.setTimeout(() => setStatus(''), 4800);
     return () => window.clearTimeout(id);
   }, [status]);
+  const story = issues.find(([day]) => day === draft.date);
+  const era = [...issues].reverse().find(([day]) => day.slice(0, 4) <= draft.date.slice(0, 4))?.[0].slice(0, 4) ?? '1960';
+  const backdrop = era === '1960' ? 'seoul-1960-street' : 'eras/' + era;
+  const dialUrl = MEMORY_PATHS.maker + '#year=' + draft.date;
   const issueDate = articles.status === 'ok' ? (articles.substitutedFor ?? draft.date) : draft.date;
   return (
     <div className={styles.press}>
       <InkFilter />
-      <MemoryNav current="result" date={draft.date} />
+      <nav className={archive.mast} aria-label="타임머신">
+        <Link href={dialUrl} aria-label="타임머신 메인으로"><ArrowLeft size={17}/><b>서울경제</b><small>그때 그 시절</small></Link>
+        <Link href={MEMORY_PATHS.collections}>컬렉션</Link>
+        <Link href={MEMORY_PATHS.drawer}>내 보관함{items.length > 0 && <b> {items.length}</b>}</Link>
+      </nav>
       {series && (
         <nav aria-label="컬렉션 지면" className={archive.sequence}>
           <Link href={'/timemachine#shelf=' + from}>← 컬렉션</Link>
@@ -383,37 +388,18 @@ function ResultBody({
           </div>
         </nav>
       )}
-      <header className={archive.issueBar}>
+      <header className={archive.scene} style={{ backgroundImage: `url(/timemachine/${backdrop}.webp)` }}>
         <div>
-          <h1>
-            {draft.date.replaceAll('-', '.')}　{original ? '서울경제 1면' : '나만의 특별판'}
-          </h1>
-          <button onClick={focusPrinter}>날짜 변경</button>
+          <time dateTime={draft.date}>{draft.date.replaceAll('-', ' . ')}{story && '　 /　' + story[1]}</time>
+          <h1>{original ? story?.[2] ?? '그날의 서울경제' : '나만의 특별판'}</h1>
+          {original && story && <p>{story[3]}</p>}
         </div>
-        <div>
-          {!draft.original && (
-            <button onClick={() => navigate(draft.date, original)}>
-              {original ? '내 특별판 보기' : '원본 지면 보기'}
-            </button>
-          )}
-          {(!original || draft.original) && (
-            <button onClick={edit}>{original ? '내 사진으로 1면 만들기' : '특별판 편집'}</button>
-          )}
-          {savedItem ? (
-            <Link href={MEMORY_PATHS.drawer} className={archive.saved}>
-              ✓ 보관 완료 · 내 아카이브 →
-            </Link>
-          ) : (
-            <button className={archive.primary} onClick={saveDrawer}>
-              <Archive size={16} /> 아카이브에 저장
-            </button>
-          )}
-        </div>
+        <small>시대 배경 · AI 재현</small>
       </header>
       <p role="status" className={archive.feedback}>
         {status}
       </p>
-      <div className={styles.spread} data-original={original || undefined}>
+      <div className={`${styles.spread} ${archive.edition}`} data-original={original || undefined}>
         <div className={styles.leftSheet}>
           {!original ? (
             <MemoryFrontPage
@@ -427,9 +413,28 @@ function ResultBody({
             />
           ) : (
             <div className={archive.archive}>
-              <ArchiveIssue date={draft.date} />
+              <ArchiveIssue key={draft.date} date={draft.date} />
             </div>
           )}
+          <div className={archive.issueBar}>
+            {!draft.original && (
+              <button onClick={() => navigate(draft.date, original)}>
+                {original ? '내 특별판 보기' : '원본 지면 보기'}
+              </button>
+            )}
+            {!original && (
+              <button onClick={edit}><ImagePlus size={16}/>특별판 편집</button>
+            )}
+            {savedItem ? (
+              <Link href={MEMORY_PATHS.drawer + '#issue=' + encodeURIComponent(savedItem.id)} className={archive.saved}>
+                <Check size={16}/> 내 보관함 보기
+              </Link>
+            ) : (
+              <button className={archive.primary} onClick={saveDrawer}>
+                <Bookmark size={16} /> 보관함에 담기
+              </button>
+            )}
+          </div>
         </div>
         <div className={archive.rail}>
           <div className={styles.stubPaper} data-phase={phase} ref={machine}>
@@ -470,6 +475,7 @@ function ResultBody({
               />
             </div>
           </div>
+          {original && <DayPrices date={draft.date} />}
           {original && memories.length > 0 && (
             <section className={archive.notes}>
               <h3>그날의 내 사진과 기록</h3>
@@ -488,15 +494,10 @@ function ResultBody({
               ))}
             </section>
           )}
-          <section className={archive.explore}>
-            <h2>추억 체험</h2>
-            {draft.date === '2009-11-28' && <StreetPost date={draft.date} articles={articles} />}
-            <SnackShop />
-          </section>
         </div>
       </div>
       {original && (
-        <section className={archive.stories}>
+        <section id="day-stories" className={archive.stories}>
           <div className={archive.recordTitle}>
             <h2>그날의 주요 기사</h2>
             <span>{issueDate === draft.date ? issueDate : '대체 지면 · ' + issueDate}</span>
@@ -526,6 +527,10 @@ function ResultBody({
           <Printer /> 영수증 인쇄
         </button>
       </div>
+      <footer className={archive.returnBar}>
+        <Link href={dialUrl}><ArrowLeft size={16}/> {draft.date.replaceAll('-', '.')} 타임머신으로</Link>
+        <Link href={MEMORY_PATHS.collections}>주제로 읽는 시간 →</Link>
+      </footer>
       <dialog ref={dialog} className={styles.editor} aria-label="나만의 1면 편집" onClose={() => setEditing(false)}>
         <button className={styles.closeEditor} aria-label="편집 닫기" onClick={() => dialog.current?.close()}>
           <X />
@@ -557,6 +562,27 @@ function ResultBody({
       {opened && <ArticleModal article={opened} date={issueDate} onClose={() => setOpened(null)} />}
       {celebrate && <StampCelebration content={celebrate} onClose={() => setCelebrate(null)} />}
     </div>
+  );
+}
+
+function DayPrices({ date }: { date: string }) {
+  const entries = itemMultiples(date).filter(item => ['jajangmyeon', 'bus', 'subway'].includes(item.id));
+  if (!entries.length) return null;
+  const period = CPI_MONTHLY[date.slice(0, 7)] === undefined ? date.slice(0, 4) + '년 평균' : date.slice(0, 7);
+  return (
+    <section className={archive.cost}>
+      <h2>그때와 지금의 생활 물가</h2>
+      <p>서울 · {period} 대비 {ITEM_PRICES.now.replace('-', '년 ').replace(' 0', ' ')}월</p>
+      <ul>
+        {entries.map(item => {
+          const change = Math.round((item.multiple - 1) * 100);
+          const label = item.multiple >= 1.1 ? item.multiple.toFixed(1) + '배'
+            : change === 0 ? '변동 없음' : Math.abs(change) + (change > 0 ? '% 상승' : '% 하락');
+          return <li key={item.id}><PriceIcon id={item.id} size={42}/>{item.name}<strong>{label}</strong></li>;
+        })}
+      </ul>
+      <small>국가데이터처 · 품목별 소비자물가지수 기준</small>
+    </section>
   );
 }
 

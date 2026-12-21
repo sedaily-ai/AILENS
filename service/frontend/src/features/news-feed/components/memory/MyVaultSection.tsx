@@ -32,7 +32,7 @@ export function MyVaultPreview() {
           {recent.map(item => {
             const note = notes[item.id];
             return <li key={item.id}>
-              <Link className={v.card} href={MEMORY_PATHS.drawer} aria-label={`${koDay(item.date)} 지면 보기`}>
+              <Link className={v.card} href={`${MEMORY_PATHS.drawer}#issue=${encodeURIComponent(item.id)}`} aria-label={`${koDay(item.date)} 지면 보기`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={note?.photo ?? newspaperThumbUrl(item.date)} alt="" loading="lazy" draggable={false} onError={event => { event.currentTarget.style.visibility = 'hidden'; }} />
                 <span className={v.cardMeta}><b>{koDay(item.date)}</b>{note && note.people.length > 0 ? <Companions names={note.people} size={22} label={false} /> : <small>{item.original ? '지면' : '특별판'}</small>}</span>

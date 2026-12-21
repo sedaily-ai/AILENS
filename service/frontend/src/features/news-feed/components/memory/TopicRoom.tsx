@@ -7,6 +7,7 @@ import { CurationArt, CurationArtDefs } from './CurationArt';
 import { curations, type Curation } from './data/curations';
 import { useCurationProfile } from './lib/curationProfile';
 import { useDrawer } from './lib/memoryStore';
+import { ChristmasRoom } from './ChristmasRoom';
 import r from './topicRoom.module.css';
 
 const dot = (iso: string) => iso.replaceAll('-', '.');
@@ -33,6 +34,7 @@ export function TopicRoom({ id }: { id: string }) {
   if (!item) return <main className={r.missing}><p>찾는 주제가 없어요.</p><Link href="/timemachine">타임머신으로 돌아가기</Link></main>;
 
   const born = profile?.born ?? null;
+  if (id === 'cur-christmas') return <ChristmasRoom born={born} />;
   const first = item.days[0];
   const last = item.days[item.days.length - 1];
   const title = born && item.kind === 'yearly' ? `${born}년생의 ${item.title.replace(/는 어땠을까$/, '')}` : item.title;

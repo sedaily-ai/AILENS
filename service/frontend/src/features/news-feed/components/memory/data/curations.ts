@@ -1,3 +1,4 @@
+import { eves } from './christmas';
 import type { Journey } from './journeys';
 
 /**
@@ -48,7 +49,7 @@ export const CURATION_CATEGORIES: readonly [CurationCategory | 'all', string][] 
 ];
 
 export const curations: Curation[] = [
-  { curated: true, id: 'cur-christmas', interest: 'christmas', photo: '/timemachine/eras/2009.webp', insight: '1면의 성탄 소식이 해마다 무엇과 함께 실렸는지 비교해 보면, 시대의 걱정거리가 보입니다.', kind: 'yearly', category: 'yearly', title: '크리스마스는 어땠을까', blurb: '1965년부터 2024년까지, 성탄 전야의 1면을 나란히 펼쳐 봅니다.', cover: '1965', days: ['1965-12-24', '1975-12-24', '1995-12-24', '2005-12-24', '2015-12-24', '2024-12-24'], notes: ['1965년 성탄 전야의 1면', '1975년 성탄 전야의 1면', '1995년 성탄 전야의 1면', '2005년 성탄 전야의 1면', '2015년 성탄 전야의 1면', '2024년 성탄 전야의 1면'] },
+  { curated: true, id: 'cur-christmas', interest: 'christmas', kind: 'yearly', category: 'yearly', title: '크리스마스는 어땠을까', blurb: '명동에서 만나자는 약속, 거리에서 듣던 합창. 일곱 번의 크리스마스이브를 펼칩니다.', cover: '1965', days: eves.map(eve => eve.year + '-12-24'), notes: eves.map(eve => eve.title) },
   { curated: true, id: 'cur-car', interest: 'car', photo: '/timemachine/eras/1970.webp', insight: '초기 지면은 생산과 수출을, 최근 지면은 전기차와 배터리를 말합니다.', kind: 'change', category: 'tech', title: '달려 온 시간, 자동차', blurb: '첫 국산차가 거리에 나오던 때부터 전기차까지, 자동차가 바꾼 생활.', cover: '1976', days: ['1976-02-28', '1996-01-04', '2008-01-03', '2015-12-09', '2021-02-23'], notes: ['국산 승용차가 거리에 나오기 시작하던 무렵', '자동차가 집집마다 늘어나던 1990년대', '새해 자동차 시장 전망이 실리던 때', '친환경차 경쟁이 본격화되던 무렵', '전기차 전용 모델이 나오던 무렵'] },
   { curated: true, id: 'cur-seoul', interest: 'seoul', region: 'seoul', photo: '/timemachine/eras/2025.webp', insight: '도로와 철도에서 시작해 사람이 걷는 공간으로, 도시의 관심이 옮겨 갑니다.', kind: 'change', category: 'city', title: '서울은 어떻게 변했나', blurb: '고속도로와 지하철, 올림픽과 청계천. 도시의 얼굴이 바뀐 날들.', cover: '1970', days: ['1970-07-08', '1974-08-16', '1988-09-17', '1994-10-22', '2005-10-01', '2017-04-04'], notes: ['서울과 부산을 잇는 고속도로가 열린 다음 날', '서울에 지하철이 처음 달린 다음 날', '서울 올림픽이 막을 올린 날', '다리가 무너진 다음 날, 안전을 다시 묻던 아침', '복원된 청계천이 시민에게 열린 날', '초고층 타워가 문을 연 무렵'] },
   { curated: true, id: 'cur-ai', interest: 'ai', photo: '/timemachine/memories.webp', insight: '"기계가 이겼다"에서 "어떻게 함께 쓸까"로, 질문이 바뀌었습니다.', kind: 'change', category: 'tech', title: 'AI, 바둑판에서 일상까지', blurb: '알파고 대국에서 생성형 AI까지, 기계가 생각하기 시작한 10년.', cover: '2016', days: ['2016-03-10', '2016-03-16', '2022-12-08', '2023-03-16', '2025-01-31'], notes: ['인공지능과 바둑 대국이 시작된 무렵', '대국이 끝나고 AI를 다시 보게 된 때', '대화형 AI가 화제가 되기 시작한 무렵', '더 강한 AI 모델이 공개되던 무렵', 'AI 경쟁이 국가 단위로 커지던 때'] },

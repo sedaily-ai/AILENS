@@ -345,8 +345,10 @@
 .makerSide .front .subline{margin-bottom:10px;overflow-wrap:anywhere}
 
 /* 타임머신 발행대 */
-.root:has(.press){background:var(--grain),#faf7f0;color:#28231b;min-height:100vh}
-.page:has(.press){max-width:1540px;padding:2.1vw 3vw 80px}
+.root:has(.press){background:var(--grain),#f8f2e6;color:#172f38;min-height:100vh}
+.page:has(.press){max-width:none;padding:0 0 42px}
+.press{--issue-width:min(1110px,92%)}
+.press>.pressActions{width:var(--issue-width);margin-inline:auto;flex-wrap:wrap}
 .pressHeader,
 .pressHeader nav,
 .pressActions,
@@ -426,7 +428,7 @@ body:has(.editor[open]){overflow:hidden}
 .pressActions span{display:none}
 }
 @media(max-width:820px){
-.page:has(.press){padding:18px 14px 64px}
+
 .pressHeader{flex-wrap:wrap}
 .pressHeader nav{order:3;width:100%;justify-content:space-around;gap:4px}
 .pressHeader nav button{gap:4px;font-size:12px}
