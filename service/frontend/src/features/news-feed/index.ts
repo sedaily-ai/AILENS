@@ -20,6 +20,7 @@ export { MemoryResult } from './components/memory/MemoryResult';
 export { MemoryCollections, JourneyDrawer, JourneyDecks } from './components/memory/MemoryCollections';
 export { MyVaultPreview } from './components/memory/MyVaultSection';
 export { MyAlbum } from './components/memory/MyAlbum';
+export { CurationShelf } from './components/memory/CurationShelf';
 export { PaperStack } from './components/memory/PaperStack';
 export { useDrawer } from './components/memory/lib/memoryStore';
 export { MemoryNav } from './components/memory/MemoryNav';

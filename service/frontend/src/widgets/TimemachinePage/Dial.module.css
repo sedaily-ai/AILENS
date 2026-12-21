@@ -1,10 +1,11 @@
 .root{
-  --gold: #ffcf89;
+  --gold: #e3c296;
   --serif: 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif;
   position: relative;
   min-height: 100vh;
   color: #fff4df;
-  background: #141310;
+  /* 단색 밤(청흑색 잉크 — 파랑을 거의 빼서 지면이 가장 밝게 보이게) — 위에 빛을 겹치면 반투명 막을 쓰는 구역마다 경계가 생긴다 */
+  background: #0c0e14;
   word-break: keep-all;
   overflow-x: clip;
 }
@@ -34,7 +35,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(#141310cc, #14131099 30%, #141310ee 78%, #141310);
+  background: linear-gradient(#0c0e14cc, #0c0e1499 30%, #0c0e14ee 78%, #0c0e14);
 }
 @keyframes fade{
   from {
@@ -86,7 +87,7 @@
   margin: 0;
   font-size: 13px;
   letter-spacing: 0.14em;
-  color: #e96536;
+  color: var(--gold);
   text-align: center;
 }
 .year{
@@ -103,7 +104,7 @@
   height: 48px;
   border: 1px solid #fff4df55;
   border-radius: 50%;
-  background: #14131066;
+  background: #0c0e1466;
 }
 .year > button:disabled{
   opacity: 0.25;
@@ -185,7 +186,7 @@
 .scrub input{
   flex: 1;
   height: 44px;
-  accent-color: #e96536;
+  accent-color: #e3c296;
   cursor: pointer;
 }
 .draw{
@@ -204,7 +205,7 @@
   padding: 0 26px;
   border: 1px solid var(--gold);
   border-radius: 99px;
-  background: #14131099;
+  background: #0c0e1499;
   color: var(--gold);
   font: inherit;
   font-weight: 700;
@@ -305,7 +306,7 @@
   margin: 0;
   font: 12px / 1.4 ui-monospace, monospace;
   letter-spacing: 0.14em;
-  color: #984321;
+  color: #9a6b35;
 }
 .shelfHead{
   display: flex;
@@ -328,7 +329,7 @@
   font-size: 15px;
 }
 .shelfHead a:hover{
-  color: #943816;
+  color: #9a6b35;
 }
 .shelfHead svg{
   width: 18px;
@@ -615,7 +616,7 @@
   align-items: center;
   gap: 14px;
   padding: 14px 16px 18px;
-  background: #141310ee;
+  background: #0c0e14ee;
   animation: fade 0.2s ease-out;
 }
 .zoom img{
@@ -700,7 +701,7 @@
   margin-top: -24px;
   border: 1px solid #f3eee2aa;
   border-radius: 0;
-  background: #14131099;
+  background: #0c0e1499;
   color: #f3eee2;
 }
 .zoomPrev{
@@ -969,3 +970,10 @@
 .turnShade{ position:absolute; inset:0; }
 .turnCast{ position:absolute; top:0; bottom:0; display:none; }
 @media (prefers-reduced-motion: reduce){ .card img[data-ready]{ animation:none } }
+
+/* 밤(다이얼) → 새벽 → 아침(종이). 보라를 빼고 먹 → 장밋빛 흙색 → 바랜 살구 → 종이로, 시대 사진·지면에서 뽑은 색, 길게(약 680px) 천천히 번지게.
+   양 끝(밤, 종이)에 거리를 더 주어 시작과 끝이 티 나지 않게 하고, 잡음 층은 밤색을 밝혀 경계선을 만들어서 쓰지 않는다 */
+.dial + .shelf{ padding-top:clamp(480px,40vw,580px);
+  background:
+    radial-gradient(80% 260px at 50% 320px, #c98f7a1a, transparent 75%),
+    linear-gradient(in oklab 180deg,#0c0e14 0,#141416 90px,#221d1d 170px,#3a2d2b 240px,#5b4440 310px,#86655c 380px,#b28f7f 450px,#d4b9a4 520px,#eadbc8 590px,#f5efe3 680px); }

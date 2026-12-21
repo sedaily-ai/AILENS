@@ -1,5 +1,6 @@
 'use client';
 
+import { CurationShelf } from './CurationShelf';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import Link from 'next/link';
@@ -8,7 +9,7 @@ import { newspaperThumbUrl } from '../birthday/lib/birthdayNewspaper';
 import { InkFilter } from '../birthday/InkFilter';
 import { MEMORY_PATHS } from './data/memoryRoutes';
 import { SEED_COLLECTIONS, type SeedCollection } from './data/seedCollections';
-import { journeys, type Journey } from './data/journeys';
+import type { Journey } from './data/journeys';
 import { MemoryFrontPage } from './MemoryFrontPage';
 import { MemoryReceipt } from './MemoryReceipt';
 import { ArticleModal } from './ArticleModal';
@@ -33,15 +34,15 @@ type Open = { kind: 'seed'; seed: SeedCollection } | { kind: 'mine'; item: Drawe
 /** 사람들의 컬렉션(스펙 3.3) — 신문·영수증이 겹쳐 쌓인 덱 그리드. 덱을 누르면 서랍이 열린다. */
 export function MemoryCollections() {
   const [open, setOpen] = useState<Open | null>(null);
+  const [topic, setTopic] = useState<Journey | null>(null);
   return <div>
     <InkFilter />
     <header className={styles.pageHead}>
-      <h1>다른 사람들의 기록 서랍</h1>
-      <p className={styles.sectionSub}>신문 묶음을 눌러 그날의 1면과 영수증을 꺼내 보세요.</p>
+      <h1>주제로 읽는 시간</h1>
+      <p className={styles.sectionSub}>자동차, 서울, 크리스마스처럼 하나의 주제로 엮은 서울경제 지면을 펼쳐 보세요.</p>
     </header>
-    <p className={styles.editionNote}>서울경제가 구성한 예시 컬렉션 · 덱 표지는 서울경제 지면 원본입니다.</p>
-    <JourneyDecks items={journeys} from="all" />
-    <p className={styles.editionNote}>하루짜리 서랍</p>
+    <CurationShelf onOpen={setTopic} />
+    <p className={styles.editionNote}>독자의 하루 컬렉션 · 예시</p>
     <ul className={styles.deckGrid}>
       {SEED_COLLECTIONS.map(seed => <li key={seed.id}>
         <button type="button" className={styles.deck} onClick={() => setOpen({ kind: 'seed', seed })} aria-label={`${seed.headline} 서랍 열기`}>
@@ -58,6 +59,7 @@ export function MemoryCollections() {
       </li>)}
     </ul>
     {open && open.kind === 'seed' && <Drawer open={open} level={open.seed.level} onClose={() => setOpen(null)} />}
+    {topic && <JourneyDrawer key={topic.id} journey={topic} onClose={() => setTopic(null)} />}
   </div>;
 }
 
@@ -130,9 +132,11 @@ function Deck({ date, headline, cover, art, count, pages }: { date: string; head
 function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open: Open; level: number; vault?: boolean; onClose: () => void; onRemove?: () => void; onDay?: (index: number) => void }) {
   const date = open.kind === 'seed' ? open.seed.date : open.kind === 'journey' ? open.journey.days[open.index] : open.item.date;
   const headline = open.kind === 'seed' ? open.seed.headline : open.kind === 'journey' ? open.journey.title : open.item.headline;
-  const memo = open.kind === 'seed' ? open.seed.memo : open.kind === 'journey' ? `${vault ? '내 보관함' : '묶음'} ${open.journey.days.length}장 중 ${open.index + 1}번째 지면` : open.item.story;
+  const dayNote = open.kind === 'journey' ? open.journey.notes?.[open.index] : undefined;
+  const curated = open.kind === 'journey' && !!open.journey.curated;
+  const memo = dayNote ? dayNote : open.kind === 'seed' ? open.seed.memo : open.kind === 'journey' ? `${vault ? '내 보관함' : '묶음'} ${open.journey.days.length}장 중 ${open.index + 1}번째 지면` : open.item.story;
   const serial = open.kind === 'mine' ? open.item.serial : `${date.replaceAll('-', '')}-000000`;
-  const owner = open.kind === 'seed' ? `${open.seed.nickname}님의 컬렉션` : open.kind === 'journey' ? (vault ? '내 보관함' : open.journey.reader ? `${open.journey.reader}님의 컬렉션` : '서울경제 컬렉션') : '내 기록';
+  const owner = open.kind === 'seed' ? `${open.seed.nickname}님의 컬렉션` : open.kind === 'journey' ? (curated ? open.journey.title : vault ? '내 보관함' : open.journey.reader ? `${open.journey.reader}님의 컬렉션` : '서울경제 컬렉션') : '내 기록';
   const [rows, setRows] = useState<IndicatorRow[] | null>(null);
   const [articles, setArticles] = useState<ArticlesState>({ status: 'loading' });
   const [article, setArticle] = useState<MemoryArticle | null>(null);
@@ -183,9 +187,10 @@ function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open
     <div className={viewer.scrim} onClick={onClose}>
       <div className={viewer.sheet} role="dialog" aria-modal="true" aria-label={`${owner}: ${headline}`} onClick={event => event.stopPropagation()}>
         <div className={viewer.head}>
-          <h2>{owner}<small>{koDate(date)}{open.kind === 'seed' ? ' · 서울경제 예시 컬렉션' : ''}</small></h2>
+          <h2>{owner}<small>{koDate(date)}{open.kind === 'seed' ? ' · 서울경제 예시 컬렉션' : curated ? ' · 서울경제 큐레이션' : ''}</small></h2>
           <button ref={close} type="button" className={viewer.close} onClick={onClose} aria-label="닫기"><X /></button>
         </div>
+        {dayNote && <p className={viewer.dayNote}>{dayNote}<span>검수 전 예시</span></p>}
         {original
           ? <PaperStack dates={stackDates} index={stackIndex} onChange={i => onDay?.(i)} actions={actions} />
           : <div className={viewer.front}>

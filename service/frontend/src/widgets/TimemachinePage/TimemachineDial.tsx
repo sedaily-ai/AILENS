@@ -7,8 +7,8 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, 
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
-import { JourneyDecks, JourneyDrawer, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
-import { journeys, type Journey } from '@/features/news-feed/components/memory/data/journeys';
+import { CurationShelf, JourneyDrawer, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
+import type { Journey } from '@/features/news-feed/components/memory/data/journeys';
 import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
 import { PageTurn } from './PageTurn';
@@ -575,16 +575,14 @@ export function TimemachineDial() {
       </section>
 
       <section className={s.shelf}>
-        <p className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 COLLECTIONS</p>
+        <p className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 CURATION</p>
         <div className={s.shelfHead}>
-          <h2>시간을 모은 사람들</h2>
+          <h2>주제로 읽는 시간</h2>
           <Link href="/timemachine/collections">
             컬렉션 더보기 <ArrowRight />
           </Link>
         </div>
-        <div className={memoryRootClass} style={{ background: 'transparent', minHeight: 0 }}>
-          <JourneyDecks items={journeys.slice(0, 3)} from="all" onOpen={setDrawer} />
-        </div>
+        <CurationShelf onOpen={setDrawer} />
       </section>
       <section className={s.shelf} id="vault">
         <p className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 MY VAULT</p>
