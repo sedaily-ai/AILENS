@@ -240,7 +240,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
 
   const hero = sectionArticles[0] ?? null;
   const dayPool = hero ? allItems.filter((l) => l.paper_section && l.date === hero.date) : [];
-  const dayTakes = dayTakesOf(dayPool.map((l) => ({ key: l.id, headline: l.headline, sentences: bodySentences(l) })));
+  const dayTakes = dayTakesOf(dayPool.map((l) => ({ key: l.id, headline: l.headline, sentences: lensSentences(l) })));
 
   // 한 면의 내용을 그리는 함수. 날짜 전환 중 두 날짜의 면을 동시에 그려야 해서 분리했다.
   // 2026-12-16 시안 B-2 — 서울경제 종이 지면 1면(e-Paper)과 같은 구성으로 조판한다.

@@ -14,21 +14,21 @@ function withMarks(text: string, marks: string[]): ReactNode {
 
 export function PaperTakes({ takes, hrefOf }: { takes: DayTake[]; hrefOf: (key: string) => string | null }) {
   if (takes.length < 4) return null;
+  const empty = (t: DayTake) => t.text === '';
   return (
     <section className="pt" aria-label="오늘 지면, 에디터 네 명의 한 줄">
       <ul className="pt-row">
         {takes.map((t) => {
           const e = EDITORS.find((x) => x.id === t.id);
           if (!e) return null;
-          const href = hrefOf(t.key);
+          const href = empty(t) ? null : hrefOf(t.key);
           const body = (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={e.image} alt="" width={40} height={40} draggable={false} className="pt-av" />
               <span className="pt-tx">
                 <b>{e.nickname}<small>{t.label}</small></b>
-                <span className="pt-line">{withMarks(t.text, t.marks)}</span>
-                <span className="pt-src">{t.source}</span>
+                {empty(t) ? <span className="pt-line pt-none">오늘은 마음에 드는 게 없네요</span> : <><span className="pt-line">{withMarks(t.text, t.marks)}</span><span className="pt-src">{t.source}</span></>}
               </span>
             </>
           );
@@ -51,6 +51,7 @@ export const PAPER_TAKES_CSS = `
 .pt-tx b { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; letter-spacing: -.01em; }
 .pt-tx small { font-size: 11px; font-weight: 500; color: #8a8172; }
 .pt-line { font: 500 13px/1.55 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pt-none { color: #a39a8a; font-style: normal; }
 .pt-src { font-size: 11px; color: #9a9080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pt-src::before { content: '— '; }
 .pt-line mark { background: linear-gradient(transparent 58%, rgba(236,196,92,.5) 58%); color: inherit; }
