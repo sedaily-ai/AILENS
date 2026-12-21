@@ -84,7 +84,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-photo-cap, .sp-byline { font-family: inherit; }
       .sp-lead-row { border-bottom: 1px solid ${P.rule}; padding-top: 6px; }
       .sp-deck-box { background: transparent; color: ${P.ink}; border-top: 1px solid ${P.rule}; border-bottom: 1px solid ${P.rule}; padding: 3px 0; align-self: stretch; text-align: center; font-size: 12px; }
-      .sp-deck-line { padding-left: 0; font-size: 14px; font-weight: 800; letter-spacing: -.05em; line-height: 1.5; }
+      .sp-deck-line { padding-left: 0; font-family: 'Noto Serif KR', serif; font-size: 14.5px; font-weight: 700; letter-spacing: -.04em; line-height: 1.55; }
       .sp-deck-line::before { content: none; }
       .sp-body { font-size: 12.5px; line-height: 1.62; letter-spacing: -.03em; color: #1a1a1a; }
       .sp-p { text-indent: .5em; }
@@ -94,7 +94,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-second-h { font-size: clamp(19px, 1.9vw, 23px); }
       .sp-side-h { font-size: clamp(21px, 2vw, 26px); }
       .sp-second-line { color: ${P.ink} !important; font-weight: 700 !important; }
-      .sp-side-deck { border-left: none; padding-left: 0; font-size: 13.5px; font-weight: 800; }
+      .sp-side-deck { border-left: none; padding-left: 0; font-family: 'Noto Serif KR', serif; font-size: 14px; font-weight: 700; letter-spacing: -.04em; }
     `,
   },
   retro: {
@@ -263,10 +263,14 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     if (!h) return null;
     const hHref = articleHref(h);
     // 사진은 반드시 그 기사 자신의 사진만 쓴다. 다른 기사 사진을 톱기사 옆에 두면 그 기사 사진으로 오해된다(2026-12-16, 산업면에서 확인).
-    const photo = pickLensPhoto(h);
+    // 한 면 안에서 같은 사진은 한 번만 — 읽는 순서(톱 → 둘째·셋째 → 오른쪽 톱)로 먼저 나온 기사에만 붙이고, 뒤 기사는 사진 없이 제목형으로 둔다(2026-12-21).
+    const seen = new Set<string>();
+    const once = (u: string | null) => { if (!u || seen.has(u)) return null; seen.add(u); return u; };
+    const photo = once(pickLensPhoto(h));
     const seconds = sa.slice(1, 3);
+    const secondPhotos = seconds.map((x) => once(pickLensPhoto(x)));
     const sideTop = sa[3] ?? null;
-    const sidePhoto = sideTop ? pickLensPhoto(sideTop) : null;
+    const sidePhoto = sideTop ? once(pickLensPhoto(sideTop)) : null;
     return (
       <div className="sp-page">
         <div className="sp-main">
@@ -305,8 +309,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           {/* ②③ 둘째·셋째 기사 — 왼쪽 단 안에서 2단으로 나란히(제목 → 사진 → 부제). 오른쪽 단과 높이를 맞춘다. */}
           {seconds.length > 0 && (
             <div className="sp-seconds">
-              {seconds.map((second) => {
-                const sp = pickLensPhoto(second);
+              {seconds.map((second, si) => {
+                const sp = secondPhotos[si];
                 return (
                   <Link key={second.id} href={articleHref(second)} prefetch className="sp-second">
                     <span className="sp-second-h">{paperHeadline(second.headline)}</span>
@@ -484,7 +488,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-paper::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: var(--pt-grain); background-image: ${PAPER_GRAIN}; }
         /* 신문 본문 — 명조, 양끝 맞춤, 문단 첫 줄 들여쓰기. 2단 본문은 단 사이 가는 괘선.
            word-break: keep-all — break-all이면 "4.0%"가 "4. / 0%"로, 단어가 음절 중간에서 끊겼다(2026-12-20). 긴 영문·URL만 overflow-wrap으로 넘긴다. */
-        .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: justify; word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
+        .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: start; word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
         .sp-p { display: block; text-indent: .7em; }
         .sp-p + .sp-p { margin-top: 2px; }
         .sp-body-2col { margin-top: 12px; }
