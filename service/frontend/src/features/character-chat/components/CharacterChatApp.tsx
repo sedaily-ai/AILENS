@@ -146,12 +146,9 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                         <button className={`cc-poster${st ? '' : ' cc-poster-off'}`} style={{ background: e.tone.bg }} onClick={() => setView({ v: 'char', editor: e.id })}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
-                          {st?.photo && <span className="cc-p-news" style={{ backgroundImage: `url(${st.photo})` }} aria-hidden />}
                           <span className="cc-p-bot">
-                            <i className="cc-p-role">{e.nickname} · {e.name}</i>
+                            <i className="cc-p-role">{e.nickname}</i>
                             <b>{st ? st.headline : '오늘은 쉬어요'}</b>
-                            <span className="cc-p-line">{st && t ? t.line : `오늘 지면에 ${e.nickname}의 분야 소식이 없어요`}</span>
-                            <span className="cc-p-tags">{st ? `#${st.category || '오늘의사안'} #${e.nickname} #기사근거` : '#오늘은쉬어요'}</span>
                             {(shownLikes(e.id) > 0 || shownChats(e.id) > 0) && <span className="cc-p-stat">{shownLikes(e.id) > 0 && <>♥ {compact(shownLikes(e.id))}</>}{shownChats(e.id) > 0 && <> 💬 {compact(shownChats(e.id))}</>}</span>}
                           </span>
                         </button>

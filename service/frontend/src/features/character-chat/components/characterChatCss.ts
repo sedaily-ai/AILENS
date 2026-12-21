@@ -39,13 +39,13 @@ export const CHARACTER_CHAT_CSS = `
 .cc-p-small { object-fit: contain; object-position: center 30%; padding: 18% 14% 40%; }
 .cc-poster-off .cc-p-img { filter: grayscale(.85) brightness(.55); }
 .cc-p-news { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 10px; background: #2a2622 center/cover; border: 2px solid rgba(255,255,255,.7); }
-.cc-p-role { align-self: flex-start; font-style: normal; font-size: 11.5px; color: #f1ece2; background: rgba(12,11,10,.7); padding: 3px 9px; border-radius: 999px; }
+.cc-p-role { font-style: normal; font-size: 12.5px; font-weight: 700; color: #f1ece2; opacity: .85; }
 .cc-poster > span { position: relative; z-index: 2; }
 .cc-p-news { position: absolute !important; }
 .cc-p-top { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(12,11,10,.55); }
 .cc-p-top em { font-style: normal; font-size: 12px; }
 .cc-p-bot { display: flex; flex-direction: column; gap: 4px; }
-.cc-p-bot b { font-size: 14px; line-height: 1.35; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-p-bot b { font-size: 15px; line-height: 1.35; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-p-line { font-size: 12px; color: #d8d1c3; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-p-tags { font-size: 11px; color: #a79f90; }
 .cc-empty { margin: 24px 18px; color: #a79f90; font-size: 13.5px; text-align: center; }
