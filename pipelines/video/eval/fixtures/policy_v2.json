@@ -1,0 +1,41 @@
+{
+ "title": "policy_v2",
+ "note": "시험용 손작성 각본(LLM 생성물 아님)",
+ "cuts": [
+  {
+   "type": "highlight",
+   "narration": "오는 23일, 제2차 공공기관 지방 이전 대상이 발표될 예정입니다.",
+   "caption": "23일 발표"
+  },
+  {
+   "type": "highlight",
+   "narration": "지방시대위원회 심의와 의결을 거칩니다. 대상 기관은 아직 공개되지 않았습니다.",
+   "caption": "심의·의결 절차"
+  },
+  {
+   "type": "highlight",
+   "narration": "발표 전인데 한국은행 등이 반발한다고 임광현 대통령 비서실장이 말했습니다.",
+   "caption": "한국은행 반발"
+  },
+  {
+   "type": "highlight",
+   "narration": "비서실장은 이전이라는 “대의”에 동참해 달라고 했습니다.",
+   "caption": "동참 요청"
+  },
+  {
+   "type": "highlight",
+   "narration": "청와대와 정부는 흔들림 없이 추진하겠다는 입장입니다.",
+   "caption": "추진 입장"
+  },
+  {
+   "type": "highlight",
+   "narration": "당정은 이전 기관의 의견도 듣겠다고 했습니다. 특별공급 같은 인센티브도 예고했습니다.",
+   "caption": "이전 지원책"
+  },
+  {
+   "type": "highlight",
+   "narration": "법률 개정 등 제도적 기반 마련에도 협력하기로 했습니다.",
+   "caption": "제도 기반 협력"
+  }
+ ]
+}

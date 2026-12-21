@@ -1,0 +1,41 @@
+{
+ "title": "dram_v1",
+ "note": "시험용 손작성 각본(LLM 생성물 아님)",
+ "cuts": [
+  {
+   "type": "highlight",
+   "narration": "옴디아는 내년 D램 평균 가격이 기가비트당 2.36달러까지 오른다고 봅니다.",
+   "caption": "D램 2.36달러"
+  },
+  {
+   "type": "highlight",
+   "narration": "올해 1.67달러보다 높은 값입니다.",
+   "caption": "올해 대비 상승"
+  },
+  {
+   "type": "highlight",
+   "narration": "2028년은 2.21달러, 2030년은 1.44달러로 내려갈 전망입니다.",
+   "caption": "이후 하락 전망"
+  },
+  {
+   "type": "highlight",
+   "narration": "단가가 내려가도 판매량이 더 크게 늘어 매출은 증가할 것으로 예상합니다.",
+   "caption": "단가 하락 속 성장"
+  },
+  {
+   "type": "highlight",
+   "narration": "삼성전자는 2030년까지 생산능력의 70%를 장기공급계약으로 채울 계획입니다.",
+   "caption": "장기계약 확대"
+  },
+  {
+   "type": "highlight",
+   "narration": "유진투자증권은 내년 삼성 HBM 가격이 일반 D램을 넘을 것으로 봅니다.",
+   "caption": "HBM 역전 전망"
+  },
+  {
+   "type": "highlight",
+   "narration": "시장에서 “정점론”이 나오지만 업계는 호황이 이어질 것으로 분석합니다.",
+   "caption": "호황 지속 전망"
+  }
+ ]
+}

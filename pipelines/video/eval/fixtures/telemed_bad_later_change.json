@@ -1,0 +1,46 @@
+{
+ "title": "telemed_v1",
+ "note": "시험용 손작성 각본(LLM 생성물 아님)",
+ "cuts": [
+  {
+   "type": "highlight",
+   "narration": "비대면 진료는 24일 제도화를 앞두고 있습니다.",
+   "caption": "제도화 코앞"
+  },
+  {
+   "type": "highlight",
+   "narration": "복지부가 마련한 시행규칙과 고시 개정안이 논의 대상입니다.",
+   "caption": "복지부 개정안"
+  },
+  {
+   "type": "highlight",
+   "narration": "초진은 환자 주소지와 같은 시·도의 의원에서만 허용합니다.",
+   "caption": "초진 지역 제한"
+  },
+  {
+   "type": "highlight",
+   "narration": "월 500건 제한은 시행 전에 삭제됐습니다.",
+   "caption": "제한 삭제"
+  },
+  {
+   "type": "highlight",
+   "narration": "닥터나우 등 스타트업은 서비스가 축소될 것이라고 주장합니다.",
+   "caption": "스타트업 주장"
+  },
+  {
+   "type": "highlight",
+   "narration": "이 장관은 11일 규제합리화위원회 회의에 직접 참석했습니다.",
+   "caption": "위원회 직접 참석"
+  },
+  {
+   "type": "highlight",
+   "narration": "이소영 중소벤처기업부 장관은 장관급이나 차관급 회의를 제안했습니다.",
+   "caption": "관계 부처 회의"
+  },
+  {
+   "type": "highlight",
+   "narration": "이 장관이 막판 조율에 나서려는 것으로 분석됩니다.",
+   "caption": "막판 조율 분석"
+  }
+ ]
+}
