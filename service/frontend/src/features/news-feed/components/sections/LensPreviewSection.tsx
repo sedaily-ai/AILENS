@@ -149,6 +149,39 @@ function fitParas(paras: string[], budget: number): { take: string[]; rest: stri
 // 칸별 글자 수 예산 — 톱 부제 옆, 톱 사진 아래(2단), 둘째·셋째 기사, 오른쪽 톱(사진 있을 때/없을 때)
 // 톱·둘째·셋째는 글을 넉넉히 주고 칸 높이에 맞춰 아래를 흐리게 끊는다(.sp-fill). 오른쪽 톱만 글자 수로 자른다.
 const FIT = { lead: 900, second: 600, sidePhoto: 170, sideNoPhoto: 420 };
+// 칸 높이를 채우는 본문(2026-12-21) — 칸이 정한 높이를 줄 높이의 배수로 내려 맞춰(--fill-h) 항상 온전한 줄에서 끊고,
+// 넘치는 글이 있을 때만 마지막 줄을 흐리게 하고 "기사 계속 ▸"를 보인다(종이 신문의 "○면에 계속"). 칸 크기가 바뀌면 다시 잰다.
+// 표시만 바꾸는 DOM 조작이라 상태를 두지 않는다(리렌더 없음). "기사 계속"은 visibility로만 숨겨 자리를 지켜 레이아웃이 흔들리지 않게 한다.
+function FillBody({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const contRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const cont = contRef.current;
+    if (!el || !cont) return;
+    const measure = () => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
+      const box = el.clientHeight;
+      const lines = Math.max(1, Math.floor((box + 1) / lh));
+      const more = el.scrollHeight > box + 1;
+      el.style.setProperty('--fill-h', `${lines * lh}px`);
+      el.dataset.more = more ? '1' : '0';
+      cont.style.visibility = more ? 'visible' : 'hidden';
+      // 줄 배수로 내려 맞추고 남은 틈(1줄 미만)만큼 "기사 계속"을 끌어올려 흐린 줄 바로 아래 붙인다.
+      cont.style.transform = `translateY(${-Math.max(0, box - lines * lh)}px)`;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <>
+      <span ref={ref} className="sp-body sp-fill">{children}</span>
+      <span ref={contRef} className="sp-cont" aria-hidden style={{ visibility: 'hidden' }}>기사 계속 ▸</span>
+    </>
+  );
+}
 // 네 가지 시선이 뽑아 쓸 기사 문장 — 부제 줄과 본문 문장.
 const lensSentences = (l: CmsLens) => [...bodySentences(l), ...deckLines(l.context)];
 const lensFormats = (l: CmsLens) => (l.lenses ?? []).map((f) => f.label);
@@ -307,9 +340,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                   <span key={k} className="sp-deck-line">{line}</span>
                 ))}
               </span>
-              <span className="sp-body sp-fill">
-                {leadFit.take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
-              </span>
+              <FillBody>{leadFit.take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
               <span className="sp-byline">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
               <span className="sp-more">기사 전문 <span aria-hidden>→</span></span>
             </Link>
@@ -341,9 +372,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
                       <span key={k} className="sp-deck-line sp-second-line">{line}</span>
                     ))}
-                    <span className="sp-body sp-fill">
-                      {fitParas(bodySentences(second), FIT.second).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
-                    </span>
+                    <FillBody>{fitParas(bodySentences(second), FIT.second).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
                     <span className="sp-byline">{kstDateTimeLabel(second.published_at) ?? second.date.replaceAll('-', '.')}</span>
                   </Link>
                 );
@@ -487,7 +516,13 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-deck-col { display: flex; flex-direction: column; gap: 12px; }
         /* 칸 높이에 맞춰 본문 채우기(2026-12-21) — 넓은 화면: 본문은 자기 크기를 주장하지 않고(contain: size) 남은 높이를 채운 뒤 아래를 흐리게.
            톱은 사진 높이, 둘째·셋째는 두 칸 중 긴 쪽에 맞춰 바닥선이 맞는다. 좁은 화면: 8줄까지만. */
-        .sp-fill { overflow: hidden; max-height: calc(1.62em * 8); -webkit-mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); }
+        .sp-fill { overflow: hidden; max-height: calc(1.62em * 8); }
+        /* 넘칠 때만: 온전한 줄까지(--fill-h)만 보이고 마지막 한 줄 반을 흐리게. 그 아래는 잘라 낸다. */
+        .sp-fill[data-more='1'] { -webkit-mask-image: linear-gradient(#000 calc(var(--fill-h, 100%) - 2.2em), transparent var(--fill-h, 100%)); mask-image: linear-gradient(#000 calc(var(--fill-h, 100%) - 2.2em), transparent var(--fill-h, 100%)); }
+        .sp-cont { display: block; margin-top: -8px; text-align: right; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: ${PAPER.meta}; }
+        a:hover .sp-cont, a:focus-visible .sp-cont { color: ${PAPER.accent}; }
+        /* 외톨이 단어 방지 — 문단 마지막 줄에 한두 글자만 남지 않게 줄바꿈을 고르게 */
+        .sp-p { text-wrap: pretty; }
         @media (min-width: 640px) {
           .sp-fill { contain: size; flex: 1 1 0; max-height: none; min-height: calc(1.62em * 6); }
           .sp-second .sp-fill { min-height: calc(1.62em * 7); }
