@@ -10,6 +10,8 @@ export interface CastMember {
   image: string;
   tone: { bg: string; fg: string };
   voice?: string;
+  /** 음성이 읽는 대본 — 화면에 같은 글을 보여 주어 듣는 말과 보이는 말이 같게 한다. */
+  voiceText?: string;
   /** 오늘 지면 전체를 안내하는 길잡이 캐릭터(분야 에디터와 달리 특정 분야 사안을 맡지 않는다). */
   guide?: boolean;
   /** 아직 열리지 않은 캐릭터 — 목록에는 흐리게 보이지만 누를 수 없다. */
@@ -23,7 +25,7 @@ const GUIDES: CastMember[] = [
 
 export const CAST: CastMember[] = [
   ...GUIDES,
-  ...EDITORS.filter((e) => inCast(e.id)).map((e) => ({ id: e.id, nickname: e.nickname, role: e.role, image: e.image ?? '', tone: e.tone, voice: e.voice, soon: !isOpen(e.id) })),
+  ...EDITORS.filter((e) => inCast(e.id)).map((e) => ({ id: e.id, nickname: e.nickname, role: e.role, image: e.image ?? '', tone: e.tone, voice: e.voice, voiceText: e.intro, soon: !isOpen(e.id) })),
 ];
 /** 지금 대화할 수 있는 캐릭터만. */
 export const OPEN_CAST: CastMember[] = CAST.filter((c) => !c.soon);

@@ -415,7 +415,8 @@ function CharIntro({ liked, likeCount, chats, onLike, editorId, stories, topics,
         <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
         <button className="cc-back cc-float" onClick={onBack} aria-label="뒤로">‹</button>
         <div className="cc-ci-say">
-          <p>{pe.greet}</p>
+          {/* 음성이 있으면 음성이 읽는 대본(intro)을 그대로 보여 준다 — 듣는 말과 보이는 말이 같도록. */}
+          <p>{e.voice && e.voiceText ? e.voiceText.split('\n\n').map((t) => <span key={t} style={{ display: 'block' }}>{t}</span>) : pe.greet}</p>
           {e.voice && <button className="cc-ci-voice" onClick={voice}>{playing ? '■ 멈추기' : '▶ 인사 듣기'}</button>}
         </div>
       </div>
