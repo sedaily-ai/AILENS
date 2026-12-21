@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { Quote } from 'lucide-react';
 import { formatLetterDate, type IssueLetter } from '@/features/letter';
+import type { ArticleBookmark } from '@/entities/user';
 import type { useDashboardArchive } from '../lib/news/useDashboardArchive';
 import type { NewsArticle } from '../lib/news/newsModel';
 import { sentenceSourceHref } from '../lib/drawerModel';
 import { TimeVaultCard } from './TimeVaultCard';
 
 // 스크랩북 — 담아 둔 레터·밑줄 그은 문장·타임머신 지면을 오려 붙인 종이처럼 한 판에 모은다.
-export function Scrapbook({ letters, loading, failed, onRetry, onRemove, archive, articles, allLetters }: {
-  letters: IssueLetter[]; loading: boolean; failed: boolean; onRetry: () => void; onRemove: (slug: string) => void;
+export function Scrapbook({ savedArticles = [], letters, loading, failed, onRetry, onRemove, archive, articles, allLetters }: {
+  savedArticles?: ArticleBookmark[]; letters: IssueLetter[]; loading: boolean; failed: boolean; onRetry: () => void; onRemove: (slug: string) => void;
   archive: ReturnType<typeof useDashboardArchive>; articles: NewsArticle[]; allLetters: IssueLetter[];
 }) {
   const sentence = archive.sentences[0];
@@ -27,8 +28,12 @@ export function Scrapbook({ letters, loading, failed, onRetry, onRemove, archive
         <Link href={`/letter/${encodeURIComponent(letter.slug)}`} prefetch={false}><h3>{letter.title}</h3>{letter.deck && <p>{letter.deck}</p>}</Link>
         <button type="button" className="sb-remove" onClick={() => onRemove(letter.slug)} aria-label={`${letter.title} 스크랩 빼기`}>빼기</button>
       </article>)}
+    {savedArticles.filter(a => a.content.available && a.content.href).slice(0, 4).map(a => <article key={a.article_id} className="sb-clip sb-letter">
+      <div className="sb-meta"><span>저장한 기사</span></div>
+      <Link href={a.content.href!} prefetch={false}><h3>{a.content.title}</h3>{a.content.summary && <p>{a.content.summary}</p>}</Link>
+    </article>)}
     <div className="sb-clip sb-vault"><TimeVaultCard /></div>
-    {!loading && !failed && !letters.length && <p className="sb-clip sb-note sb-empty">마음에 든 레터를 스크랩하면 여기에 모여요.</p>}
+    {!loading && !failed && !letters.length && !savedArticles.length && <p className="sb-clip sb-note sb-empty">마음에 든 레터를 스크랩하면 여기에 모여요.</p>}
   </div>;
 }
 

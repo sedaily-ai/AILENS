@@ -76,7 +76,7 @@ function MyLensDashboard() {
   const needsShelf = needsLetters;
   const shelf = useLetterShelf(needsShelf);
   const archive = useDashboardArchive(tab === 'archive');
-  const articleShelf = useArticleShelf(tab === 'archive');
+  const articleShelf = useArticleShelf(tab === 'archive' || tab === 'home');
   const follow = useFollowedEditors(tab === 'home');
   const data = useDashboardLetters(needsLetters && shelf.ready);
   const rawProfile = server.data?.profile.data;
@@ -141,7 +141,7 @@ function MyLensDashboard() {
 
             <section id="ml-saved" className="ml2-scrap" aria-labelledby="ml-saved-title">
               <header className="ml2-head"><h2 id="ml-saved-title">스크랩북 <span className="ml-heading-count">{shelf.ready ? savedTotal : ''}</span></h2><Link href="/my-lens?tab=archive" className="ml-text-link ml2-all">내 서랍에서 전체 보기 <ChevronRight size={14} /></Link></header>
-              <Scrapbook letters={savedLetters} loading={data.loading || !shelf.ready} failed={shelf.ready && !shelf.available} onRetry={shelf.retry} onRemove={toggleSaved} archive={homeArchive} articles={news.articles} allLetters={letters} />
+              <Scrapbook savedArticles={articleShelf.items} letters={savedLetters} loading={data.loading || !shelf.ready} failed={shelf.ready && !shelf.available} onRetry={shelf.retry} onRemove={toggleSaved} archive={homeArchive} articles={news.articles} allLetters={letters} />
             </section>
 
             <MyEditors follow={follow} />
