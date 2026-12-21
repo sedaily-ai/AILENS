@@ -205,6 +205,27 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
     }
   };
   const [pickG, setPickG] = useState<GlanceId | null>(null);
+  // 시간대를 고르면 그 펭귄이 뒤뚱뒤뚱 왼쪽으로 걸어 나간 뒤(약 1초) 다음 질문이 들어온다. 움직임 줄이기 설정이면 바로 넘어간다.
+  const [leaving, setLeaving] = useState<Moment['id'] | null>(null);
+  // 이전·다음 화살표 — 뒤로 간 답은 기억해 두었다가 다음 화살표로 다시 앞으로 간다(새로 고르면 지운다).
+  const [ahead, setAhead] = useState<{ m?: Moment['id']; g?: GlanceId }>({});
+  const step = pickG ? 2 : pickM ? 1 : 0;
+  const goPrev = () => {
+    if (leaving) return;
+    if (pickG) { setAhead((a) => ({ ...a, g: pickG })); setPickG(null); } else if (pickM) { setAhead((a) => ({ ...a, m: pickM })); setPickM(null); }
+  };
+  const goNext = () => {
+    if (leaving) return;
+    if (step === 0 && ahead.m) pickMoment(ahead.m);
+    else if (step === 1 && ahead.g) { setPickG(ahead.g); trackEvent('home_glance_select', { glance: ahead.g }); }
+  };
+  const canNext = !leaving && ((step === 0 && !!ahead.m) || (step === 1 && !!ahead.g));
+  const chooseMoment = (id: Moment['id']) => {
+    if (leaving) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setAhead({}); pickMoment(id); return; }
+    setLeaving(id);
+    window.setTimeout(() => { setAhead({}); pickMoment(id); setLeaving(null); }, 1050);
+  };
   const pickMoment = (id: Moment['id']) => {
     setPickM(id);
     trackEvent('home_moment_select', { moment: id });
@@ -323,11 +344,70 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
         .xv-sub { margin: 0; font-size: 13px; opacity: .75; }
         .xv-result { justify-content: center; min-height: 84px; }
         .xv-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 640px; }
-        .xv .xv-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 10px; border: 0; border-radius: 18px; background: none; font: inherit; color: inherit; cursor: pointer; transition: transform .2s cubic-bezier(.2,.8,.2,1); outline: none; -webkit-tap-highlight-color: transparent; }
-        .xv .xv-opt:hover { transform: translateY(-4px); }
-        .xv .xv-opt:focus-visible { background: rgba(255,255,255,.4); }
-        .xv-opt span { font-size: 13.5px; font-weight: 700; }
-        .xv-bar { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
+        .xv .xv-opt { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .4s ease; outline: none; -webkit-tap-highlight-color: transparent; }
+        .xv .xv-opt:hover:not(:disabled) { transform: translateY(-4px); }
+        .xv .xv-opt:focus-visible .xv-sc { box-shadow: 0 0 0 3px rgba(255,255,255,.95); }
+        .xv .xv-opt[data-off] { opacity: 0; transform: scale(.94); }
+        .xv .xv-opt:disabled { cursor: default; }
+        .xv-lb { text-align: center; font-size: 13.5px; font-weight: 700; }
+        .xv-sc { position: relative; display: block; height: 118px; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 22px -14px rgba(17,34,58,.55), inset 0 0 0 1px rgba(255,255,255,.35); }
+        .xv-bg, .xv-fg { position: absolute; inset: 0; display: block; }
+        /* 출근길 — 지하철 창밖으로 도시가 흘러간다 */
+        .xv-sc-walk { background: linear-gradient(#bfe0f5, #eaf5fb 70%, #dfe9ef); }
+        .xv-sc-walk .xv-bg { background: repeating-linear-gradient(90deg, #9db8cc 0 22px, transparent 22px 40px, #8ea9be 40px 58px, transparent 58px 92px); -webkit-mask: linear-gradient(transparent 52%, #000 52%, #000 86%, transparent 86%); mask: linear-gradient(transparent 52%, #000 52%, #000 86%, transparent 86%); background-size: 184px 100%; animation: xv-city 5s linear infinite; opacity: .75; }
+        .xv-sc-walk .xv-fg { background: linear-gradient(transparent 78%, #6f8396 78%); }
+        @keyframes xv-city { to { background-position-x: -184px; } }
+        /* 점심 — 얼음판 위, 얼음판이 물결에 흔들린다 */
+        .xv-sc-lunch { background: linear-gradient(#dff3fb, #b9e2f3 60%, #8fcbe6); }
+        .xv-sc-lunch .xv-bg { inset: auto 10% 12px 10%; height: 30px; border-radius: 18px 18px 10px 10px; background: linear-gradient(#ffffff, #e3f4fb); box-shadow: 0 8px 0 -2px #bfe3f3; animation: xv-floe 3.2s ease-in-out infinite; }
+        .xv-sc-lunch .xv-fg { background: repeating-linear-gradient(100deg, transparent 0 14px, rgba(255,255,255,.35) 14px 16px); -webkit-mask: linear-gradient(transparent 80%, #000); mask: linear-gradient(transparent 80%, #000); animation: xv-wave 4s linear infinite; background-size: 60px 100%; }
+        @keyframes xv-floe { 50% { transform: translateY(4px) rotate(-1.2deg); } }
+        @keyframes xv-wave { to { background-position-x: 60px; } }
+        /* 퇴근길 — 노을 */
+        .xv-sc-commute-home { background: linear-gradient(#ffb48a, #ff8f9b 55%, #d86f9a); }
+        .xv-sc-commute-home .xv-bg { inset: auto auto 26px 50%; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; background: #fff1c9; box-shadow: 0 0 40px 14px rgba(255,236,170,.65); animation: xv-sun 4s ease-in-out infinite; }
+        .xv-sc-commute-home .xv-fg { background: linear-gradient(transparent 76%, #8a4f86 76%); }
+        @keyframes xv-sun { 50% { transform: translateY(5px); } }
+        /* 자기 전 — 밤하늘, 별이 깜빡인다 */
+        .xv-sc-bed { background: linear-gradient(#1a2347, #2e3a73); }
+        .xv-sc-bed .xv-bg { background: radial-gradient(1.6px 1.6px at 18% 24%, #fff, transparent), radial-gradient(1.4px 1.4px at 38% 14%, #fff, transparent), radial-gradient(1.8px 1.8px at 62% 28%, #fff, transparent), radial-gradient(1.4px 1.4px at 80% 16%, #fff, transparent), radial-gradient(1.2px 1.2px at 90% 40%, #fff, transparent); animation: xv-twinkle 2.6s ease-in-out infinite; }
+        .xv-sc-bed .xv-fg { background: linear-gradient(transparent 80%, #232c59 80%); }
+        @keyframes xv-twinkle { 50% { opacity: .35; } }
+        .xv-sc-glance { background: linear-gradient(160deg, var(--g1), var(--g2)); }
+        .xv-sc-glance .xv-bg { background: radial-gradient(120px 90px at 22% 12%, rgba(255,255,255,.75), transparent 70%); }
+        .xv-sc-glance .xv-fg { background: radial-gradient(70px 40px at 80% 100%, var(--g3), transparent 75%); opacity: .55; }
+        .xv-g-text { --g1: #fff3df; --g2: #f6dcb4; --g3: #f0b46a; }
+        .xv-g-comic { --g1: #ffe6ee; --g2: #f6c3d3; --g3: #ef8fb0; }
+        .xv-g-sound { --g1: #ece6ff; --g2: #cfc3f5; --g3: #9b86e6; }
+        .xv-g-video { --g1: #dff6f3; --g2: #b3e3dd; --g3: #5fc3b8; }
+        .xv-art img, .xv-art svg { filter: drop-shadow(0 10px 10px rgba(17,34,58,.22)); }
+        .xv-opt:hover:not(:disabled) .xv-sc-glance { box-shadow: 0 16px 28px -14px rgba(17,34,58,.5), inset 0 0 0 1px rgba(255,255,255,.7); }
+        .xv-art { position: absolute; left: 0; right: 0; top: 0; height: 118px; display: grid; place-items: center; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+        .xv-opt:hover:not(:disabled) .xv-art { transform: scale(1.08) rotate(-1.5deg); }
+        /* 펭귄 — 카드 위에 서 있고, 고르면 뒤뚱뒤뚱 왼쪽으로 걸어 나간다 */
+        .xv-pen { position: absolute; left: 0; right: 0; top: 0; height: 118px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; pointer-events: none; z-index: 2; }
+        .xv-pen-in { display: block; transform-origin: 50% 100%; }
+        .xv-pen img { filter: drop-shadow(0 6px 6px rgba(17,34,58,.25)); }
+        .xv-opt:hover:not(:disabled) .xv-pen-in { animation: xv-hop .5s ease-in-out; }
+        @keyframes xv-hop { 40% { transform: translateY(-8px) rotate(-3deg); } }
+        .xv-opt.is-leaving { z-index: 5; }
+        .xv-opt.is-leaving .xv-pen { animation: xv-walk 1.05s cubic-bezier(.5,0,.8,.5) forwards; }
+        .xv-opt.is-leaving .xv-pen-in { animation: xv-wob .26s ease-in-out infinite alternate; }
+        .xv-opt.is-leaving .xv-sc { opacity: .0; transition: opacity .5s ease .25s; }
+        .xv-opt.is-leaving .xv-lb { opacity: 0; transition: opacity .3s ease; }
+        @keyframes xv-walk { to { transform: translateX(-980px); } }
+        @keyframes xv-wob { from { transform: rotate(-10deg) translateY(0); } to { transform: rotate(10deg) translateY(-4px); } }
+        @media (prefers-reduced-motion: reduce) { .xv-bg, .xv-fg, .xv-opt .xv-pen-in { animation: none !important; } }
+        .xv-bar { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 8px; }
+        .xv .xv-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.65); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: inherit; display: inline-grid; place-items: center; padding: 0; cursor: pointer; transition: transform .15s ease, background .15s ease, opacity .2s ease; }
+        .xv .xv-arrow:hover:not(:disabled) { background: #fff; transform: scale(1.08); }
+        .xv .xv-arrow:disabled { opacity: .3; cursor: default; }
+        @media (min-width: 900px) {
+          .xv { position: relative; }
+          .xv .xv-arrow { position: absolute; top: 96px; z-index: 6; }
+          .xv .xv-prev { left: -8px; }
+          .xv .xv-next { right: -8px; }
+        }
         @media (prefers-reduced-motion: reduce) { .xv-track, .xv-panel { transition: none; } }
         .mpk-thread { display: flex; flex-direction: column; gap: 12px; padding-bottom: 6px; }
         .mpk-me-btn { border: none; font: inherit; cursor: pointer; }
@@ -494,9 +574,10 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
                   <p className="xv-q">뉴스는 주로 언제 보세요?{dist && <small> · {dist.total}명 참여</small>}</p>
                   <div className="xv-opts">
                     {MOMENTS.map((m) => (
-                      <button key={m.id} type="button" className="xv-opt" tabIndex={curM ? -1 : 0} onClick={() => pickMoment(m.id)}>
-                        <Mascot name={SCENE_OF_MOMENT[m.id]} height={64} />
-                        <span>{m.short}</span>
+                      <button key={m.id} type="button" className={`xv-opt${leaving === m.id ? ' is-leaving' : ''}`} data-off={leaving && leaving !== m.id ? '1' : undefined} tabIndex={curM ? -1 : 0} disabled={!!leaving} onClick={() => chooseMoment(m.id)}>
+                        <span className={`xv-sc xv-sc-${m.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
+                        <span className="xv-pen"><span className="xv-pen-in"><Mascot name={`combo-${SCENE_OF_MOMENT[m.id] as 'walk' | 'lunch' | 'commute' | 'bed'}-text`} height={84} breathe={leaving !== m.id} /></span></span>
+                        <span className="xv-lb">{m.short}</span>
                       </button>
                     ))}
                   </div>
@@ -505,9 +586,10 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
                   <p className="xv-q">{curM ? `${curM.short}엔 무엇부터 눈에 들어와요?` : ' '}</p>
                   <div className="xv-opts">
                     {GLANCES.map((g) => (
-                      <button key={g.id} type="button" className="xv-opt" tabIndex={curM && !curG ? 0 : -1} onClick={() => { setPickG(g.id); trackEvent('home_glance_select', { glance: g.id }); }}>
-                        <GlanceArt id={g.id} size={64} />
-                        <span>{g.label}</span>
+                      <button key={g.id} type="button" className="xv-opt" tabIndex={curM && !curG ? 0 : -1} onClick={() => { setAhead({}); setPickG(g.id); trackEvent('home_glance_select', { glance: g.id }); }}>
+                        <span className={`xv-sc xv-sc-glance xv-g-${g.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
+                        <span className="xv-art"><GlanceArt id={g.id} size={84} /></span>
+                        <span className="xv-lb">{g.label}</span>
                       </button>
                     ))}
                   </div>
@@ -523,8 +605,10 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
               </div>
             </div>
             <div className="xv-bar">
+              <button type="button" className="xv-arrow xv-prev" aria-label="이전 질문" disabled={step === 0 || !!leaving} onClick={goPrev}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
               {curM ? <button type="button" className="mpk-fold" onClick={resetPicks}>↺ 다시 고르기</button> : <button type="button" className="mpk-fold" aria-expanded={clock} onClick={() => setClock(!clock)}>{clock ? '시계 닫기' : '시계로 보기'}</button>}
               <button type="button" className="mpk-fold" onClick={toggleFold}>접기</button>
+              <button type="button" className="xv-arrow xv-next" aria-label="다음 질문" disabled={!canNext} onClick={goNext}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
             </div>
             {clock && !curM && <div className="mpk-clockwrap"><MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact /></div>}
           </>
