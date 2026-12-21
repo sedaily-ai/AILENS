@@ -11,7 +11,7 @@ import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
 // 대화의 재료는 오늘 지면이고 답은 기사 근거로만 한다. 말투 서버 지원 전 1단계라 질문 뒤에 에디터 시점 지시를 붙여 기존 챗으로 보낸다.
-type View = { v: 'hub' } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string; opening?: string; via?: 'story' };
+type View = { v: 'hub' } | { v: 'char'; editor: string } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string; opening?: string; via?: 'story' | 'char' };
 interface Ev { title: string; date?: string; link?: string }
 interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?: string }
 
@@ -82,7 +82,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
     setSaved(next);
     try { localStorage.setItem(SAVED, JSON.stringify(next)); } catch { /* 무시 */ }
   };
-  const story = view.v !== 'hub' ? stories.find((s) => s.id === view.id) : undefined;
+  const story = view.v === 'story' || view.v === 'room' ? stories.find((s) => s.id === view.id) : undefined;
 
   return (
     <div className="cc">
@@ -112,7 +112,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
                     const por = portraitOf(e.id);
                     return (
                       <li key={e.id}>
-                        <button className={`cc-poster${st ? '' : ' cc-poster-off'}`} style={{ background: e.tone.bg }} onClick={() => { if (st && t) setView({ v: 'room', id: st.id, editor: e.id, opening: t.line }); else if (stories[0]) setView({ v: 'story', id: stories[0].id }); }}>
+                        <button className={`cc-poster${st ? '' : ' cc-poster-off'}`} style={{ background: e.tone.bg }} onClick={() => setView({ v: 'char', editor: e.id })}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
                           {st?.photo && <span className="cc-p-news" style={{ backgroundImage: `url(${st.photo})` }} aria-hidden />}
@@ -176,6 +176,8 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
           </>
         )}
 
+        {view.v === 'char' && <CharIntro editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => setView({ v: 'hub' })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
+
         {view.v === 'story' && story && (
           <>
             <div className={`cc-hero cc-hero-char${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
@@ -213,7 +215,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
           </>
         )}
 
-        {view.v === 'room' && story && <Room key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView(view.via === 'story' ? { v: 'story', id: story.id } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
+        {view.v === 'room' && story && <Room key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
       </div>
     </div>
   );
@@ -298,5 +300,60 @@ function Room({ story, editorId, opening, initial, onSave, situation, onSituatio
         </form>
       </footer>
     </div>
+  );
+}
+
+function CharIntro({ editorId, stories, topics, saved, onSave, onBack, onStart, onTopic }: { editorId: string; stories: ChatStory[]; topics: EditorTopics; saved: string[]; onSave: (id: string) => void; onBack: () => void; onStart: (storyId: string, opening?: string) => void; onTopic: (storyId: string) => void }) {
+  const e = edOf(editorId);
+  const sc = scriptOf(editorId);
+  const [more, setMore] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  if (!e) return null;
+  const t = topics[editorId];
+  const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
+  const por = portraitOf(editorId);
+  const paras = e.intro.split(/\n+/).filter(Boolean);
+  const startId = st?.id ?? stories[0]?.id;
+  const voice = () => {
+    if (!e.voice) return;
+    if (!audio.current) { audio.current = new Audio(e.voice); audio.current.onended = () => setPlaying(false); }
+    if (playing) { audio.current.pause(); setPlaying(false); } else { void audio.current.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); }
+  };
+  return (
+    <>
+      <div className={`cc-hero cc-hero-char${por ? '' : ' cc-hero-sm'}`} style={{ background: e.tone.bg }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
+        <button className="cc-back cc-float" onClick={onBack} aria-label="뒤로">‹</button>
+      </div>
+      <section className="cc-sheet">
+        <h1>{e.nickname}</h1>
+        <p className="cc-deck">{e.summary}</p>
+        <div className="cc-tags"><span>#{e.role}</span><span>#{e.mbti}</span>{e.when && <span>#{e.when}에 만나요</span>}</div>
+        {e.voice && <button className="cc-voice" onClick={voice}>{playing ? '■ 멈추기' : '▶ 목소리 듣기'}</button>}
+      </section>
+      <h2 className="cc-h">소개</h2>
+      <div className="cc-detail">
+        {(more ? paras : paras.slice(0, 1)).map((x, i) => <p key={i}>{x}</p>)}
+        <p className="cc-for">{e.forWhom}</p>
+        {paras.length > 1 && <button className="cc-more" onClick={() => setMore(!more)}>{more ? '접기 ⌃' : '더보기 ⌄'}</button>}
+      </div>
+      <h2 className="cc-h">이런 이야기를 좋아해요</h2>
+      <div className="cc-tags cc-tags-pad">{e.topics.slice(0, 8).map((x) => <span key={x.slug}>#{x.name}</span>)}</div>
+      <h2 className="cc-h">오늘 고른 주제</h2>
+      {st && t ? (
+        <button className="cc-cast" onClick={() => onTopic(st.id)}>
+          <span className="cc-thumb cc-thumb-sm" style={st.photo ? { backgroundImage: `url(${st.photo})` } : undefined} />
+          <span><b>{st.headline}</b><small>{t.line}</small></span>
+        </button>
+      ) : <p className="cc-empty cc-empty-l">오늘은 {e.nickname}의 분야 소식이 없어요. 다른 사안으로 이야기할 수 있어요.</p>}
+      <h2 className="cc-h">이렇게 물어보세요</h2>
+      <div className="cc-ask">{sc.replies.map((r) => <span key={r}>“{r}”</span>)}</div>
+      <div className="cc-cta">
+        <button className="cc-go" disabled={!startId} onClick={() => startId && onStart(startId, t?.line)}>{e.nickname}와 대화 시작하기</button>
+        {st && <button className="cc-save" aria-pressed={saved.includes(st.id)} onClick={() => onSave(st.id)} aria-label="저장">{saved.includes(st.id) ? '★' : '☆'}</button>}
+      </div>
+    </>
   );
 }
