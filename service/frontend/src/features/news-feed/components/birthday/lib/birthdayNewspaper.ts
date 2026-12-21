@@ -24,10 +24,14 @@ export function newspaperImageUrl(date: string) {
   const [year, month] = date.split('-');
   return `${NEWSPAPER_BASE}/img/${year}/${month}/${date.replaceAll('-', '')}.jpg`;
 }
-/** 신문 미리보기는 축소된 사본을 전송하고, 확대 화면은 원본을 쓴다. */
-export function newspaperPreviewUrl(date: string) {
+/** 신문 미리보기는 축소된 사본을 전송하고, 확대 화면은 원본을 쓴다. width는 next.config의 images.deviceSizes 중 하나여야 한다(기본 1024). */
+export function newspaperPreviewUrl(date: string, width: number = 1024) {
   const original = `${SITE_URL}${newspaperImageUrl(date)}`;
-  return `/_next/image?url=${encodeURIComponent(original)}&w=1024&q=75`;
+  return `/_next/image?url=${encodeURIComponent(original)}&w=${width}&q=75`;
+}
+/** 표시 폭이 기기마다 다른 카드용 반응형 srcset — 모바일(≈48vw)은 480·640을, 넓은 화면은 768·1024를 받는다. widths는 next.config의 images.deviceSizes 값. */
+export function newspaperPreviewSrcSet(date: string, widths: readonly number[] = [480, 640, 768, 1024]) {
+  return widths.map((w) => `${newspaperPreviewUrl(date, w)} ${w}w`).join(', ');
 }
 /** 카드·덱처럼 작게 쓰는 미리보기(폭 640). 원본이 없는 날짜는 404라서 쓰는 쪽이 onError 로 걸러낸다. */
 export function newspaperThumbUrl(date: string) {

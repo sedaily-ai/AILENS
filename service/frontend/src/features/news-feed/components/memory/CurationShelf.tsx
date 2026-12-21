@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { INTERESTS, REGIONS, TEAMS, curations, type Curation, type InterestId, type RegionId, type TeamId } from './data/curations';
@@ -13,6 +13,26 @@ const label = <T extends string>(list: readonly [T, string][], id: T | null) => 
 /** 받침 유무로 조사 고르기(을/를, 은/는). */
 const josa = (word: string, withBatchim: string, without: string) => { const code = word.charCodeAt(word.length - 1) - 0xac00; return code >= 0 && code <= 11171 && code % 28 ? withBatchim : without; };
 const teamName = (id: TeamId | null) => TEAMS.find(team => team.id === id)?.name ?? '';
+
+/** 표지 스프라이트(features·covers)는 선반이 화면에 가까워질 때까지 받지 않는다 — /timemachine 첫 화면에서는 둘 다 접힌 선반(약 800px 아래)에 있어 첫 로딩 대역폭을 1.2MB 넘게 먹었다. 여유 100px만 둬서 첫 화면에서는 아직 받지 않고, 스크롤로 선반이 다가오면 미리 받기 시작한다. */
+function useNearView<T extends HTMLElement>(margin = '100px 0px') {
+  const ref = useRef<T>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const timer = window.setTimeout(() => setNear(true), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setNear(true); io.disconnect(); }
+    }, { rootMargin: margin });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near, margin]);
+  return [ref, near] as const;
+}
 
 /** 오른쪽 아래 상징 — 해마다 주제는 날짜, 나머지는 첫 해(태어난 해가 있으면 그때 나이). */
 const mark = (item: Curation, born: number | null) => {
@@ -30,7 +50,7 @@ const covers: Record<string, number> = {
 };
 const spreads = ['cur-movies', 'cur-drama', 'cur-baseball', 'cur-seoul'];
 
-function Card({ item, born, featured = false, describe = false }: { item: Curation; born: number | null; featured?: boolean; describe?: boolean }) {
+function Card({ item, born, featured = false, describe = false, art = true }: { item: Curation; born: number | null; featured?: boolean; describe?: boolean; art?: boolean }) {
   const spread = featured ? spreads.indexOf(item.id) : -1;
   const index = spread >= 0 ? spread : covers[item.id] ?? (14 + Math.max(0, TEAMS.findIndex(t => t.id === item.team)) % 2);
   const columns = spread >= 0 ? 2 : 4;
@@ -42,11 +62,11 @@ function Card({ item, born, featured = false, describe = false }: { item: Curati
   return <li className={c.card}>
     <Link href={`/timemachine/topic/${item.id}`} className={c.cardLink} aria-label={`${title} 펼쳐 보기`}>
       <span aria-hidden="true" className={c.poster} data-scene={item.interest} data-spread={spread}
-        style={{
+        style={art ? {
           backgroundImage: `url(/timemachine/${spread >= 0 ? 'features' : 'covers'}.webp)`,
           backgroundSize: `${102 * columns}% ${height * columns}%`,
           backgroundPosition: `${position(index % columns, 102)}% ${position(Math.floor(index / columns), height)}%`,
-        }}>
+        } : undefined}>
         {spread === 0 && <><b className={c.sign}>극 장</b><i className={c.reel} /><i className={c.reel} /></>}
         {!featured && item.interest === 'car' && <><i className={c.hub} /><i className={c.hub} /></>}
         {!featured && <small>{mark(item, born)}</small>}
@@ -67,7 +87,7 @@ function Pending({ title }: { title: string }) {
 }
 
 /** 가로로 넘기는 한 줄. */
-function Row({ title, kicker, items, born, pending }: { title: string; kicker?: string; items: readonly Curation[]; born: number | null; pending?: string[] }) {
+function Row({ title, kicker, items, born, pending, art = true }: { title: string; kicker?: string; items: readonly Curation[]; born: number | null; pending?: string[]; art?: boolean }) {
   const track = useRef<HTMLUListElement>(null);
   const slide = (dir: number) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: 'smooth' });
   if (!items.length && !pending?.length) return null;
@@ -80,7 +100,7 @@ function Row({ title, kicker, items, born, pending }: { title: string; kicker?: 
       </div>
     </div>
     <ul ref={track} className={c.track}>
-      {items.map(item => <Card key={item.id} item={item} born={born} />)}
+      {items.map(item => <Card key={item.id} item={item} born={born} art={art} />)}
       {pending?.map(name => <Pending key={name} title={name} />)}
     </ul>
   </section>;
@@ -146,10 +166,11 @@ export function CurationShelf() {
   const profile = useCurationProfile();
   const [editing, setEditing] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [rootRef, art] = useNearView<HTMLDivElement>();
   if (editing) {
-    return <div className={c.root}>
+    return <div className={c.root} ref={rootRef}>
       <Picker initial={profile} onCancel={() => setEditing(false)} onDone={next => { saveCurationProfile(next); setEditing(false); }} />
-      <Row title="먼저 둘러보기" items={curations.filter(item => !item.team && !item.region || item.id === 'cur-seoul').slice(0, 8)} born={null} />
+      <Row title="먼저 둘러보기" items={curations.filter(item => !item.team && !item.region || item.id === 'cur-seoul').slice(0, 8)} born={null} art={art} />
       <p className={c.fine}>AI로 그린 표지 · 취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
     </div>;
   }
@@ -162,7 +183,7 @@ export function CurationShelf() {
   const rest = curations.filter(item => !shown.has(item.id) && !item.team && !(item.region && item.region !== 'seoul'));
   const likes = interests.map(id => label(INTERESTS, id)).slice(0, 3).join('·') + (interests.length > 3 ? ' 등' : '');
   const who = [home && home !== 'etc' ? `${label(REGIONS, home)}에서 자란` : '', born ? `${born}년생` : ''].filter(Boolean).join(' ');
-  return <div className={c.root} data-paused={paused}>
+  return <div className={c.root} data-paused={paused} ref={rootRef}>
     <div className={c.hello}>
       <h3>{profile ? `${who ? who + ', ' : ''}${likes}${josa(likes, '을', '를')} 좋아하는 당신에게` : '극장과 안방에서 만난 이야기'}</h3>
       <div className={c.actions}>
@@ -171,14 +192,14 @@ export function CurationShelf() {
       </div>
     </div>
     <ul className={c.features}>
-      {mine.slice(0, 2).map(item => <Card key={item.id} item={item} born={born} featured />)}
+      {mine.slice(0, 2).map(item => <Card key={item.id} item={item} born={born} featured art={art} />)}
     </ul>
-    <Row title="내가 고른 다른 주제" items={mine.slice(2)} born={born} />
+    <Row title="내가 고른 다른 주제" items={mine.slice(2)} born={born} art={art} />
     {(myTeam.length > 0 || (home && home !== 'etc')) && <Row kicker="내 고향 · 내 팀"
       title={[home && home !== 'etc' ? `${label(REGIONS, home)}의 시간` : '', team ? `${teamName(team)}와 함께한 날들` : ''].filter(Boolean).join(', ')}
-      items={[...myTeam, ...homeItems, ...homeTeams]} born={born}
+      items={[...myTeam, ...homeItems, ...homeTeams]} born={born} art={art}
       pending={home && home !== 'etc' && home !== 'seoul' && !homeItems.length ? [`${label(REGIONS, home)}${josa(label(REGIONS, home), '은', '는')} 어떻게 변했나`] : undefined} />}
-    <Row title="다른 주제 둘러보기" items={rest} born={born} />
+    <Row title="다른 주제 둘러보기" items={rest} born={born} art={art} />
     <p className={c.fine}>AI로 그린 표지 · 취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
   </div>;
 }

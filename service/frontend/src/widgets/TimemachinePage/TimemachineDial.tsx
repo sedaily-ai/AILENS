@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Bookmark, Dices, Hand, ZoomIn, X } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
-import { newspaperPreviewUrl, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
+import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
 import { CurationShelf, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
@@ -36,6 +36,11 @@ const WHEEL_STEP = 40; // 트랙패드 좌우 스와이프가 이만큼 쌓이�
 const WHEEL_COOLDOWN = 280; // ms — 관성 스크롤이 여러 장을 넘기지 않게 한다
 const DRAG_STEP = 50; // px
 const FIRST_DAY = '1960-08-01';
+// 다이얼 지면 카드는 최대 425px 폭(--w)이라 1024px 썸네일은 2.4배 과했다. 768px(deviceSizes 값)이면 가장 큰 카드에서도 약 1.8배라 지면 글자를 읽기에 충분하고, 첫 화면 지면 3장의 전송량이 약 1.1MB에서 약 0.6MB로 줄어든다.
+const DIAL_PAPER_WIDTH = 768;
+// 카드 폭은 CSS의 --w(모바일 min(48vw,29svh), 데스크톱 clamp(204px,min(30vw,34svh),425px))를 따른다.
+// 브라우저가 이 크기와 DPR로 srcSet(480/640/768/1024w)을 고르므로, 모바일은 480·640w만 받고 1024w까지 쓰지 않는다.
+const DIAL_PAPER_SIZES = '(max-width: 720px) 48vw, (max-height: 1250px) 34svh, 425px';
 const pad = (n: number) => String(n).padStart(2, '0');
 const toIso = (y: number, m: number, d: number) => y.toString().padStart(4, '0') + '-' + pad(m) + '-' + pad(d);
 const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -70,6 +75,8 @@ export function TimemachineDial() {
   const [exact, setExact] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  // 각 지면 카드가 실제로 받은 이미지 주소(currentSrc) — 페이지 넘김 연출이 같은 파일을 다시 받지 않게 쓴다.
+  const [loadedSrc, setLoadedSrc] = useState<Record<string, string>>({});
   const applyId = useRef(0);
   const typing = useRef<number | null>(null);
   const timers = useRef<number[]>([]);
@@ -97,8 +104,9 @@ export function TimemachineDial() {
   const date = exact ?? dialDate;
   const era = eraOf(Number(date.slice(0, 4)));
   const background = era === 1960 ? 'seoul-1960-street' : 'eras/' + era;
-  const markReady = useCallback((day: string) => {
+  const markReady = useCallback((day: string, src?: string) => {
     setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
+    if (src) setLoadedSrc(prev => prev[day] === src ? prev : { ...prev, [day]: src });
   }, []);
   // 가운데 지면 날짜가 바뀌면, 직전 지면이 이미 불러와져 있을 때 그 지면이 말려 넘어가는 연출을 건다.
   const [prevDate, setPrevDate] = useState(date);
@@ -465,15 +473,19 @@ export function TimemachineDial() {
               const img = (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={newspaperPreviewUrl(day)}
+                  src={newspaperPreviewUrl(day, DIAL_PAPER_WIDTH)}
+                  srcSet={newspaperPreviewSrcSet(day)}
+                  sizes={DIAL_PAPER_SIZES}
                   alt={near === 0 ? day + ' 서울경제 1면' : ''}
                   draggable={false}
                   data-ready={loaded[day] ? '' : undefined}
                   ref={loaded[day] ? undefined : el => {
                     // SSR 중 이미 로드된 지면은 load 이벤트가 다시 오지 않는다.
-                    if (el?.complete && el.naturalWidth) markReady(day);
+                    if (el?.complete && el.naturalWidth) markReady(day, el.currentSrc || el.src);
                   }}
-                  onLoad={() => markReady(day)}
+                  onLoad={(event) => {
+                    markReady(day, event.currentTarget.currentSrc || event.currentTarget.src);
+                  }}
                   onError={(event) => {
                     const el = event.currentTarget;
                     if (el.getAttribute('src') !== newspaperImageUrl(day)) el.src = newspaperImageUrl(day);
@@ -494,7 +506,7 @@ export function TimemachineDial() {
                   <span className={s.magnifier} aria-hidden="true">
                     <span>지면 확대</span><ZoomIn size={19} strokeWidth={1.8} />
                   </span>
-                  {turn && <PageTurn key={turn.key} src={newspaperPreviewUrl(turn.from)} dir={turn.dir} onDone={endTurn} />}
+                  {turn && <PageTurn key={turn.key} src={loadedSrc[turn.from] ?? newspaperPreviewUrl(turn.from, DIAL_PAPER_WIDTH)} dir={turn.dir} onDone={endTurn} />}
                 </Link>
               ) : (
                 <button key={day} type="button" className={s.card + (loaded[day] ? '' : ' ' + s.loading)} style={style} onClick={() => go(o)} aria-label={day.slice(0, 4) + '년으로 넘기기'} tabIndex={-1}>
