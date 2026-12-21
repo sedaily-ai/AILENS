@@ -266,9 +266,8 @@ export const ARTICLE_LENSES_CSS = `
 @media (max-width: 600px) { .lv-text { -webkit-line-clamp: 3; font-size: 13px; line-height: 1.55; } .lv-words > span { width: 34px; height: 34px; } }
 
 /* ── 중앙 몰입 보기 — 카드 틀 없이 깊은 배경 위에 콘텐츠만. 조작은 얇은 막대로, 가만히 있으면 흐려진다 ── */
-.lvm-back { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; background: rgba(18,14,10,.5); backdrop-filter: blur(9px) saturate(.9); animation: lvm-fade .35s ease-out; color: #f6f1e5; }
+.lvm-back { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; background: rgba(14,11,8,.78); backdrop-filter: blur(14px) saturate(.85); animation: lvm-fade .35s ease-out; color: #f6f1e5; }
 .lvm { position: relative; isolation: isolate; width: min(780px, 100%); height: 100%; display: flex; flex-direction: column; animation: lvm-rise .45s cubic-bezier(.22,1,.36,1); }
-.lvm::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(12,9,7,.84); -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
 .lvm-prog { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: transparent; z-index: 3; }
 .lvm-prog i { display: block; height: 100%; background: #f1c876; transform-origin: 0 50%; transition: transform .1s linear; }
 .lvm-head { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 16px 20px 28px; text-shadow: 0 1px 10px rgba(0,0,0,.7); transition: opacity .6s ease; }
@@ -316,6 +315,6 @@ export const ARTICLE_LENSES_CSS = `
 @keyframes lvm-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lvm-rise { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes lvm-line { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@media (max-width: 600px) { .lvm::before { -webkit-mask-image: none; mask-image: none; background: rgba(12,9,7,.8); } .lvm-title { display: none; } .lvm-head { padding: 12px 14px 24px; } .lvm-tab { padding: 8px 12px; } .lv-letter { font-size: 21px; } .lv-ring { width: 190px; height: 190px; } .lv-ring img, .lv-ring i { width: 144px; height: 144px; } }
+@media (max-width: 600px) { .lvm-title { display: none; } .lvm-head { padding: 12px 14px 24px; } .lvm-tab { padding: 8px 12px; } .lv-letter { font-size: 21px; } .lv-ring { width: 190px; height: 190px; } .lv-ring img, .lv-ring i { width: 144px; height: 144px; } }
 @media (prefers-reduced-motion: reduce) { .lvm-back, .lvm, .lv-letter > span { animation: none; } .lv-cut { transition: none; opacity: 1; transform: none; } .lvm-head { transition: none; } }
 `;
