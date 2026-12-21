@@ -4,3 +4,5 @@ export { toStories } from './lib/pickEditor';
 export { pickTopics } from './lib/pickTopics';
 export type { ChatStory, EditorTopics } from './types';
 export { portraitOf, CAST_IDS } from './lib/editorScript';
+export { CAST } from './lib/cast';
+export type { CastMember } from './lib/cast';

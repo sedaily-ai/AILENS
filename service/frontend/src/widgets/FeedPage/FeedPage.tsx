@@ -12,7 +12,7 @@ import { Header } from "@/widgets/Header";
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
 import { MomentPicker, SkyBackdrop } from "@/features/onboarding";
-import { CharacterChatBanner } from "./CharacterChatBanner";
+import { CharacterRail } from "./CharacterRail";
 import { pickTopArticle } from "@/shared/lib/content/topArticle";
 import { lensPath } from "@ailens/domain";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
@@ -108,7 +108,7 @@ export function FeedPage({
                   <MomentPicker
                     formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined}
                   />
-                  <CharacterChatBanner />
+                  <CharacterRail />
                 </>
               );
             })()}

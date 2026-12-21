@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { EDITORS, SITUATIONS } from '@ailens/domain';
+import { SITUATIONS } from '@ailens/domain';
+import { CAST, castOf } from '../lib/cast';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
 import type { ChatStory, EditorTopics } from '../types';
-import { scriptOf, portraitOf, inCast, hookOf, personaOf } from '../lib/editorScript';
+import { scriptOf, portraitOf, hookOf, personaOf } from '../lib/editorScript';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
@@ -16,7 +17,6 @@ type View = { v: 'hub' } | { v: 'char'; editor: string } | { v: 'story'; id: str
 interface Ev { title: string; date?: string; link?: string }
 interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?: string }
 
-const CAST = EDITORS.filter((e) => inCast(e.id));
 // 화면 상태를 주소의 쿼리(?v=char&e=…)에 담아 브라우저 뒤로·앞으로 가기가 화면 단위로 동작하게 한다.
 // window.history.pushState 는 Next 가 useSearchParams 와 동기화해 주므로 서버 재요청 없이 화면만 바뀐다.
 const viewToQuery = (v: View): string => {
@@ -28,7 +28,7 @@ const viewToQuery = (v: View): string => {
   if (v.v === 'room') { q.set('s', v.id); q.set('e', v.editor); if (v.via) q.set('via', v.via); if (v.opening) q.set('o', '1'); if (v.q !== undefined) q.set('q', String(v.q)); }
   return `?${q.toString()}`;
 };
-const edOf = (id: string) => EDITORS.find((e) => e.id === id);
+const edOf = castOf;
 const SAVED = 'cc-saved';
 const CONVOS = 'cc-convos';
 const LIKES = 'cc-likes';
@@ -84,7 +84,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   const sp = useSearchParams();
   const view = ((): View => {
     const v = sp.get('v'), s = sp.get('s') ?? '', e = sp.get('e') ?? '';
-    const hasStory = stories.some((x) => x.id === s), hasEd = EDITORS.some((x) => x.id === e);
+    const hasStory = stories.some((x) => x.id === s), hasEd = CAST.some((x) => x.id === e);
     if (v === 'char' && hasEd) return { v: 'char', editor: e };
     if (v === 'story' && hasStory) return { v: 'story', id: s };
     if (v === 'room' && hasStory && hasEd) {
@@ -177,7 +177,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                   ))}
                 </div>
                 <ul className="cc-grid">
-                  {[...CAST].sort((x, y) => Number(!!topics[y.id]) - Number(!!topics[x.id])).filter((e) => who === null || e.id === who).map((e, idx) => {
+                  {[...CAST].sort((x, y) => (Number(!!topics[y.id]) - Number(!!topics[x.id])) || (Number(!!x.guide) - Number(!!y.guide))).filter((e) => who === null || e.id === who).map((e, idx) => {
                     const t = topics[e.id];
                     const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
                     const por = portraitOf(e.id);
@@ -244,7 +244,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className={portraitOf(story.mainEditor) ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={portraitOf(story.mainEditor) ?? edOf(story.mainEditor)?.image} alt="" draggable={false} />
               <button className="cc-back cc-float" onClick={() => goBack({ v: 'hub' })} aria-label="뒤로">‹</button>
-              <span className="cc-hero-tag">{edOf(story.mainEditor)?.nickname} · {edOf(story.mainEditor)?.name}</span>
+              <span className="cc-hero-tag">{edOf(story.mainEditor)?.nickname} · {edOf(story.mainEditor)?.role}</span>
             </div>
             <section className="cc-sheet">
               <div className="cc-sheet-row">
@@ -264,7 +264,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
             <div className="cc-casts">
               {CAST.filter((e) => e.id !== story.mainEditor).map((e) => (
                 <button key={e.id} className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: e.id, via: 'story' })}>
-                  <Face id={e.id} size={44} /><span><b>{e.nickname}</b><small>{e.name}</small></span>
+                  <Face id={e.id} size={44} /><span><b>{e.nickname}</b><small>{e.role}</small></span>
                 </button>
               ))}
             </div>

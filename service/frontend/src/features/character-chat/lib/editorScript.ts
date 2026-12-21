@@ -2,6 +2,7 @@
 export interface EditorScript { action: string; hello: string; replies: string[]; focus: string }
 const DEFAULT: EditorScript = { action: '에디터가 오늘 지면을 펼쳐 놓는다.', hello: '오늘 이 사안, 같이 짚어 볼까요?', replies: ['핵심만 먼저 알려 주세요', '왜 중요한 일인가요?', '내게는 어떤 영향이 있나요?'], focus: '핵심 중심으로' };
 export const SCRIPTS: Record<string, EditorScript> = {
+  penguin: { action: '펭귄이 오늘 지면을 넘기며 어디부터 볼지 표시해 둔다.', hello: '오늘 어디부터 볼까요? 궁금한 걸 말해 주시면 알맞은 에디터를 소개해 드릴게요.', replies: ['오늘 뭐부터 보면 돼요?', '에디터 추천해 주세요', '오늘 가장 큰 소식은요?'], focus: '오늘 지면 전체를 안내하며' },
   mincheol: { action: '분석가가 안경을 고쳐 쓰며 지면의 숫자에 밑줄을 긋는다.', hello: '숫자부터 볼게요. 이 사안에서 먼저 봐야 할 수치가 있어요.', replies: ['가장 중요한 숫자가 뭐예요?', '앞으로 어떻게 될까요?', '비교할 만한 수치가 있나요?'], focus: '숫자와 전망 중심으로' },
   haeun: { action: '이야기꾼이 기사 속 발언에 조용히 표시를 해 둔다.', hello: '이 일 뒤에는 사람이 있어요. 누가 어떤 말을 했는지부터 들려 드릴게요.', replies: ['누가 이런 말을 했나요?', '당사자는 어떤 입장인가요?', '현장 분위기는 어때요?'], focus: '사람의 말과 입장 중심으로' },
   junseo: { action: '실용주의자가 날짜와 절차에 체크 표시를 한다.', hello: '달라지는 것만 말씀드릴게요. 언제부터, 무엇이 바뀌는지요.', replies: ['나한테 달라지는 게 뭐예요?', '언제부터 적용돼요?', '신청하거나 준비할 게 있나요?'], focus: '제도와 달라지는 점 중심으로' },
@@ -31,6 +32,7 @@ export const inCast = (id: string): boolean => id in PORTRAITS;
 
 /** 허브 카드에서 말을 거는 한 줄 — 기사 사실을 담지 않고 에디터의 관점만 드러낸다(클릭하고 싶게 만드는 미끼). */
 const HOOKS: Record<string, string> = {
+  penguin: '오늘 뭐부터 볼지, 같이 골라요',
   mincheol: '감정은 빼고, 숫자만 볼게요',
   haeun: '기사 말고, 사람 얘기 해볼까요?',
   junseo: '그래서 내가 뭘 해야 하냐고요? 알려드림',
@@ -45,6 +47,7 @@ export const hookOf = (id: string): string => HOOKS[id] ?? '오늘 이야기, �
 /** 캐릭터 소개 화면의 말풍선 — 에디터가 1인칭으로 직접 말한다(2026-12-21 초안, 편집팀 확인 필요). 사실·감정을 지어내지 않고 일하는 방식과 좋아하는 분야만 말한다. */
 export interface Persona { greet: string; intro: string; likes: string; traits: [string, string, string] }
 const PERSONAS: Record<string, Persona> = {
+  penguin: { greet: '안녕하세요! 저는 오늘 지면을 안내하는 펭귄이에요.', intro: '어디부터 볼지 모르겠을 때 불러 주세요. 궁금한 걸 말해 주시면 알맞은 에디터를 소개해 드려요.', likes: '오늘 1면 소식, 새로 나온 이야기, 에디터 소개를 좋아해요.', traits: ['친절', '길잡이', '호기심'] },
   mincheol: { greet: '안녕하세요. 저는 뉴스를 볼 때 숫자부터 봐요.', intro: '감정은 잠깐 접어두고, 숫자가 말하는 걸 먼저 들어요. 그래서 제 설명은 짧고 정확한 편이에요.', likes: '금리, 환율, 실적처럼 딱 떨어지는 이야기를 좋아해요. 숫자 하나에서 흐름이 보일 때가 제일 재밌어요.', traits: ['차분함', '꼼꼼함', '근거주의'] },
   haeun: { greet: '안녕하세요. 저는 뉴스 뒤에 있는 사람들 이야기가 자꾸 눈에 들어와요.', intro: '천천히, 같이 읽어요. 누가 어떤 말을 했는지, 그 말이 어떤 하루에서 나왔는지 생각해 보는 편이에요.', likes: '저출생, 노동, 교육처럼 사람의 삶과 닿아 있는 이야기를 좋아해요.', traits: ['다정함', '섬세함', '경청'] },
   junseo: { greet: '안녕하세요. 달라지는 것만 말씀드릴게요.', intro: '언제부터, 누구에게, 무엇이 바뀌는지. 날짜와 절차를 정확히 짚는 게 제 일이에요.', likes: '제도 변경, 마감일, 신청 방법처럼 바로 쓸 수 있는 정보를 좋아해요.', traits: ['정확함', '성실함', '실용'] },
