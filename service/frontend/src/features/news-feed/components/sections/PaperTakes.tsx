@@ -5,6 +5,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { EDITORS } from '@ailens/domain';
 import { dayTripletsOf, LENS_ORDER, type DayItem, type LensId } from '../../lib/paperLenses';
 import { loadDayItems } from '../../lib/dayItemsApi';
+import { EditorChat, EDITOR_CHAT_CSS } from './EditorChat';
 
 // 오늘 지면 한 줄 — 에디터 4명이 각자의 시선으로 오늘 지면에서 한 줄씩 짚어 준다(기사 문장에서 뽑은 값, 생성 없음). 누르면 그 기사로 간다.
 function withMarks(text: string, marks: string[]): ReactNode {
@@ -14,6 +15,7 @@ function withMarks(text: string, marks: string[]): ReactNode {
 }
 
 export function PaperTakes({ date, hrefOf }: { date: string; hrefOf: (key: string) => string | null }) {
+  const [chatId, setChatId] = useState<LensId | null>(null);
   const [items, setItems] = useState<DayItem[] | null | 'error'>(null);
   useEffect(() => {
     let live = true;
@@ -31,11 +33,12 @@ export function PaperTakes({ date, hrefOf }: { date: string; hrefOf: (key: strin
           const lines = trip?.[id] ?? [];
           return (
             <li key={id} className="pt-cell">
-              <div className="pt-head">
+              <button type="button" className="pt-head" onClick={() => setChatId(id)} aria-label={`${e.nickname}와 대화하기`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={e.image} alt="" width={36} height={36} draggable={false} className="pt-av" />
                 <b>{e.nickname}</b><small>{LABELS[id]}</small>
-              </div>
+                <span className="pt-talk">대화 ▸</span>
+              </button>
               {trip === null ? (
                 <ol className="pt-list" aria-hidden><li className="pt-sk" /><li className="pt-sk" /><li className="pt-sk" /></ol>
               ) : lines.length === 0 ? (
@@ -53,6 +56,7 @@ export function PaperTakes({ date, hrefOf }: { date: string; hrefOf: (key: strin
           );
         })}
       </ul>
+      {chatId && <EditorChat id={chatId} lines={trip?.[chatId] ?? []} hrefOf={hrefOf} onClose={() => setChatId(null)} />}
     </section>
   );
 }
@@ -60,11 +64,18 @@ export function PaperTakes({ date, hrefOf }: { date: string; hrefOf: (key: strin
 const LABELS: Record<LensId, string> = { mincheol: '숫자와 앞날', haeun: '사람의 목소리', junseo: '달라지는 제도', soyul: '생활 속 쉬운 말' };
 
 export const PAPER_TAKES_CSS = `
+${EDITOR_CHAT_CSS}
 .pt { border-bottom: 1px solid rgba(28,26,23,.18); margin: 0 0 4px; }
 .pt-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pt-cell { min-width: 0; padding: 13px 16px 14px; }
 .pt-cell + .pt-cell { border-left: 1px solid rgba(28,26,23,.12); }
-.pt-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pt-head { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pt-head:focus-visible { outline: 2px solid #1c1a17; outline-offset: 3px; border-radius: 8px; }
+.pt-av { transition: transform .2s ease; }
+.pt-head:hover .pt-av { transform: scale(1.08); }
+.pt-talk { margin-left: auto; font-size: 11px; color: #8a8172; opacity: 0; transition: opacity .2s; white-space: nowrap; }
+.pt-head:hover .pt-talk, .pt-head:focus-visible .pt-talk { opacity: 1; }
+@media (hover: none) { .pt-talk { opacity: 1; } }
 .pt-av { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .pt-head b { font-size: 13px; letter-spacing: -.01em; }
 .pt-head small { font-size: 11px; color: #8a8172; }
