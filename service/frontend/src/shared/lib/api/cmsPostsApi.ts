@@ -343,4 +343,25 @@ export async function fetchLensBySlug(slug: string): Promise<CmsLens | null> {
   }
 }
 
+// 지면 본문 채우기(2026-12-21) — 목록 API의 레터 핵심 문장(bullets)은 기사당 1문장뿐이라 홈 지면 톱기사가 비어 보인다.
+// 지면에 실제로 나오는 기사(지면 면이 있는 글, 최대 16건)만 단건 조회해 레터 본문 문단을 앞에서부터 900자까지 bullets 자리에 넣는다.
+// 소제목 줄(◾·■로 시작)은 뺀다. 단건 조회가 실패하면 원래 bullets를 그대로 둔다. 응답은 cacheOpts로 캐시된다.
+// 나중에 백엔드 목록 축약판(cms_posts_shaping.shape_lens_summary)이 본문 앞부분을 주게 되면 이 함수는 지운다.
+const LETTER_LEAD_MAX_POSTS = 16;
+export async function withLetterLead(posts: CmsLens[]): Promise<CmsLens[]> {
+  const targets = new Set(posts.filter((l) => l.paper_section).slice(0, LETTER_LEAD_MAX_POSTS).map((l) => l.id));
+  const details = await Promise.all(posts.map((l) => (targets.has(l.id) ? fetchLensBySlug(l.id) : Promise.resolve(null))));
+  return posts.map((l, i) => {
+    const letter = (details[i]?.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
+    const paras = (letter?.paragraphs ?? [])
+      .map((t) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+      .filter((t) => t && !/^[◾■▶●◆]/.test(t));
+    if (paras.length === 0) return l;
+    return {
+      ...l,
+      lenses: (l.lenses ?? []).map((f) => (f.format === 'letter' || f.label === '레터' ? { ...f, bullets: trimBullets(paras) } : f)),
+    };
+  });
+}
+
 export type { CmsChannel, CmsLetter, CmsTrendCard, CmsWebtoon, CmsVideo, CmsLensItem, CmsLens } from "./cmsPostTypes";

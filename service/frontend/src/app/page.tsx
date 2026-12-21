@@ -1,5 +1,5 @@
 import { FeedPage } from "@/widgets/FeedPage";
-import { fetchVideos, fetchWebtoons, fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, toWebtoonPreviewSummaries, toVideoPreviewSummaries } from "@/shared/lib/api/cmsPostsApi";
+import { fetchVideos, fetchWebtoons, fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, withLetterLead, toWebtoonPreviewSummaries, toVideoPreviewSummaries } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
 import { pickLensPostsForHome, trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
 import { fetchHomePlayerPosts, toAudioPreviewSummaries } from "@/shared/lib/api/homePlayerApi";
@@ -83,7 +83,7 @@ export default async function HomePage() {
   // LensPreviewSection은 포맷당 question 한 줄만 쓰므로 4포맷 전체 본문 대신 축약본만 직렬화한다(cmsPostsApi.ts의 toLensPreviewSummaries() 참조).
   // buildArchiveItems()가 필요한 필드를 이미 별도 ArchiveItem[]로 만들어 두므로 축약해도 그 결과엔 영향이 없다.
   // 지면 탭 4개가 쓰는 최대 16건만 보낸다(homeFeedTrim.ts 참조).
-  const lensPreviewPosts = toLensPreviewSummaries(pickLensPostsForHome(initialLensPosts));
+  const lensPreviewPosts = await withLetterLead(toLensPreviewSummaries(pickLensPostsForHome(initialLensPosts)));
   // 홈 지면 헤더의 ◀(이전 지면)이 가는 날짜 — 지면이 있는 날 중 홈이 보여 주는 날(가장 최근) 바로 앞날. 지면이 없는 날(주말 등)은 건너뛴다.
   const allPaperDates = await fetchPaperDates();
   const shownDate = lensPreviewPosts.reduce((m, l) => (l.date > m ? l.date : m), "");
