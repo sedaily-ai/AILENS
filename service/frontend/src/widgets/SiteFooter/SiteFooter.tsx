@@ -83,7 +83,7 @@ export function SiteFooter({ reservePlayerSpace = false }: { reservePlayerSpace?
     <footer
       className="sf"
       style={{
-        // 하단 패딩에 TodayNewsPlayer.tsx의 고정 높이(63px)를 더한다 — 플레이어는 메인 피드('/')에서만 뜨므로 ConditionalFooter가 그때만 넘긴다.
+        // 하단 패딩에 홈 하단 질문창(dock) 높이만큼 더한다 — 메인 피드('/')에서만 뜨므로 ConditionalFooter가 그때만 넘긴다(2026-12-21 오디오 플레이어 대체).
         ['--footer-player-space' as string]: reservePlayerSpace ? '64px' : '0px',
       }}
     >

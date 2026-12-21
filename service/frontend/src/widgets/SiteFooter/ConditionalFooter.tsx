@@ -15,6 +15,7 @@ export function ConditionalFooter() {
   if (HIDE_FOOTER_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return null;
   }
-  // ConditionalTodayNewsPlayer.tsx가 메인 피드('/')에서만 플레이어를 띄우므로, 그 여백도 같은 조건으로만 예약한다.
+  // 메인 피드('/')는 스크롤하면 하단에 질문창(MomentPicker AskBar의 dock)이 떠서 푸터 끝이 가리지 않게 여백을 예약한다.
+  // (2026-12-21 하단 오디오 플레이어 TodayNewsPlayer를 빼고 질문창으로 바꿈.)
   return <SiteFooter reservePlayerSpace={pathname === '/'} />;
 }

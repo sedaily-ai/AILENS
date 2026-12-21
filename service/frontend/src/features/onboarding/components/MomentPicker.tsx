@@ -2,6 +2,7 @@
 
 import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GlanceObject } from './GlanceObject';
@@ -87,10 +88,21 @@ export interface AskAs { id: string; nickname: string; image: string; greet: str
 function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼(조립하는 쪽이 만든다). */ lead?: ReactNode; as?: AskAs; flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
   const router = useRouter();
   const [text, setText] = useState('');
-  const go = (q: string) => {
+  // 하단 질문창(dock) — 이 입력창이 화면 위로 지나가면 화면 아래에 작게 붙는다. 지면을 읽다가 바로 물을 수 있게(2026-12-21, 하단 오디오 플레이어 대체).
+  // 같은 text 상태를 써서 위·아래 어디서 쓰던 글이 이어진다.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [dock, setDock] = useState(false);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setDock(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const go = (q: string, where: 'hero' | 'dock' | 'chip' = 'hero') => {
     const v = q.trim();
     if (!v) return;
-    trackEvent('home_ask_submit', {});
+    trackEvent('home_ask_submit', { where });
     if (as) { router.push(`/character-chat?v=room&e=${encodeURIComponent(as.id)}&via=char&t=${encodeURIComponent(v.slice(0, 200))}`); return; }
     router.push(`/chat?${voteQs ? `${voteQs}&` : ''}q=${encodeURIComponent(v)}`);
   };
@@ -121,16 +133,30 @@ function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 �
         .mpk-composer button:hover:not(:disabled) { transform: scale(1.07); }
         .mpk-composer button:disabled { background: rgba(17,34,58,.12); color: rgba(17,34,58,.38); box-shadow: none; cursor: default; }
         @media (max-width: 760px) { .mpk-me-ask { grid-column: 1 / -1; } .mpk-me-ask.is-flow { margin-left: 0; } }
+        /* 하단 질문창 — 본문 위에 떠도 지면을 덜 가리게 낮고 좁게(48px, 최대 560px). 흰 유리 + 얇은 그림자. */
+        .mpk-dock { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 60; width: min(560px, calc(100vw - 24px)); height: 48px;
+          display: flex; align-items: center; gap: 8px; padding: 0 5px 0 16px; border-radius: 999px; background: rgba(255,255,255,.88);
+          -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border: 1px solid rgba(15,23,42,.1);
+          box-shadow: 0 12px 32px -14px rgba(17,34,58,.45), 0 2px 6px -2px rgba(17,34,58,.12); transform: translateX(-50%); animation: mpk-dock-in .32s cubic-bezier(.22,.8,.22,1); }
+        @keyframes mpk-dock-in { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translateX(-50%); } }
+        .mpk-dock:focus-within { background: #fff; box-shadow: 0 0 0 3px rgba(74,127,230,.18), 0 12px 32px -14px rgba(17,34,58,.5); }
+        .mpk-dock-ic { display: inline-flex; color: #4a7fe6; flex-shrink: 0; }
+        .mpk-dock input { flex: 1; min-width: 0; height: 100%; border: none; background: transparent; outline: none; font: inherit; font-size: 15px; color: ${INK}; }
+        .mpk-dock input::placeholder { color: #6b7280; }
+        .mpk-dock button { flex-shrink: 0; width: 38px; height: 38px; border: none; border-radius: 50%; background: #1f3a78; color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+        .mpk-dock button:disabled { background: rgba(17,34,58,.1); color: rgba(17,34,58,.35); cursor: default; }
+        @media (max-width: 640px) { .mpk-dock input { font-size: 16px; } .mpk-dock input::placeholder { font-size: 14px; } }
+        @media (prefers-reduced-motion: reduce) { .mpk-dock { animation: none; } }
       `}</style>
       <div className="mpk-ask-chips">
         {(as?.chips ?? ASK_CHIPS).map((c) => (
-          <button key={c} type="button" className="mpk-ask-chip" onClick={() => go(c)}>
+          <button key={c} type="button" className="mpk-ask-chip" onClick={() => go(c, 'chip')}>
             <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
             {c}
           </button>
         ))}
       </div>
-      <div className="mpk-cwrap">
+      <div className="mpk-cwrap" ref={wrapRef}>
       {lead && <div className="mpk-lead">{lead}</div>}
       <form
         className="mpk-composer"
@@ -164,6 +190,19 @@ function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 �
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         기사 근거와 함께 답해 드려요
       </span>
+      {dock && createPortal(
+        <form className="mpk-dock" role="search" aria-label="하단 질문창" onSubmit={(e) => { e.preventDefault(); go(text, 'dock'); }}>
+          <span className="mpk-dock-ic" aria-hidden>
+            <svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
+          </span>
+          <input value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send"
+            placeholder={as ? `${as.nickname}에게 물어보세요` : '읽다가 궁금한 걸 물어보세요'} aria-label="대화로 질문하기" />
+          <button type="submit" disabled={!text.trim()} aria-label="보내기">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </form>,
+        document.body,
+      )}
     </div>
   );
 }

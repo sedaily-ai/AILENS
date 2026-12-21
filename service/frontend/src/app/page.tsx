@@ -2,10 +2,8 @@ import { FeedPage } from "@/widgets/FeedPage";
 import { fetchVideos, fetchWebtoons, fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, withLetterLead, toWebtoonPreviewSummaries, toVideoPreviewSummaries } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
 import { pickLensPostsForHome, trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
-import { fetchHomePlayerPosts, toAudioPreviewSummaries } from "@/shared/lib/api/homePlayerApi";
 import type { CmsVideo, CmsWebtoon, CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import type { HomePlayerPost } from "@/shared/lib/api/homePlayerApi";
 
 // 홈은 항상 메인 피드를 보여 준다. FeedPage는 selectedGroup: MbtiGroupId를 필수 prop으로 받지만 내부적으로 거의 쓰지 않으므로 고정 상수만 넘긴다.
 const DEFAULT_GROUP = "SF";
@@ -15,7 +13,6 @@ interface HomeContentProps {
   initialVideos: CmsVideo[];
   initialLensPosts: CmsLens[];
   initialArchiveItems: ArchiveItem[];
-  initialHomePlayerPosts: HomePlayerPost[];
   paperDates?: string[];
 }
 
@@ -24,7 +21,6 @@ function HomeContent({
   initialVideos,
   initialLensPosts,
   initialArchiveItems,
-  initialHomePlayerPosts,
   paperDates,
 }: HomeContentProps) {
   return (
@@ -34,7 +30,6 @@ function HomeContent({
       initialVideos={initialVideos}
       initialLensPosts={initialLensPosts}
       initialArchiveItems={initialArchiveItems}
-      initialHomePlayerPosts={initialHomePlayerPosts}
       paperDates={paperDates}
     />
   );
@@ -55,7 +50,6 @@ export default async function HomePage() {
     initialVideos,
     initialLensPosts,
     letters,
-    initialHomePlayerPosts,
   ] = await Promise.all([
     fetchWebtoons(),
     fetchVideos(),
@@ -63,8 +57,6 @@ export default async function HomePage() {
     // 100건은 LensPreviewSection의 클라이언트 조회와 같은 캐시 키(lens:100)다.
     fetchLensPosts(100),
     fetchCmsPosts('letters', undefined, 100),
-    // 오디오 섹션(AudioPreviewSection) 서버 프리페치.
-    fetchHomePlayerPosts(),
   ]);
   // "최신 뉴스" 그리드에도 lens("4가지 시선") 글을 섞는다. 그리드가 letters 채널만 보면 letters 발행이 뜸해질 때 그리드가 낡은 채로 남는다.
   // 히어로 캐러셀에서 제외하는 것은 화면에 항상 보이는 1번째(가장 최신) 슬라이드 1건뿐이다. 나머지를 통째로 빼면 신규 글이 적은 날 그리드에 쌓이지 않는다.
@@ -89,9 +81,6 @@ export default async function HomePage() {
   const shownDate = lensPreviewPosts.reduce((m, l) => (l.date > m ? l.date : m), "");
   const paperDates = allPaperDates.filter((d) => d <= shownDate).slice(0, 30);
 
-  // AudioPreviewSection은 최대 4장만 쓰므로 축약해 넘긴다(homePlayerApi.ts의 toAudioPreviewSummaries() 참조). 이 값의 유일한 소비자라 잘라도 안전하다.
-  const audioPreviewPosts = toAudioPreviewSummaries(initialHomePlayerPosts);
-
   // 웹툰/영상 미리보기도 상위 4개만 쓰므로 축약해 넘긴다(cmsPostsApi.ts의 toWebtoonPreviewSummaries()/toVideoPreviewSummaries() 참조). 각각 WebtoonPreviewSection/VideoPreviewSection 외 소비자가 없다.
   const webtoonPreviewItems = toWebtoonPreviewSummaries(initialWebtoons);
   const videoPreviewItems = toVideoPreviewSummaries(initialVideos, initialLensPosts);
@@ -102,7 +91,6 @@ export default async function HomePage() {
       initialVideos={videoPreviewItems}
       initialLensPosts={lensPreviewPosts}
       initialArchiveItems={initialArchiveItems}
-      initialHomePlayerPosts={audioPreviewPosts}
       paperDates={paperDates}
     />
   );
