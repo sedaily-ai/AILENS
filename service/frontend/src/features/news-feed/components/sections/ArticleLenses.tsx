@@ -33,8 +33,8 @@ function SaveTake({ slug }: { slug: string }) {
   );
 }
 
-export function ArticleLenses({ slug, headline, sentences }: { slug: string; headline: string; sentences: string[] }) {
-  const takes = useMemo(() => takesOf(headline, sentences), [headline, sentences]);
+export function ArticleLenses({ slug, headline, sentences, shown }: { slug: string; headline: string; sentences: string[]; shown: string[] }) {
+  const takes = useMemo(() => takesOf(headline, sentences, shown), [headline, sentences, shown]);
   const [open, setOpen] = useState<number | null>(null);
   const [pinned, setPinned] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -84,7 +84,7 @@ export function ArticleLenses({ slug, headline, sentences }: { slug: string; hea
             </span>
           );
         })}
-        <span className="lv-cnt" aria-hidden>시선 4</span>
+        <span className="lv-cnt" aria-hidden>{open === null ? '4가지 시선 보기' : ''}</span>
       </span>
     </span>
   );
@@ -93,17 +93,19 @@ export function ArticleLenses({ slug, headline, sentences }: { slug: string; hea
 export const ARTICLE_LENSES_CSS = `
 .lv { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .lv > * { pointer-events: auto; }
-.lv-stack { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; }
+.lv-stack { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; padding: 4px 12px 4px 5px; border-radius: 999px; background: rgba(20,16,12,.55); backdrop-filter: blur(6px); }
 .lv-av { position: relative; z-index: var(--z); width: 38px; height: 38px; margin-right: -11px; border-radius: 50%; cursor: pointer; box-shadow: 0 4px 10px -2px rgba(0,0,0,.45); transition: transform .3s cubic-bezier(.22,1,.36,1); }
 .lv-av:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .sp-ht .lv-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: none !important; transform: none !important; }
 .lv-av[data-on] { z-index: 9; transform: translateY(-6px) scale(1.14); }
-.lv-cnt { margin-left: 21px; font-size: 11.5px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.65); white-space: nowrap; }
-.lv-bub { position: absolute; left: 10px; bottom: 70px; display: flex; flex-direction: column; gap: 5px; width: min(320px, calc(100% - 20px)); padding: 12px 14px 10px; border-radius: 14px; background: var(--bg); color: #1c1a17; box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent); animation: lv-pop .28s cubic-bezier(.22,1,.36,1); }
+.lv-cnt { margin-left: 19px; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+.lv-cnt:empty { display: none; }
+.lv-stack:has(.lv-cnt:empty) { padding-right: 16px; }
+.lv-bub { position: absolute; left: 8px; bottom: 62px; display: flex; flex-direction: column; gap: 4px; width: min(400px, calc(100% - 16px)); padding: 9px 14px 8px; border-radius: 14px; background: var(--bg); color: #1c1a17; box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent); animation: lv-pop .28s cubic-bezier(.22,1,.36,1); }
 .lv-bub::after { content: ''; position: absolute; left: var(--ax); bottom: -6px; width: 12px; height: 12px; background: var(--bg); transform: rotate(45deg); box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--fg) 16%, transparent); }
 .lv-bub b { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; color: var(--fg); }
 .lv-bub b small { font-size: 11px; font-weight: 500; color: #7a7266; }
-.lv-text { font-size: 13.5px; font-weight: 600; line-height: 1.65; letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.lv-text { font-size: 13.5px; font-weight: 600; line-height: 1.65; letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lv-text mark { background: linear-gradient(transparent 58%, rgba(246,215,122,.6) 58%); color: inherit; }
 .lv-foot { display: flex; align-items: center; gap: 9px; font-size: 11px; color: #7a7266; }
 .lv-foot i { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--fg) var(--p), color-mix(in srgb, var(--fg) 18%, transparent) var(--p)); }

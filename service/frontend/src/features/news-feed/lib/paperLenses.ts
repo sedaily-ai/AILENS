@@ -24,8 +24,13 @@ const RULES: Record<LensId, Rule> = {
 };
 
 /** 기사 문장 후보에서 시선마다 한 문장. 가능하면 서로 다른 문장을 쓰고, 문장이 모자라면 겹쳐 쓴다. 후보가 없으면 제목을 쓴다. */
-export function takesOf(headline: string, sentences: string[]): LensTake[] {
-  const pool = [...new Set(sentences.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 8))];
+export function takesOf(headline: string, sentences: string[], shown: string[] = []): LensTake[] {
+  const norm = (s: string) => s.replace(/[\s"“”'‘’]/g, '');
+  const seen = [headline, ...shown].map(norm).filter(Boolean);
+  // 지면에 이미 보이는 부제·제목과 같은 문장은 시선이 아니라 중복이라 뺀다(전부 빠지면 원래 후보를 쓴다).
+  const all = [...new Set(sentences.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 8))];
+  const fresh = all.filter((s) => { const n = norm(s); return !seen.some((v) => v.includes(n) || n.includes(v)); });
+  const pool = fresh.length ? fresh : all;
   if (pool.length === 0) pool.push(headline.trim());
   const used = new Set<string>();
   const out: LensTake[] = [];

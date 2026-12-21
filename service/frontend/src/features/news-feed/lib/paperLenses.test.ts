@@ -30,4 +30,9 @@ describe('takesOf', () => {
     const long = '가'.repeat(200);
     expect(takesOf('제목', [long])[0].text.length).toBeLessThanOrEqual(110);
   });
+  it('지면에 이미 보이는 부제·제목과 같은 문장은 시선에서 뺀다', () => {
+    const deck = '핵심 수치 94.78% 조사 결과가 나왔습니다';
+    const takes = takesOf('제목입니다 제목', [deck, ...S], [deck]);
+    expect(takes.every((t) => !t.text.includes('조사 결과가 나왔습니다'))).toBe(true);
+  });
 });
