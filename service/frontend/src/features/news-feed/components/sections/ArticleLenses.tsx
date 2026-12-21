@@ -1,0 +1,91 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { EDITORS } from '@ailens/domain';
+import { takesOf, type LensTake } from '../../lib/paperLenses';
+
+// 지면 사진 모서리에 겹쳐 있는 '네 가지 시선' — 사진 위에 얹혀 있어 자리를 차지하지 않고, 누르거나 올리면 말풍선이 사진 위로 뜬다.
+// 사진은 <a> 안에 있어 클릭이 기사 이동으로 번지지 않게 막는다(role=button 요소로 만들었다).
+function withMarks(text: string, marks: string[]): ReactNode {
+  if (marks.length === 0) return text;
+  const re = new RegExp(`(${marks.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split('').join('\\s?')).join('|')})`, 'g');
+  return text.split(re).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
+}
+
+export function ArticleLenses({ headline, sentences }: { headline: string; sentences: string[] }) {
+  const takes = useMemo(() => takesOf(headline, sentences), [headline, sentences]);
+  const [open, setOpen] = useState<number | null>(null);
+  const [pinned, setPinned] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (open === null) return;
+    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) { setOpen(null); setPinned(false); } };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { setOpen(null); setPinned(false); } };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
+  const stop = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
+  const canHover = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches;
+  const press = (i: number) => { if (open === i && pinned) { setOpen(null); setPinned(false); } else { setOpen(i); setPinned(true); } };
+  const key = (i: number) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); press(i); } };
+  const cur = open === null ? null : takes[open];
+  const editorOf = (t: LensTake) => EDITORS.find((e) => e.id === t.id);
+  const ed = cur ? editorOf(cur) : undefined;
+
+  return (
+    <span ref={root} className="lv" onClick={stop} onMouseLeave={() => { if (!pinned) setOpen(null); }}>
+      {cur && ed && open !== null && (
+        <span className="lv-bub" role="note" aria-live="polite" style={{ ['--bg' as string]: ed.tone.bg, ['--fg' as string]: ed.tone.fg, ['--ax' as string]: `${24 + open * 30}px` }}>
+          <b>{ed.nickname}<small>{cur.label}</small></b>
+          <span className="lv-text">{withMarks(cur.text, cur.marks)}</span>
+          <span className="lv-foot">
+            <span>{open + 1} / {takes.length}</span>
+            <i style={{ ['--p' as string]: `${((open + 1) / takes.length) * 100}%` }} />
+            <span role="button" tabIndex={0} className="lv-next" onClick={(e) => { stop(e); setOpen((open + 1) % takes.length); setPinned(true); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpen((open + 1) % takes.length); setPinned(true); } }}>다음 시선 ▶</span>
+          </span>
+        </span>
+      )}
+      <span className="lv-stack">
+        {takes.map((t, i) => {
+          const e = editorOf(t);
+          if (!e) return null;
+          return (
+            <span key={t.id} role="button" tabIndex={0} aria-expanded={open === i} aria-label={`${e.nickname}의 시선`} data-on={open === i || undefined}
+              className="lv-av" style={{ ['--z' as string]: 4 - i }}
+              onClick={(ev) => { stop(ev); press(i); }} onKeyDown={key(i)} onMouseEnter={() => { if (canHover() && !pinned) setOpen(i); }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={e.image} alt="" width={40} height={40} draggable={false} />
+            </span>
+          );
+        })}
+        <span className="lv-cnt" aria-hidden>시선 4</span>
+      </span>
+    </span>
+  );
+}
+
+export const ARTICLE_LENSES_CSS = `
+.lv { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.lv > * { pointer-events: auto; }
+.lv-stack { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; }
+.lv-av { position: relative; z-index: var(--z); width: 38px; height: 38px; margin-right: -11px; border-radius: 50%; cursor: pointer; box-shadow: 0 4px 10px -2px rgba(0,0,0,.45); transition: transform .3s cubic-bezier(.22,1,.36,1); }
+.lv-av:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sp-ht .lv-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: none !important; transform: none !important; }
+.lv-av[data-on] { z-index: 9; transform: translateY(-6px) scale(1.14); }
+.lv-cnt { margin-left: 21px; font-size: 11.5px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.65); white-space: nowrap; }
+.lv-bub { position: absolute; left: 10px; bottom: 58px; display: flex; flex-direction: column; gap: 5px; width: min(320px, calc(100% - 20px)); padding: 12px 14px 10px; border-radius: 14px; background: var(--bg); color: #1c1a17; box-shadow: 0 14px 28px -10px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent); animation: lv-pop .28s cubic-bezier(.22,1,.36,1); }
+.lv-bub::after { content: ''; position: absolute; left: var(--ax); bottom: -6px; width: 12px; height: 12px; background: var(--bg); transform: rotate(45deg); box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--fg) 16%, transparent); }
+.lv-bub b { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; color: var(--fg); }
+.lv-bub b small { font-size: 11px; font-weight: 500; color: #7a7266; }
+.lv-text { font-size: 13.5px; font-weight: 600; line-height: 1.65; letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.lv-text mark { background: linear-gradient(transparent 58%, rgba(246,215,122,.6) 58%); color: inherit; }
+.lv-foot { display: flex; align-items: center; gap: 9px; font-size: 11px; color: #7a7266; }
+.lv-foot i { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--fg) var(--p), color-mix(in srgb, var(--fg) 18%, transparent) var(--p)); }
+.lv-next { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--fg); white-space: nowrap; }
+@keyframes lv-pop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lv-bub { animation: none; } .lv-av { transition: none; } }
+`;

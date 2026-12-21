@@ -1,32 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
-import { pickLenses } from './paperLenses';
+import { takesOf } from './paperLenses';
 
-const lens = (id: string, headline: string, context = '', category = ''): CmsLens => ({ id, headline, context, category } as unknown as CmsLens);
+const S = [
+  '밸류업 본공시 91곳 중 58곳의 PBR이 1배 미만입니다.',
+  '청년 일자리와 가족 돌봄 부담이 함께 커졌습니다.',
+  '다음 달부터 수수료 면제를 시행하고 신청은 앱에서 받습니다.',
+  '결론은 간단합니다.그래도 읽기 쉬워요.',
+];
 
-describe('pickLenses', () => {
-  const pool = [
-    lens('a', '코스피 3% 급등…외국인 2조원 순매수', '', '증권'),
-    lens('b', '청년 일자리 줄고 가족 돌봄 부담 커졌다', '', '사회'),
-    lens('c', '다음 달부터 수수료 면제 시행…신청 방법은', '', '금융'),
-    lens('d', 'AI 스타트업 신제품 공개', '', '산업'),
-  ];
-  it('시선마다 서로 다른 기사를 고른다', () => {
-    const picks = pickLenses(pool);
-    expect(picks.map((p) => p.id)).toEqual(['mincheol', 'haeun', 'junseo', 'soyul']);
-    expect(new Set(picks.map((p) => p.article.id)).size).toBe(4);
+describe('takesOf', () => {
+  it('시선 4개를 순서대로, 기사에 있는 문장에서만 고른다', () => {
+    const takes = takesOf('제목', S);
+    expect(takes.map((t) => t.id)).toEqual(['mincheol', 'haeun', 'junseo', 'soyul']);
+    for (const t of takes) expect(S.some((s) => s.startsWith(t.text.replace(/…$/, '')))).toBe(true);
   });
-  it('분석가는 숫자가 많은 기사, 이야기꾼은 사람 이야기를 고른다', () => {
-    const picks = pickLenses(pool);
-    expect(picks.find((p) => p.id === 'mincheol')!.article.id).toBe('a');
-    expect(picks.find((p) => p.id === 'haeun')!.article.id).toBe('b');
+  it('분석가는 수치 문장, 이야기꾼은 사람 문장, 실용주의자는 변화 문장, 공감러는 짧은 문장', () => {
+    const [a, b, c, d] = takesOf('제목', S);
+    expect(a.text).toContain('91곳');
+    expect(a.marks).toContain('91곳');
+    expect(b.text).toContain('청년');
+    expect(c.text).toContain('수수료');
+    expect(d.text.length).toBeLessThan(S[0].length);
   });
-  it('기사가 2건 미만이면 빈 배열', () => {
-    expect(pickLenses([pool[0]])).toEqual([]);
+  it('문장이 모자라면 겹쳐 쓰고, 후보가 없으면 제목을 쓴다', () => {
+    expect(takesOf('제목입니다 제목', ['한 문장만 있는 기사입니다.']).every((t) => t.text.includes('한 문장'))).toBe(true);
+    expect(takesOf('제목입니다 제목', []).every((t) => t.text === '제목입니다 제목')).toBe(true);
   });
-  it('단서가 없어도 남은 기사를 받아 중복 없이 채운다', () => {
-    const picks = pickLenses([lens('x', '무난한 소식'), lens('y', '또 다른 소식'), lens('z', '세 번째 소식')]);
-    expect(new Set(picks.map((p) => p.article.id)).size).toBe(picks.length);
-    expect(picks.length).toBe(3);
+  it('긴 문장은 110자에서 줄인다', () => {
+    const long = '가'.repeat(200);
+    expect(takesOf('제목', [long])[0].text.length).toBeLessThanOrEqual(110);
   });
 });

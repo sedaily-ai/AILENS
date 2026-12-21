@@ -11,7 +11,7 @@ import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
 import { PaperBundles } from './PaperBundles';
-import { PaperLenses } from './PaperLenses';
+import { ArticleLenses, ARTICLE_LENSES_CSS } from './ArticleLenses';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -119,6 +119,8 @@ function bodySentences(l: CmsLens): string[] {
   const letter = (l.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
   return (letter?.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean);
 }
+// 네 가지 시선이 뽑아 쓸 기사 문장 — 부제 줄과 본문 문장.
+const lensSentences = (l: CmsLens) => [...deckLines(l.context), ...bodySentences(l)];
 // 지면 날짜 띠 — "2026년 12월 16일 수요일"
 function fullPaperDate(iso?: string): string {
   if (!iso) return '';
@@ -275,6 +277,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span data-hero-img className="sp-photo-img sp-ht">
                   <Image src={photo} alt={paperHeadline(h.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
+                  <ArticleLenses headline={h.headline} sentences={lensSentences(h)} />
                 </span>
                 {bodySentences(h).length > 2 && (
                   <span className="sp-body sp-body-2col">
@@ -296,6 +299,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                       <span className="sp-second-img sp-ht">
                         <Image src={sp} alt={paperHeadline(second.headline)} fill sizes="(max-width: 900px) 100vw, 380px"
                           style={{ objectFit: 'cover' }} />
+                        <ArticleLenses headline={second.headline} sentences={lensSentences(second)} />
                       </span>
                     )}
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
@@ -321,6 +325,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span className="sp-side-img sp-ht">
                   <Image src={sidePhoto} alt={paperHeadline(sideTop.headline)} fill sizes="(max-width: 900px) 100vw, 360px"
                     style={{ objectFit: 'cover' }} />
+                  <ArticleLenses headline={sideTop.headline} sentences={lensSentences(sideTop)} />
                 </span>
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
@@ -350,6 +355,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
            ③ 가는 선 1px 연회색(hair): 세로 단 구분 전부, 기사 안의 가로 구분, 탭 사이 짧은 칸막이
            ④ 사진 테두리 1px 반투명 먹색(안쪽): 사진·지면 이미지 모두
            모서리는 지면 안에서 모두 직각(0). 1.5px·3px·4px처럼 이 넷 밖의 굵기는 쓰지 않는다. */
+        ${ARTICLE_LENSES_CSS}
         .sp-ht::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.09); }
         .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 0; background: transparent; color: ${PAPER.ink}; border: 1px solid ${PAPER.meta}; cursor: pointer; padding: 0; transition: background .15s ease, border-color .15s ease; }
         .lz-step:hover:not(:disabled) { background: ${PAPER.ink}; border-color: ${PAPER.ink}; color: ${PAPER.bg}; }
@@ -628,16 +634,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             )}
           </div>
         </div>
-        {/* 같은 날 지면의 기사 중 대표 에디터 4명이 눈여겨본 기사 — 날짜를 넘기면 그날 기사로 갈아 끼운다. 홈에서만, 1건 보기일 때만. */}
-        {variant === 'home' && paperMode === 'single' && hero && (
-          <PaperLenses
-            key={hero.date}
-            pool={allItems.filter((l) => l.paper_section && l.date === hero.date)}
-            hrefOf={articleHref}
-            titleOf={paperHeadline}
-            C={PAPER}
-          />
-        )}
         {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
         <div className="lz-tabbar">
         {paperMode === 'single' ? (
