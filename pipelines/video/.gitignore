@@ -7,3 +7,6 @@ dist
 # TTS로 생성되는 캐시/산출물 — scripts/resolve-audio.ts로 재생성 가능
 public/audio/
 data/*.resolved.json
+
+# 웹툰 영상 시험용 이미지(S3에서 받아 쓴다)
+public/webtoon/
