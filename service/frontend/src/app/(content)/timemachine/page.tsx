@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { TimemachinePage } from '@/widgets/TimemachinePage';
+import { TimemachineDial } from '@/widgets/TimemachinePage';
 import { SITE_URL } from '@/shared/constants/site';
 
 export const metadata: Metadata = {
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <TimemachinePage />;
+  return <TimemachineDial />;
 }

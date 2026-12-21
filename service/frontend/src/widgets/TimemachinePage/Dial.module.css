@@ -1,0 +1,979 @@
+.root{
+  --gold: #e3c296;
+  --serif: 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif;
+  position: relative;
+  min-height: 100vh;
+  color: #fff4df;
+  /* 단색 밤(청흑색 잉크 — 파랑을 거의 빼서 지면이 가장 밝게 보이게) — 위에 빛을 겹치면 반투명 막을 쓰는 구역마다 경계가 생긴다 */
+  background: #0c0e14;
+  word-break: keep-all;
+  overflow-x: clip;
+}
+.root a,
+.root button{
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.bg{
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1100px;
+  max-height: 100%;
+  overflow: hidden;
+  z-index: 0;
+}
+.scene{
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.38;
+  animation: fade 0.7s ease-out;
+}
+.bg::after{
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0c0e14cc, #0c0e1499 30%, #0c0e14ee 78%, #0c0e14);
+}
+@keyframes fade{
+  from {
+    opacity: 0;
+  }
+}
+.head,
+.dial,
+.shelf{
+  position: relative;
+  z-index: 1;
+}
+.head{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 22px clamp(20px, 4.5vw, 64px);
+  border-bottom: 1px solid #fff4df33;
+}
+.head nav{
+  display: flex;
+  gap: 28px;
+  font-size: 15px;
+}
+.brand{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 17px;
+}
+.brand small{
+  font-weight: 400;
+  opacity: 0.7;
+}
+.root a:hover,
+.root button:hover:not(:disabled){
+  color: var(--gold);
+}
+.dial{
+  --w: clamp(190px, min(25vw, 36vh), 340px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 44px 20px 72px;
+}
+.kicker{
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  text-align: center;
+}
+.year{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 4vw, 48px);
+  margin-top: 16px;
+}
+.year > button{
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #fff4df55;
+  border-radius: 50%;
+  background: #0c0e1466;
+}
+.year > button:disabled{
+  opacity: 0.25;
+  cursor: default;
+}
+.year svg{
+  width: 22px;
+  height: 22px;
+}
+.yearText{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: min(62vw, 420px);
+  text-align: center;
+  animation: rise 0.35s ease-out;
+}
+.yearText b{
+  font: 900 clamp(76px, 12vw, 150px) / 1 var(--serif);
+  letter-spacing: -0.02em;
+}
+.yearText span{
+  margin-top: 8px;
+  font-size: clamp(15px, 1.6vw, 20px);
+  color: var(--gold);
+}
+@keyframes rise{
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.stage{
+  position: relative;
+  width: min(100%, 1100px);
+  height: calc(var(--w) * 1.36);
+  margin-top: 28px;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+.stage:active{
+  cursor: grabbing;
+}
+.card{
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--w);
+  aspect-ratio: 3 / 4;
+  margin-left: calc(var(--w) / -2);
+  padding: 0;
+  border: 0;
+  background: #eedbb9;
+  box-shadow: 0 14px 34px #000a;
+  z-index: var(--z);
+  transform: translateX(calc(var(--w) * var(--x))) rotate(var(--r)) scale(var(--s));
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1.2, 0.36, 1),
+    opacity 0.35s ease-out;
+}
+.card img{
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  pointer-events: none;
+}
+.scrub{
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(100%, 560px);
+  margin-top: 22px;
+  font: 13px var(--serif);
+  color: #d4c8b8;
+}
+.scrub input{
+  flex: 1;
+  height: 44px;
+  accent-color: #e3c296;
+  cursor: pointer;
+}
+.draw{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+.drawButton{
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 26px;
+  border: 1px solid var(--gold);
+  border-radius: 99px;
+  background: #0c0e1499;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 700;
+}
+.drawButton:disabled{
+  opacity: 0.6;
+  cursor: default;
+}
+.drawButton svg{
+  width: 18px;
+  height: 18px;
+}
+.root .open{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 24px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: #141310;
+  font-weight: 700;
+  animation: rise 0.35s ease-out;
+}
+.root .open:hover{
+  color: #141310;
+  background: #ffe2b4;
+}
+.open svg{
+  width: 18px;
+  height: 18px;
+}
+.picked{
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 0 36px #ffcf8977,
+    0 14px 34px #000a;
+}
+.hint{
+  margin: 22px 0 0;
+  font-size: 13px;
+  color: #d4c8b8;
+  text-align: center;
+}
+.find{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+}
+.find svg{
+  width: 20px;
+  height: 20px;
+}
+.find input{
+  height: 56px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff2d9;
+  color: #291f14;
+  font: inherit;
+  font-size: 18px;
+}
+.find button{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 4px;
+  background: #e96536;
+  color: #141310;
+  font: inherit;
+  font-weight: 700;
+}
+.find button:hover{
+  color: #141310;
+  background: #ff7840;
+}
+.error{
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: #ffb08f;
+}
+.shelf{
+  padding: clamp(40px, 5vw, 80px) clamp(20px, 6vw, 96px) 96px;
+  background: #f5efe3;
+  color: #272015;
+}
+.shelf a{
+  color: inherit;
+}
+.shelfKicker{
+  margin: 0;
+  font: 12px / 1.4 ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  color: #9a6b35;
+}
+.shelfHead{
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin: 10px 0 8px;
+  border-bottom: 3px double #272015;
+  padding-bottom: 14px;
+}
+.shelfHead h2{
+  margin: 0;
+  font: 900 clamp(28px, 3.5vw, 56px) var(--serif);
+  letter-spacing: -0.05em;
+}
+.shelfHead a{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.shelfHead a:hover{
+  color: #9a6b35;
+}
+.shelfHead svg{
+  width: 18px;
+  height: 18px;
+}
+@media (prefers-reduced-motion: reduce){
+  .card,
+.scene,
+.yearText{
+    transition: none;
+    animation: none;
+  }
+}
+
+.count{
+  margin-left: 6px;
+  color: var(--gold);
+}
+.dial{
+  position: relative;
+  padding-bottom: 280px;
+}
+@keyframes stamp{
+  from {
+    transform: rotate(12deg) scale(1.8);
+    opacity: 0;
+  }
+}
+.saveButton{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--gold);
+  color: #141310;
+  font: inherit;
+  font-weight: 700;
+}
+.root .saveButton:hover:not(:disabled){
+  color: #141310;
+  background: #ffe2b4;
+}
+.saveButton svg{
+  width: 18px;
+  height: 18px;
+}
+.saved{
+  background: #fff4df;
+}
+.vault{
+  position: absolute;
+  right: clamp(16px, 3vw, 44px);
+  bottom: 28px;
+  z-index: 25;
+}
+.vaultStack{
+  position: relative;
+  display: block;
+  width: 240px;
+  height: 200px;
+  padding: 0;
+  border: 1px solid #ffcf8966;
+  border-radius: 14px;
+  background: #1e1a14dd;
+  box-shadow: 0 12px 30px #000a;
+  text-align: left;
+  color: #fff4df;
+  font: inherit;
+}
+.vaultStack img{
+  position: absolute;
+  width: 88px;
+  height: 117px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid #947c5c;
+  box-shadow: 0 6px 14px #0009;
+  pointer-events: none;
+}
+.vaultBadge{
+  position: absolute;
+  right: -10px;
+  top: -12px;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 99px;
+  background: #e96536;
+  color: #141310;
+  font-size: 15px;
+  animation: pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes pop{
+  from {
+    transform: scale(0.4);
+  }
+}
+.vaultLabel{
+  position: absolute;
+  left: 18px;
+  right: 14px;
+  bottom: 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.vaultLabel small{
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--gold);
+}
+@media (max-width: 720px){
+  .dial{
+    padding-bottom: 72px;
+  }
+  .vault{
+    position: relative;
+    right: auto;
+    bottom: auto;
+    align-self: center;
+    margin-top: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce){
+  .vaultBadge{
+    animation: none;
+  }
+}
+.saveButton{
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid #f3eee2;
+  border-radius: 0;
+  background: #f3eee2;
+  color: #1c1a17;
+}
+.root .saveButton:hover:not(:disabled){
+  background: #fff;
+  color: #1c1a17;
+}
+.saved{
+  background: transparent;
+  color: #f3eee2;
+}
+.root .saved:hover:not(:disabled){
+  background: transparent;
+  color: #f3eee2;
+}
+.drawButton{
+  min-height: 48px;
+  border: 1px solid #f3eee2;
+  border-radius: 0;
+  background: transparent;
+  color: #f3eee2;
+}
+.root .open{
+  min-height: 48px;
+  border-radius: 0;
+  background: #b3261e;
+  color: #fff;
+}
+.root .open:hover{
+  background: #8f1e18;
+  color: #fff;
+}
+.vaultStack{
+  border: 1px solid #1c1a17;
+  border-radius: 0;
+  background: #fbf8f0;
+  box-shadow: 0 8px 18px -8px #000a;
+  color: #1c1a17;
+}
+.vaultStack img{
+  width: 78px;
+  height: 104px;
+  border: 1px solid #1c1a17;
+  box-shadow: 0 3px 6px -2px #0005;
+}
+.vaultBadge{
+  right: -9px;
+  top: -11px;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: #b3261e;
+  color: #fff;
+  font-size: 14px;
+}
+.vaultLabel{
+  color: #1c1a17;
+}
+.vaultLabel small{
+  color: #4a4540;
+  text-decoration: underline;
+}
+
+/* `.root button { color: inherit }` 보다 우선하도록 한 단계 높인다. */
+.root .saveButton{
+  color: #1c1a17;
+}
+.root .saved,
+.root .saved:hover:not(:disabled){
+  color: #f3eee2;
+}
+.root .drawButton{
+  color: #f3eee2;
+}
+.root .vaultStack,
+.root .vaultLabel{
+  color: #1c1a17;
+}
+
+/* 비어 있는 보관함 — 점선 틀만 보여 준다. */
+.root .vaultBlank{
+  border: 1px dashed #f3eee2aa;
+  background: transparent;
+  box-shadow: none;
+}
+.root .vaultBlank .vaultLabel,
+.root .vaultBlank .vaultLabel small{
+  color: #f3eee2;
+}
+
+/* ── 보관함: 상자 없이 지면 자체가 겹쳐 쌓인 카드집 ── */
+.root .vaultStack{
+  width: 290px;
+  height: 214px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #f3eee2;
+}
+.root .vaultStack img{
+  width: 104px;
+  height: 138px;
+  border: 0;
+  box-shadow: 0 6px 14px -2px #000c;
+  transform: rotate(var(--r, 0deg));
+  transition: transform 0.25s ease-out;
+  animation: dropIn 0.4s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.root .vaultStack:hover img,
+.root .vaultStack:focus-visible img{
+  transform: translateY(-8px) rotate(var(--r, 0deg));
+}
+@keyframes dropIn{
+  from {
+    opacity: 0;
+    translate: 0 -28px;
+  }
+}
+.root .vaultStack .vaultLabel,
+.root .vaultStack .vaultLabel small{
+  color: #f3eee2;
+}
+.root .vaultStack .vaultLabel{
+  left: 0;
+  bottom: 6px;
+}
+.root .vaultStack .vaultBadge{
+  right: 0;
+  top: -6px;
+}
+@media (prefers-reduced-motion: reduce){
+  .root .vaultStack img{
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ── 지면 크게 보기 ── */
+.zoom{
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 18px;
+  background: #0c0e14ee;
+  animation: fade 0.2s ease-out;
+}
+.zoom img{
+  min-height: 0;
+  max-width: min(94vw, 1100px);
+  max-height: calc(100vh - 92px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #eedbb9;
+  box-shadow: 0 10px 40px #000c;
+  animation: rise 0.3s ease-out;
+}
+.zoomBar{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 20px;
+  width: min(94vw, 1100px);
+  color: #f3eee2;
+}
+.zoomBar strong{
+  font: 700 17px var(--serif);
+}
+.zoomBar strong span{
+  margin-left: 10px;
+  font: 400 14px 'Noto Sans KR', sans-serif;
+  color: #d4c8b8;
+}
+.zoomBar > div{
+  display: flex;
+  gap: 8px;
+}
+.root .zoomSave,
+.root .zoomOpen,
+.root .zoomClose{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #f3eee2;
+  border-radius: 0;
+  background: transparent;
+  color: #f3eee2;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+}
+.root .zoomOpen{
+  border-color: #b3261e;
+  background: #b3261e;
+  color: #fff;
+}
+.root .zoomSave:hover,
+.root .zoomClose:hover{
+  background: #f3eee2;
+  color: #1c1a17;
+}
+.root .zoomOpen:hover{
+  background: #8f1e18;
+  color: #fff;
+}
+.zoomClose{
+  padding: 0 12px;
+}
+.zoomSave svg,
+.zoomOpen svg,
+.zoomClose svg{
+  width: 16px;
+  height: 16px;
+}
+.root .zoomPrev,
+.root .zoomNext{
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  border: 1px solid #f3eee2aa;
+  border-radius: 0;
+  background: #0c0e1499;
+  color: #f3eee2;
+}
+.zoomPrev{
+  left: 16px;
+}
+.zoomNext{
+  right: 16px;
+}
+.root .zoomPrev:disabled,
+.root .zoomNext:disabled{
+  opacity: 0.25;
+  cursor: default;
+}
+.root .stage .card{
+  cursor: zoom-in;
+}
+@media (max-width: 720px){
+  .zoomPrev,
+.zoomNext{
+    display: none;
+  }
+}
+/* 크게 보기 화면의 버튼도 같은 결로 */
+.root .zoomSave,
+.root .zoomOpen,
+.root .zoomClose{
+  border: 0;
+  border-radius: 999px;
+  background: #f3eee21f;
+  color: #f3eee2;
+  transition: background 0.2s;
+}
+.root .zoomOpen{
+  background: #f3eee2;
+  color: #1c1a17;
+}
+.root .zoomSave:hover,
+.root .zoomClose:hover{
+  background: #f3eee24d;
+  color: #f3eee2;
+}
+.root .zoomOpen:hover{
+  background: #fff;
+  color: #1c1a17;
+}
+.root .zoomPrev,
+.root .zoomNext{
+  border: 0;
+  border-radius: 50%;
+  background: #f3eee21f;
+}
+.zoom img{
+  border-radius: 6px;
+}
+
+/* ── 첫 화면 컨트롤: 주황 걷어내고 보관함과 같은 크림·알약 톤으로 통일 ── */
+.root .kicker{
+  color: #d4c8b8;
+  letter-spacing: 0.14em;
+}
+.scrub input{
+  accent-color: #f3eee2;
+}
+.root .saveButton,
+.root .saved,
+.root .drawButton,
+.root .open{
+  border-radius: 999px;
+  min-height: 48px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+.root .saveButton{
+  background: #f3eee2;
+  color: #1c1a17;
+  border: 0;
+}
+.root .saved{
+  background: #f3eee21f;
+  color: #f3eee2;
+  border: 0;
+}
+.root .drawButton{
+  background: #f3eee21f;
+  border: 0;
+  color: #f3eee2;
+}
+.root .drawButton:hover:not(:disabled),
+.root .saved:hover:not(:disabled){
+  background: #f3eee24d;
+}
+.root .open{
+  background: #f3eee2;
+  border: 0;
+  color: #1c1a17;
+}
+.root .open:hover{
+  background: #fff;
+  color: #1c1a17;
+}
+/* 날짜로 바로 가기: 한 덩어리 알약(달력 아이콘 · 날짜 · 이동) */
+.find{
+  gap: 0;
+  width: fit-content;
+  margin: 30px auto 0;
+  padding: 6px 6px 6px 20px;
+  border-radius: 999px;
+  background: #f3eee21a;
+  backdrop-filter: blur(8px);
+  flex-wrap: nowrap;
+}
+.find svg{
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: #d4c8b8;
+}
+.root .find input{
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 0;
+  background: transparent;
+  color: #f3eee2;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  outline: none;
+}
+.root .find input::-webkit-calendar-picker-indicator{
+  cursor: pointer;
+  opacity: 0.7;
+}
+.root .find button{
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #f3eee2;
+  color: #1c1a17;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.root .find button:hover{
+  background: #fff;
+  color: #1c1a17;
+}
+.root .find:focus-within{
+  background: #f3eee233;
+}
+.error{
+  color: #f0b8a8;
+}
+
+/* ── 연·월·일 직접 입력 ── */
+.ymd{
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 8px 0 12px;
+}
+.ymd label{
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  color: #d4c8b8;
+  font-size: 14px;
+}
+.root .ymd input{
+  height: 44px;
+  padding: 0;
+  text-align: right;
+  border-radius: 6px;
+  background: transparent;
+  color: #f3eee2;
+  font: 600 20px var(--serif);
+  font-variant-numeric: tabular-nums;
+  caret-color: #f3eee2;
+}
+.ymdY input{
+  width: 3.1ch;
+}
+.ymdMD input{
+  width: 2.1ch;
+}
+.root .ymd input:focus{
+  background: #f3eee22e;
+  box-shadow: 0 0 0 4px #f3eee22e;
+}
+
+/* 날짜 칸 겹침 보정: 글자 폭에 의존하지 않고 칸 너비를 고정 */
+.ymd{
+  gap: 10px;
+  padding: 0 12px 0 10px;
+}
+.ymd label{
+  gap: 4px;
+}
+.root .ymd input{
+  box-sizing: content-box;
+  padding: 0 4px;
+  font-size: 20px;
+}
+.root .ymdY input{
+  width: 56px;
+}
+.root .ymdMD input{
+  width: 30px;
+}
+.find > svg{
+  margin-right: 2px;
+}
+.root .find button{
+  margin-left: 6px;
+}
+
+/* 컬렉션 아래에 이어 붙는 내 보관함 구역: 위 여백이 겹쳐 벌어지지 않게 */
+.shelf + .shelf{
+  padding-top: 0;
+}
+
+/* 날짜 이동 줄: ‹ [년 월 일] › 와 한 줄 컨트롤 */
+.dateRow{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:26px; }
+.dateRow .find{ margin:0; }
+.root .step{ display:inline-grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:#f3eee21a; color:#f3eee2; }
+.root .step:hover{ background:#f3eee233; color:#f3eee2; }
+.step svg{ width:20px; height:20px; }
+.root .find .go{ width:44px; height:44px; padding:0; justify-content:center; border-radius:50%; background:#f3eee2; color:#14120f; }
+.root .find .go:hover{ background:#fff; color:#14120f; }
+.notice{ margin:14px 0 0; text-align:center; font-size:13px; color:#d4c8b8; }
+.draw{ margin-top:16px; }
+.root .draw .drawButton,.root .draw .saveButton,.root .draw .open{ border-radius:999px; min-height:46px; }
+.root .draw .open{ background:#f3eee2; color:#14120f; border:0; }
+.root .draw .open:hover{ background:#fff; color:#14120f; }
+.root .find .go svg{ color:#14120f; width:18px; height:18px; }
+
+.dateRow .find{ padding-right:20px; }
+
+/* 지면 불러오는 동안: 신문 모양 스켈레톤 + 빛이 훑는 애니메이션, 로드되면 부드럽게 나타남 */
+
+.card img{ transition:opacity .45s ease, filter .45s ease; }
+.card.loading{ background:linear-gradient(#e9dfc9,#d9cdb3); }
+.card.loading img{ opacity:0; }
+.card.loading::before{ content:''; position:absolute; inset:14px; background:
+  linear-gradient(#8a7d6544,#8a7d6544) 0 0/100% 26px no-repeat,
+  repeating-linear-gradient(#8a7d6533 0 6px,transparent 6px 14px) 0 44px/100% 55% no-repeat,
+  linear-gradient(#8a7d6533,#8a7d6533) 0 calc(44px + 60%)/100% 22% no-repeat; }
+.card.loading::before{ animation:paperBreath 2.2s ease-in-out infinite; }
+@keyframes paperBreath{ 0%,100%{ opacity:.55 } 50%{ opacity:1 } }
+
+/* 종이 질감 — 섬유 결과 잔 얼룩, 모서리 변색 */
+.grain{ position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; opacity:.5;
+  background-image:
+    radial-gradient(ellipse at 50% 45%, transparent 58%, #7a5a2a38 100%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .28  0 0 0 0 .18  0 0 0 .5 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"); }
+/* 인쇄가 올라오는 느낌 — 흐리고 옅은 회색에서 먹이 번지며 선명해진다 */
+.card img[data-ready]{ animation:inkIn 1.3s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes inkIn{ 0%{ filter:grayscale(1) contrast(.35) brightness(1.2) blur(6px); opacity:.5 }
+  55%{ filter:grayscale(.5) contrast(.8) brightness(1.06) blur(1.5px); opacity:.92 }
+  100%{ filter:none; opacity:1 } }
+/* 페이지 넘김 연출 */
+.turn{ position:absolute; inset:0; pointer-events:none; z-index:5; }
+.turnClip{ position:absolute; inset:0; overflow:hidden; perspective:1800px; }
+.turnTop{ position:absolute; inset:0; transform-style:preserve-3d; }
+.turnStrip{ position:absolute; left:0; top:0; height:100%; transform-style:preserve-3d; will-change:transform; }
+.turnFront,.turnBack{ position:absolute; inset:0; backface-visibility:hidden; background-repeat:no-repeat; }
+.turnBack{ transform:rotateY(180deg); background:#e8dfc8; }
+.turnShade{ position:absolute; inset:0; }
+.turnCast{ position:absolute; top:0; bottom:0; display:none; }
+@media (prefers-reduced-motion: reduce){ .card img[data-ready]{ animation:none } }
+
+/* 밤(다이얼) → 새벽 → 아침(종이). 보라를 빼고 먹 → 장밋빛 흙색 → 바랜 살구 → 종이로, 시대 사진·지면에서 뽑은 색, 길게(약 680px) 천천히 번지게.
+   양 끝(밤, 종이)에 거리를 더 주어 시작과 끝이 티 나지 않게 하고, 잡음 층은 밤색을 밝혀 경계선을 만들어서 쓰지 않는다 */
+.dial + .shelf{ padding-top:clamp(480px,40vw,580px);
+  background:
+    radial-gradient(80% 260px at 50% 320px, #c98f7a1a, transparent 75%),
+    linear-gradient(in oklab 180deg,#0c0e14 0,#141416 90px,#221d1d 170px,#3a2d2b 240px,#5b4440 310px,#86655c 380px,#b28f7f 450px,#d4b9a4 520px,#eadbc8 590px,#f5efe3 680px); }

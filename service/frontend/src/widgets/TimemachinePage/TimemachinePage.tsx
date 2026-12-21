@@ -6,11 +6,13 @@ import { Archive, ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperImageUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
+import { JourneyDecks, JourneyDrawer, memoryRootClass } from '@/features/news-feed';
+import type { Journey } from '@/features/news-feed/components/memory/data/journeys';
 import { journeys } from '@/features/news-feed/components/memory/data/journeys';
 import { TIMEMACHINE_CONTENTS } from './contents';
 import s from './Chronicle.module.css';
 
-const issues = [
+export const issues = [
   [
     '1960-08-01',
     '창간',
@@ -72,12 +74,11 @@ export function TimemachinePage() {
   const [index, setIndex] = useState(0);
   const [playing, play] = useState(false);
   const [value, setValue] = useState<string | null>(null);
-  const [filter, setFilter] = useState('추천');
   const [error, setError] = useState(false);
+  const [drawer, setDrawer] = useState<Journey | null>(null);
   const [date, tag, title] = issues[index];
   const today = useBirthdayToday();
   const input = useRef<HTMLInputElement>(null);
-  const visible = journeys.filter((j) => filter === '추천' || (filter === '사람들') === Boolean(j.reader));
   const track = useRef<HTMLDivElement>(null);
   useEffect(() => {
     function restore() {
@@ -87,11 +88,7 @@ export function TimemachinePage() {
         return;
       }
       const params = new URLSearchParams(location.hash.slice(1));
-      const shelf = params.get('shelf');
-      if (shelf) {
-        setFilter(shelf === 'people' ? '사람들' : shelf === 'desk' ? '서울경제' : '추천');
-        document.getElementById('collections')?.scrollIntoView();
-      }
+      if (params.get('shelf')) document.getElementById('collections')?.scrollIntoView();
       const legacy = params.get('date');
       if (legacy && parseDate(legacy)) {
         location.replace(issueLink(legacy));
@@ -264,59 +261,17 @@ export function TimemachinePage() {
       <section id="collections" className={s.shelf}>
         <p className={s.kicker}>SEOUL ECONOMIC DAILY　 /　 COLLECTIONS</p>
         <h2>시간을 모은 사람들</h2>
-        <nav aria-label="컬렉션 선택">
-          {['추천', '서울경제', '사람들'].map((label, i) => (
-            <button
-              key={label}
-              aria-pressed={filter === label}
-              onClick={() => {
-                setFilter(label);
-                history.replaceState(history.state, '', '#shelf=' + ['all', 'desk', 'people'][i]);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <nav aria-label="컬렉션 더보기">
           <Link href="/timemachine/collections">
-            기록 서랍 보기 <ArrowRight />
+            컬렉션 더보기 <ArrowRight />
           </Link>
         </nav>
-        <div className={s.grid}>
-          {visible.map((j) => (
-            <a
-              key={j.id}
-              href={
-                issueLink(j.days[0]) +
-                '&series=' +
-                j.id +
-                '&from=' +
-                ['all', 'desk', 'people'][['추천', '서울경제', '사람들'].indexOf(filter)]
-              }
-            >
-              <div className={s.cover} style={{ backgroundImage: 'url(/timemachine/eras/' + j.cover + '.webp)' }}>
-                <small>지면 {j.days.length}장</small>
-                {j.days.slice(0, 3).map((day) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={day}
-                    src={newspaperPreviewUrl(day)}
-                    loading="lazy"
-                    alt=""
-                    onError={(e) => {
-                      e.currentTarget.hidden = true;
-                    }}
-                  />
-                ))}
-              </div>
-              <strong>
-                {j.title} <ArrowRight />
-              </strong>
-              <span>
-                {j.reader ? j.reader + ' · 독자 예시' : '서울경제'}　 /　{j.days[0].slice(0, 7).replace('-', '.')} —{' '}
-                {j.days[j.days.length - 1].slice(0, 7).replace('-', '.')}
-              </span>
-            </a>
-          ))}
+        <div className={memoryRootClass} style={{ background: 'transparent', minHeight: 0 }}>
+          <JourneyDecks
+            items={journeys.slice(0, 3)}
+            from="all"
+            onOpen={setDrawer}
+          />
         </div>
         <details>
           <summary>서울경제 인터랙티브 기획전</summary>
@@ -327,6 +282,11 @@ export function TimemachinePage() {
           ))}
         </details>
       </section>
+      {drawer && (
+        <div className={memoryRootClass}>
+          <JourneyDrawer key={drawer.id} journey={drawer} onClose={() => setDrawer(null)} />
+        </div>
+      )}
     </main>
   );
 }

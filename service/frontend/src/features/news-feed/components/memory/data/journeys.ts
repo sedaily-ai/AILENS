@@ -4,6 +4,10 @@ export interface Journey {
   cover: string;
   reader?: string;
   days: string[];
+  /** 날짜마다 한 줄 설명(days와 같은 순서). */
+  notes?: string[];
+  /** 서울경제가 엮은 주제 큐레이션이면 뷰어 제목을 주제명으로 쓴다. */
+  curated?: boolean;
 }
 
 export const journeys: Journey[] = [

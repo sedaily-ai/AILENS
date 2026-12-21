@@ -1,0 +1,73 @@
+.root { display: grid; gap: 28px; padding-top: 32px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.tabs button { display: inline-flex; align-items: baseline; gap: 10px; min-height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: #1c1a1710; color: #1c1a17; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .2s; }
+.tabs button b { font-size: 13px; font-weight: 600; color: #6b6458; font-variant-numeric: tabular-nums; }
+.tabs button:hover { background: #1c1a1722; }
+.tabs button[aria-pressed='true'] { background: #1c1a17; color: #f3eee2; }
+.tabs button[aria-pressed='true'] b { color: #d4c8b8; }
+.level { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.level p { font-size: 15px; color: #4a443a; }
+.level b { font: 700 22px 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; color: #1c1a17; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 30px 24px; padding: 4px 0 0; list-style: none; }
+.card { display: grid; gap: 12px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.card img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 4px; background: #eedbb9; box-shadow: 0 8px 20px -8px #1c1a1766; transition: transform .25s, box-shadow .25s; }
+.card:hover img, .card:focus-visible img { transform: translateY(-6px); box-shadow: 0 16px 28px -10px #1c1a1780; }
+.cardMeta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cardMeta b { font: 700 15px 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; font-variant-numeric: tabular-nums; }
+.cardMeta small { font-size: 12px; color: #6b6458; }
+.empty { display: grid; justify-items: center; gap: 10px; padding: 48px 20px; border: 1px dashed #1c1a1744; border-radius: 12px; text-align: center; }
+.empty p { font: 700 18px 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; }
+.empty small { font-size: 14px; color: #6b6458; }
+.empty button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 8px; padding: 0 22px; border: 0; border-radius: 999px; background: #1c1a17; color: #f3eee2; font-size: 15px; font-weight: 600; cursor: pointer; }
+@media (max-width: 720px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+}
+
+/* 공통 `.root button { color: inherit }` 가 글자색을 덮지 않도록 한 단계 올린다. */
+.root .tabs button { color: #1c1a17; }
+.root .tabs button[aria-pressed='true'] { color: #f3eee2; }
+.root .empty button { color: #f3eee2; }
+
+/* ── 기억 앨범: 연도별 타임라인 ── */
+.sampleBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 16px; border-radius: 999px; background: #8a5a2b1f; color: #6a431c; font-size: 13.5px; text-align: center; }
+.sampleBar button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: #1c1a17; color: #f3eee2; font-size: 13px; cursor: pointer; }
+.emptyActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+.empty .emptyActions button { margin-top: 0; }
+.root .empty .emptyActions button[data-soft] { background: #1c1a1712; color: #1c1a17; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.toolbar p { font-size: 14px; color: #4a443a; }
+.toolbar b { color: #1c1a17; }
+.toolbar button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: #1c1a17; color: #f3eee2; font-size: 15px; font-weight: 600; cursor: pointer; }
+.root .toolbar button { color: #f3eee2; }
+.timeline { display: grid; gap: 36px; }
+.year { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 0 24px; }
+.year h3 { position: sticky; top: 16px; align-self: start; padding-top: 4px; font: 700 30px 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 22px; padding: 0 0 0 24px; border-left: 2px solid #1c1a1722; list-style: none; }
+.memory { display: grid; gap: 10px; align-content: start; }
+.open { display: grid; gap: 10px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.media { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px; background: #e9dfca; box-shadow: 0 8px 20px -8px #1c1a1766; transition: transform .25s, box-shadow .25s; }
+.open:hover .media, .open:focus-visible .media { transform: translateY(-4px); box-shadow: 0 16px 28px -10px #1c1a1780; }
+.paper { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.hasPhoto .paper { position: absolute; right: 10px; bottom: 10px; width: 62px; height: 82px; border: 3px solid #fbf8f0; border-radius: 3px; box-shadow: 0 6px 14px -4px #000a; transform: rotate(4deg); }
+.photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 500 15px/1.6 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; color: #1c1a17; }
+.empty2 { color: #8c8474; font-style: italic; font-weight: 400; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.alone { font-size: 12.5px; color: #8c8474; }
+.edit { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #1c1a1712; color: #1c1a17; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.edit:hover { background: #1c1a1726; }
+.root .edit { color: #1c1a17; }
+@media (max-width: 720px) {
+  .year { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .year h3 { position: static; font-size: 26px; }
+  .cards { padding-left: 14px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+}
+
+/* 메인 미리보기 */
+.root a.card { display: grid; gap: 12px; color: inherit; text-decoration: none; }
+.more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.more p { font-size: 14px; color: #4a443a; }
+.more b { font: 700 20px 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; color: #1c1a17; }
+.more a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 22px; border-radius: 999px; background: #1c1a17; color: #f3eee2; font-size: 15px; font-weight: 600; text-decoration: none; }
+.root .more a { color: #f3eee2; }
+.root a.softLink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 999px; background: #1c1a1712; color: #1c1a17; font-size: 15px; font-weight: 600; text-decoration: none; }

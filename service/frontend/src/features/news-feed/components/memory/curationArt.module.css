@@ -1,0 +1,45 @@
+.cover{ position:absolute; inset:0; display:block; overflow:hidden; }
+.cover svg{ position:absolute; inset:0; width:100%; height:100%; }
+.cover::after{ content:''; position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; opacity:.5;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' seed='7'/><feColorMatrix values='0 0 0 0 .4  0 0 0 0 .35  0 0 0 0 .28  0 0 0 .45 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>"); }
+.label{ position:absolute; left:11px; top:10px; z-index:2; font:700 9.5px ui-monospace,'SF Mono',Menlo,monospace; letter-spacing:.1em; }
+.mark{ position:absolute; right:9px; bottom:9px; z-index:2; padding:2px 7px; border-radius:999px; background:#fbf6ea; color:#1d1a17; font:800 11.5px ui-monospace,'SF Mono',Menlo,monospace; box-shadow:0 1px 0 #0002; }
+.m{ mix-blend-mode:multiply; }
+.line{ stroke-dasharray:900; stroke-dashoffset:0; }
+a:hover .line{ animation:draw 1.6s ease forwards; }
+@keyframes draw{ from{ stroke-dashoffset:900; } to{ stroke-dashoffset:0; } }
+.steam path{ stroke-dasharray:120; animation:steam 3.2s ease-in-out infinite; }
+.steam path:nth-child(2){ animation-delay:1s; } .steam path:nth-child(3){ animation-delay:2s; }
+@keyframes steam{ 0%{ stroke-dashoffset:120; opacity:0; } 30%{ opacity:.9; } 100%{ stroke-dashoffset:0; opacity:0; transform:translateY(-14px); } }
+.snow circle{ animation:snow linear infinite; }
+@keyframes snow{ from{ transform:translateY(-20px); } to{ transform:translateY(320px); } }
+.drive{ animation:drive 2.4s ease-in-out infinite; }
+@keyframes drive{ 0%,100%{ transform:translateX(0); } 50%{ transform:translateX(6px); } }
+.road{ animation:road 1.2s linear infinite; }
+@keyframes road{ to{ stroke-dashoffset:-30; } }
+.pulse{ animation:pulse 2.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes pulse{ 0%,100%{ transform:scale(1); opacity:.85; } 50%{ transform:scale(1.7); opacity:.2; } }
+.spin{ transform-origin:150px 140px; animation:spin 14s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+.twinkle{ animation:twinkle 2.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes twinkle{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.15); opacity:.75; } }
+.sway{ transform-origin:200px 80px; animation:sway 3s ease-in-out infinite; }
+@keyframes sway{ 0%,100%{ transform:rotate(0); } 50%{ transform:rotate(4deg); } }
+.shimmer path{ stroke-dasharray:6 10; animation:road 1.6s linear infinite; }
+.wobble{ transform-origin:150px 250px; animation:wobble 3.4s ease-in-out infinite; }
+@keyframes wobble{ 0%,100%{ transform:rotate(-2deg); } 50%{ transform:rotate(2deg); } }
+.beam{ animation:beam 3s ease-in-out infinite; }
+@keyframes beam{ 0%,100%{ opacity:.85; } 50%{ opacity:.55; } }
+.film{ animation:film 1s linear infinite; }
+@keyframes film{ to{ transform:translateX(-20px); } }
+.flicker{ animation:flicker 4s steps(1) infinite; }
+@keyframes flicker{ 0%,100%{ opacity:1; } 47%{ opacity:.82; } 48%{ opacity:1; } 72%{ opacity:.9; } }
+.pulseHeart{ transform-box:fill-box; transform-origin:center; animation:twinkle 1.4s ease-in-out infinite; }
+.signal path{ stroke-dasharray:24 400; animation:signal 2.4s linear infinite; }
+@keyframes signal{ from{ stroke-dashoffset:24; } to{ stroke-dashoffset:-400; } }
+.dot1,.dot2,.dot3{ animation:typing 1.2s ease-in-out infinite; }
+.dot2{ animation-delay:.2s; } .dot3{ animation-delay:.4s; }
+@keyframes typing{ 0%,100%{ opacity:.25; } 40%{ opacity:1; } }
+.glow{ transform-box:fill-box; transform-origin:center; animation:pulse 5s ease-in-out infinite; }
+.homeward{ animation:drive 3s ease-in-out infinite; }
+@media (prefers-reduced-motion:reduce){ .cover *{ animation:none !important; } }

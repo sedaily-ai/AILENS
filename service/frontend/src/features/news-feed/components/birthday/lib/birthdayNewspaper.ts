@@ -29,6 +29,16 @@ export function newspaperPreviewUrl(date: string) {
   const original = `${SITE_URL}${newspaperImageUrl(date)}`;
   return `/_next/image?url=${encodeURIComponent(original)}&w=1024&q=75`;
 }
+/** 카드·덱처럼 작게 쓰는 미리보기(폭 640). 원본이 없는 날짜는 404라서 쓰는 쪽이 onError 로 걸러낸다. */
+export function newspaperThumbUrl(date: string) {
+  const original = `${SITE_URL}${newspaperImageUrl(date)}`;
+  return `/_next/image?url=${encodeURIComponent(original)}&w=640&q=75`;
+}
+/** 크게 펼쳐 보는 용도(폭 1920) — 글자를 읽을 수 있는 크기. */
+export function newspaperLargeUrl(date: string) {
+  const original = `${SITE_URL}${newspaperImageUrl(date)}`;
+  return `/_next/image?url=${encodeURIComponent(original)}&w=1920&q=75`;
+}
 export const newspaperYearUrl = (year: number) => `${NEWSPAPER_BASE}/index/v1/${year}.json`;
 export const newspaperMonthUrl = (year: number, month: number) => `${NEWSPAPER_BASE}/index/v2/${year}/${String(month).padStart(2, '0')}.json`;
 

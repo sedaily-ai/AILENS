@@ -1,9 +1,7 @@
 'use client';
 
 import { useRef, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
 import { ArrowLeft, Store, RotateCw, Scissors, Volume2, VolumeX } from 'lucide-react';
-import { MEMORY_PATHS } from './data/memoryRoutes';
 import s from './SnackShop.module.css';
 
 const packets = [
@@ -242,11 +240,7 @@ export function SnackShop({ drawer = false }: { drawer?: boolean }) {
                     </label>
                     <div className={s.controls}>
                       <button onClick={collect}>{saved[item.id] === undefined ? '내 아카이브에 수집' : '기억 저장'}</button>
-                      {drawer ? (
-                        <button onClick={() => ref.current?.close()}>내 아카이브으로</button>
-                      ) : (
-                        <Link href={MEMORY_PATHS.drawer+'#snacks'}>내 아카이브 {count}/2 →</Link>
-                      )}
+                      {drawer ? <button onClick={() => ref.current?.close()}>닫기</button> : null}
                     </div>
                     <p role="status">{message}</p>
                   </article>
