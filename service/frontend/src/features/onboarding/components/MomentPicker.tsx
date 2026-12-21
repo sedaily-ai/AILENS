@@ -84,7 +84,7 @@ const ASK_CHIPS = ['환율 왜 올랐어?', '전세대출 금리 영향', '오�
 export interface AskAs { id: string; nickname: string; image: string; greet: string; chips: string[] }
 
 // 대화 입력 — 범용 AI 서비스의 입력창처럼 큰 둥근 상자(여러 줄) + 추천 질문 칩. 보내면 /chat 에서 이어진다.
-function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
+function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼(조립하는 쪽이 만든다). */ lead?: ReactNode; as?: AskAs; flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
   const router = useRouter();
   const [text, setText] = useState('');
   const go = (q: string) => {
@@ -110,6 +110,9 @@ function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 
         .mpk-ask-chip:hover { background: rgba(255,255,255,.78); transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 18px -8px rgba(17,34,58,.4); }
         .mpk-composer { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 10px 10px 20px; border-radius: 999px; background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 18px 40px -18px rgba(17,34,58,.45); transition: box-shadow .2s ease, background .2s ease; }
         .mpk-composer:focus-within { background: rgba(255,255,255,.92); box-shadow: 0 0 0 4px rgba(255,255,255,.45), 0 18px 40px -16px rgba(17,34,58,.5); }
+        .mpk-cwrap { position: relative; }
+        .mpk-lead { position: absolute; left: 10px; top: 10px; z-index: 5; }
+        .mpk-lead-gap { flex-shrink: 0; width: 50px; margin-left: -10px; }
         .mpk-composer-ic { flex-shrink: 0; display: inline-flex; color: color-mix(in srgb, var(--sky-ink, ${INK}) 70%, transparent); }
         .mpk-composer textarea { flex: 1; min-width: 0; height: 28px; min-height: 28px; border: none; resize: none; background: transparent; font: inherit; font-size: 16px; line-height: 28px; color: ${INK}; outline: none; padding: 0; overflow: hidden; }
         .mpk-composer textarea::placeholder { color: #5d6675; }
@@ -127,6 +130,8 @@ function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 
           </button>
         ))}
       </div>
+      <div className="mpk-cwrap">
+      {lead && <div className="mpk-lead">{lead}</div>}
       <form
         className="mpk-composer"
         onSubmit={(e) => {
@@ -134,9 +139,9 @@ function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 
           go(text);
         }}
       >
-        <span className="mpk-composer-ic" aria-hidden>
+        {lead ? <span className="mpk-lead-gap" aria-hidden /> : <span className="mpk-composer-ic" aria-hidden>
           <svg width="20" height="20" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
-        </span>
+        </span>}
         <textarea
           rows={1}
           value={text}
@@ -154,6 +159,7 @@ function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 
             <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
       </form>
+      </div>
       <span className="mpk-composer-hint">
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         기사 근거와 함께 답해 드려요
@@ -162,7 +168,7 @@ function AskBar({ flow, voting, voteQs, as }: { as?: AskAs; flow?: boolean; /** 
   );
 }
 
-export function MomentPicker({ formatHref, askAs, belowAsk }: { /** 질문창 바로 아래에 끼워 넣을 영역(조립하는 쪽이 정한다). */ belowAsk?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
@@ -283,8 +289,7 @@ export function MomentPicker({ formatHref, askAs, belowAsk }: { /** 질문창 �
             <span aria-hidden>↺</span> 다시 고르기
           </button>
         </div>
-        <AskBar as={askAs} />
-        {belowAsk}
+        <AskBar as={askAs} lead={composerLead} />
       </section>
     );
   }
@@ -450,6 +455,7 @@ export function MomentPicker({ formatHref, askAs, belowAsk }: { /** 질문창 �
           .mpk-slots {order:3;width:100%;gap:5px}
           .mpk-slots button {padding:10px 0;font-size:13px}
           .mpk-poll {gap:10px;font-size:13px}
+          .mpk .mpk-lead { left: 8px; top: 7px; }
           .mpk .mpk-composer {padding:7px 8px 7px 14px;gap:6px;min-height:56px}
           .mpk .mpk-composer textarea::placeholder {font-size:13px}
         }
@@ -463,8 +469,7 @@ export function MomentPicker({ formatHref, askAs, belowAsk }: { /** 질문창 �
         )}
         <h2 style={askAs ? { fontSize: 'clamp(17px, 2.4vw, 22px)' } : undefined}>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
-      <AskBar as={askAs} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
-      {belowAsk}
+      <AskBar as={askAs} lead={composerLead} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
       <div className="mpk-poll">
         <span>뉴스는 주로 언제 보세요? {dist && <small>· {dist.total}명 참여</small>}</span>
         {!folded && <div className="mpk-slots">
