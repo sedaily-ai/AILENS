@@ -1240,3 +1240,124 @@
   25% { transform:translateX(-5px) rotate(-10deg); }
   55% { transform:translateX(5px) rotate(10deg); }
 }
+.reader,.pauseScene svg,.flipGuide em{display:none}
+@media(max-width:720px){
+ :global(html:not([data-classic])) .root {
+  & .head {padding:4px max(12px,4vw);height:54px}
+  & .head a {min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+  & .head nav {font-size:14px;font-weight:600}
+  & .head .brand small {font-size:12px}
+  & .dial {--w:min(52vw,25svh,245px);padding-bottom:12px;background:linear-gradient(#fff3d9 74%,#f5efe3 100%)}
+  & .dial > .pocket, & .dial > .scrub, & [data-wide-controls], & .pauseScene span, & .flipGuide>svg, & .flipGuide span {display:none}
+  & .dial .landscape {padding:clamp(12px,2.4svh,24px) 0 0}
+  & .landscape .kicker {font:700 12px/1.5 'Pretendard',sans-serif;letter-spacing:.075em}
+  & .landscape .yearText b {font-size:clamp(50px,8svh,76px);line-height:1.06}
+  & .landscape .yearText span {font-size:clamp(17px,4.8vw,21px);letter-spacing:-.035em}
+  & .landscape .stage {margin-top:clamp(10px,2.2svh,22px)}
+  & .dial .scene {mask-image:linear-gradient(#000 0%,#000 78%,transparent 100%)}
+  & .landscape .pauseScene {display:grid;place-items:center;width:44px;height:44px;top:6px;right:8px;background:none;color:#18343a}
+  & .pauseScene svg {display:block}
+  & .landscape .credit {position:absolute;bottom:58px;left:8px;font-size:10px;padding:3px 6px;background:#fff3d9dc}
+  & .flipGuide {height:44px;box-shadow:none;gap:0;margin:14px 0 2px;background:#fff3d9d9}
+  & .flipGuide em {display:block;font:600 13px 'Pretendard',sans-serif;letter-spacing:-.02em}
+  & .reader {display:block;width:min(90%,470px);color:#17343c}
+  & .dayline,& .ctas {display:flex;justify-content:space-between;align-items:center}
+  & .reader button,& .reader a {min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:650;letter-spacing:-.025em}
+  & .dayline {border-top:1px solid #76452142;margin:6px 0 8px;padding-top:6px}
+  & .dayline button:first-child {font-size:17px}
+  & .dayline button:last-child {font-size:14px;color:#67513b}
+  & .ctas {display:grid;grid-template-columns:1fr 82px;gap:12px}
+  & .ctas a,& .openDay {font-size:17px;color:#fff9ec;background:#a72f18;min-height:54px;border-radius:9px;gap:14px}
+  & .ctas button {flex-direction:column;font-size:12px;gap:3px;height:54px;border:1px solid #a2825e63;border-radius:9px;background:#fffbf266}
+  & .ctas button[aria-pressed=true] {color:#9d301b;border-color:#b63823}
+  & .miniFolder {position:relative;display:grid;place-items:center;width:26px;height:19px;margin-top:4px;background:#8f4827;border-radius:2px}
+  & .miniFolder i {position:absolute;width:17px;height:16px;top:-4px;transform:rotate(7deg);border:1px solid #c18e54;background:repeating-linear-gradient(#fff5dc 0 2px,#c9ac8f 2px 3px)}
+  & .miniFolder:after {content:'';position:absolute;inset:0 0 0 -1px;background:linear-gradient(140deg,#e69847,#b7632c);clip-path:polygon(0 0,35% 0,46% 20%,100% 20%,100% 100%,0 100%);border-radius:2px}
+  & .miniFolder svg {position:relative;z-index:1;color:white;stroke-width:3;margin-top:3px}
+  & .dateSheet {color:#17343c;width:min(100%,540px);max-width:100%;max-height:91dvh;overscroll-behavior:contain;margin:auto auto 0;border:0;padding:0;border-radius:22px 22px 0 0;background:#fff9eb}
+  & .dateSheet::backdrop {background:#0b152987}
+  & .dateSheet form {padding:20px 6% calc(20px + env(safe-area-inset-bottom))}
+  & .dateSheet form>div {display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+  & .dateSheet h2 {font:800 clamp(19px,5.5vw,23px)/1.4 var(--serif);letter-spacing:-.04em}
+  & .dateSheet h3,& .dateSheet label {font:700 15px/1.45 'Pretendard',sans-serif}
+  & .dateSheet input {display:block;appearance:none;box-sizing:border-box;background:white;color:#132f38;font-size:21px;width:100%;height:50px;padding:8px 12px;margin:8px 0;border:1px solid #c5b8a3;border-radius:8px}
+  & .dateSheet p {font-size:13px;color:#755f48}
+  & .dateSheet .openDay {width:100%;margin:18px 0 24px}
+  & .dateSheet section {display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-top:6px}
+  & .dateSheet section button {justify-content:start;border-bottom:1px solid #9c633637;font-size:13px;word-break:keep-all;text-align:left}
+  & .dateSheet b {font:700 16px Georgia;color:#97341e}
+  & .dial+.shelf {padding-top:18px}
+  & .shelf .shelfKicker {display:none}
+  & .shelf .shelfHead h2 {font-size:clamp(21px,5.8vw,26px)}
+  & .shelf .shelfHead a {display:flex;align-items:center;min-height:44px;font-size:13px;gap:4px}
+ }
+}
+@media(max-width:360px){
+ :global(html:not([data-classic])) .root .brand small{display:none}
+ :global(html:not([data-classic])) .reader .dayline button {gap:4px;font-size:14px}
+}
+@media(max-height:680px) and (max-width:720px){
+ :global(html:not([data-classic])) .root{
+  & .head{height:48px}
+  & .dial{--w:min(49vw,22svh)}
+  & .dial .landscape{padding-top:6px}
+  & .landscape .yearText b{font-size:44px}
+  & .landscape .stage{margin-top:6px}
+  & .flipGuide{margin-top:8px}
+  & .dayline{margin:0 0 4px;padding-top:0}
+ }
+}
+
+.kicker strong {display:none}
+@media(max-width:720px){
+ :global(html:not([data-classic])) .root {
+  & .kicker strong {display:block;letter-spacing:.16em}
+  & .kicker span {display:none}
+  & .landscape .credit {left:0;bottom:9px;line-height:14px;color:#67513b;background:#fff3d9c7;font-size:10px}
+  & .landscape .flipGuide {font-size:12px}
+  & .shelf .shelfHead {align-items:center;margin:0 0 12px;padding-bottom:5px}
+  & .dateSheet form .years {margin:0 0 18px;padding-bottom:8px;border-bottom:1px solid #b8a88a}
+  & .yearPicker{position:relative}
+  & .yearPicker svg{position:absolute;top:50%;transform:translateY(-50%);right:12px;pointer-events:none}
+  & .years select {-webkit-appearance:none;appearance:none;height:46px;min-width:112px;padding:0 32px 0 14px;border:1px solid #b8a88a;background:#fffaf2;border-radius:8px;color:inherit;font-weight:700;font-size:16px}
+  & .dateSheet form .openDay {margin-top:4px}
+  & .dialog {max-height:92svh}
+ }
+}
+
+.phoneTitle{display:none}
+@media(max-width:720px){
+ :global(html:not([data-classic])) .wideTitle{display:none}
+ :global(html:not([data-classic])) .phoneTitle{display:inline}
+}
+
+@media(max-width:720px){
+ .dateSheet aside button:disabled{opacity:.4}
+ :global(html:not([data-classic])) .root .head .brand{font:700 16px 'Pretendard',sans-serif;gap:4px;letter-spacing:-.04em}
+ :global(html:not([data-classic])) .root .head nav{gap:10px}
+ .dateSheet{overflow-y:auto}
+ .dateSheet button:focus-visible{outline:2px solid #97341e;outline-offset:1px;border-radius:6px}
+ :global(body):has(.dateSheet[open]){overflow:hidden}
+}
+
+.invitation {
+  margin: 9px 0 2px;
+  font: 600 clamp(13px, 3.65vw, 16px)/1.55 var(--serif);
+  color: #6c492e;
+  text-align: center;
+  word-break: keep-all;
+}
+@media (max-height: 680px) {
+  .invitation { margin: 2px 0 5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .miniFolder[data-landing] { animation: catchPaper 290ms 380ms ease-out; }
+  .miniFolder[data-landing] svg { animation: showMark 180ms 475ms backwards; }
+}
+@keyframes catchPaper {
+  45% { transform: translateY(3px) scale(1.13, .88); }
+  78% { transform: translateY(-2px) scale(.97, 1.06); }
+}
+@keyframes showMark {
+  from { opacity: 0; transform: translateY(-5px); }
+}

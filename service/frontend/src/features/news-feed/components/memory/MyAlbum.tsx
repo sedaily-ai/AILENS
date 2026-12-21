@@ -113,7 +113,7 @@ export function MyAlbum() {
   const closeEdit = useCallback(() => setEditing(null), []);
   const closeShare = useCallback(() => setSharing(false), []);
 
-  return <div className={a.root}>
+  return <div className={a.root} data-single={rows.length === 1 || undefined}>
     <header className={a.head}>
       <Link href="/timemachine" className={a.brand}><ArrowLeft size={17} />서울경제 <small>타임머신</small></Link>
       <nav>

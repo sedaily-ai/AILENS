@@ -5,6 +5,7 @@
 // 두 파일 모두 같은 출처(/timemachine-newspaper/*, CloudFront → S3)라서 서버 호출이 아니고, 주소에 드러나는 것은 날짜(사진)·연도(목록)뿐이다.
 import type { BigKindsArticle } from '@/shared/lib/api/timelineApi';
 import { SITE_URL } from '@/shared/constants/site';
+import { NEWSPAPER_BASE, newspaperImageUrl } from './newspaperUrls';
 
 /**
  * 신문 장면(1면 사진·네이버 1면 목록·새 문구·일요일 대체) 스위치. 이미지 업로드를 확인한 뒤 2026-11-04에 켰다. false로 되돌리면 켜기 전과 같게(사진·연도 파일 요청 없음) 동작한다.
@@ -13,26 +14,12 @@ import { SITE_URL } from '@/shared/constants/site';
 const SWITCHED_ON = true;
 export const NEWSPAPER_SCENE = SWITCHED_ON || process.env.NEXT_PUBLIC_TIMEMACHINE_NEWSPAPER === 'on';
 
-export const NEWSPAPER_BASE = '/timemachine-newspaper';
+export { NEWSPAPER_BASE, newspaperImageUrl, newspaperPreviewUrl, newspaperPreviewSrcSet } from './newspaperUrls';
 /** 네이버 신문보기에 서울경제 1면 목록이 처음 나오는 날(2011-07-08과 일요일은 "발행된 종이신문이 없거나…"). */
 export const NAVER_FROM = '2011-07-09';
 /** 이 날부터 일요일자 신문이 없다(요구사항 HTML·표시 규칙 3절). */
 export const NO_SUNDAY_FROM = '1996-09-29';
 
-/** 날짜로 정해진 원본 사진 주소. 올리면 바로 보이고, 없으면 404다. */
-export function newspaperImageUrl(date: string) {
-  const [year, month] = date.split('-');
-  return `${NEWSPAPER_BASE}/img/${year}/${month}/${date.replaceAll('-', '')}.jpg`;
-}
-/** 신문 미리보기는 축소된 사본을 전송하고, 확대 화면은 원본을 쓴다. width는 next.config의 images.deviceSizes 중 하나여야 한다(기본 1024). */
-export function newspaperPreviewUrl(date: string, width: number = 1024) {
-  const original = `${SITE_URL}${newspaperImageUrl(date)}`;
-  return `/_next/image?url=${encodeURIComponent(original)}&w=${width}&q=75`;
-}
-/** 표시 폭이 기기마다 다른 카드용 반응형 srcset — 모바일(≈48vw)은 480·640을, 넓은 화면은 768·1024를 받는다. widths는 next.config의 images.deviceSizes 값. */
-export function newspaperPreviewSrcSet(date: string, widths: readonly number[] = [480, 640, 768, 1024]) {
-  return widths.map((w) => `${newspaperPreviewUrl(date, w)} ${w}w`).join(', ');
-}
 /** 카드·덱처럼 작게 쓰는 미리보기(폭 640). 원본이 없는 날짜는 404라서 쓰는 쪽이 onError 로 걸러낸다. */
 export function newspaperThumbUrl(date: string) {
   const original = `${SITE_URL}${newspaperImageUrl(date)}`;

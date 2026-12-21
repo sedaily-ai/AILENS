@@ -621,3 +621,15 @@ body:has(.backdrop){overflow:hidden}
 .deckStack .coverReal{ position:absolute; inset:0; z-index:2; width:100%; height:100%; object-fit:cover; object-position:top; background:#eedbb9 }
 .deckStack .layer{ overflow:hidden }
 .deckStack .layerImg{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; filter:brightness(.82) sepia(.15) }
+@media(max-width:720px){
+ .page:has(.nav){padding-top:4px}
+ .root .nav {gap:10px;padding-bottom:4px;margin:0;flex-wrap:nowrap;color:#17343c;border-bottom:1px solid #b9b3a3}
+ .root .nav a{white-space:nowrap;min-height:44px;min-width:44px;display:flex;align-items:center;font:600 14px sans-serif}
+ .nav .cabinetBrand {width:auto;margin-bottom:0;gap:5px;font-size:16px}
+ .root .nav .cabinetBrand small{font:400 12px sans-serif;letter-spacing:0;padding:0;border:0}
+}
+@media(max-width:360px){.root .nav .cabinetBrand small{display:none}}
+
+@media(max-width:720px){
+ .root .nav .cabinetBrand{font:700 16px 'Pretendard',sans-serif;letter-spacing:-.04em;gap:4px}
+}

@@ -48,3 +48,10 @@
   .filters{display:grid;grid-template-columns:repeat(3,1fr);column-gap:0}
   .filters button{letter-spacing:-.04em}
 }
+@media(max-width:720px){
+ .cover{margin-top:14px}
+ .filters{display:grid;grid-template-columns:repeat(3,1fr);column-gap:0}
+ .filters button{font-size:14px;min-height:44px}
+ .filters span{display:none}
+ .heading{margin:20px 0 8px;gap:4px}
+}

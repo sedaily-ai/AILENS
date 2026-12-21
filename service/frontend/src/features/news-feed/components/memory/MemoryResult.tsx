@@ -10,7 +10,7 @@ import { useSoundOn } from '../birthday/lib/useSoundOn';
 import { InkFilter } from '../birthday/InkFilter';
 import { StampCelebration, type CelebrationContent } from '../birthday/StampCelebration';
 import { ArticleModal } from './ArticleModal';
-import { MEMORY_PATHS } from './data/memoryRoutes';
+import { MEMORY_PATHS, publicIssuePath } from './data/memoryRoutes';
 import { ArchiveIssue } from './ArchiveIssue';
 import { newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
 import { ITEM_PRICES, itemMultiples } from '../birthday/lib/birthdayItemPrices';
@@ -52,7 +52,7 @@ function issue(date: string): MemoryDraft {
   };
 }
 
-export function MemoryResult() {
+export function MemoryResult({ sharedDate }: { sharedDate?: string }) {
   const draft = useDraft();
   const [route, setRoute] = useState<{ issue: MemoryDraft; mine: boolean; series?: Journey; from?: string } | null>(
     null,
@@ -60,7 +60,7 @@ export function MemoryResult() {
   useEffect(() => {
     function restore() {
       const params = new URLSearchParams(location.hash.slice(1));
-      const date = params.get('date');
+      const date = params.get('date') ?? sharedDate;
       const previous = readDraft();
       const day = date && parseDate(date) ? date : (previous?.date ?? '2009-11-28');
       const series = journeys.find((j) => j.id === params.get('series') && j.days.includes(day));
@@ -75,7 +75,7 @@ export function MemoryResult() {
     restore();
     window.addEventListener('hashchange', restore);
     return () => window.removeEventListener('hashchange', restore);
-  }, []);
+  }, [sharedDate]);
   if (!route || draft === undefined) return <p role="status">1면을 펼치는 중이에요.</p>;
   const personal =
     draft && !draft.original && draft.date === route.issue.date && draft.photo?.news !== '/retro-friends.png'
@@ -310,12 +310,23 @@ function ResultBody({
     });
     setStatus(done === 'shared' ? '공유했어요.' : done === 'saved' ? '9:16 이미지로 저장했어요.' : '');
   }
+  async function shareIssue() {
+    if (!navigator.share) return copyLink();
+    try {
+      await navigator.share({
+        title: draft.date + ' 서울경제 1면',
+        url: SITE_URL + publicIssuePath(draft.date),
+      });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) await copyLink();
+    }
+  }
   async function copyLink() {
     // 서버가 없어 1면·사진·사연은 링크에 담지 못한다. 같은 날짜로 만들어 볼 수 있는 링크만 복사한다.
-    const link = `${SITE_URL}${MEMORY_PATHS.result}#date=${draft.date}`;
+    const link = SITE_URL + publicIssuePath(draft.date);
     try {
       await navigator.clipboard.writeText(link);
-      setStatus('이 날짜로 만들어 볼 수 있는 링크를 복사했어요. 사진과 사연은 담기지 않아요.');
+      setStatus('그날의 신문 링크를 복사했어요. 내 사진과 사연은 포함되지 않아요.');
     } catch {
       setStatus(`복사하지 못했어요. 직접 복사해 주세요: ${link}`);
     }
@@ -362,12 +373,29 @@ function ResultBody({
   const era = [...issues].reverse().find(([day]) => day.slice(0, 4) <= draft.date.slice(0, 4))?.[0].slice(0, 4) ?? '1960';
   const backdrop = era === '1960' ? 'seoul-1960-street' : 'eras/' + era;
   const dialUrl = MEMORY_PATHS.maker + '#year=' + draft.date;
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const query = matchMedia('(max-width:720px)');
+    const onSize = () => setPhone(query.matches && !document.documentElement.hasAttribute('data-classic'));
+    onSize();
+    query.addEventListener('change', onSize);
+    return () => query.removeEventListener('change', onSize);
+  }, []);
   const issueDate = articles.status === 'ok' ? (articles.substitutedFor ?? draft.date) : draft.date;
+  const stories = original && (
+    <section id="day-stories" className={archive.stories}>
+      <div className={archive.recordTitle}>
+        <h2>그날의 주요 기사</h2>
+        <span>{issueDate === draft.date ? issueDate : '대체 지면 · ' + issueDate}</span>
+      </div>
+      <ArticlesTab key={issueDate} articles={articles} onOpen={setOpened} onPickDate={pickDate} />
+    </section>
+  );
   return (
     <div className={styles.press}>
       <InkFilter />
       <nav className={archive.mast} aria-label="타임머신">
-        <Link href={dialUrl} aria-label="타임머신 메인으로"><ArrowLeft size={17}/><b>서울경제</b><small>그때 그 시절</small></Link>
+        <Link href={dialUrl} aria-label="타임머신 메인으로"><ArrowLeft size={17}/><b>서울경제</b><small><span className={archive.wideTitle}>그때 그 시절</span><span className={archive.phoneTitle}>타임머신</span></small></Link>
         <Link href={MEMORY_PATHS.collections}>컬렉션</Link>
         <Link href={MEMORY_PATHS.drawer}>내 보관함{items.length > 0 && <b> {items.length}</b>}</Link>
       </nav>
@@ -417,6 +445,9 @@ function ResultBody({
             </div>
           )}
           <div className={archive.issueBar}>
+            {original && <button className={archive.shareDay} onClick={() => void shareIssue()}>
+              <Share2 size={16} /> 지면 공유
+            </button>}
             {!draft.original && (
               <button onClick={() => navigate(draft.date, original)}>
                 {original ? '내 특별판 보기' : '원본 지면 보기'}
@@ -436,6 +467,7 @@ function ResultBody({
             )}
           </div>
         </div>
+        {phone && stories}
         <div className={archive.rail}>
           <div className={styles.stubPaper} data-phase={phase} ref={machine}>
             <div id="receipt-machine" className={styles.machine}>
@@ -496,15 +528,7 @@ function ResultBody({
           )}
         </div>
       </div>
-      {original && (
-        <section id="day-stories" className={archive.stories}>
-          <div className={archive.recordTitle}>
-            <h2>그날의 주요 기사</h2>
-            <span>{issueDate === draft.date ? issueDate : '대체 지면 · ' + issueDate}</span>
-          </div>
-          <ArticlesTab key={issueDate} articles={articles} onOpen={setOpened} onPickDate={pickDate} />
-        </section>
-      )}
+      {!phone && stories}
       <div role="group" aria-label="지면 도구" className={styles.pressActions}>
         {original ? (
           <a href={newspaperImageUrl(draft.date)} target="_blank" rel="noreferrer">

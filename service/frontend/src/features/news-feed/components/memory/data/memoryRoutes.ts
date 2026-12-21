@@ -8,3 +8,6 @@ export const MEMORY_PATHS = {
   /** 그날의 거리(2009.11.28 큐레이션 1날짜). */
   street: '/street',
 } as const;
+
+/** 외부 미리보기에는 공개 발행일만 전달한다. 기존 #date 주소는 앱 안에서 계속 지원한다. */
+export const publicIssuePath = (day: string) => MEMORY_PATHS.result + '/' + day;

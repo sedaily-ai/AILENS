@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import s from './Dial.module.css';
 
 /** 줄(strip) 수 — 많을수록 말림이 매끄럽고 DOM이 무겁다. */
-const STRIPS = 44;
-const DURATION = 780; // ms
+const DESKTOP_STRIPS = 44;
+const MOBILE_STRIPS = 28;
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
@@ -21,7 +21,7 @@ export function PageTurn({ src, dir, onDone }: { src: string; dir: 1 | -1; onDon
   const backs = useRef<(HTMLDivElement | null)[]>([]);
   const castA = useRef<HTMLDivElement>(null);
   const castB = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ w: number; h: number; sw: number; sh: number; ox: number } | null>(null);
+  const [fit, setFit] = useState<{ w: number; h: number; sw: number; sh: number; ox: number; compact: boolean } | null>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -36,7 +36,7 @@ export function PageTurn({ src, dir, onDone }: { src: string; dir: 1 | -1; onDon
       const w = el.clientWidth;
       const h = el.clientHeight;
       const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-      setFit({ w, h, sw: img.naturalWidth * k, sh: img.naturalHeight * k, ox: (w - img.naturalWidth * k) / 2 });
+      setFit({ w, h, compact: matchMedia('(max-width: 720px)').matches, sw: img.naturalWidth * k, sh: img.naturalHeight * k, ox: (w - img.naturalWidth * k) / 2 });
     };
     img.onerror = () => alive && onDone();
     img.src = src;
@@ -45,17 +45,19 @@ export function PageTurn({ src, dir, onDone }: { src: string; dir: 1 | -1; onDon
     };
   }, [src, onDone]);
 
+  const count = fit?.compact ? MOBILE_STRIPS : DESKTOP_STRIPS;
   useEffect(() => {
     if (!fit) return;
     const { w: W } = fit;
-    const sw = W / STRIPS;
-    const R = W * 0.22;
+    const sw = W / count;
+    const R = W * (fit.compact ? 0.16 : 0.22);
+    const duration = fit.compact ? 490 : 780;
     const layout = (p: number) => {
       const f = W - p * (W + 30); // 말림 축의 위치(진행 방향 기준 거리)
-      for (let i = 0; i < STRIPS; i++) {
+      for (let i = 0; i < count; i++) {
         const el = strips.current[i];
         if (!el) continue;
-        const xc = (dir > 0 ? i + 0.5 : STRIPS - i - 0.5) * sw; // 진행 방향 기준 좌표
+        const xc = (dir > 0 ? i + 0.5 : count - i - 0.5) * sw; // 진행 방향 기준 좌표
         const d = xc - f;
         let x = xc;
         let z = 0;
@@ -114,16 +116,16 @@ export function PageTurn({ src, dir, onDone }: { src: string; dir: 1 | -1; onDon
     const start = performance.now();
     layout(0);
     const tick = (now: number) => {
-      const k = Math.min(1, (now - start) / DURATION);
+      const k = Math.min(1, (now - start) / duration);
       layout(ease(k));
       if (k < 1) raf = requestAnimationFrame(tick);
       else onDone();
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [fit, dir, onDone]);
+  }, [fit, count, dir, onDone]);
 
-  const sw = fit ? fit.w / STRIPS : 0;
+  const sw = fit ? fit.w / count : 0;
   return (
     <div ref={box} className={s.turn} aria-hidden="true">
       {fit && (
@@ -131,7 +133,7 @@ export function PageTurn({ src, dir, onDone }: { src: string; dir: 1 | -1; onDon
           <div ref={castB} className={s.turnCast} />
           <div ref={castA} className={s.turnCast} />
           <div className={s.turnTop}>
-            {Array.from({ length: STRIPS }, (_, i) => (
+            {Array.from({ length: count }, (_, i) => (
               <div key={i} ref={(el) => { strips.current[i] = el; }} className={s.turnStrip} style={{ width: sw + 0.8 }}>
                 <div
                   className={s.turnFront}

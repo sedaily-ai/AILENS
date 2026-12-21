@@ -182,3 +182,9 @@
  .hub{animation:project 7s linear infinite reverse}
  .root[data-paused="true"] .hub{animation-play-state:paused}
 }
+@media(max-width:720px){
+ :global(html:not([data-classic])) .root:has(.features){display:flex;flex-direction:column}
+ :global(html:not([data-classic])) .root .features{order:-1}
+ :global(html:not([data-classic])) .root .hello h3{display:none}
+ :global(html:not([data-classic])) .root .hello{padding:6px 0 10px}
+}
