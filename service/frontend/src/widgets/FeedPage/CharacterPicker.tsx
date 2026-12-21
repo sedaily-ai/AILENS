@@ -64,6 +64,16 @@ const CSS = `
 .cpk-btn img.cpk-flat, .cpk-face img.cpk-flat { object-fit: contain; padding: 4px; }
 .cpk-chev { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; color: #11223a; display: grid; place-items: center; box-shadow: 0 2px 6px -1px rgba(17,34,58,.35); }
 .cpk-pop { position: absolute; left: -4px; top: calc(100% + 14px); width: min(404px, calc(100vw - 32px)); padding: 16px 14px 12px; border-radius: 24px; background: rgba(255,255,255,.97); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 30px 60px -20px rgba(17,34,58,.45), 0 0 0 1px rgba(255,255,255,.7) inset; transform-origin: 24px -8px; animation: cpk-in .2s cubic-bezier(.2,.8,.2,1) both; z-index: 40; color: #11223a; }
+@media screen and (max-width: 639px) {
+  .cpk .cpk-pop { left:-8px; width:min(404px, calc(100vw - 2 * var(--feed-gutter, 22px))); }
+  .cpk .cpk-grid { grid-template-columns:repeat(5, minmax(0, 1fr)); }
+  .cpk .cpk-i em { white-space:normal; overflow-wrap:anywhere; }
+  .cpk .cpk-face { width:clamp(40px, 12vw, 54px); height:clamp(40px, 12vw, 54px); }
+  .cpk .cpk-head a { display:inline-flex; align-items:center; min-height:44px; }
+}
+@media screen and (max-width: 374px) {
+  .cpk .cpk-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+}
 @keyframes cpk-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
 .cpk-pop::before { content: ''; position: absolute; top: -6px; left: 22px; width: 14px; height: 14px; background: rgba(255,255,255,.97); transform: rotate(45deg); border-radius: 3px; }
 .cpk-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 6px 12px; }

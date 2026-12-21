@@ -1,0 +1,84 @@
+/* 단일 기사만 바깥 여백을 쓰고, 목록과 뉴스레터는 기존 단 구성을 유지한다. */
+@media screen and (max-width: 899px) {
+  .sky-panel:has(> .art-main) {
+    padding-inline: clamp(16px, 5.13vw, 22px) !important;
+  }
+  .sky-panel > .art-main .lw {
+    padding-inline: 0;
+    overflow-wrap: anywhere;
+  }
+  .art-main .eyebrow { margin-bottom: 8px; }
+  .art-main .eyebrow a, .art-main .lw:has(> div > img[alt]) a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px !important;
+    margin-block: -10px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .art-main .eyebrow a { margin-inline: -10px; }
+  .art-main #art-h1 {
+    font-size: clamp(23px, 6.6vw, 28px) !important;
+    margin-bottom: 10px !important;
+  }
+  .art-main #art-h1 + p[data-speakable=summary] {
+    font-size: calc(16px * var(--lens-font-scale, 1)) !important;
+    line-height: 1.6 !important;
+    margin-bottom: 12px !important;
+    text-wrap: pretty;
+  }
+  .art-main .lw > div:has(> .pill) {
+    gap: 2px 8px !important;
+    padding-bottom: 4px !important;
+  }
+  .art-main .lw .pill {
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  /* 도구 여섯 개가 320px 폭에서도 한 줄에 들어간다. */
+  .art-main .tools-inline {
+    gap: 4px !important;
+    margin-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+  .art-main .tools-inline button {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+  .art-main .tools-inline > :last-child { padding: 0 !important; border: 0; }
+  .art-main .tools-inline > :last-child button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #4b5563;
+    border-radius: 8px;
+  }
+  .art-main .tools-inline > :last-child button.text-gray-900 {
+    background: #e9edf3;
+    color: #142339;
+    font-weight: 700;
+  }
+  .art-main .lw:has(> div > img[alt]) { padding-top: 4px !important; }
+  .art-main .lw:has(> div > img[alt]) p { font-size: 13px !important; color: #636b78 !important; }
+  .art-main .lread[data-tpl="v2"] > :is(p, ul, ol, blockquote),
+  .art-main .lread[data-tpl="v2"] > p.lread-lead,
+  .art-main .lread[data-tpl="v2"] .lread-box-takeaway p {
+    font-size: calc(17px * var(--lens-font-scale, 1));
+    line-height: 1.75;
+  }
+}
+
+@media screen and (max-width: 374px) {
+  .art-main .tools-inline > :first-child button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
