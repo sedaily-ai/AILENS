@@ -36,13 +36,13 @@ export const POSE_OF_GLANCE: Record<GlanceId, MascotName> = { text: 'read', comi
 /** 질문 1에서 고른 시간대 → 그 시간대 장면 */
 export const SCENE_OF_MOMENT: Record<MomentId, MascotName> = { walk: 'walk', lunch: 'lunch', 'commute-home': 'commute', bed: 'bed' };
 
-/** height(px)를 기준으로 그린다. 너비는 원본 비율로 따라온다. */
-export function Mascot({ name, height, breathe = true }: { name: MascotName; height: number; breathe?: boolean }) {
+/** height(px)를 기준으로 그린다. 너비는 원본 비율로 따라온다. fetchPriority="low"는 React 19의 SSR 이미지 프리로드를 끄고 낮은 우선순위로 받게 한다(장식용 그림이 첫 화면의 큰 자원과 대역폭을 다투지 않게). */
+export function Mascot({ name, height, breathe = true, fetchPriority }: { name: MascotName; height: number; breathe?: boolean; fetchPriority?: 'low' | 'high' }) {
   const [w, h] = DIM[name] ?? [520, 600];
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={breathe ? 'mascot mascot-breathe' : 'mascot'} src={`/mascot/${name}.webp`} alt="" width={w} height={h} draggable={false} style={{ height, width: 'auto', display: 'block', maxWidth: '100%', objectFit: 'contain', userSelect: 'none' }} />
+      <img className={breathe ? 'mascot mascot-breathe' : 'mascot'} src={`/mascot/${name}.webp`} alt="" width={w} height={h} draggable={false} fetchPriority={fetchPriority} style={{ height, width: 'auto', display: 'block', maxWidth: '100%', objectFit: 'contain', userSelect: 'none' }} />
       <style>{`
         .mascot-breathe { transform-origin: 50% 100%; animation: mascot-breathe 3.2s ease-in-out infinite; }
         @keyframes mascot-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.028); } }

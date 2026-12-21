@@ -35,7 +35,7 @@ export function PaperTakes({ date, hrefOf }: { date: string; hrefOf: (key: strin
             <li key={id} className="pt-cell">
               <button type="button" className="pt-head" onClick={() => setChatId(id)} aria-label={`${e.nickname} 소개 보기`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={portraitUrl(id)} alt="" width={36} height={36} draggable={false} className="pt-av" />
+                <img src={portraitUrl(id)} alt="" width={36} height={36} draggable={false} loading="lazy" decoding="async" className="pt-av" />
                 <b>{e.nickname}</b><small>{LABELS[id]}</small>
                 <span className="pt-talk">소개 ▸</span>
               </button>

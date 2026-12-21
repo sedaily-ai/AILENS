@@ -714,7 +714,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
                     {MOMENTS.map((m) => (
                       <button key={m.id} type="button" className={`xv-opt${leaving === m.id ? ' is-leaving' : ''}`} data-off={leaving && leaving !== m.id ? '1' : undefined} tabIndex={step === 0 ? 0 : -1} disabled={!!leaving} onClick={() => chooseMoment(m.id)}>
                         <span className={`xv-sc xv-sc-${m.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
-                        <span className="xv-pen"><span className="xv-pen-in"><Mascot name={`combo-${SCENE_OF_MOMENT[m.id] as 'walk' | 'lunch' | 'commute' | 'bed'}-text`} height={84} breathe={leaving !== m.id} /></span></span>
+                        <span className="xv-pen"><span className="xv-pen-in"><Mascot name={`combo-${SCENE_OF_MOMENT[m.id] as 'walk' | 'lunch' | 'commute' | 'bed'}-text`} height={84} breathe={leaving !== m.id} fetchPriority="low" /></span></span>
                         <span className="xv-lb">{m.short}</span>
                       </button>
                     ))}
@@ -740,16 +740,19 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
                       <div className="xt-list" role="listbox" aria-label="말투">
                         {tones!.map((t, i) => (
                           <button key={t.id} type="button" role="option" aria-selected={prevT === i} className={`xt-it${prevT === i ? ' is-on' : ''}`} tabIndex={step === 2 ? 0 : -1} onMouseEnter={() => setPrevT(i)} onFocus={() => setPrevT(i)} onClick={() => setPrevT(i)}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={t.pick.image} alt="" draggable={false} />
+                            {/* 말투 패널은 세 번째 질문이라 첫 화면에서는 그리지 않는다 — 첫 질문에 답해 이 단계로 넘어오면 미리 받아 둔다(미리 불러오기). */}
+                            {step > 0 && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={t.pick.image} alt="" draggable={false} loading="lazy" decoding="async" />
+                            )}
                             <span><b>{t.label}</b><small>{t.pick.nickname}</small></span>
                           </button>
                         ))}
                       </div>
                       <div className="xt-view" style={{ background: tones![prevT]?.bg }}>
-                        {tones!.map((t, i) => (
+                        {step > 0 && tones!.map((t, i) => (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img key={t.id} src={t.pick.image} alt="" draggable={false} className={prevT === i ? 'is-on' : ''} />
+                          <img key={t.id} src={t.pick.image} alt="" draggable={false} loading="lazy" decoding="async" className={prevT === i ? 'is-on' : ''} />
                         ))}
                         <i className="xt-shade" />
                         {tones![prevT]?.voice && (
@@ -777,7 +780,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
                         {tone && (
                           <div className="xr-ed">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={tone.pick.image} alt="" draggable={false} />
+                            <img src={tone.pick.image} alt="" draggable={false} loading="lazy" decoding="async" />
                             <span><em>나에게 맞는 에디터</em><b>{tone.pick.nickname}</b><small>{tone.hook}</small></span>
                           </div>
                         )}
