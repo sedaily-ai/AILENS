@@ -21,6 +21,8 @@ const CONVOS = 'cc-convos';
 const LIKES = 'cc-likes';
 /** 서버가 집계한 에디터별 수치(좋아요·대화 수). 집계 API가 붙기 전에는 비어 있고, 값이 0이면 화면에 표시하지 않는다(지어낸 숫자를 보이지 않는다). */
 export type EditorStats = Record<string, { likes?: number; chats?: number }>;
+/** 숫자가 너무 작으면 오히려 썰렁해 보이므로 이 값 이상일 때만 보여 준다. */
+const MIN_SHOW = 10;
 const compact = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}천` : String(n));
 interface Convo { storyId: string; editor: string; at: number; msgs: Msg[] }
 const convoKey = (storyId: string, editor: string) => `${storyId}::${editor}`;
@@ -78,12 +80,26 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
     if (typeof window === 'undefined') return [];
     try { return JSON.parse(localStorage.getItem(LIKES) ?? '[]') as string[]; } catch { return []; }
   });
+  // 서버가 기억하는 내 좋아요(로그인했을 때만). 서버 집계에 이미 내 표가 들어 있으면 화면에서 한 번 더 더하지 않는다.
+  const [mine, setMine] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    let alive = true;
+    authFetch(`${CMS_API_URL}/api/v2/editor-reactions`).then((r) => (r.ok ? r.json() : null)).then((d: { mine?: Record<string, boolean> } | null) => { if (alive && d?.mine) setMine(d.mine); }).catch(() => { /* 로그아웃이거나 서버 미지원 — 기기 저장값만 쓴다 */ });
+    return () => { alive = false; };
+  }, []);
   const toggleLike = (id: string) => {
-    const next = likes.includes(id) ? likes.filter((x) => x !== id) : [...likes, id];
+    const on = !likes.includes(id);
+    const next = on ? [...likes, id] : likes.filter((x) => x !== id);
     setLikes(next);
     try { localStorage.setItem(LIKES, JSON.stringify(next)); } catch { /* 무시 */ }
+    // 서버에도 알린다(로그인했을 때만 센다). 실패해도 화면은 그대로 둔다.
+    authFetch(`${CMS_API_URL}/api/v2/editor-reactions/${id}/like`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liked: on }) })
+      .then((r) => { if (r.ok) setMine((m) => ({ ...m, [id]: on })); }).catch(() => { /* 무시 */ });
   };
-  const likeCount = (id: string) => (stats[id]?.likes ?? 0) + (likes.includes(id) ? 1 : 0);
+  const likeCount = (id: string) => (stats[id]?.likes ?? 0) + (likes.includes(id) && !mine[id] ? 1 : 0) - (!likes.includes(id) && mine[id] ? 1 : 0);
+  const shownLikes = (id: string) => (likeCount(id) >= MIN_SHOW ? likeCount(id) : 0);
+  const shownChats = (id: string) => ((stats[id]?.chats ?? 0) >= MIN_SHOW ? stats[id]?.chats ?? 0 : 0);
+  const markChat = (id: string) => { authFetch(`${CMS_API_URL}/api/v2/editor-reactions/${id}/chat`, { method: 'POST' }).catch(() => { /* 무시 */ }); };
   const [convos, setConvos] = useState<Record<string, Convo>>(loadConvos);
   const saveConvo = (storyId: string, editor: string, msgs: Msg[]) => {
     const next = { ...convos, [convoKey(storyId, editor)]: { storyId, editor, at: Date.now(), msgs } };
@@ -135,7 +151,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                             <b>{st ? st.headline : '오늘은 쉬어요'}</b>
                             <span className="cc-p-line">{st && t ? t.line : `오늘 지면에 ${e.nickname}의 분야 소식이 없어요`}</span>
                             <span className="cc-p-tags">{st ? `#${st.category || '오늘의사안'} #${e.nickname} #기사근거` : '#오늘은쉬어요'}</span>
-                            {(likeCount(e.id) > 0 || (stats[e.id]?.chats ?? 0) > 0) && <span className="cc-p-stat">{likeCount(e.id) > 0 && <>♥ {compact(likeCount(e.id))}</>}{(stats[e.id]?.chats ?? 0) > 0 && <> 💬 {compact(stats[e.id]?.chats ?? 0)}</>}</span>}
+                            {(shownLikes(e.id) > 0 || shownChats(e.id) > 0) && <span className="cc-p-stat">{shownLikes(e.id) > 0 && <>♥ {compact(shownLikes(e.id))}</>}{shownChats(e.id) > 0 && <> 💬 {compact(shownChats(e.id))}</>}</span>}
                           </span>
                         </button>
                         <button className="cc-like" aria-pressed={likes.includes(e.id)} aria-label={`${e.nickname} 좋아요`} onClick={() => toggleLike(e.id)}>{likes.includes(e.id) ? '♥' : '♡'}</button>
@@ -192,7 +208,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
           </>
         )}
 
-        {view.v === 'char' && <CharIntro liked={likes.includes(view.editor)} likeCount={likeCount(view.editor)} chats={stats[view.editor]?.chats ?? 0} onLike={() => toggleLike(view.editor)} editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => setView({ v: 'hub' })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
+        {view.v === 'char' && <CharIntro liked={likes.includes(view.editor)} likeCount={shownLikes(view.editor)} chats={shownChats(view.editor)} onLike={() => toggleLike(view.editor)} editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => setView({ v: 'hub' })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
 
         {view.v === 'story' && story && (
           <>
@@ -231,7 +247,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
           </>
         )}
 
-        {view.v === 'room' && story && <Room key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
+        {view.v === 'room' && story && <Room onChat={() => markChat(view.editor)} key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
       </div>
     </div>
   );
@@ -248,7 +264,7 @@ function StoryBullets({ bullets }: { bullets: string[] }) {
   );
 }
 
-function Room({ story, editorId, opening, initial, onSave, situation, onSituation, onBack, onTopic, onSwitch }: { story: ChatStory; editorId: string; opening?: string; initial: Msg[]; onSave: (m: Msg[]) => void; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onTopic: () => void; onSwitch: (id: string) => void }) {
+function Room({ onChat, story, editorId, opening, initial, onSave, situation, onSituation, onBack, onTopic, onSwitch }: { onChat: () => void; story: ChatStory; editorId: string; opening?: string; initial: Msg[]; onSave: (m: Msg[]) => void; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onTopic: () => void; onSwitch: (id: string) => void }) {
   const ed = edOf(editorId);
   const sc = scriptOf(editorId);
   const [msgs, setMsgs] = useState<Msg[]>(initial);
@@ -262,6 +278,7 @@ function Room({ story, editorId, opening, initial, onSave, situation, onSituatio
   const send = async (q: string) => {
     const t = q.trim().slice(0, 300);
     if (!t || busy) return;
+    if (!msgs.some((m) => m.role === 'user')) onChat();
     const next: Msg[] = [...msgs, { role: 'user', text: t }];
     setMsgs(next); setText(''); setBusy(true); setSug(false);
     const r = await ask(story, editorId, situation, t, msgs);
