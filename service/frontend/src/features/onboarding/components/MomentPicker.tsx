@@ -499,11 +499,11 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .xv-g-text .xv-bg { position: absolute; left: 10%; right: 10%; top: 20%; height: 34%; border-radius: 4px; background: repeating-linear-gradient(90deg, #9fb6c9 0 22px, transparent 22px 30px); opacity: .45; }
         .xv-g-comic { background: #fde3ea; }
         .xv-g-comic .xv-bg { position: absolute; inset: 0; background: radial-gradient(circle at 50% 58%, transparent 0 30%, #fff 30% 31%, transparent 31%), repeating-conic-gradient(from 0deg at 50% 58%, #ffd1dd 0 6deg, #fde3ea 6deg 12deg); }
-        .xv-g-sound { background: linear-gradient(#2c3a63, #5b5f97); }
-        .xv-g-sound .xv-bg { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(transparent, rgba(255,180,140,.35)); }
+        .xv-g-sound { background: #3c4a7a; }
+        .xv-g-sound .xv-bg { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: #46558a; }
         .xv-g-sound .xv-fg::after { content: '♪ ♫ ♪'; position: absolute; left: 12%; top: 12%; color: #ffd38a; font-size: 15px; letter-spacing: 4px; animation: xv-note 3.2s ease-in-out infinite; }
         .xv-g-video { background: #1f2433; }
-        .xv-g-video .xv-bg { position: absolute; left: 12%; right: 12%; top: 12%; height: 38%; border-radius: 8px; background: linear-gradient(135deg, #5bc0be, #3a7ca5); box-shadow: 0 0 40px rgba(91,192,190,.45); }
+        .xv-g-video .xv-bg { position: absolute; left: 12%; right: 12%; top: 12%; height: 38%; border-radius: 8px; background: #2f5a63; }
         @keyframes xv-note { 50% { transform: translateY(-5px); } }
         /* 처음 한 번 — 카드가 조금씩 어긋난 박자로 떨어진다(같은 박자로 움직이지 않게) */
         .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt { animation: xv-drop .7s cubic-bezier(.2,.9,.3,1.25) both; }
@@ -512,7 +512,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt:nth-child(4) { animation-delay: .27s; }
         @keyframes xv-drop { from { opacity: 0; transform: translateY(-22px) rotate(-3deg); } to { opacity: 1; transform: none; } }
         .xv-obj { align-items: center; padding-bottom: 0; }
-        .xv-obj svg { filter: drop-shadow(0 12px 14px rgba(10,16,30,.35)); transition: transform .35s cubic-bezier(.2,.9,.3,1.3); }
+        .xv-obj svg { filter: none; transition: transform .35s cubic-bezier(.2,.9,.3,1.3); }
         .xv-opt:hover:not(:disabled) .xv-obj svg { transform: translateY(-4px) rotate(-3deg) scale(1.06); }
         .xv-opt:hover:not(:disabled) .xv-obj .xv-pen-in { animation: none; }
         @media (max-width: 560px) { .xv-obj .xv-pen-in { transform: scale(.78); } }

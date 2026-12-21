@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { GlanceId } from '../lib/moments';
 
 // 투표 2단계 사물 그림(2026-12-21) — 화면 아이콘(GlanceArt) 대신 손에 잡히는 물건으로 그린 정물.
-// 접힌 신문, 펼친 만화책, 헤드폰, 가로로 눕힌 폰. 면 채색 + 부드러운 음영(그라데이션)과 하이라이트, 바닥 그림자로 입체감을 준다.
+// 접힌 신문, 펼친 만화책, 헤드폰, 가로로 눕힌 폰. 면 채색 위주. 그라데이션은 거의 단색으로 줄이고 반사광은 뺐다(AI 느낌 줄이기, 2026-12-21). 바닥 그림자만 옅게.
 // 움직임은 넣지 않는다(카드 쪽 CSS가 호버·선택 때만 움직인다).
 export function GlanceObject({ id, size = 96 }: { id: GlanceId; size?: number }) {
   const u = useId().replace(/:/g, '');
@@ -10,15 +10,15 @@ export function GlanceObject({ id, size = 96 }: { id: GlanceId; size?: number })
   return (
     <svg viewBox="0 0 120 100" width={size} height={(size * 100) / 120} aria-hidden style={{ display: 'block', overflow: 'visible' }}>
       <defs>
-        <linearGradient id={g('paper')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fffdf7" /><stop offset="1" stopColor="#efe6d3" /></linearGradient>
-        <linearGradient id={g('paper2')} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#e6dbc4" /><stop offset="1" stopColor="#f6efe0" /></linearGradient>
-        <linearGradient id={g('coral')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff9a82" /><stop offset="1" stopColor="#e2563f" /></linearGradient>
-        <linearGradient id={g('band')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a4157" /><stop offset="1" stopColor="#1c2030" /></linearGradient>
-        <linearGradient id={g('cush')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4a5068" /><stop offset="1" stopColor="#23273a" /></linearGradient>
-        <linearGradient id={g('phone')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3b4157" /><stop offset="1" stopColor="#141826" /></linearGradient>
-        <linearGradient id={g('screen')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7fd6cf" /><stop offset=".55" stopColor="#3f8fb5" /><stop offset="1" stopColor="#2b4a86" /></linearGradient>
-        <linearGradient id={g('cover')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd34f" /><stop offset="1" stopColor="#f2a72c" /></linearGradient>
-        <radialGradient id={g('shadow')} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#0a1020" stopOpacity=".32" /><stop offset="1" stopColor="#0a1020" stopOpacity="0" /></radialGradient>
+        <linearGradient id={g('paper')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fffbf2" /><stop offset="1" stopColor="#f6efe0" /></linearGradient>
+        <linearGradient id={g('paper2')} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ebe1cc" /><stop offset="1" stopColor="#ebe1cc" /></linearGradient>
+        <linearGradient id={g('coral')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f2735a" /><stop offset="1" stopColor="#e86650" /></linearGradient>
+        <linearGradient id={g('band')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a2f40" /><stop offset="1" stopColor="#2a2f40" /></linearGradient>
+        <linearGradient id={g('cush')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2f3446" /><stop offset="1" stopColor="#2f3446" /></linearGradient>
+        <linearGradient id={g('phone')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#252a3a" /><stop offset="1" stopColor="#252a3a" /></linearGradient>
+        <linearGradient id={g('screen')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6cc3c4" /><stop offset="1" stopColor="#5fb3bd" /></linearGradient>
+        <linearGradient id={g('cover')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6bd3e" /><stop offset="1" stopColor="#f2b236" /></linearGradient>
+        <radialGradient id={g('shadow')} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#0a1020" stopOpacity=".18" /><stop offset="1" stopColor="#0a1020" stopOpacity="0" /></radialGradient>
       </defs>
       <ellipse cx="60" cy="91" rx="44" ry="6" fill={`url(#${g('shadow')})`} />
       {id === 'text' && <Newspaper g={g} />}
@@ -38,7 +38,6 @@ function Newspaper({ g }: G) {
     <g transform="rotate(-6 60 50)">
       <path d="M26 18 L96 14 L99 84 L29 88 Z" fill={url(g, 'paper2')} />
       <path d="M20 14 L92 12 L94 82 L22 86 Z" fill={url(g, 'paper')} />
-      <path d="M20 14 L92 12 L92.3 17 L20.2 19 Z" fill="#fff" opacity=".7" />
       {/* 제호 */}
       <rect x="27" y="19" width="58" height="9" rx="1" fill="#17263a" />
       <rect x="31" y="22" width="22" height="3" rx="1" fill="#fffdf7" />
@@ -93,16 +92,13 @@ function Headphones({ g }: G) {
   return (
     <g>
       <path d="M26 60 Q26 16 60 16 Q94 16 94 60" fill="none" stroke={url(g, 'band')} strokeWidth="8" strokeLinecap="round" />
-      <path d="M31 52 Q33 22 60 21 Q87 22 89 52" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".28" />
       <rect x="20" y="50" width="6" height="12" rx="2" fill="#c7ccd8" /><rect x="94" y="50" width="6" height="12" rx="2" fill="#c7ccd8" />
       {/* 왼쪽 이어컵 */}
       <rect x="12" y="56" width="24" height="30" rx="11" fill={url(g, 'coral')} />
       <rect x="30" y="59" width="9" height="24" rx="4.5" fill={url(g, 'cush')} />
-      <path d="M16 62 Q16 58 21 58" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".6" />
       {/* 오른쪽 이어컵 */}
       <rect x="84" y="56" width="24" height="30" rx="11" fill={url(g, 'coral')} />
       <rect x="81" y="59" width="9" height="24" rx="4.5" fill={url(g, 'cush')} />
-      <path d="M88 62 Q88 58 93 58" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".6" />
       {/* 음파 */}
       <g fill="none" stroke="#ffd38a" strokeWidth="2" strokeLinecap="round">
         <path d="M52 52 Q48 60 52 68" opacity=".9" /><path d="M46 48 Q40 60 46 72" opacity=".55" />
@@ -118,11 +114,10 @@ function Phone({ g }: G) {
   return (
     <g transform="rotate(-4 60 52)">
       <rect x="10" y="22" width="100" height="58" rx="11" fill={url(g, 'phone')} />
-      <rect x="11.5" y="23.5" width="97" height="55" rx="9.5" fill="none" stroke="#fff" strokeOpacity=".12" />
       <rect x="18" y="28" width="84" height="46" rx="5" fill={url(g, 'screen')} />
       {/* 화면 속 장면: 언덕과 해 */}
       <circle cx="84" cy="40" r="5" fill="#ffe08a" opacity=".9" />
-      <path d="M18 64 Q36 52 52 60 Q70 50 102 60 L102 69 Q102 74 97 74 L23 74 Q18 74 18 69 Z" fill="#244a7a" opacity=".75" />
+      <path d="M18 64 Q36 52 52 60 Q70 50 102 60 L102 69 Q102 74 97 74 L23 74 Q18 74 18 69 Z" fill="#3f8f99" />
       {/* 재생 버튼 */}
       <circle cx="60" cy="50" r="10" fill="#fff" opacity=".95" />
       <path d="M57 44.5 L66 50 L57 55.5 Z" fill="#e2563f" />
@@ -130,8 +125,6 @@ function Phone({ g }: G) {
       <rect x="24" y="68" width="72" height="2.4" rx="1.2" fill="#fff" opacity=".35" />
       <rect x="24" y="68" width="30" height="2.4" rx="1.2" fill="#e2563f" />
       <circle cx="54" cy="69.2" r="2.4" fill="#fff" />
-      {/* 유리 반사 */}
-      <path d="M18 28 L50 28 L30 74 L18 74 Z" fill="#fff" opacity=".08" />
       <rect x="104" y="46" width="2" height="10" rx="1" fill="#555c74" />
     </g>
   );
