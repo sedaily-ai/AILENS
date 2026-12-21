@@ -17,9 +17,16 @@ interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?:
 
 const edOf = (id: string) => EDITORS.find((e) => e.id === id);
 const SAVED = 'cc-saved';
+const CONVOS = 'cc-convos';
+interface Convo { storyId: string; editor: string; at: number; msgs: Msg[] }
+const convoKey = (storyId: string, editor: string) => `${storyId}::${editor}`;
+const loadConvos = (): Record<string, Convo> => {
+  if (typeof window === 'undefined') return {};
+  try { return JSON.parse(localStorage.getItem(CONVOS) ?? '{}') as Record<string, Convo>; } catch { return {}; }
+};
 const NAV_ITEMS = [
   ['home', '홈', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
-  ['editor', '에디터', 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'],
+  ['chats', '대화', 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'],
   ['saved', '저장', 'M6 3h12v18l-6-4-6 4z'],
 ] as const;
 
@@ -56,13 +63,19 @@ function Face({ id, size }: { id: string; size: number }) {
 
 export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; topics: EditorTopics }) {
   const [view, setView] = useState<View>({ v: 'hub' });
-  const [nav, setNav] = useState<'home' | 'editor' | 'saved'>('home');
+  const [nav, setNav] = useState<'home' | 'chats' | 'saved'>('home');
   const [who, setWho] = useState<string | null>(null);
   // 저장 표시는 사안 소개 화면에서만 쓰므로(서버 렌더에는 안 나옴) 처음부터 저장소 값을 읽어도 하이드레이션이 어긋나지 않는다.
   const [saved, setSaved] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
     try { return JSON.parse(localStorage.getItem(SAVED) ?? '[]') as string[]; } catch { return []; }
   });
+  const [convos, setConvos] = useState<Record<string, Convo>>(loadConvos);
+  const saveConvo = (storyId: string, editor: string, msgs: Msg[]) => {
+    const next = { ...convos, [convoKey(storyId, editor)]: { storyId, editor, at: Date.now(), msgs } };
+    setConvos(next);
+    try { localStorage.setItem(CONVOS, JSON.stringify(next)); } catch { /* 무시 */ }
+  };
   const [situation, setSituation] = useState<string | null>(null);
   const toggleSave = (id: string) => {
     const next = saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id];
@@ -116,36 +129,24 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
                 </ul>
                               </>
             )}
-            {nav === 'editor' && (
-              <ul className="cc-list">
-                {EDITORS.map((e) => {
-                  const t = topics[e.id];
-                  const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
-                  if (!t || !st) {
-                    // 오늘 이 에디터의 분야 사안이 없다 — 억지로 배정하지 않고 쉬는 상태로 보여 주되, 원하면 다른 사안으로 이야기할 수 있다.
-                    const any = stories[0];
+            {nav === 'chats' && (
+              Object.keys(convos).length === 0 ? <p className="cc-empty">아직 나눈 대화가 없어요. 홈에서 에디터를 골라 이야기를 시작해 보세요.</p> : (
+                <ul className="cc-list">
+                  {Object.values(convos).sort((x, y) => y.at - x.at).map((c) => {
+                    const st = stories.find((x) => x.id === c.storyId);
+                    const last = c.msgs[c.msgs.length - 1];
+                    if (!st) return null;
                     return (
-                      <li key={e.id}>
-                        <button className="cc-char cc-rest" disabled={!any} onClick={() => any && setView({ v: 'story', id: any.id })}>
-                          <span className="cc-char-top"><Face id={e.id} size={64} /><span><b>{e.nickname}</b><small>{e.name}</small></span><i className="cc-live cc-live-off">오늘은 쉬어요</i></span>
-                          <span className="cc-topic cc-topic-off">오늘 지면에 {e.nickname}의 분야 소식이 없어요</span>
-                          <span className="cc-join">다른 사안으로 이야기해 볼까요? →</span>
+                      <li key={convoKey(c.storyId, c.editor)}>
+                        <button className="cc-card cc-ed" onClick={() => setView({ v: 'room', id: c.storyId, editor: c.editor })}>
+                          <Face id={c.editor} size={56} />
+                          <span className="cc-card-tx"><b>{edOf(c.editor)?.nickname} <small>{st.headline}</small></b><span className="cc-deck">{last?.text ?? ''}</span></span>
                         </button>
                       </li>
                     );
-                  }
-                  return (
-                    <li key={e.id}>
-                      <button className="cc-char" onClick={() => setView({ v: 'room', id: st.id, editor: e.id, opening: t.line })}>
-                        <span className="cc-char-top"><Face id={e.id} size={64} /><span><b>{e.nickname}</b><small>{e.name}</small></span><i className="cc-live">오늘 고른 주제</i></span>
-                        <span className="cc-topic">{st.headline}</span>
-                        <span className="cc-say" style={{ background: e.tone.bg, color: e.tone.fg }}>{t.line}</span>
-                        <span className="cc-join">이 이야기에 끼기 →</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                  })}
+                </ul>
+              )
             )}
             {nav === 'saved' && (
               saved.length === 0 ? <p className="cc-empty">저장한 이야기가 없어요. 사안 소개 화면의 별을 눌러 담아 보세요.</p> : (
@@ -206,7 +207,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
           </>
         )}
 
-        {view.v === 'room' && story && <Room story={story} editorId={view.editor} opening={view.opening} situation={situation} onSituation={setSituation} onBack={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor })} />}
+        {view.v === 'room' && story && <Room key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor })} />}
       </div>
     </div>
   );
@@ -223,13 +224,13 @@ function StoryBullets({ bullets }: { bullets: string[] }) {
   );
 }
 
-function Room({ story, editorId, opening, situation, onSituation, onBack, onSwitch }: { story: ChatStory; editorId: string; opening?: string; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onSwitch: (id: string) => void }) {
+function Room({ story, editorId, opening, initial, onSave, situation, onSituation, onBack, onSwitch }: { story: ChatStory; editorId: string; opening?: string; initial: Msg[]; onSave: (m: Msg[]) => void; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onSwitch: (id: string) => void }) {
   const ed = edOf(editorId);
   const sc = scriptOf(editorId);
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [msgs, setMsgs] = useState<Msg[]>(initial);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sug, setSug] = useState(true);
+  const [sug, setSug] = useState(initial.length === 0);
   const [pOpen, setPOpen] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [msgs, busy]);
@@ -240,7 +241,8 @@ function Room({ story, editorId, opening, situation, onSituation, onBack, onSwit
     const next: Msg[] = [...msgs, { role: 'user', text: t }];
     setMsgs(next); setText(''); setBusy(true); setSug(false);
     const r = await ask(story, editorId, situation, t, msgs);
-    setMsgs([...next, r]); setBusy(false);
+    const done = [...next, r];
+    setMsgs(done); setBusy(false); onSave(done);
   };
   const label = (
     <span className="cc-name"><Face id={editorId} size={28} /><em>{ed.nickname}</em></span>
