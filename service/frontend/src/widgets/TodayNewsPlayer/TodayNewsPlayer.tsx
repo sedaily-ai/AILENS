@@ -4,7 +4,6 @@ import { useEffect, useReducer, useRef, useState, type SetStateAction } from 're
 import { displayHeadline } from '@ailens/domain';
 import { createPortal } from 'react-dom';
 import { fetchHomePlayerPlaylist, type HomePlayerItem } from '@/shared/lib/api/homePlayerApi';
-import { PodcastSketch } from '@/shared/ui/icons/VideoSketch';
 import { onPlayHomePlayerItemRequest } from '@/shared/lib/media/audioPlayerBus';
 import { extractYoutubeVideoId, loadYouTubeIframeApi, type YTPlayer } from './youtube';
 import { playerReducer } from './playerState';
@@ -16,7 +15,6 @@ import { playerReducer } from './playerState';
 // 유튜브 IFrame Player API를 화면에 보이지 않는 1x1 컨테이너로 띄워 재생/일시정지/진행률을 제어한다.
 // mp3 등 직접 파일 URL(lens 팟캐스트 서브포맷이 S3에 올리는 파일)은 <audio> 엘리먼트로 재생하며,
 // URL 패턴으로 유튜브와 직접 파일을 구분한다(VideoLightbox의 "직접 파일" 분기와 같은 원리).
-const ACCENT = '#3d70de'; // 오디오 섹션(AudioPreviewSection)·신문 카드와 같은 블루
 const PAPER = '#f8f8f6'; // 신문 지면 배경
 const RULE = '#e4e4df';
 const INK = '#1f2937';
@@ -248,266 +246,182 @@ export function TodayNewsPlayer() {
           bottom: 0,
           zIndex: 70,
           background: PAPER,
-          borderTop: '1px solid #c4c7cd',
-          boxShadow: '0 -6px 24px -12px rgba(60,55,45,0.22)',
+          borderTop: `1px solid ${INK}`,
+          boxShadow: '0 -4px 16px -8px rgba(0,0,0,0.12)',
         }}
       >
-      {/* 재생목록 패널. 별도 fixed 레이어 대신 미니바와 같은 컨테이너(bottom:0 고정) 안에 위쪽 형제로 넣어
-          컨테이너 높이가 늘면 위로 펼쳐지고, 헤더·하단바 z-index를 새로 계산할 필요가 없다. */}
-      {expanded && (
-        <div
-          className="mx-auto flex"
-          style={{
-            maxWidth: 1080,
-            maxHeight: 320,
-            borderBottom: `1px solid ${RULE}`,
-          }}
-        >
-          <div className="flex-1 min-w-0" style={{ overflowY: 'auto', padding: '10px clamp(12px, 3vw, 24px)' }}>
-            {/* 패널 라벨. 목록 위에 무엇을 보고 있는지 한 줄로 안내한다. */}
-            <p
-              style={{
-                fontFamily: SERIF,
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#6b7280',
-                letterSpacing: '0.02em',
-                padding: '4px 6px 8px',
-              }}
-            >
-              재생목록 · {total}개
-            </p>
-            {items.map((it, i) => {
-              const isCurrent = i === index;
-              const isAudio = DIRECT_AUDIO_RE.test(it.mediaEmbedUrl);
-              return (
-                <div
-                  key={it.id}
-                  className="flex items-center hover:bg-black/[0.025]"
-                  style={{ gap: 12, padding: '9px 6px', borderRadius: 6, borderBottom: `1px solid ${RULE}` }}
-                >
+        {/* 재생목록 패널 */}
+        {expanded && (
+          <div
+            style={{
+              maxHeight: 280,
+              overflowY: 'auto',
+              borderBottom: `1px solid ${RULE}`,
+            }}
+          >
+            <div className="mx-auto" style={{ maxWidth: 1080, padding: '8px clamp(12px, 3vw, 24px)' }}>
+              <p style={{ fontFamily: SERIF, fontSize: 11, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.08em', padding: '6px 0 4px' }}>
+                재생목록 · {total}개
+              </p>
+              {items.map((it, i) => {
+                const isCurrent = i === index;
+                return (
                   <button
+                    key={it.id}
                     type="button"
-                    onClick={() => {
-                      setIndex(i);
-                      setExpanded(false);
+                    onClick={() => { setIndex(i); setExpanded(false); }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      width: '100%',
+                      padding: '8px 4px',
+                      borderBottom: `1px solid ${RULE}`,
+                      background: 'none',
+                      border: 'none',
+                      borderBottomWidth: 1,
+                      borderBottomStyle: 'solid',
+                      borderBottomColor: RULE,
+                      cursor: 'pointer',
+                      textAlign: 'left',
                     }}
-                    className="flex items-center min-w-0 flex-1 text-left"
-                    style={{ gap: 10, background: 'none', border: 'none', cursor: 'pointer' }}
                   >
-                    <span
-                      className="flex items-center justify-center flex-shrink-0"
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: '50%',
-                        fontFamily: SERIF,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: isCurrent ? '#fff' : '#8b8f98',
-                        background: isCurrent ? INK : 'transparent',
-                      }}
-                    >
-                      {isCurrent && playing ? (
-                        <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
-                      ) : (
-                        i + 1
-                      )}
+                    <span style={{
+                      flexShrink: 0,
+                      width: 20,
+                      height: 20,
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontFamily: SERIF,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: isCurrent ? '#fff' : '#9ca3af',
+                      background: isCurrent ? INK : 'transparent',
+                    }}>
+                      {isCurrent && playing
+                        ? <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
+                        : i + 1}
                     </span>
-
-                    {/* 포맷 아이콘. 영상과 팟캐스트를 구분한다. */}
-                    <span
-                      className="flex items-center justify-center flex-shrink-0"
-                      aria-hidden
-                      style={{ color: isCurrent ? ACCENT : '#b8bcc4' }}
-                      title={isAudio ? '팟캐스트' : '영상'}
-                    >
-                      {isAudio ? (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M4 13a8 8 0 0 1 16 0" />
-                          <rect x="2.5" y="13" width="4" height="6" rx="1.5" />
-                          <rect x="17.5" y="13" width="4" height="6" rx="1.5" />
-                        </svg>
-                      ) : (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
-                          <path d="M10 9.5 15 12l-5 2.5z" fill="currentColor" stroke="none" />
-                        </svg>
-                      )}
-                    </span>
-
-                    <span
-                      className="min-w-0 flex-1"
-                      style={{
-                        fontFamily: SERIF,
-                        fontSize: 14,
-                        fontWeight: isCurrent ? 700 : 500,
-                        letterSpacing: '-0.01em',
-                        color: isCurrent ? INK : '#4b5563',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
+                    <span style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontFamily: SERIF,
+                      fontSize: 13.5,
+                      fontWeight: isCurrent ? 700 : 400,
+                      color: isCurrent ? INK : '#6b7280',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}>
                       {displayHeadline(it.title)}
                     </span>
                   </button>
-
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
+        )}
 
-          {/* 우측 일러스트. 좁은 화면에서는 숨겨 리스트 폭을 확보한다. */}
-          <div
-            className="hidden sm:flex flex-col items-center justify-center flex-shrink-0"
-            style={{ width: 150, borderLeft: `1px solid ${RULE}`, padding: 16 }}
-          >
-            <PodcastSketch className="w-20 h-16" />
-            <p style={{ marginTop: 8, fontFamily: SERIF, fontSize: 12, color: '#8b8f98', fontWeight: 600, textAlign: 'center', lineHeight: 1.6 }}>
-              오늘의 뉴스를
-              <br />
-              귀로 들어보세요
-            </p>
-          </div>
-        </div>
-      )}
+        {/* mp3 등 직접 파일용 */}
+        <audio ref={audioRef} style={{ display: 'none' }} />
 
-      {/* mp3 등 직접 파일용. 화면에는 보이지 않으며 controls 없이 커스텀 컨트롤 버튼으로만 재생한다. */}
-      <audio ref={audioRef} style={{ display: 'none' }} />
-
-      {/* 진행바 — 상단 얇은 줄 */}
-      <div style={{ height: 3, background: RULE }}>
-        <div
-          style={{
+        {/* 진행바 — 상단 2px */}
+        <div style={{ height: 2, background: RULE }}>
+          <div style={{
             height: '100%',
             width: `${Math.min(100, progress * 100)}%`,
-            background: ACCENT,
+            background: INK,
             transition: playing ? 'width 0.2s linear' : 'none',
-          }}
-        />
-      </div>
-
-      <div
-        className="mx-auto flex items-center"
-        style={{ maxWidth: 1080, height: 60, padding: '0 clamp(12px, 3vw, 24px)', gap: 12 }}
-      >
-        <div className="flex items-center justify-center flex-shrink-0" aria-hidden>
-          <PodcastSketch className="w-12 h-10 -ml-1" />
+          }} />
         </div>
 
-        {/* 트랙 정보 */}
-        <div className="min-w-0 flex-1">
-          <p style={{ fontSize: 11, fontWeight: 700, color: ACCENT, letterSpacing: '0.04em', marginBottom: 1 }}>
-            오늘의 뉴스를 귀로 {total > 1 ? `· ${index + 1}/${total}` : ''}
-          </p>
-          <p
-            style={{
+        {/* 미니바 */}
+        <div
+          className="mx-auto flex items-center"
+          style={{ maxWidth: 1080, height: 52, padding: '0 clamp(12px, 3vw, 24px)', gap: 10 }}
+        >
+          {/* 트랙 정보 */}
+          <div className="min-w-0 flex-1">
+            {total > 1 && (
+              <p style={{ fontSize: 10, fontWeight: 600, color: '#9ca3af', letterSpacing: '0.06em', marginBottom: 1 }}>
+                {index + 1} / {total}
+              </p>
+            )}
+            <p style={{
               fontFamily: SERIF,
-              fontSize: 14.5,
-              fontWeight: 700,
-              letterSpacing: '-0.015em',
-              color: INK,
+              fontSize: 13.5,
+              fontWeight: 600,
+              letterSpacing: '-0.01em',
+              color: error ? '#ef4444' : INK,
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
-            }}
-          >
-            {error ? '재생할 수 없어요 — 다시 시도해주세요' : displayHeadline(current.title)}
-          </p>
-        </div>
+            }}>
+              {error ? '재생할 수 없어요 — 다시 시도해주세요' : displayHeadline(current.title)}
+            </p>
+          </div>
 
-        {/* 컨트롤 */}
-        <div className="flex items-center flex-shrink-0" style={{ gap: 4 }}>
-          {total > 1 && (
-            <button
-              type="button"
-              aria-label="이전 뉴스"
-              onClick={() => setIndex((i) => (i - 1 + total) % total)}
-              className="hidden sm:flex items-center justify-center"
-              style={{ width: 30, height: 30, borderRadius: '50%', border: 'none', background: 'transparent', color: '#6b7280', cursor: 'pointer' }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" /></svg>
-            </button>
-          )}
-
-          <button
-            type="button"
-            aria-label={playing ? '일시정지' : '재생'}
-            onClick={() => (playing ? pause() : play())}
-            className="flex items-center justify-center"
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: '50%',
-              border: 'none',
-              // 재생 버튼도 나머지 요소(트랙 배지, 진행바, 재생목록 토글)와 같은 ACCENT 파랑으로 맞춘다.
-              background: playing ? ACCENT : INK,
-              color: '#fff',
-              cursor: 'pointer',
-              transition: 'background .2s ease',
-            }}
-          >
-            {playing ? (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
-            ) : (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: 2 }}><path d="M8 5v14l11-7z" /></svg>
+          {/* 컨트롤 */}
+          <div className="flex items-center flex-shrink-0" style={{ gap: 2 }}>
+            {total > 1 && (
+              <button type="button" aria-label="이전 뉴스"
+                onClick={() => setIndex((i) => (i - 1 + total) % total)}
+                className="hidden sm:flex items-center justify-center"
+                style={{ width: 32, height: 32, border: 'none', background: 'transparent', color: '#6b7280', cursor: 'pointer' }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" /></svg>
+              </button>
             )}
-          </button>
 
-          {total > 1 && (
-            <button
-              type="button"
-              aria-label="다음 뉴스"
-              onClick={() => setIndex((i) => (i + 1) % total)}
-              className="hidden sm:flex items-center justify-center"
-              style={{ width: 30, height: 30, borderRadius: '50%', border: 'none', background: 'transparent', color: '#6b7280', cursor: 'pointer' }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z" /></svg>
-            </button>
-          )}
-
-          {total > 1 && (
-            <button
-              type="button"
-              aria-label={expanded ? '재생목록 닫기' : '재생목록 열기'}
-              aria-pressed={expanded}
-              onClick={() => setExpanded((e) => !e)}
+            <button type="button" aria-label={playing ? '일시정지' : '재생'}
+              onClick={() => (playing ? pause() : play())}
               className="flex items-center justify-center"
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: '50%',
-                border: 'none',
-                background: expanded ? 'rgba(61,112,222,0.12)' : 'transparent',
-                color: expanded ? ACCENT : '#6b7280',
-                cursor: 'pointer',
-              }}
+              style={{ width: 34, height: 34, borderRadius: '50%', border: `1px solid ${INK}`, background: INK, color: '#fff', cursor: 'pointer' }}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-                <path d="M4 6h12M4 12h12M4 18h7" />
-                <path d="M18 15v6M15 18h6" />
-              </svg>
+              {playing
+                ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
+                : <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: 2 }}><path d="M8 5v14l11-7z" /></svg>}
             </button>
-          )}
 
-          <div style={{ width: 1, height: 20, background: RULE, margin: '0 4px' }} />
+            {total > 1 && (
+              <button type="button" aria-label="다음 뉴스"
+                onClick={() => setIndex((i) => (i + 1) % total)}
+                className="hidden sm:flex items-center justify-center"
+                style={{ width: 32, height: 32, border: 'none', background: 'transparent', color: '#6b7280', cursor: 'pointer' }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z" /></svg>
+              </button>
+            )}
 
-          <button
-            type="button"
-            aria-label="닫기"
-            onClick={() => {
-              pause();
-              setClosed(true);
-            }}
-            className="flex items-center justify-center"
-            style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: 'transparent', color: '#9ca3af', cursor: 'pointer' }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-          </button>
+            {total > 1 && (
+              <button type="button"
+                aria-label={expanded ? '재생목록 닫기' : '재생목록 열기'}
+                aria-pressed={expanded}
+                onClick={() => setExpanded((e) => !e)}
+                className="flex items-center justify-center"
+                style={{ width: 32, height: 32, border: 'none', background: 'transparent', color: expanded ? INK : '#9ca3af', cursor: 'pointer' }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+                  <path d="M4 6h12M4 12h12M4 18h7" />
+                  <path d="M18 15v6M15 18h6" />
+                </svg>
+              </button>
+            )}
+
+            <div style={{ width: 1, height: 16, background: RULE, margin: '0 4px' }} />
+
+            <button type="button" aria-label="닫기"
+              onClick={() => { pause(); setClosed(true); }}
+              className="flex items-center justify-center"
+              style={{ width: 28, height: 28, border: 'none', background: 'transparent', color: '#9ca3af', cursor: 'pointer' }}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
     </>
   );
 }

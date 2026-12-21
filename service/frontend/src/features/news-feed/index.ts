@@ -30,3 +30,7 @@ export { memoryRootClass, memoryPageClass } from './components/memory/memoryThem
 // 그날 신문 카드의 QR이 여는 도착 페이지(/birthday-market/날짜). 주소 검증·제목은 서버 라우트도 쓰므로 훅이 없는 파일에서만 내보낸다.
 export { BirthdayArrival } from './components/birthday/BirthdayArrival';
 export { ARRIVAL_DESCRIPTION, arrivalTitle, parseArrivalDate } from './components/birthday/lib/birthdayArrival';
+
+// 캐릭터 챗(app 레이어가 조립)이 에디터별 '지금 이야기 중인 주제'를 고를 때 쓰는 취향 분류 — 순수 함수.
+export { dayTakesOf } from './lib/paperLenses';
+export type { DayItem } from './lib/paperLenses';

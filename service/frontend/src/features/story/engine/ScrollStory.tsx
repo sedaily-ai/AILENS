@@ -93,6 +93,7 @@ export function ScrollStory({ c }: { c: StoryConfig }) {
       {/* 오프닝 — 스크롤하면 실물 카드들이 펼쳐진다 */}
       <section ref={openRef} className={s.openWrap}>
         <div className={s.openStage} style={{ ['--p' as string]: p }}>
+          {c.cover && <Image src={c.cover} alt="" fill priority sizes="100vw" className={s.cover} />}
           <div className={s.openText}>
             <p className={s.kicker}>{c.kicker}</p>
             <h1>{c.title}</h1>

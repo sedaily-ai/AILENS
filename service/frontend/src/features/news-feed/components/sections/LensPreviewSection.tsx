@@ -11,6 +11,8 @@ import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
 import { PaperBundles } from './PaperBundles';
+import { ArticleLenses, ARTICLE_LENSES_CSS } from './ArticleLenses';
+import { PaperTakes, PAPER_TAKES_CSS } from './PaperTakes';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -118,6 +120,9 @@ function bodySentences(l: CmsLens): string[] {
   const letter = (l.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
   return (letter?.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean);
 }
+// 네 가지 시선이 뽑아 쓸 기사 문장 — 부제 줄과 본문 문장.
+const lensSentences = (l: CmsLens) => [...bodySentences(l), ...deckLines(l.context)];
+const lensFormats = (l: CmsLens) => (l.lenses ?? []).map((f) => f.label);
 // 지면 날짜 띠 — "2026년 12월 16일 수요일"
 function fullPaperDate(iso?: string): string {
   if (!iso) return '';
@@ -233,6 +238,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const sectionArticles = pickSection(allItems, activeTab);
 
   const hero = sectionArticles[0] ?? null;
+  const dayPool = hero ? allItems.filter((l) => l.paper_section && l.date === hero.date) : [];
 
   // 한 면의 내용을 그리는 함수. 날짜 전환 중 두 날짜의 면을 동시에 그려야 해서 분리했다.
   // 2026-12-16 시안 B-2 — 서울경제 종이 지면 1면(e-Paper)과 같은 구성으로 조판한다.
@@ -274,6 +280,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span data-hero-img className="sp-photo-img sp-ht">
                   <Image src={photo} alt={paperHeadline(h.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
+                  <ArticleLenses slug={h.id} formats={lensFormats(h)} headline={h.headline} sentences={lensSentences(h)} />
                 </span>
                 {bodySentences(h).length > 2 && (
                   <span className="sp-body sp-body-2col">
@@ -295,6 +302,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                       <span className="sp-second-img sp-ht">
                         <Image src={sp} alt={paperHeadline(second.headline)} fill sizes="(max-width: 900px) 100vw, 380px"
                           style={{ objectFit: 'cover' }} />
+                        <ArticleLenses quiet slug={second.id} formats={lensFormats(second)} headline={second.headline} sentences={lensSentences(second)} />
                       </span>
                     )}
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
@@ -320,6 +328,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span className="sp-side-img sp-ht">
                   <Image src={sidePhoto} alt={paperHeadline(sideTop.headline)} fill sizes="(max-width: 900px) 100vw, 360px"
                     style={{ objectFit: 'cover' }} />
+                  <ArticleLenses quiet slug={sideTop.id} formats={lensFormats(sideTop)} headline={sideTop.headline} sentences={lensSentences(sideTop)} />
                 </span>
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
@@ -349,6 +358,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
            ③ 가는 선 1px 연회색(hair): 세로 단 구분 전부, 기사 안의 가로 구분, 탭 사이 짧은 칸막이
            ④ 사진 테두리 1px 반투명 먹색(안쪽): 사진·지면 이미지 모두
            모서리는 지면 안에서 모두 직각(0). 1.5px·3px·4px처럼 이 넷 밖의 굵기는 쓰지 않는다. */
+        ${ARTICLE_LENSES_CSS}
+        ${PAPER_TAKES_CSS}
         .sp-ht::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.09); }
         .lz-step { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 0; background: transparent; color: ${PAPER.ink}; border: 1px solid ${PAPER.meta}; cursor: pointer; padding: 0; transition: background .15s ease, border-color .15s ease; }
         .lz-step:hover:not(:disabled) { background: ${PAPER.ink}; border-color: ${PAPER.ink}; color: ${PAPER.bg}; }
@@ -627,6 +638,14 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             )}
           </div>
         </div>
+        {/* 오늘 지면 한 줄 — 에디터 4명이 각자의 시선으로 오늘 지면에서 한 줄씩(홈의 '1건' 모드 오늘 지면에서만). */}
+        {variant === 'home' && paperMode === 'single' && hero && (
+          <PaperTakes
+            key={hero.date}
+            date={hero.date}
+            hrefOf={(key) => { const a = dayPool.find((x) => x.id === key); return a ? articleHref(a) : null; }}
+          />
+        )}
         {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
         <div className="lz-tabbar">
         {paperMode === 'single' ? (

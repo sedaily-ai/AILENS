@@ -1,13 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GlanceArt } from './GlanceArt';
-import { GlanceOption, GLANCE_OPTION_CSS } from './GlanceOption';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
-import { PeopleDots } from './MomentViews';
-import { MomentClock } from './MomentViews';
 import { SKY_KEY } from './SkySync';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { GLANCES, MOMENTS, resolveFormat, resultTitle, type Glance, type GlanceId, type Moment } from '../lib/moments';
@@ -80,14 +77,20 @@ const FOLD_KEY = 'home-vote-folded';
 
 const ASK_CHIPS = ['환율 왜 올랐어?', '전세대출 금리 영향', '오늘 중요한 것 2가지'];
 
+/** 홈에서 캐릭터를 골랐을 때 질문창이 그 캐릭터에게 묻는 모양으로 바뀐다(조립은 widgets/FeedPage). */
+/** 투표의 마지막 질문(말투) 선택지 — 고르면 그 말투에 맞는 캐릭터를 추천한다. 조립하는 쪽이 만든다. */
+export interface ToneOption { id: string; label: string; hint: string; pick: AskAs; hook: string; bg: string; voice?: string }
+export interface AskAs { id: string; nickname: string; image: string; greet: string; chips: string[] }
+
 // 대화 입력 — 범용 AI 서비스의 입력창처럼 큰 둥근 상자(여러 줄) + 추천 질문 칩. 보내면 /chat 에서 이어진다.
-function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
+function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼(조립하는 쪽이 만든다). */ lead?: ReactNode; as?: AskAs; flow?: boolean; /** 투표를 아직 마치지 않은 상태 — 대화 입구를 한 걸음 뒤로 물리고 안내를 바꾼다. */ voting?: boolean; /** 투표를 마친 경우 대화 화면에 같이 넘길 결과(주소 조각). */ voteQs?: string }) {
   const router = useRouter();
   const [text, setText] = useState('');
   const go = (q: string) => {
     const v = q.trim();
     if (!v) return;
     trackEvent('home_ask_submit', {});
+    if (as) { router.push(`/character-chat?v=room&e=${encodeURIComponent(as.id)}&via=char&t=${encodeURIComponent(v.slice(0, 200))}`); return; }
     router.push(`/chat?${voteQs ? `${voteQs}&` : ''}q=${encodeURIComponent(v)}`);
   };
   return (
@@ -106,6 +109,9 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
         .mpk-ask-chip:hover { background: rgba(255,255,255,.78); transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 18px -8px rgba(17,34,58,.4); }
         .mpk-composer { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 10px 10px 20px; border-radius: 999px; background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 18px 40px -18px rgba(17,34,58,.45); transition: box-shadow .2s ease, background .2s ease; }
         .mpk-composer:focus-within { background: rgba(255,255,255,.92); box-shadow: 0 0 0 4px rgba(255,255,255,.45), 0 18px 40px -16px rgba(17,34,58,.5); }
+        .mpk-cwrap { position: relative; }
+        .mpk-lead { position: absolute; left: 10px; top: 10px; z-index: 5; }
+        .mpk-lead-gap { flex-shrink: 0; width: 50px; margin-left: -10px; }
         .mpk-composer-ic { flex-shrink: 0; display: inline-flex; color: color-mix(in srgb, var(--sky-ink, ${INK}) 70%, transparent); }
         .mpk-composer textarea { flex: 1; min-width: 0; height: 28px; min-height: 28px; border: none; resize: none; background: transparent; font: inherit; font-size: 16px; line-height: 28px; color: ${INK}; outline: none; padding: 0; overflow: hidden; }
         .mpk-composer textarea::placeholder { color: #5d6675; }
@@ -116,13 +122,15 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
         @media (max-width: 760px) { .mpk-me-ask { grid-column: 1 / -1; } .mpk-me-ask.is-flow { margin-left: 0; } }
       `}</style>
       <div className="mpk-ask-chips">
-        {ASK_CHIPS.map((c) => (
+        {(as?.chips ?? ASK_CHIPS).map((c) => (
           <button key={c} type="button" className="mpk-ask-chip" onClick={() => go(c)}>
             <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
             {c}
           </button>
         ))}
       </div>
+      <div className="mpk-cwrap">
+      {lead && <div className="mpk-lead">{lead}</div>}
       <form
         className="mpk-composer"
         onSubmit={(e) => {
@@ -130,9 +138,9 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
           go(text);
         }}
       >
-        <span className="mpk-composer-ic" aria-hidden>
+        {lead ? <span className="mpk-lead-gap" aria-hidden /> : <span className="mpk-composer-ic" aria-hidden>
           <svg width="20" height="20" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z" fill="currentColor" /></svg>
-        </span>
+        </span>}
         <textarea
           rows={1}
           value={text}
@@ -143,13 +151,14 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
               go(text);
             }
           }}
-          placeholder={voting ? '예) 오늘 환율은 왜 올랐나요?' : '오늘 뉴스에서 궁금한 걸 물어보세요. 예) 환율 왜 올랐어?'}
+          placeholder={as ? `${as.nickname}에게 물어보세요. 예) ${as.chips[0]}` : voting ? '예) 오늘 환율은 왜 올랐나요?' : '오늘 뉴스에서 궁금한 걸 물어보세요. 예) 환율 왜 올랐어?'}
           aria-label="대화로 질문하기"
         />
         <button type="submit" disabled={!text.trim()} aria-label="보내기">
             <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
       </form>
+      </div>
       <span className="mpk-composer-hint">
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         기사 근거와 함께 답해 드려요
@@ -158,7 +167,7 @@ function AskBar({ flow, voting, voteQs }: { flow?: boolean; /** 투표를 아직
   );
 }
 
-export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneChange }: { /** 말투 질문 선택지(없으면 질문 2개로 끝난다). */ tones?: ToneOption[]; /** 말투를 고르면 추천 캐릭터를, 건너뛰면 null 을 알린다. */ onToneChange?: (a: AskAs | null) => void; /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
@@ -177,7 +186,6 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
     }
   }, [sky]);
   // 접기·펼치기 — 기본은 펼침. 접은 상태는 이 기기에 기억한다(서버 HTML과 어긋나지 않게 마운트 후 읽음).
-  const [clock, setClock] = useState(false);
   const [folded, setFolded] = useState(false);
   useEffect(() => {
     try {
@@ -197,6 +205,60 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
     }
   };
   const [pickG, setPickG] = useState<GlanceId | null>(null);
+  // 시간대를 고르면 그 펭귄이 뒤뚱뒤뚱 왼쪽으로 걸어 나간 뒤(약 1초) 다음 질문이 들어온다. 움직임 줄이기 설정이면 바로 넘어간다.
+  const [leaving, setLeaving] = useState<Moment['id'] | null>(null);
+  // 말투 — 마지막 질문(선택). 고른 말투의 캐릭터를 추천한다.
+  const [pickT, setPickT] = useState<string | null>(null);
+  const toneAudio = useRef<HTMLAudioElement | null>(null);
+  const [toneVoice, setToneVoice] = useState<string | null>(null); // 재생 중인 말투 id
+  const stopVoice = () => { toneAudio.current?.pause(); toneAudio.current = null; setToneVoice(null); };
+  const playVoice = (t: ToneOption) => {
+    if (!t.voice) return;
+    if (toneVoice === t.id) { stopVoice(); return; }
+    toneAudio.current?.pause();
+    const a = new Audio(t.voice);
+    a.onended = () => { toneAudio.current = null; setToneVoice(null); };
+    toneAudio.current = a; setToneVoice(t.id);
+    a.play().catch(() => setToneVoice(null));
+    trackEvent('home_tone_voice', { tone: t.id });
+  };
+  const [prevT, setPrevRaw] = useState(0);
+  const setPrevT = (i: number) => { if (i !== prevT) stopVoice(); setPrevRaw(i); }; // 말투 질문에서 지금 미리 보는 프로필(호버·클릭)
+  // 다른 프로필로 옮기거나 말투 단계를 벗어나거나 화면을 떠나면 재생을 멈춘다.
+  useEffect(() => () => { toneAudio.current?.pause(); }, []);
+  const hasTone = !!tones?.length;
+  const answers: (string | null)[] = hasTone ? [pickM, pickG, pickT] : [pickM, pickG];
+  const nAns = answers.length;
+  // 이전·다음 화살표와 단계 선 — 뒤로 간 답은 기억해 두었다가(ahead) 다시 앞으로 갈 때 쓴다. 새로 고르면 지운다.
+  const [ahead, setAhead] = useState<(string | null)[]>([]);
+  const firstEmpty = answers.findIndex((v) => v === null);
+  const step = firstEmpty === -1 ? nAns : firstEmpty;
+  const full = answers.map((v, i) => v ?? ahead[i] ?? null);
+  const reach = Array.from({ length: nAns + 1 }, (_, n) => full.slice(0, n).every(Boolean));
+  const goTo = (n: number) => {
+    if (leaving || n < 0 || n > nAns || !reach[n] || n === step) return;
+    const act = full.map((v, i) => (i < n ? v : null));
+    setAhead(full.map((v, i) => (i < n ? null : v)));
+    setPickM((act[0] as Moment['id'] | null) ?? null);
+    setPickG((act[1] as GlanceId | null) ?? null);
+    setPickT(act[2] ?? null);
+  };
+  const goPrev = () => goTo(step - 1);
+  const goNext = () => goTo(step + 1);
+  const canNext = !leaving && step < nAns && reach[step + 1];
+  const pickTone = (t: ToneOption | 'skip') => {
+    setAhead([]);
+    if (t === 'skip') { setPickT('skip'); trackEvent('home_tone_skip', {}); return; }
+    setPickT(t.id);
+    onToneChange?.(t.pick);
+    trackEvent('home_tone_select', { tone: t.id });
+  };
+  const chooseMoment = (id: Moment['id']) => {
+    if (leaving) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setAhead([]); pickMoment(id); return; }
+    setLeaving(id);
+    window.setTimeout(() => { setAhead([]); pickMoment(id); setLeaving(null); }, 1050);
+  };
   const pickMoment = (id: Moment['id']) => {
     setPickM(id);
     trackEvent('home_moment_select', { moment: id });
@@ -248,7 +310,12 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
           @media (max-width: 760px) { .mpk-me { grid-template-columns: 1fr; } .mpk-me-art svg { width: 96px; } .mpk-me-cta { flex-direction: row; align-items: center; justify-content: space-between; } }
         `}</style>
         <div className="mpk-me-art" aria-hidden>
-          <Mascot name={mascotFor(saved.moment.id, saved.glance.id)} height={132} />
+          {askAs ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={askAs.image} alt="" style={{ height: 132, width: 132, borderRadius: 22, objectFit: 'cover', objectPosition: 'center 18%' }} draggable={false} />
+          ) : (
+            <Mascot name={mascotFor(saved.moment.id, saved.glance.id)} height={132} />
+          )}
         </div>
         <div>
           <span className="mpk-me-k">내 뉴스 습관</span>
@@ -274,7 +341,7 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
             <span aria-hidden>↺</span> 다시 고르기
           </button>
         </div>
-        <AskBar />
+        <AskBar as={askAs} lead={composerLead} />
       </section>
     );
   }
@@ -283,11 +350,6 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
   const qStep: 0 | 1 | 2 = both ? 2 : pickM ? 1 : 0;
   const curM = MOMENTS.find((x) => x.id === pickM);
   const curG = GLANCES.find((x) => x.id === pickG);
-  const resetPicks = () => {
-    setPickM(null);
-    setPickG(null);
-    trackEvent('home_vote_reset', {});
-  };
 
   return (
     <section className="mpk" aria-label="뉴스 습관 투표" data-folded={folded}>
@@ -300,6 +362,154 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         .mpk-fold { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d5dbe6; border-radius: 999px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; }
         .mpk-fold:hover { border-color: #b8c6e4; color: ${INK}; }
                 .mpk-bar2-r { display: flex; align-items: center; gap: 8px; }
+        .xv { width: min(760px, 100%); margin: 22px auto 0; justify-self: center; color: var(--sky-ink, ${INK}); }
+        .xv-view { overflow: hidden; }
+        .xv-track { display: flex; transition: transform .5s cubic-bezier(.65, 0, .25, 1); }
+        .xv-panel { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 8px; transition: opacity .35s ease; }
+        .xv-panel[aria-hidden='true'] { opacity: 0; pointer-events: none; }
+        .xv-q { margin: 0; font-size: 15px; font-weight: 700; text-align: center; }
+        .xv-q small { font-size: 12px; font-weight: 500; opacity: .7; }
+        .xv-sub { margin: 0; font-size: 13px; opacity: .75; }
+        .xv-result { justify-content: center; min-height: 190px; }
+        .xr { width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+        .xr-k { margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; opacity: .55; }
+        .xr-title { margin: 0; font-family: 'Noto Serif KR', serif; font-size: 26px; font-weight: 800; letter-spacing: -.035em; }
+        .xr-sub { margin: 2px 0 16px; font-size: 12.5px; opacity: .7; }
+        .xv-fold { position: absolute; right: 0; top: -2px; z-index: 6; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: inherit; opacity: .5; cursor: pointer; }
+        .xv-fold:hover { opacity: 1; }
+        .xt { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; width: 100%; max-width: 640px; text-align: left; }
+        .xt-list { display: flex; flex-direction: column; gap: 8px; }
+        .xv .xt-it { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 7px; border: 0; border-radius: 99px; background: rgba(255,255,255,.5); font: inherit; color: inherit; cursor: pointer; text-align: left; outline: none; transition: background .2s ease, transform .2s ease, box-shadow .2s ease; }
+        .xt-it img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: center 16%; flex: none; }
+        .xt-it b { display: block; font-size: 14px; font-weight: 800; }
+        .xt-it small { font-size: 11.5px; opacity: .6; }
+        .xv .xt-it.is-on, .xv .xt-it:focus-visible { background: #fff; transform: translateX(4px); box-shadow: 0 10px 22px -12px rgba(17,34,58,.5); }
+        .xt-view { position: relative; min-height: 232px; border-radius: 24px; overflow: hidden; box-shadow: 0 14px 28px -18px rgba(17,34,58,.6); }
+        .xt-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 14%; opacity: 0; transform: scale(1.04); transition: opacity .35s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+        .xt-view img.is-on { opacity: 1; transform: none; }
+        .xt-voice { position: absolute; top: 12px; right: 12px; z-index: 3; height: 34px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(255,255,255,.92); color: #11223a; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 16px -8px rgba(0,0,0,.5); transition: transform .15s ease; }
+        .xt-voice:hover { transform: scale(1.05); }
+        .xt-voice.is-on { background: #11223a; color: #fff; }
+        .xt-shade { position: absolute; inset: 0; display: block; background: linear-gradient(transparent 45%, rgba(8,10,16,.55)); }
+        .xt-say { position: absolute; left: 14px; right: 14px; bottom: 14px; margin: 0; padding: 12px 14px; border-radius: 18px; border-top-left-radius: 5px; background: rgba(255,255,255,.95); animation: xt-in .3s ease both; }
+        .xt-say q { quotes: none; display: block; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.03em; word-break: keep-all; }
+        .xt-say small { font-size: 11.5px; opacity: .55; font-weight: 600; }
+        @keyframes xt-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        .xt-go { margin-top: 2px; height: 42px; padding: 0 22px; border: 0; border-radius: 99px; background: #11223a; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .15s ease; }
+        .xt-go:hover { transform: translateY(-1px); }
+        @media (max-width: 700px) {
+          .xt { grid-template-columns: 1fr; gap: 12px; }
+          .xt-list { flex-direction: row; justify-content: space-between; gap: 6px; }
+          .xv .xt-it { flex-direction: column; gap: 4px; padding: 4px 2px; background: none; flex: 1; border-radius: 16px; text-align: center; }
+          .xv .xt-it.is-on { transform: none; background: rgba(255,255,255,.85); }
+          .xt-it img { width: 52px; height: 52px; }
+          .xt-it b { font-size: 11.5px; }
+          .xt-it small { display: none; }
+          .xt-view { min-height: 210px; }
+        }
+        .xv-skip { border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: inherit; opacity: .55; cursor: pointer; }
+        .xv-skip:hover { opacity: 1; }
+        .xr-ed { display: flex; align-items: center; gap: 12px; margin: 2px 0 14px; padding: 8px 18px 8px 8px; border-radius: 99px; background: rgba(255,255,255,.7); text-align: left; box-shadow: 0 8px 20px -12px rgba(17,34,58,.4); }
+        .xr-ed img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: center 18%; }
+        .xr-ed span { display: flex; flex-direction: column; line-height: 1.25; }
+        .xr-ed em { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; opacity: .55; }
+        .xr-ed b { font-size: 16px; font-weight: 800; }
+        .xr-ed small { font-size: 12px; opacity: .7; }
+        .xr-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+        .xr .xr-go2 { font-size: 13px; font-weight: 700; color: inherit; opacity: .75; text-decoration: underline; text-underline-offset: 3px; }
+        .xr .xr-go2:hover { opacity: 1; }
+        .xv-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px auto 0; padding: 0; width: min(520px, 100%); }
+        .xv .xv-st { width: 100%; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 8px 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: .5; transition: opacity .2s ease; }
+        .xv .xv-st:disabled { cursor: default; opacity: .3; }
+        .xv .xv-st:hover:not(:disabled) { opacity: 1; }
+        .xv .xv-st.is-on, .xv .xv-st.is-done { opacity: 1; }
+        .xv-st i { display: block; width: 100%; height: 3px; border-radius: 99px; background: rgba(17,34,58,.16); position: relative; overflow: hidden; }
+        .xv-st i::after { content: ''; position: absolute; inset: 0; background: var(--sky-accent, #4a7fe6); transform: scaleX(0); transform-origin: left; transition: transform .5s cubic-bezier(.65,0,.25,1); }
+        .xv-st.is-on i::after, .xv-st.is-done i::after { transform: scaleX(1); }
+        .xv-st.is-done i::after { opacity: .45; }
+        .xv-st span { font-size: 11.5px; font-weight: 700; letter-spacing: -.01em; }
+        .xr .xr-go { display: inline-flex; align-items: center; height: 42px; padding: 0 22px; border-radius: 99px; background: #11223a; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; transition: transform .15s ease; }
+        .xr .xr-go:hover { transform: translateY(-1px); }
+        .xr-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+        .xr .xr-seg { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px 4px; color: inherit; text-decoration: none; opacity: .62; transition: opacity .2s ease, transform .2s ease; }
+        .xr .xr-seg:hover { opacity: 1; transform: translateY(-2px); }
+        .xr .xr-seg.is-mine { opacity: 1; }
+        .xr-line { display: block; width: 100%; height: 4px; border-radius: 99px; background: rgba(17,34,58,.14); overflow: hidden; }
+        .xr-line i { display: block; height: 100%; border-radius: 99px; background: rgba(17,34,58,.5); transform-origin: left; animation: xr-grow .9s cubic-bezier(.2,.8,.2,1) both .2s; }
+        .xr-seg.is-mine .xr-line { height: 6px; }
+        .xr-seg.is-mine .xr-line i { background: var(--sky-accent, #4a7fe6); }
+        .xr-seg em { font-style: normal; font-size: 13px; font-weight: 700; }
+        .xr-seg b { font-size: 12px; font-weight: 600; opacity: .75; }
+        .xr-seg.is-mine em, .xr-seg.is-mine b { font-weight: 800; opacity: 1; }
+        @keyframes xr-grow { from { transform: scaleX(0); } }
+        @media (max-width: 700px) { .xr-title { font-size: 21px; } .xr-sub { font-size: 12px; } }
+        @media (prefers-reduced-motion: reduce) { .xr-line i { animation: none; } }
+        .xv-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 640px; }
+        .xv .xv-opt { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .4s ease; outline: none; -webkit-tap-highlight-color: transparent; }
+        .xv .xv-opt:hover:not(:disabled) { transform: translateY(-4px); }
+        .xv .xv-opt:focus-visible .xv-sc { box-shadow: 0 0 0 3px rgba(255,255,255,.95); }
+        .xv .xv-opt[data-off] { opacity: 0; transform: scale(.94); }
+        .xv .xv-opt:disabled { cursor: default; }
+        .xv-lb { text-align: center; font-size: 13.5px; font-weight: 700; }
+        .xv-sc { position: relative; display: block; height: 118px; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 22px -14px rgba(17,34,58,.55), inset 0 0 0 1px rgba(255,255,255,.35); }
+        .xv-bg, .xv-fg { position: absolute; inset: 0; display: block; }
+        /* 출근길 — 지하철 창밖으로 도시가 흘러간다 */
+        .xv-sc-walk { background: linear-gradient(#bfe0f5, #eaf5fb 70%, #dfe9ef); }
+        .xv-sc-walk .xv-bg { background: repeating-linear-gradient(90deg, #9db8cc 0 22px, transparent 22px 40px, #8ea9be 40px 58px, transparent 58px 92px); -webkit-mask: linear-gradient(transparent 52%, #000 52%, #000 86%, transparent 86%); mask: linear-gradient(transparent 52%, #000 52%, #000 86%, transparent 86%); background-size: 184px 100%; animation: xv-city 5s linear infinite; opacity: .75; }
+        .xv-sc-walk .xv-fg { background: linear-gradient(transparent 78%, #6f8396 78%); }
+        @keyframes xv-city { to { background-position-x: -184px; } }
+        /* 점심 — 얼음판 위, 얼음판이 물결에 흔들린다 */
+        .xv-sc-lunch { background: linear-gradient(#dff3fb, #b9e2f3 60%, #8fcbe6); }
+        .xv-sc-lunch .xv-bg { inset: auto 10% 12px 10%; height: 30px; border-radius: 18px 18px 10px 10px; background: linear-gradient(#ffffff, #e3f4fb); box-shadow: 0 8px 0 -2px #bfe3f3; animation: xv-floe 3.2s ease-in-out infinite; }
+        .xv-sc-lunch .xv-fg { background: repeating-linear-gradient(100deg, transparent 0 14px, rgba(255,255,255,.35) 14px 16px); -webkit-mask: linear-gradient(transparent 80%, #000); mask: linear-gradient(transparent 80%, #000); animation: xv-wave 4s linear infinite; background-size: 60px 100%; }
+        @keyframes xv-floe { 50% { transform: translateY(4px) rotate(-1.2deg); } }
+        @keyframes xv-wave { to { background-position-x: 60px; } }
+        /* 퇴근길 — 노을 */
+        .xv-sc-commute-home { background: linear-gradient(#ffb48a, #ff8f9b 55%, #d86f9a); }
+        .xv-sc-commute-home .xv-bg { inset: auto auto 26px 50%; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; background: #fff1c9; box-shadow: 0 0 40px 14px rgba(255,236,170,.65); animation: xv-sun 4s ease-in-out infinite; }
+        .xv-sc-commute-home .xv-fg { background: linear-gradient(transparent 76%, #8a4f86 76%); }
+        @keyframes xv-sun { 50% { transform: translateY(5px); } }
+        /* 자기 전 — 밤하늘, 별이 깜빡인다 */
+        .xv-sc-bed { background: linear-gradient(#1a2347, #2e3a73); }
+        .xv-sc-bed .xv-bg { background: radial-gradient(1.6px 1.6px at 18% 24%, #fff, transparent), radial-gradient(1.4px 1.4px at 38% 14%, #fff, transparent), radial-gradient(1.8px 1.8px at 62% 28%, #fff, transparent), radial-gradient(1.4px 1.4px at 80% 16%, #fff, transparent), radial-gradient(1.2px 1.2px at 90% 40%, #fff, transparent); animation: xv-twinkle 2.6s ease-in-out infinite; }
+        .xv-sc-bed .xv-fg { background: linear-gradient(transparent 80%, #232c59 80%); }
+        @keyframes xv-twinkle { 50% { opacity: .35; } }
+        .xv-sc-glance { background: linear-gradient(160deg, var(--g1), var(--g2)); }
+        .xv-sc-glance .xv-bg { background: radial-gradient(120px 90px at 22% 12%, rgba(255,255,255,.75), transparent 70%); }
+        .xv-sc-glance .xv-fg { background: radial-gradient(70px 40px at 80% 100%, var(--g3), transparent 75%); opacity: .55; }
+        .xv-g-text { --g1: #fff3df; --g2: #f6dcb4; --g3: #f0b46a; }
+        .xv-g-comic { --g1: #ffe6ee; --g2: #f6c3d3; --g3: #ef8fb0; }
+        .xv-g-sound { --g1: #ece6ff; --g2: #cfc3f5; --g3: #9b86e6; }
+        .xv-g-video { --g1: #dff6f3; --g2: #b3e3dd; --g3: #5fc3b8; }
+        .xv-art img, .xv-art svg { filter: drop-shadow(0 10px 10px rgba(17,34,58,.22)); }
+        .xv-opt:hover:not(:disabled) .xv-sc-glance { box-shadow: 0 16px 28px -14px rgba(17,34,58,.5), inset 0 0 0 1px rgba(255,255,255,.7); }
+        .xv-art { position: absolute; left: 0; right: 0; top: 0; height: 118px; display: grid; place-items: center; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+        .xv-opt:hover:not(:disabled) .xv-art { transform: scale(1.08) rotate(-1.5deg); }
+        /* 펭귄 — 카드 위에 서 있고, 고르면 뒤뚱뒤뚱 왼쪽으로 걸어 나간다 */
+        .xv-pen { position: absolute; left: 0; right: 0; top: 0; height: 118px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; pointer-events: none; z-index: 2; }
+        .xv-pen-in { display: block; transform-origin: 50% 100%; }
+        .xv-pen img { filter: drop-shadow(0 6px 6px rgba(17,34,58,.25)); }
+        .xv-opt:hover:not(:disabled) .xv-pen-in { animation: xv-hop .5s ease-in-out; }
+        @keyframes xv-hop { 40% { transform: translateY(-8px) rotate(-3deg); } }
+        .xv-opt.is-leaving { z-index: 5; }
+        .xv-opt.is-leaving .xv-pen { animation: xv-walk 1.05s cubic-bezier(.5,0,.8,.5) forwards; }
+        .xv-opt.is-leaving .xv-pen-in { animation: xv-wob .26s ease-in-out infinite alternate; }
+        .xv-opt.is-leaving .xv-sc { opacity: .0; transition: opacity .5s ease .25s; }
+        .xv-opt.is-leaving .xv-lb { opacity: 0; transition: opacity .3s ease; }
+        @keyframes xv-walk { to { transform: translateX(-980px); } }
+        @keyframes xv-wob { from { transform: rotate(-10deg) translateY(0); } to { transform: rotate(10deg) translateY(-4px); } }
+        @media (prefers-reduced-motion: reduce) { .xv-bg, .xv-fg, .xv-opt .xv-pen-in { animation: none !important; } }
+        .xv-bar { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 8px; }
+        .xv .xv-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.65); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: inherit; display: inline-grid; place-items: center; padding: 0; cursor: pointer; transition: transform .15s ease, background .15s ease, opacity .2s ease; }
+        .xv .xv-arrow:hover:not(:disabled) { background: #fff; transform: scale(1.08); }
+        .xv .xv-arrow:disabled { opacity: .3; cursor: default; }
+        @media (min-width: 900px) {
+          .xv { position: relative; }
+          .xv .xv-arrow { position: absolute; top: 96px; z-index: 6; }
+          .xv .xv-prev { left: -8px; }
+          .xv .xv-next { right: -8px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .xv-track, .xv-panel { transition: none; } }
         .mpk-thread { display: flex; flex-direction: column; gap: 12px; padding-bottom: 6px; }
         .mpk-me-btn { border: none; font: inherit; cursor: pointer; }
         .mpk-thread { transition: opacity .38s ease, transform .38s ease; }
@@ -329,7 +539,6 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
         @keyframes mpk-in-l { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
         .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: color-mix(in srgb, var(--sky-ink, ${META}) 74%, transparent); }
         .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: var(--sky-ink, ${INK}); word-break: keep-all; }
-        ${GLANCE_OPTION_CSS}
         .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.1vw, 24px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-rl { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: #4b5563; word-break: keep-all; }
         .mpk-mail { padding-left: 28px; border-left: 1px solid #eef1f6; }
@@ -440,85 +649,127 @@ export function MomentPicker({ formatHref }: { /** 형태 i(0~3)로 오늘의 1�
           .mpk-slots {order:3;width:100%;gap:5px}
           .mpk-slots button {padding:10px 0;font-size:13px}
           .mpk-poll {gap:10px;font-size:13px}
+          .mpk .mpk-lead { left: 8px; top: 7px; }
           .mpk .mpk-composer {padding:7px 8px 7px 14px;gap:6px;min-height:56px}
           .mpk .mpk-composer textarea::placeholder {font-size:13px}
         }
       `}</style>
       <div className="mpk-welcome">
-        <Mascot name={pickM ? SCENE_OF_MOMENT[pickM] : 'read'} height={80} />
-        <h2>오늘은 어떤 뉴스가 궁금하세요?</h2>
+        {askAs ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={askAs.image} alt="" style={{ height: 56, width: 56, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%' }} draggable={false} />
+        ) : (
+          <Mascot name={pickM ? SCENE_OF_MOMENT[pickM] : 'read'} height={80} />
+        )}
+        <h2 style={askAs ? { fontSize: 'clamp(17px, 2.4vw, 22px)' } : undefined}>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
-      <AskBar flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
-      <div className="mpk-poll">
-        <span>뉴스는 주로 언제 보세요? {dist && <small>· {dist.total}명 참여</small>}</span>
-        {!folded && <div className="mpk-slots">
-          {MOMENTS.map(m=><button key={m.id} type="button" aria-pressed={pickM===m.id} onClick={()=>pickMoment(m.id)}>{m.short}</button>)}
-        </div>}
-        {!folded && <button className="mpk-fold" type="button" aria-expanded={clock} onClick={()=>setClock(!clock)}>{clock?'시계 닫기':'시계로 보기'}</button>}
-        <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>{folded ? '투표 펼치기' : '접기'}</button>
-      </div>
-      {!folded && (
-      <>
-      {clock && <div className="mpk-clockwrap">
-        <MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact />
-      </div>}
-      <div className="mpk-thread">
-        {curM && (
+      <AskBar as={askAs} lead={composerLead} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
+      <div className="xv" data-folded={folded}>
+        {folded ? (
+          <button type="button" className="mpk-fold" onClick={toggleFold}>뉴스 습관 투표 펼치기</button>
+        ) : (
           <>
-            <button type="button" className="mpk-me-bub mpk-me-btn" onClick={() => setPickM(null)} aria-label="언제인지 다시 고르기">{curM.tag}</button>
-            <div className="mpk-bot">
-              <Mascot name={mascotFor(pickM, pickG)} height={52} />
-              <div className="mpk-bub">
-                <span className="mpk-k">뉴스 습관 · 형태</span>
-                <p className="mpk-h">{curM.short} 시간이군요. 그때는 무엇부터 눈에 들어와요?</p>
+            <button type="button" className="xv-fold" onClick={toggleFold}>접기</button>
+            <div className="xv-view">
+              <div className="xv-track" style={{ transform: `translateX(-${step * 100}%)` }}>
+                <div className="xv-panel" aria-hidden={step !== 0}>
+                  <p className="xv-q">뉴스는 주로 언제 보세요?{dist && <small> · {dist.total}명 참여</small>}</p>
+                  <div className="xv-opts">
+                    {MOMENTS.map((m) => (
+                      <button key={m.id} type="button" className={`xv-opt${leaving === m.id ? ' is-leaving' : ''}`} data-off={leaving && leaving !== m.id ? '1' : undefined} tabIndex={step === 0 ? 0 : -1} disabled={!!leaving} onClick={() => chooseMoment(m.id)}>
+                        <span className={`xv-sc xv-sc-${m.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
+                        <span className="xv-pen"><span className="xv-pen-in"><Mascot name={`combo-${SCENE_OF_MOMENT[m.id] as 'walk' | 'lunch' | 'commute' | 'bed'}-text`} height={84} breathe={leaving !== m.id} /></span></span>
+                        <span className="xv-lb">{m.short}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="xv-panel" aria-hidden={step !== 1}>
+                  <p className="xv-q">{curM ? `${curM.short}엔 무엇부터 눈에 들어와요?` : ' '}</p>
+                  <div className="xv-opts">
+                    {GLANCES.map((g) => (
+                      <button key={g.id} type="button" className="xv-opt" tabIndex={step === 1 ? 0 : -1} onClick={() => { setAhead([]); setPickG(g.id); trackEvent('home_glance_select', { glance: g.id }); }}>
+                        <span className={`xv-sc xv-sc-glance xv-g-${g.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
+                        <span className="xv-art"><GlanceArt id={g.id} size={84} /></span>
+                        <span className="xv-lb">{g.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {hasTone && (
+                  <div className="xv-panel" aria-hidden={step !== 2}>
+                    <p className="xv-q">어떤 말투가 편해요?<small> · 나에게 맞는 에디터를 찾아 드려요</small></p>
+                    <div className="xt">
+                      <div className="xt-list" role="listbox" aria-label="말투">
+                        {tones!.map((t, i) => (
+                          <button key={t.id} type="button" role="option" aria-selected={prevT === i} className={`xt-it${prevT === i ? ' is-on' : ''}`} tabIndex={step === 2 ? 0 : -1} onMouseEnter={() => setPrevT(i)} onFocus={() => setPrevT(i)} onClick={() => setPrevT(i)}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={t.pick.image} alt="" draggable={false} />
+                            <span><b>{t.label}</b><small>{t.pick.nickname}</small></span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="xt-view" style={{ background: tones![prevT]?.bg }}>
+                        {tones!.map((t, i) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={t.id} src={t.pick.image} alt="" draggable={false} className={prevT === i ? 'is-on' : ''} />
+                        ))}
+                        <i className="xt-shade" />
+                        {tones![prevT]?.voice && (
+                          <button type="button" className={`xt-voice${toneVoice === tones![prevT].id ? ' is-on' : ''}`} tabIndex={step === 2 ? 0 : -1} aria-label={toneVoice === tones![prevT].id ? '멈추기' : `${tones![prevT].pick.nickname} 목소리 듣기`} onClick={() => playVoice(tones![prevT])}>
+                            {toneVoice === tones![prevT].id ? '■ 멈추기' : '▶ 목소리'}
+                          </button>
+                        )}
+                        <p className="xt-say" key={prevT}><q>{tones![prevT]?.hint}</q><small>{tones![prevT]?.pick.nickname}</small></p>
+                      </div>
+                    </div>
+                    <button type="button" className="xt-go" tabIndex={step === 2 ? 0 : -1} onClick={() => tones![prevT] && pickTone(tones![prevT])}>{tones![prevT]?.pick.nickname}로 정하기 →</button>
+                    <button type="button" className="xv-skip" tabIndex={step === 2 ? 0 : -1} onClick={() => pickTone('skip')}>말투는 나중에 →</button>
+                  </div>
+                )}
+                <div className="xv-panel xv-result" aria-hidden={step !== nAns}>
+                  {curM && curG && (() => {
+                    const mine = dist?.shares.glance[curG.id];
+                    const f = resolveFormat(curM, curG).formatIndex;
+                    const tone = hasTone && pickT && pickT !== 'skip' ? tones!.find((t) => t.id === pickT) : undefined;
+                    return (
+                      <div className="xr">
+                        <p className="xr-k">내 뉴스 습관 · {curM.short}</p>
+                        <p className="xr-title">{resultTitle(curM, curG)}</p>
+                        <p className="xr-sub">{dist ? `${dist.total}명 중 ${mine}%가 같은 형태를 골라요` : '응답을 모으는 중이에요'}</p>
+                        {tone && (
+                          <div className="xr-ed">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={tone.pick.image} alt="" draggable={false} />
+                            <span><em>나에게 맞는 에디터</em><b>{tone.pick.nickname}</b><small>{tone.hook}</small></span>
+                          </div>
+                        )}
+                        <div className="xr-acts">
+                          {tone && <Link href={`/character-chat?v=char&e=${tone.pick.id}`} className="xr-go" tabIndex={step === nAns ? 0 : -1} onClick={() => trackEvent('home_result_editor', { editor: tone.pick.id })}>{tone.pick.nickname} 만나보기 →</Link>}
+                          {formatHref && <Link href={formatHref(f)} className={tone ? 'xr-go2' : 'xr-go'} tabIndex={step === nAns ? 0 : -1} onClick={() => trackEvent('home_result_go', { format: f })}>오늘 1면을 {FORMATS[f].name}로 열기{tone ? '' : ' →'}</Link>}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
-            <div className="mpk-fq">
-              <ul className="mpk-list">
-                {GLANCES.map((g) => (
-                  <GlanceOption
-                    key={g.id}
-                    on={pickG === g.id}
-                    tone={g.id}
-                    art={<GlanceArt id={g.id} size={56} />}
-                    title={g.label}
-                    pct={pickG ? dist?.shares.glance[g.id] : undefined}
-                    onPick={() => {
-                      setPickG(g.id);
-                      trackEvent('home_glance_select', { glance: g.id });
-                    }}
-                  />
-                ))}
-              </ul>
-              {curG && (
-                <div className="mpk-fq-people">
-                  <PeopleDots pct={dist?.shares.glance[curG.id]} />
-                  <p className="mpk-fq-cap">
-                    {dist ? <><b>{dist.shares.glance[curG.id]}%</b> · {dist.total}명 중 같은 형태를 골라요</> : '응답 모으는 중'}
-                  </p>
-                </div>
-              )}
+            <ol className="xv-steps" style={{ gridTemplateColumns: `repeat(${nAns + 1}, 1fr)` }} aria-label="진행 단계">
+              {(hasTone ? ['언제', '무엇부터', '말투', '결과'] : ['언제', '무엇부터', '결과']).map((label, i) => (
+                <li key={label}>
+                  <button type="button" className={`xv-st${step === i ? ' is-on' : ''}${i < step ? ' is-done' : ''}`} disabled={!reach[i] || !!leaving} aria-current={step === i ? 'step' : undefined} onClick={() => goTo(i)}>
+                    <i /><span>{label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div className="xv-bar">
+              <button type="button" className="xv-arrow xv-prev" aria-label="이전 질문" disabled={step === 0 || !!leaving} onClick={goPrev}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+              <button type="button" className="xv-arrow xv-next" aria-label="다음 질문" disabled={!canNext} onClick={goNext}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
             </div>
-            {curG && (
-              <div className="mpk-bot">
-                <Mascot name={mascotFor(pickM, pickG)} height={52} />
-                <div className="mpk-bub">
-                  <span className="mpk-k">내 뉴스 습관 · {resultTitle(curM, curG)}</span>
-                  <p className="mpk-h">{curG.hook}</p>
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>
-      {qStep === 2 && (
-        <div className="mpk-actions">
-          <button type="button" className="mpk-back" onClick={resetPicks}>← 다시 고르기</button>
-          <span style={{ minWidth: 72 }} />
-        </div>
-      )}
-      </>
-      )}
     </section>
   );
 }

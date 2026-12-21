@@ -1,25 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { normalizeCategory, type NewsRecommendation } from '../lib/news/newsModel';
 
+// 내 분야의 새 뉴스 — 번호·분야·제목 한 줄씩. 추천 기준 설명은 'LENS가 아는 나'의 '어디서 왔나요'로 옮겼다.
 export function PersonalNews({ recommendations, loading, available, historyAvailable, unmatched, onRetry }: {
   recommendations: NewsRecommendation[];
   loading: boolean; available: boolean; historyAvailable: boolean; unmatched: number; onRetry: () => void;
 }) {
-  return <section id="ml-news" className="ml-personal-news" aria-labelledby="ml-news-title" aria-busy={loading}>
-    <div className="ml-section-title ml-extension-heading"><div><h2 id="ml-news-title">나를 위한 추천 뉴스</h2><p className="ml-helper">최근 읽은 분야를 바탕으로 새 소식을 추천해요.</p></div></div>
-    {loading ? <p className="ml-loading" role="status">새 뉴스를 불러오고 있어요.</p> : !available ? <div className="ml-saved-empty"><h3>새 뉴스를 불러오지 못했어요</h3><button className="ml-button ml-button-quiet" onClick={onRetry}>뉴스 다시 불러오기</button></div> : recommendations.length ? <div className="ml-news-list">{recommendations.slice(0, 4).map(article => <article key={article.id} className="ml-news-item"><div className="ml-news-meta"><span>{normalizeCategory(article.category)?.label ?? (article.category || '뉴스')}</span><time dateTime={article.date}>{article.date.replaceAll('-', '.')}</time></div><Link href={article.href}><h3>{article.title}</h3><ArrowUpRight size={17} aria-hidden /></Link>{article.context && <p className="ml-news-context">{article.context}</p>}<div className="ml-news-reasons"><span className="ml-news-reason-label">추천 이유</span><div>{article.reasons.length ? article.reasons.map(reason => <span key={reason.type}>{reason.type === 'category' ? '최근 읽은 분야를 바탕으로 추천했어요.' : reason.text}</span>) : <span>최근 발행된 소식 중에서 골랐어요.</span>}</div></div></article>)}</div> : <div className="ml-saved-empty"><h3>지금 볼 수 있는 새 뉴스가 없어요</h3><p>이미 열람한 글은 새 뉴스 목록에서 제외해요.</p><Link href="/lens" className="ml-text-link">전체 뉴스 둘러보기 <ArrowUpRight size={14} /></Link></div>}
-    <div className="ml-news-scope">
-      <details className="ml-format-method">
-        <summary><span><strong>추천 기준 보기</strong><small>최근 열람한 분야와 발행일을 확인해요.</small></span><ChevronDown size={18} aria-hidden /></summary>
-        <div className="ml-rule-content"><dl className="ml-rule-list">
-          <div><dt>최근 90일의 열람 분야</dt><dd>계정에서 열람한 뉴스·레터의 상위 5개 분야를 사용해요. 같은 글은 한 편으로 세요.</dd></div>
-          <div><dt>새 글부터 차례로</dt><dd>해당 분야의 아직 열람하지 않은 뉴스를 최신순으로 보여드려요. 맞는 새 글이 없으면 전체 최신 뉴스로 이어져요.</dd></div>
-        </dl></div>
-      </details>
-      {!loading && !historyAvailable && <p>계정 열람 분야를 불러오지 못했어요. <button className="ml-text-link" onClick={onRetry}>다시 불러오기</button></p>}{unmatched > 0 && <p>이전 자료 {unmatched}편은 등록 정보를 확인하지 못해 집계에서 제외했어요.</p>}
-    </div>
+  return <section id="ml-news" className="ml2-news" aria-labelledby="ml-news-title" aria-busy={loading}>
+    <h3 id="ml-news-title" className="ml2-sub">내 분야의 새 뉴스</h3>
+    {loading ? <p className="ml-helper" role="status">새 뉴스를 불러오고 있어요.</p>
+      : !available ? <p className="ml-helper">새 뉴스를 불러오지 못했어요. <button type="button" className="ml-text-link" onClick={onRetry}>다시 불러오기</button></p>
+      : recommendations.length ? <ol className="ml2-news-list">{recommendations.slice(0, 5).map((article, i) => <li key={article.id}>
+          <Link href={article.href}>
+            <span className="ml2-num">{String(i + 1).padStart(2, '0')}</span>
+            <span className="ml2-news-body">
+              <span className="ml2-cat">{normalizeCategory(article.category)?.label ?? (article.category || '뉴스')}</span>
+              <span className="ml2-news-title">{article.title}</span>
+            </span>
+          </Link>
+        </li>)}</ol>
+      : <p className="ml-helper">지금 볼 새 뉴스가 없어요. <Link href="/lens" className="ml-text-link">전체 뉴스 보기</Link></p>}
+    {!loading && !historyAvailable && <p className="ml-helper">열람 분야를 불러오지 못해 최신 뉴스로 채웠어요.</p>}
+    {unmatched > 0 && <p className="ml-helper">이전 자료 {unmatched}편은 집계에서 제외했어요.</p>}
   </section>;
 }

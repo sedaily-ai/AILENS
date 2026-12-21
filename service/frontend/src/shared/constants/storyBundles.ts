@@ -1,3 +1,4 @@
+import { myeongdongBundle } from './myeongdongBundle';
 /**
  * 지면 "묶음" 보기용 목록(시안·목업). 여러 서울경제 기사를 한 주제로 묶은 인터랙티브 이야기.
  * static=true 는 전용 경로(/story/year-end-tax-scroll)가 따로 있는 것.
@@ -12,11 +13,12 @@ export interface StoryBundle {
   compare: string; // 무엇과 비교하는지 한 줄
   image: string; // 원문 기사 보도사진
   caption: string;
-  sources: { date: string; title: string }[]; // 묶은 기사 일부(지면 표시용)
+  sources: { url?: string; date: string; title: string }[]; // 묶은 기사 일부(지면 표시용)
   static?: boolean;
 }
 
 export const STORY_BUNDLES: StoryBundle[] = [
+  myeongdongBundle,
   {
     date: '2026-12-17', tag: '생활·세금', static: true,
     title: '연말정산은 4년째 어디를 보고 있을까',

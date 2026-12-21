@@ -143,3 +143,8 @@
   .pileItem, .fanItem { transition: none; }
   .msg, .bRow { animation: none; }
 }
+
+.cover { object-fit: cover; opacity: .8; mask-image: linear-gradient(to bottom, transparent 4%, #0003 36%, #000 76%, #0005); }
+.openStage:has(.cover) .kicker {color:#ffcf8a;filter:none}
+.openStage:has(.cover) h1 {max-width: 850px; text-wrap:balance}
+.openStage:has(.cover) .openSub {color:#fff6e7}

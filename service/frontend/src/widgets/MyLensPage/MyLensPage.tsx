@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowUpRight, Bookmark, BookOpen, ChevronRight } from 'lucide-react';
+import { BookOpen, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/entities/user';
 import { rememberReturnTo } from '@/shared/lib/auth/returnTo';
-import { LetterShelfStatus, useFollowedEditors, useLetterShelf } from '@/features/letter';
+import { EditorAvatar, editorsOfLetter, LetterShelfStatus, useFollowedEditors, useLetterShelf } from '@/features/letter';
 import { ArticlePageShell } from '@/widgets/ArticlePageShell';
-import { ArchiveDiscovery } from './components/ArchiveDiscovery';
 import { DrawerPanel } from './components/DrawerPanel';
 import { DashboardLetter } from './components/DashboardLetter';
 import { KnownAboutMe } from './components/KnownAboutMe';
@@ -21,7 +19,11 @@ import { cardLetter, newsRecommendations as mapNewsRecommendations } from './lib
 import { mergeLetters } from './lib/dashboardModel';
 import { useDashboardLetters } from './lib/useDashboardLetters';
 import { BrowserBookmarksImport } from './components/BrowserBookmarksImport';
+import { Scrapbook } from './components/Scrapbook';
+import { LeadBasis, LEAD_BASIS_CSS } from './components/LeadBasis';
+import { MyEditors, MY_EDITORS_CSS, josa } from './components/MyEditors';
 import { MY_LENS_CSS } from './myLensStyles';
+import { SCRAPBOOK_CSS } from './components/Scrapbook';
 
 export function MyLensPage() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -74,10 +76,9 @@ function MyLensDashboard() {
   const needsShelf = needsLetters;
   const shelf = useLetterShelf(needsShelf);
   const archive = useDashboardArchive(tab === 'archive');
-  const articleShelf = useArticleShelf(tab === 'archive');
+  const articleShelf = useArticleShelf(tab === 'archive' || tab === 'home');
   const follow = useFollowedEditors(tab === 'home');
   const data = useDashboardLetters(needsLetters && shelf.ready);
-  const [savedExpanded, setSavedExpanded] = useState(false);
   const rawProfile = server.data?.profile.data;
   const profile = { categories: (rawProfile?.categories ?? []).map(item => ({slug:item.key,label:item.label,count:item.distinct_contents})) };
   const recommended = (server.data?.letters.data?.items ?? []).map(cardLetter);
@@ -96,15 +97,19 @@ function MyLensDashboard() {
     rememberReturnTo(window.location.pathname + window.location.search + window.location.hash);
     void logout().finally(() => router.replace('/login'));
   }, [authRequired, logout, router]);
+  const topCategory = profile.categories[0]?.label;
+  const leadEditor = recommended[0] ? editorsOfLetter(recommended[0])[0] : undefined;
+  const leadFollowed = !!leadEditor && follow.ids.includes(leadEditor.id);
+  const todayLine = busy ? '오늘의 읽을거리를 고르고 있어요' : recommended.length ? (leadEditor ? `${leadEditor.name}${josa(leadEditor.name, '이', '가')} 새 레터 ${recommended.length}편을 준비했어요` : `${topCategory ? topCategory + ' 소식을 포함해 ' : ''}새 레터 ${recommended.length}편이 있어요`) : '오늘도 천천히 읽어 볼까요';
   if (authRequired) return <ArticlePageShell><p role="status">로그인이 만료됐어요. 로그인 화면으로 이동합니다.</p></ArticlePageShell>;
 
 
   return (
     <ArticlePageShell>
-      <style>{MY_LENS_CSS}</style>
+      <style>{MY_LENS_CSS + SCRAPBOOK_CSS + LEAD_BASIS_CSS + MY_EDITORS_CSS}</style>
       <main id="main-content" tabIndex={-1} className="ml-page">
         <header className="ml-intro">
-          <div><p className="ml-greeting">{user?.name ? `${user.name}님을 위한 뉴스 공간` : '나의 관심이 이어지는 곳'}</p><h1>나의 LENS<span className="ml-title-dot" aria-hidden /></h1><p className="ml-intro-copy">궁금했던 이야기부터, 다시 읽고 싶은 한 편까지.</p></div>
+          <div><p className="ml-greeting">나의 LENS · {new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })}</p><h1>{user?.name ? `${user.name}님, ` : ''}{todayLine}<span className="ml-title-dot" aria-hidden /></h1></div>
         </header>
 
         <nav className="ml-page-nav" aria-label="나의 LENS 메뉴">{([
@@ -115,30 +120,35 @@ function MyLensDashboard() {
         {needsShelf && <LetterShelfStatus shelf={shelf} />}
         {follow.error && <p role="alert" className="ml-helper">{follow.error} <button type="button" onClick={follow.retry}>팔로우 다시 불러오기</button></p>}
         {server.error && <p role="alert" className="ml-helper">{server.error} <button type="button" onClick={server.retry}>대시보드 다시 불러오기</button></p>}
-        <div className={`ml-layout${tab === 'archive' ? ' ml-layout-drawer' : ''}`}>
+        <div className={`ml-layout${tab === 'archive' ? ' ml-layout-drawer' : ' ml-layout-single'}`}>
           <div className="ml-main">
             {tab === 'home' && <>
             <KnownAboutMe owner={user?.userId} categories={profile.categories} viewedNews={rawProfile?.viewed_news_count ?? 0} viewedLetters={rawProfile?.viewed_letter_count ?? 0} followedCount={follow.ready && follow.available ? follow.ids.length : null} loading={server.loading} available={server.data?.profile.status === 'ready'} />
-            <PersonalNews recommendations={newsRecommendations} loading={news.loading} available={news.available} historyAvailable={server.data?.profile.status === 'ready'} unmatched={rawProfile?.coverage.legacy_unmatched ?? 0} onRetry={news.retry} />
-            <section id="ml-today" className="ml-today" aria-labelledby="ml-today-title" aria-busy={busy}>
-              <div className="ml-section-title"><div><h2 id="ml-today-title">오늘, 나를 위한 레터</h2><p className="ml-helper">팔로우한 에디터의 최신 레터예요. 팔로우가 없으면 최근 발행된 레터를 보여드려요.</p></div></div>
-              {busy ? <div className="ml-loading" role="status">나에게 맞는 레터를 불러오고 있어요.</div> : recommended.length ? <div className="ml-recommend-grid">{recommended.map((letter, index) => <DashboardLetter key={letter.slug} letter={letter} featured={index === 0} saved={shelf.isSaved(letter.slug)} onSave={() => toggleSaved(letter.slug)} />)}</div> : <div className="ml-empty"><BookOpen size={25} aria-hidden /><h3>{server.data?.letters.status === 'error' ? '레터를 불러오지 못했어요' : '아직 새 레터가 없어요'}</h3><p>{server.data?.letters.status === 'error' ? '연결을 확인한 뒤 다시 불러와 주세요.' : '팔로우한 에디터의 새 레터를 기다리거나 전체 레터를 둘러보세요.'}</p>{server.data?.letters.status === 'error' ? <button className="ml-button" onClick={server.retry}>레터 다시 불러오기</button> : <Link className="ml-button ml-button-quiet" href="/letter">레터 둘러보기</Link>}</div>}
-              {!busy && server.data?.letters.status === 'error' && recommended.length > 0 && <p className="ml-helper">최신 목록 일부를 불러오지 못했어요. <button className="ml-text-link" onClick={server.retry}>다시 불러오기</button></p>}
+            <section id="ml-today" className="ml2-today" aria-labelledby="ml-today-title" aria-busy={busy}>
+              <header className="ml2-head"><h2 id="ml-today-title">오늘 읽을 것</h2></header>
+              <div className="ml2-today-grid">
+                <div className="ml2-lead">
+                  {busy ? <p className="ml-helper" role="status">나에게 맞는 레터를 불러오고 있어요.</p> : recommended.length ? <>
+                    {leadEditor && <p className="lead-by"><EditorAvatar editor={leadEditor} size={28} /><span><strong>{leadEditor.name}</strong>{leadFollowed ? '의 새 레터예요. 팔로우해서 먼저 보여 드려요.' : `${josa(leadEditor.name, '이', '가')} 고른 오늘의 레터예요.`}</span></p>}
+                    <DashboardLetter letter={recommended[0]} featured saved={shelf.isSaved(recommended[0].slug)} onSave={() => toggleSaved(recommended[0].slug)} />
+                    <LeadBasis slug={recommended[0].slug} />
+                    {recommended.length > 1 && <ul className="ml2-more">{recommended.slice(1, 4).map(letter => <li key={letter.slug}><Link href={`/letter/${encodeURIComponent(letter.slug)}`} prefetch={false}>{letter.title}</Link><button type="button" className="ml2-mark" aria-pressed={shelf.isSaved(letter.slug)} aria-label={`${letter.title} ${shelf.isSaved(letter.slug) ? '스크랩 빼기' : '스크랩'}`} onClick={() => toggleSaved(letter.slug)}>{shelf.isSaved(letter.slug) ? '스크랩됨' : '스크랩'}</button></li>)}</ul>}
+                  </> : <div className="ml2-empty"><BookOpen size={22} aria-hidden /><p>{server.data?.letters.status === 'error' ? '레터를 불러오지 못했어요.' : '아직 새 레터가 없어요.'}</p>{server.data?.letters.status === 'error' ? <button className="ml-text-link" onClick={server.retry}>다시 불러오기</button> : <Link className="ml-text-link" href="/letter">레터 둘러보기</Link>}</div>}
+                </div>
+                <PersonalNews recommendations={newsRecommendations} loading={news.loading} available={news.available} historyAvailable={server.data?.profile.status === 'ready'} unmatched={rawProfile?.coverage.legacy_unmatched ?? 0} onRetry={news.retry} />
+              </div>
             </section>
 
-            <section id="ml-saved" className="ml-saved" aria-labelledby="ml-saved-title">
-              <div className="ml-section-title"><div><h2 id="ml-saved-title">다시 펼쳐볼 레터 <span className="ml-heading-count">{shelf.ready ? savedTotal : ''}</span></h2><p className="ml-helper">읽고 싶어 담아둔 이야기를 모았어요.</p></div><Link href="/my-lens?tab=archive&kind=letters" className="ml-text-link">내 서랍에서 보기 <ChevronRight size={14} /></Link></div>
-              {data.loading || !shelf.ready ? <p className="ml-loading" role="status">저장한 레터를 불러오고 있어요.</p> : !shelf.available ? <div className="ml-saved-empty"><h3>저장한 레터를 불러오지 못했어요</h3><p>연결을 확인하고 다시 불러와 주세요. 저장 기록은 유지돼요.</p><button type="button" className="ml-text-link" onClick={shelf.retry}>저장 레터 다시 불러오기</button></div> : savedLetters.length ? <><div className="ml-saved-list">{savedLetters.slice(0, savedExpanded ? undefined : 3).map((letter) => <DashboardLetter key={letter.slug} letter={letter} expanded saved onSave={() => toggleSaved(letter.slug)} />)}</div>{savedLetters.length > 3 && <button className="ml-more" onClick={() => setSavedExpanded((value) => !value)}>{savedExpanded ? '접기' : `저장한 레터 ${savedLetters.length}편 모두 보기`}</button>}</> : <div className="ml-saved-empty"><Bookmark size={23} aria-hidden /><h3>{shelf.saved.length ? '저장 레터의 내용을 불러오지 못했어요' : '마음에 드는 레터를 담아보세요'}</h3><p>{shelf.saved.length ? '전체 목록을 확인하거나 새로운 레터를 만나보세요.' : '레터 옆의 북마크를 누르면 이곳에서 이어볼 수 있어요.'}</p><Link href="/letter" className="ml-text-link">레터 둘러보기 <ArrowUpRight size={15} /></Link></div>}
+            <section id="ml-saved" className="ml2-scrap" aria-labelledby="ml-saved-title">
+              <header className="ml2-head"><h2 id="ml-saved-title">스크랩북 <span className="ml-heading-count">{shelf.ready ? savedTotal : ''}</span></h2><Link href="/my-lens?tab=archive" className="ml-text-link ml2-all">내 서랍에서 전체 보기 <ChevronRight size={14} /></Link></header>
+              <Scrapbook savedArticles={articleShelf.items} letters={savedLetters} loading={data.loading || !shelf.ready} failed={shelf.ready && !shelf.available} onRetry={shelf.retry} onRemove={toggleSaved} archive={homeArchive} articles={news.articles} allLetters={letters} />
             </section>
 
+            <MyEditors follow={follow} />
             </>}
             {tab === 'archive' && <><BrowserBookmarksImport owner={user!.userId} letters={letters} onImported={()=>{shelf.retry();server.retry();}} /><DrawerPanel key={`${archive.owner ?? 'browser'}:${params.get('kind')}`} initialFilter={params.get('kind') === 'letters' ? 'letters' : params.get('kind') === 'articles' ? 'articles' : 'sentences'} articleShelf={articleShelf} archive={archive} articles={news.articles} letters={letters} savedSlugs={shelf.saved} lettersLoading={data.loading || !shelf.ready} lettersFailed={!shelf.available} retryLetters={()=>{data.retry();shelf.retry();}} onSave={toggleSaved} /></>}
           </div>
 
-          {tab === 'home' && <aside className="ml-rail" aria-label="내 기록과 팔로우">
-            <ArchiveDiscovery archive={homeArchive} articles={news.articles} letters={letters} />
-            <section className="ml-editors" aria-labelledby="ml-editors-title"><div className="ml-section-title"><h2 id="ml-editors-title">내가 팔로우한 에디터</h2><span className="ml-heading-count">{follow.ready ? follow.ids.length : '·'}</span></div>{!follow.ready ? <p className="ml-helper" role="status">팔로우한 에디터를 불러오고 있어요.</p> : !follow.available ? <p className="ml-helper">에디터 목록을 불러오지 못했어요.</p> : follow.followed.length ? <div className="ml-editor-list">{follow.followed.map((editor) => <Link key={editor.id} href={`/letter/editors/${editor.id}`} className="ml-editor">{editor.image && <Image src={editor.image} alt="" width={38} height={38} />}<span><strong>{editor.name}</strong></span><ChevronRight size={15} /></Link>)}</div> : <p className="ml-helper">관심 분야가 맞는 에디터를 팔로우하면 새 레터를 찾기 쉬워져요.</p>}{follow.items.filter(item=>item.active&&!follow.followed.some(editor=>editor.id===item.id)).map(item=><div key={item.id}><Link href={item.href} className="ml-text-link">{item.name}</Link><button type="button" className="ml-text-link" disabled={follow.pending} onClick={()=>void follow.toggle(item.id)}>팔로우 해제</button></div>)}{follow.items.filter(item=>!item.active).map(item=><p className="ml-helper" key={item.id}>{item.name} · 활동 중지 <button type="button" disabled={follow.pending} onClick={()=>void follow.toggle(item.id)}>팔로우 해제</button></p>)}<Link href="/letter" className="ml-text-link">다른 에디터 만나보기 <ArrowUpRight size={15} /></Link></section>
-          </aside>}
         </div>
         <footer className="ml-footer"><span>AI LENS</span><p>나의 관심을 따라, 뉴스 너머의 맥락까지.</p></footer>
       </main>

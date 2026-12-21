@@ -7,7 +7,6 @@ import { ECON_CATEGORIES } from '@ailens/domain';
 // 서울경제신문 공식 채널과 RSS는 JSON-LD sameAs와 별개로 실제 보이는 링크로도 노출한다(E-E-A-T).
 const SOCIAL: { label: string; href: string; icon: React.ReactElement }[] = [
   {
-    // AI LENS 자체 계정. 이 푸터는 AI LENS 제품 페이지용이라 방문자와 가장 관련 있는 계정 하나만 보여준다(sameAs에는 서울경제 부계정도 남아 있다).
     label: 'Instagram',
     href: 'https://www.instagram.com/lens.sedaily/',
     icon: (
@@ -29,42 +28,12 @@ const SOCIAL: { label: string; href: string; icon: React.ReactElement }[] = [
     ),
   },
   {
-    label: '네이버TV',
-    href: 'https://tv.naver.com/sed.thumb',
-    icon: (
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <rect x="3" y="3" width="18" height="18" rx="5" />
-        <text x="12" y="15.8" textAnchor="middle" fontSize="10.5" fontWeight={800} fill="currentColor" stroke="none">N</text>
-      </svg>
-    ),
-  },
-  {
-    label: 'Facebook',
-    href: 'https://www.facebook.com/seouleconomydaily/',
-    icon: (
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <circle cx="12" cy="12" r="9" />
-        <text x="12" y="16" textAnchor="middle" fontSize="11" fontWeight={800} fontFamily="Georgia, serif" fill="currentColor" stroke="none">f</text>
-      </svg>
-    ),
-  },
-  {
     label: 'X',
     href: 'https://x.com/sedaily_com',
     icon: (
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <rect x="3" y="3" width="18" height="18" rx="5" />
         <path d="M8 8l8 8M16 8l-8 8" />
-      </svg>
-    ),
-  },
-  {
-    label: '네이버플레이스',
-    href: 'https://map.naver.com/p/search/서울경제신문/place/38281793',
-    icon: (
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M12 21s7-7.4 7-12a7 7 0 0 0-14 0c0 4.6 7 12 7 12z" />
-        <circle cx="12" cy="9" r="2.3" />
       </svg>
     ),
   },
@@ -119,42 +88,32 @@ export function SiteFooter({ reservePlayerSpace = false }: { reservePlayerSpace?
       }}
     >
       <style>{`
-        .sf { position: relative; margin-top: 0; background: #f3f2ee; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #f3f2ee; padding: 0 clamp(20px, 4vw, 44px) calc(clamp(24px, 3vw, 32px) + var(--footer-player-space)); }
+        .sf { position: relative; margin-top: 0; background: #f3f2ee; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #f3f2ee; padding: 0 clamp(20px, 4vw, 44px) calc(clamp(20px, 3vw, 28px) + var(--footer-player-space)); }
         .sf::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; border-top: 1px solid ${RULE}; }
         .sf a { color: inherit; text-decoration: none; }
         .sf-in { max-width: 1232px; margin: 0 auto; }
-        .sf-mast { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 26px 0 14px; border-bottom: 1px solid ${INK}; }
-        .sf-name { margin: 0; font-weight: 900; font-size: 34px; line-height: 1; letter-spacing: -.02em; }
-        .sf-tag { margin: 8px 0 0; font-family: 'Noto Serif KR', serif; font-size: 13px; color: ${SOFT}; }
+        .sf-mast { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 18px 0 14px; border-bottom: 1px solid ${RULE}; }
+        .sf-name { margin: 0; font-weight: 900; font-size: 26px; line-height: 1; letter-spacing: -.02em; }
+        .sf-tag { margin: 5px 0 0; font-family: 'Noto Serif KR', serif; font-size: 12px; color: ${SOFT}; }
         .sf-soc { display: flex; flex-wrap: wrap; gap: 6px; }
-        .sf-soc a { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid ${RULE}; border-radius: 2px; color: ${SOFT}; transition: color .15s ease, border-color .15s ease, background .15s ease; }
+        .sf-soc a { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid ${RULE}; border-radius: 3px; color: ${SOFT}; transition: color .15s ease, border-color .15s ease, background .15s ease; }
         .sf-soc a:hover { color: ${INK}; border-color: ${INK}; background: #ebe9e3; }
-        .sf-cols { display: grid; grid-template-columns: 2fr 1fr 1fr; border-bottom: 1px solid ${RULE}; }
-        .sf-col { padding: 16px 20px 18px; }
-        .sf-col:first-child { padding-left: 0; }
-        .sf-col + .sf-col { border-left: 1px solid ${RULE}; }
-        .sf-k { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: ${FAINT}; }
-        .sf-links { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 0; padding: 0; list-style: none; }
-        .sf-links li { font-size: 13.5px; font-weight: 600; }
-        .sf-links li + li::before { content: ''; display: inline-block; width: 1px; height: 10px; margin: 0 11px; background: ${RULE}; vertical-align: 0; }
-        .sf-col:first-child .sf-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; max-width: 460px; }
-        .sf-col:first-child .sf-links li { font-size: 14px; }
-        .sf-col:first-child .sf-links li + li::before { display: none; }
-        .sf-col-v .sf-links { flex-direction: column; }
-        .sf-col-v .sf-links li { font-size: 13px; font-weight: 500; color: ${SOFT}; }
-        .sf-col-v .sf-links li + li::before { display: none; }
-        .sf-links a:hover { color: ${INK}; text-decoration: underline; text-underline-offset: 3px; }
-        .sf-imp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; padding-top: 14px; font-size: 11.5px; line-height: 1.75; color: ${FAINT}; }
+        .sf-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; padding: 12px 0; border-bottom: 1px solid ${RULE}; }
+        .sf-nav-sep { display: inline-block; width: 1px; height: 10px; margin: 0 10px; background: ${RULE}; vertical-align: middle; }
+        .sf-nav-sep-lg { display: inline-block; width: 1px; height: 12px; margin: 0 14px; background: ${INK}; vertical-align: middle; opacity: .3; }
+        .sf-nav a { font-size: 13px; font-weight: 500; color: ${INK}; text-decoration: none; }
+        .sf-nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .sf-nav-sub a { font-size: 12.5px; font-weight: 400; color: ${SOFT}; }
+        .sf-imp { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; padding: 12px 0 0; font-size: 11px; line-height: 1.75; color: ${FAINT}; }
         .sf-imp p { margin: 0; }
-        .sf-imp b { font-weight: 700; color: ${SOFT}; }
+        .sf-imp b { font-weight: 600; color: ${SOFT}; }
         .sf-imp a { text-decoration: underline; text-underline-offset: 2px; }
-        .sf-copy { align-self: end; text-align: right; font-family: 'Noto Serif KR', serif; color: ${SOFT}; white-space: nowrap; }
+        .sf-copy { flex-shrink: 0; font-family: 'Noto Serif KR', serif; color: ${SOFT}; white-space: nowrap; }
         @media (max-width: 760px) {
           .sf-cols { grid-template-columns: 1fr 1fr; }
           .sf-col:first-child { grid-column: 1 / -1; padding-right: 0; border-bottom: 1px solid ${RULE}; }
           .sf-col:nth-child(2) { padding-left: 0; border-left: none; }
-          .sf-imp { grid-template-columns: 1fr; }
-          .sf-copy { text-align: left; }
+          .sf-imp { flex-direction: column; align-items: flex-start; }
         }
       `}</style>
       <div className="sf-in">
@@ -173,33 +132,33 @@ export function SiteFooter({ reservePlayerSpace = false }: { reservePlayerSpace?
           </div>
         </div>
 
-        {/* 링크 3단 — 지면(카테고리, 크롤러용 허브 링크 겸함) · 더 보기 · 안내(정책) */}
-        <div className="sf-cols">
-          <nav className="sf-col" aria-label="지면">
-            <p className="sf-k">지면</p>
-            <ul className="sf-links">
-              {CONTENT_LINKS.slice(0, -3).map((n) => (
-                <li key={n.href}><a href={n.href}>{n.label}</a></li>
-              ))}
-            </ul>
-          </nav>
-          <nav className="sf-col sf-col-v" aria-label="더 보기">
-            <p className="sf-k">더 보기</p>
-            <ul className="sf-links">
-              {CONTENT_LINKS.slice(-3).map((n) => (
-                <li key={n.href}><a href={n.href}>{n.label}</a></li>
-              ))}
-            </ul>
-          </nav>
-          <nav className="sf-col sf-col-v" aria-label="안내">
-            <p className="sf-k">안내</p>
-            <ul className="sf-links">
-              {NAV.map((n) => (
-                <li key={n.href}><a href={n.href}>{n.label}</a></li>
-              ))}
-            </ul>
-          </nav>
-        </div>
+        {/* 링크 한 줄 — 카테고리 허브 + 안내 링크 */}
+        <nav className="sf-nav" aria-label="사이트 링크">
+          {CONTENT_LINKS.slice(0, -3).map((n, i) => (
+            <span key={n.href}>
+              {i > 0 && <span className="sf-nav-sep" aria-hidden />}
+              <a href={n.href}>{n.label}</a>
+            </span>
+          ))}
+          <span className="sf-nav-sep-lg" aria-hidden />
+          <span className="sf-nav-sub">
+            {CONTENT_LINKS.slice(-3).map((n, i) => (
+              <span key={n.href}>
+                {i > 0 && <span className="sf-nav-sep" aria-hidden />}
+                <a href={n.href}>{n.label}</a>
+              </span>
+            ))}
+          </span>
+          <span className="sf-nav-sep-lg" aria-hidden />
+          <span className="sf-nav-sub">
+            {NAV.map((n, i) => (
+              <span key={n.href}>
+                {i > 0 && <span className="sf-nav-sep" aria-hidden />}
+                <a href={n.href}>{n.label}</a>
+              </span>
+            ))}
+          </span>
+        </nav>
 
         {/* 판권란 — 발행처·사업자 정보(E-E-A-T), 지원사업·AI 생성 고지 */}
         <div className="sf-imp">
