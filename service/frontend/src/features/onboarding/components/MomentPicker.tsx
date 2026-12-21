@@ -4,7 +4,7 @@ import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GlanceArt } from './GlanceArt';
+import { GlanceObject } from './GlanceObject';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
 import { SKY_KEY } from './SkySync';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
@@ -515,7 +515,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .xv-obj svg { filter: drop-shadow(0 12px 14px rgba(10,16,30,.35)); transition: transform .35s cubic-bezier(.2,.9,.3,1.3); }
         .xv-opt:hover:not(:disabled) .xv-obj svg { transform: translateY(-4px) rotate(-3deg) scale(1.06); }
         .xv-opt:hover:not(:disabled) .xv-obj .xv-pen-in { animation: none; }
-        @media (max-width: 560px) { .xv-obj .xv-pen-in { transform: scale(.72); } }
+        @media (max-width: 560px) { .xv-obj .xv-pen-in { transform: scale(.78); } }
         /* 고르면 사물이 폴짝 두 번 */
         .xv-opt.is-hop .xv-pen-in { animation: xv-hop2 .6s cubic-bezier(.3,.7,.4,1) both; }
         .xv-opt.is-hop { opacity: 1 !important; }
@@ -727,7 +727,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
                       <button key={g.id} type="button" className={`xv-opt${hopG === g.id ? ' is-hop' : ''}`} tabIndex={step === 1 ? 0 : -1} disabled={!!hopG} onClick={() => chooseGlance(g.id)}>
                         {/* 형태가 떠오르는 장면 배경 + 사물(2026-12-21). 펭귄은 1단계에만 둔다 — 단계마다 나오면 질린다는 피드백. */}
                         <span className={`xv-sc xv-sc-glance xv-g-${g.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
-                        <span className="xv-pen xv-obj"><span className="xv-pen-in"><GlanceArt id={g.id} size={78} /></span></span>
+                        <span className="xv-pen xv-obj"><span className="xv-pen-in"><GlanceObject id={g.id} size={104} /></span></span>
                         <span className="xv-lb">{g.label}</span>
                       </button>
                     ))}
