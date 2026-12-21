@@ -4,7 +4,6 @@ import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { GlanceObject } from './GlanceObject';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
 import { SKY_KEY } from './SkySync';
@@ -169,7 +168,7 @@ function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 �
   );
 }
 
-export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneChange, comicCuts }: { /** 오늘 웹툰 컷 이미지 주소(2장 이상이면 '그림과 사진' 카드가 우리 웹툰 화면이 된다). */ comicCuts?: string[]; /** 말투 질문 선택지(없으면 질문 2개로 끝난다). */ tones?: ToneOption[]; /** 말투를 고르면 추천 캐릭터를, 건너뛰면 null 을 알린다. */ onToneChange?: (a: AskAs | null) => void; /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneChange }: { /** 말투 질문 선택지(없으면 질문 2개로 끝난다). */ tones?: ToneOption[]; /** 말투를 고르면 추천 캐릭터를, 건너뛰면 null 을 알린다. */ onToneChange?: (a: AskAs | null) => void; /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
@@ -506,16 +505,6 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         .xv-g-video { background: #1f2433; }
         .xv-g-video .xv-bg { position: absolute; left: 12%; right: 12%; top: 12%; height: 38%; border-radius: 8px; background: #2f5a63; }
         @keyframes xv-note { 50% { transform: translateY(-5px); } }
-        /* 웹툰 카드 — 짙은 배경 위에 컷이 흰 여백을 두고 세로로 이어지고, 위아래는 흐려진다 */
-        .xv-g-comic:has(+ .xv-toon) { background: #1d2230; }
-        .xv-g-comic:has(+ .xv-toon) .xv-bg { display: none; }
-        .xv-toon { position: absolute; left: 0; right: 0; top: 0; height: 118px; overflow: hidden; border-radius: 22px; pointer-events: none; z-index: 2;
-          -webkit-mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-        .xv-toon-roll { position: absolute; left: 50%; top: 0; width: 68%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; animation: xv-roll 18s linear infinite; }
-        .xv-toon-cut { display: block; width: 100%; height: auto; border-radius: 3px; }
-        .xv-opt:hover:not(:disabled) .xv-toon-roll { animation-duration: 7s; }
-        @keyframes xv-roll { to { transform: translate(-50%, -50%); } }
-        @media (prefers-reduced-motion: reduce) { .xv-toon-roll { animation: none; } }
         /* 처음 한 번 — 카드가 조금씩 어긋난 박자로 떨어진다(같은 박자로 움직이지 않게) */
         .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt { animation: xv-drop .7s cubic-bezier(.2,.9,.3,1.25) both; }
         .xv-panel-g[aria-hidden='false'] .xv-opts .xv-opt:nth-child(2) { animation-delay: .09s; }
@@ -738,20 +727,7 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
                       <button key={g.id} type="button" className={`xv-opt${hopG === g.id ? ' is-hop' : ''}`} tabIndex={step === 1 ? 0 : -1} disabled={!!hopG} onClick={() => chooseGlance(g.id)}>
                         {/* 형태가 떠오르는 장면 배경 + 사물(2026-12-21). 펭귄은 1단계에만 둔다 — 단계마다 나오면 질린다는 피드백. */}
                         <span className={`xv-sc xv-sc-glance xv-g-${g.id}`} aria-hidden><i className="xv-bg" /><i className="xv-fg" /></span>
-                        {g.id === 'comic' && comicCuts && comicCuts.length >= 2 ? (
-                          // 우리 웹툰 — 오늘 컷이 세로로 천천히 올라간다(웹툰 스크롤). 2단계를 열 때만 불러온다(컷 한 장 ~600KB 원본 → 256px 변환).
-                          <span className="xv-toon" aria-hidden>
-                            {step >= 1 && (
-                              <span className="xv-toon-roll">
-                                {[...comicCuts, ...comicCuts].map((src, i) => (
-                                  <Image key={i} src={src} alt="" width={256} height={204} sizes="200px" className="xv-toon-cut" />
-                                ))}
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="xv-pen xv-obj"><span className="xv-pen-in"><GlanceObject id={g.id} size={104} /></span></span>
-                        )}
+                        <span className="xv-pen xv-obj"><span className="xv-pen-in"><GlanceObject id={g.id} size={104} /></span></span>
                         <span className="xv-lb">{g.label}</span>
                       </button>
                     ))}
