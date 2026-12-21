@@ -45,14 +45,14 @@ export function EditorChat({ id, lines, hrefOf, onClose }: { id: LensId; lines: 
         </div>
         <div className="ec-body">
           <div className="ec-who"><b>{ed.nickname}</b><small>{ed.name}</small></div>
-          <p className="ec-intro">{ed.intro.split('\n\n').map((t) => <span key={t}>{t}</span>)}</p>
-          {ed.voice && <button type="button" className="ec-voice" onClick={voice}>{playing ? '■ 멈추기' : '▶ 인사 듣기'}</button>}
           {lines.length > 0 && (
             <div className="ec-pick" style={{ background: ed.tone.bg, color: ed.tone.fg }}>
-              <span className="ec-pk">오늘 제가 고른 {lines.length}줄이에요</span>
+              <span className="ec-pk">이 지면에서 고른 {lines.length}문장</span>
               <ol>{lines.map((t, i) => { const h = hrefOf(t.key); return <li key={i}>{h ? <Link href={h} prefetch={false}>{t.text}</Link> : t.text}</li>; })}</ol>
             </div>
           )}
+          <p className="ec-intro">{ed.intro.split('\n\n').map((t) => <span key={t}>{t}</span>)}</p>
+          {ed.voice && <button type="button" className="ec-voice" onClick={voice}>{playing ? '■ 멈추기' : '▶ 인사 듣기'}</button>}
         </div>
       </section>
     </div>,
@@ -79,5 +79,6 @@ export const EDITOR_CHAT_CSS = `
 .ec-pick { margin: 4px 0 0; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.6; }
 .ec-pk { display: block; font-size: 11.5px; font-weight: 800; opacity: .7; margin-bottom: 4px; }
 .ec-pick ol { margin: 0; padding-left: 18px; list-style: decimal; }
+.ec-pick li + li { margin-top: 8px; }
 .ec-pick a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 `;

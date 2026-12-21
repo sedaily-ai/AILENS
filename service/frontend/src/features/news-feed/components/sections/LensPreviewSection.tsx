@@ -1,7 +1,7 @@
 'use client';
 
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -286,7 +286,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- days[1]은 서버가 정한 값, loadDay는 매 렌더 새 함수지만 같은 동작
   }, [days[1], variant]);
 
-  if (!items || items.length === 0) return null;
   // 지난 날을 보는 중이면 그 날 데이터(받는 동안엔 직전 화면을 흐리게 둔다).
   const viewDay = dayIdx > 0 ? days[dayIdx] : undefined;
   const allItems = (viewDay && pastItems[viewDay]) || items;
@@ -301,10 +300,15 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   // 탭(지면) 하나 안의 기사 최대 4건 — display_order가 있으면 같은 날짜 안에서 오름차순, 날짜는 최신 우선.
   // 이 4건을 "히어로 1 + 작은 카드 3"으로 동시에 보여 준다.
   const activeSection = SECTIONS[activeTab];
-  const sectionArticles = pickSection(allItems, activeTab);
+  const sectionArticles = pickSection(allItems ?? [], activeTab);
 
   const hero = sectionArticles[0] ?? null;
-  const dayPool = hero ? allItems.filter((l) => l.paper_section && l.date === hero.date) : [];
+  const paperDate = viewDay ?? hero?.date;
+  const dayPool = useMemo(() => (allItems ?? []).filter((l) => l.paper_section && l.date === paperDate), [allItems, paperDate]);
+  const editorItems = useMemo(() => dayPool.map((l) => ({
+    key: l.id, headline: paperHeadline(l.headline), sentences: lensSentences(l),
+  })), [dayPool]);
+  if (!items?.length || !allItems?.length) return null;
 
   // 한 면의 내용을 그리는 함수. 날짜 전환 중 두 날짜의 면을 동시에 그려야 해서 분리했다.
   // 2026-12-16 시안 B-2 — 서울경제 종이 지면 1면(e-Paper)과 같은 구성으로 조판한다.
@@ -754,8 +758,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         {/* 오늘 지면 한 줄 — 에디터 4명이 각자의 시선으로 오늘 지면에서 한 줄씩(홈의 '1건' 모드 오늘 지면에서만). */}
         {variant === 'home' && paperMode === 'single' && hero && (
           <PaperTakes
-            key={hero.date}
-            date={hero.date}
+            key={paperDate}
+            items={editorItems}
             hrefOf={(key) => { const a = dayPool.find((x) => x.id === key); return a ? articleHref(a) : null; }}
           />
         )}

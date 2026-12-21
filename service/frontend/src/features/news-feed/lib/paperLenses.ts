@@ -52,7 +52,7 @@ const OUTLOOK = /(?:전망|예상|예정|목표|추정|내년|올해보다|하�
 const QUOTE = /(?:[“”"][^“”"]{4,}[“”"]|말했|밝혔|강조했|토로했|호소했|주장했|설명했|전했)/gu;
 const POLICY = /(?:시행|도입|정책|제도|법안|개정|지원금?|면제|한도|신청|접수|철회|폐지|확대|개편|환급|규제|허용|금지|부과)/gu;
 const DATED = /\d{1,2}(?:월|일)부터|\d{4}년부터|다음 달부터|내년부터/gu;
-const LIFE = /(?:월급|물가|생활|가계|월세|전세|대출|교통|건강|병원|진료|요금|자동차|차량|고장|할인|여행|보험료|연금|아이|학교|출근|장바구니|주택|집값)/gu;
+const LIFE = /(?:휴대폰|휴대전화|월급|물가|생활|가계|월세|전세|대출|교통|건강|병원|진료|요금|자동차|차량|고장|할인|여행|보험료|연금|아이|학교|출근|장바구니|주택|집값)/gu;
 const JARGON = /(?:PBR|PER|ETF|밸류업|스프레드|bp|파생|공시|지수|채권|금리차|증거금|유동성|컨센서스|벤치마크|D램|반도체|증시|주식|영업이익|실적|상승률|전망치)/gu;
 const count = (re: RegExp, s: string) => [...s.matchAll(new RegExp(re.source, re.flags))].length;
 const hit = (re: RegExp, s: string) => found(re, s);
@@ -61,7 +61,7 @@ interface DayRule { label: string; hint: string; score: (s: string) => { score: 
 const DAY_RULES: Record<LensId, DayRule> = {
   mincheol: { label: '숫자와 앞날', hint: '숫자로 보면', score: (s) => { const n = hit(NUMBER, s), o = hit(OUTLOOK, s); return { score: n.length * 2 + o.length * 2 - count(QUOTE, s) * 2, marks: [...n.slice(0, 2), ...o.slice(0, 1)] }; } },
   haeun: { label: '사람의 목소리', hint: '이렇게 말합니다', score: (s) => { const q = hit(QUOTE, s), p = hit(PEOPLE, s); return { score: q.length * 3 + p.length, marks: [] }; } },
-  junseo: { label: '달라지는 제도', hint: '달라지는 것', score: (s) => { const p = hit(POLICY, s), d = hit(DATED, s); return { score: p.length * 2 + d.length * 3 - count(QUOTE, s) * 2, marks: [...d.slice(0, 1), ...p.slice(0, 2)] }; } },
+  junseo: { label: '달라지는 제도', hint: '달라지는 것', score: (s) => { const p = hit(POLICY, s), d = hit(DATED, s); return { score: p.length ? p.length * 2 + d.length * 3 - count(QUOTE, s) * 2 : 0, marks: [...d.slice(0, 1), ...p.slice(0, 2)] }; } },
   soyul: { label: '생활 속 쉬운 말', hint: '쉽게 말하면', score: (s) => { const l = hit(LIFE, s); if (l.length === 0) return { score: 0, marks: [] }; return { score: l.length * 2 + (s.length <= 55 ? 2 : 0) - count(JARGON, s) * 3 - count(QUOTE, s) * 2, marks: l.slice(0, 2) }; } },
 };
 
@@ -69,7 +69,7 @@ const DAY_RULES: Record<LensId, DayRule> = {
 const isWhole = (s: string) => s.length >= 16 && s.length <= 100 && /[다요][.”"]*$/.test(s) && !/…/.test(s);
 /** 앞 문장에 기대는 중간 문장 — 접속 부사로 시작하거나("앞서", "한편"…), 주어가 '도'로 앞 문장을 받는 경우("모녀 측도"),
  * 지시어로 시작하는 경우("이는", "이 같은"). 혼자 읽으면 맥락이 끊기므로 3줄 요약 후보에서 뺀다(2026-12-21 라이브 점검). */
-const DANGLING = /^(?:앞서|이어|이어서|또|또한|이에|이에 따라|이와 함께|이와 관련해|한편|다만|그러나|하지만|그러면서|그래서|따라서|반면|아울러|특히|게다가|이는|이 같은|이같은|이번|그는|그녀는|그간|당시|이후|이 밖에|이밖에)[\s,]|^\S+\s?측도\s/;
+const DANGLING = /^(?:앞서|이어|이어서|또|또한|이에|이에 따라|이와 함께|이와 관련해|한편|다만|그러나|하지만|그러면서|그래서|따라서|반면|아울러|특히|게다가|이는|이 같은|이같은|이 구간|예를 들어|이번|그는|그녀는|그간|당시|이후|이 밖에|이밖에)[\s,]|^\S+\s?측도\s/;
 const standsAlone = (s: string) => !DANGLING.test(s);
 
 function dayPoolOf(items: DayItem[]) {
@@ -123,27 +123,51 @@ export function shortLine(s: string): string {
   return `${head.slice(0, sp > 14 ? sp : CLAUSE_MAX).trimEnd()}…`;
 }
 
-/** 에디터마다 3줄 — 같은 문장은 한 번만, 가능하면 다른 에디터와 같은 기사도 피한다. */
+// 홈에 이미 내려온 레터 본문은 문단 단위다. 점수를 매기기 전에 문장으로 나눠
+// 강조한 낱말과 링크에 표시되는 문장이 일치하게 한다.
 export function dayTripletsOf(items: DayItem[], n = 3): Record<LensId, DayTake[]> {
-  const usedS = new Set<string>(), usedK = new Set<string>();
-  const out = {} as Record<LensId, DayTake[]>;
-  for (const id of LENS_ORDER) {
-    const list = dayListOf(items, id, 30);
-    const picked: DayTake[] = [];
-    const myKeys = new Set<string>();
-    // 문장을 자르지 않고 끝까지 보여 주므로 짧은 문장(FULL_MAX 이하)을 먼저 고르고, 모자랄 때만 긴 문장을 쓴다.
-    for (const pass of [0, 1, 2, 3]) {
-      for (const t of list) {
-        if (picked.length >= n) break;
-        if (usedS.has(t.text) || picked.includes(t)) continue;
-        if (pass < 2 && t.text.length > FULL_MAX) continue;
-        if (pass === 0 && (usedK.has(t.key) || myKeys.has(t.key))) continue;
-        if (pass >= 1 && pass < 3 && myKeys.has(t.key)) continue;
-        picked.push(t); myKeys.add(t.key);
+  const out: Record<LensId, DayTake[]> = { mincheol: [], haeun: [], junseo: [], soyul: [] };
+  if (n < 1) return out;
+  const pool = items.flatMap(({ key, headline, sentences }) => {
+    const lines = sentences.flatMap((s) => s.trim().split(/(?<=[다요]\.["”]?)\s+/))
+      .map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => isWhole(s) && standsAlone(s));
+    if (headline.trim() && !headline.includes('…')) lines.push(headline.trim());
+    return lines.map((s) => ({ key, source: headline, text: wholeLine(s) }));
+  });
+  const used = new Set<string>();
+  const articles = new Set<string>();
+  const ranked = LENS_ORDER.map((id) => {
+    const choices = pool.map((line) => ({ ...line, ...DAY_RULES[id].score(line.text) }))
+      .filter((line) => line.score > 0)
+      .sort((a, b) => Number(a.text.length > FULL_MAX) - Number(b.text.length > FULL_MAX) || b.score - a.score);
+    return { id, choices };
+  }).sort((a, b) => a.choices.length - b.choices.length);
+
+  // 후보가 적은 에디터부터 한 줄씩 배분한 뒤 두 번째, 세 번째 줄을 고른다.
+  for (let round = 0; round < n; round++) {
+    for (const { id, choices } of ranked) {
+      const fresh = choices.filter((t) => !used.has(t.text));
+      const pick = fresh.find((t) => t.text.length <= FULL_MAX && !articles.has(t.key))
+        ?? fresh.find((t) => !out[id].some((prev) => prev.key === t.key))
+        ?? fresh[0];
+      if (!pick) continue;
+      const { key, source, text, marks } = pick;
+      out[id].push({ id, key, source, text, marks, label: DAY_RULES[id].label });
+      used.add(text);
+      articles.add(key);
+    }
+    // 새벽 등 기사가 적을 때도 같은 날짜의 다른 원문을 먼저 보여 준다.
+    if (round === 0) {
+      for (const id of LENS_ORDER) {
+        if (out[id].length) continue;
+        const fresh = pool.filter((t) => !used.has(t.text)).sort((a, b) => a.text.length - b.text.length);
+        const pick = fresh.find((t) => !articles.has(t.key)) ?? fresh[0];
+        if (!pick) break;
+        out[id].push({ ...pick, id, marks: [], label: '지면 한 줄' });
+        used.add(pick.text);
+        articles.add(pick.key);
       }
     }
-    picked.forEach((t) => { usedS.add(t.text); usedK.add(t.key); });
-    out[id] = picked.map((t) => ({ ...t, text: wholeLine(t.text), marks: t.marks.filter((m) => wholeLine(t.text).includes(m)) }));
   }
   return out;
 }
