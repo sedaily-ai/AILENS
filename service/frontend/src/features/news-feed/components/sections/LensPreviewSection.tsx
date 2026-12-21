@@ -1,5 +1,6 @@
 'use client';
 
+import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import Image from 'next/image';
@@ -388,7 +389,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-mast::before { content: ''; position: absolute; left: 0; right: 0; top: -5px; border-top: 1px solid ${PAPER.rule}; }
         .lz-mast-l { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
         .lz-mast > :last-child { justify-self: end; }
-        .lz-mast-bar { justify-self: center; min-width: min(320px, 28vw); padding: 2px 18px; background: ${PAPER.brand}; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-align: center; }
+        .lz-mast-bar { justify-self: center; min-width: min(320px, 28vw); padding: 2px 18px; background: ${PAPER.brand}; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-align: center; text-decoration: none; transition: filter .15s ease; }
+        a.lz-mast-bar:hover { filter: brightness(1.15); color: #fff; }
+        a.lz-mast-bar:focus-visible { outline: 2px solid ${PAPER.ink}; outline-offset: 2px; }
         @media (max-width: 760px) { .lz-mast { grid-template-columns: 1fr auto; } .lz-mast-bar { display: none; } }
         .lz-founded { margin-right: 10px; padding-right: 12px; border-right: 1px solid ${PAPER.hair}; font-size: 11.5px; font-weight: 500; letter-spacing: .02em; color: ${PAPER.meta}; white-space: nowrap; }
         @media (max-width: 1100px) { .lz-founded { display: none; } }
@@ -621,7 +624,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             <h2 className="lz-kick"><span className="sr-only">{paperTitle(viewDay ?? hero?.date)}</span><span aria-hidden>{fullPaperDate(viewDay ?? hero?.date)}</span></h2>
           </div>
           {/* 날짜 띠 가운데 파란 막대 — 실제 지면의 sedaily.com 띠 */}
-          <span className="lz-mast-bar" aria-hidden>sedaily.com</span>
+          <a className="lz-mast-bar" href="https://www.sedaily.com" target="_blank" rel="noopener" aria-label="서울경제 홈페이지(sedaily.com) 새 창으로 열기" onClick={() => trackEvent('home_mast_sedaily', {})}>sedaily.com</a>
           {/* 지난 지면 목록 페이지로 이동하는 "전체 보기 →" 링크. /paper는 리다이렉트라 전환 중 빈 화면이 비치므로 지면 날짜로 직접 이동한다. 날짜 이동은 해당 페이지에서 한다. */}
           <div className="flex items-center flex-shrink-0" style={{ gap: 6 }}>
             {/* 실제 서울경제 지면의 날짜 띠 오른쪽 창간일 표기 */}
