@@ -55,7 +55,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
   real: {
     label: '실사형 — 실제 종이 지면(e-Paper)처럼: 흰 신문 용지, 굵은 고딕 제목, 작고 촘촘한 본문, 컬러 사진',
     paper: { bg: '#fbfaf6', edge: '#d9d7d0', ink: '#111111', inkSoft: '#262626', meta: '#666666', rule: '#111111', hair: '#b9b9b9', accent: '#111111', brand: '#1a5fb4', photoBg: '#dddddd' },
-    tune: { grain: 0.25, fold: 0, age: 0.03, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 },
+    tune: { grain: 0.38, fold: 0, age: 0.05, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 },
     css: (P) => `
       .lz-np-title { font-family: inherit; font-weight: 900; letter-spacing: -.02em; font-size: clamp(40px, 5.6vw, 64px); }
       .lz-np-sub { letter-spacing: .1em; }
@@ -67,11 +67,18 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-lead-h { font-weight: 800; letter-spacing: -.055em; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.2; border-bottom: none; padding-bottom: 8px; }
       /* 종이 한 장 — 뒤에 한 장 더 깔린 듯한 겹침, 가장자리 살짝 어두움, 바닥에 닿는 넓고 옅은 그림자 */
       /* 2026-12-16 그림자가 깊다는 피드백 — 겹침 3px·가장자리 어두움·바닥 그림자 모두 절반 이하로 */
+      /* 2026-12-21 입체감을 조금 더 — 뒤에 두 장이 어긋나 깔림, 왼쪽 위에서 빛이 들고 오른쪽 아래로 옅게 어두워짐, 아래 모서리가 들린 듯한 그림자. 종이 결도 조금 진하게. */
       .lz-paper { box-shadow:
-          inset 0 0 60px rgba(110,100,80,.03),
-          0 1px 2px rgba(0,0,0,.04),
-          3px 3px 0 -1px #f7f6f2, 3px 3px 0 0 #e6e4de,
-          0 14px 28px -22px rgba(30,25,15,.16) !important; border-color: ${P.edge} !important; }
+          inset 0 0 70px rgba(110,100,80,.05),
+          inset 0 1px 0 rgba(255,255,255,.9),
+          0 1px 2px rgba(0,0,0,.05),
+          4px 4px 0 -1px #f6f4ee, 4px 4px 0 0 #e2dfd6,
+          8px 8px 0 -1px #f1eee6, 8px 8px 0 0 #dcd8cd,
+          0 18px 26px -20px rgba(30,25,15,.30),
+          0 34px 40px -36px rgba(30,25,15,.32) !important; border-color: ${P.edge} !important; }
+      .lz-paper { isolation: isolate; }
+      .lz-paper::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+          background: linear-gradient(135deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,0) 62%, rgba(110,90,60,.07) 100%); }
       /* 사진 — 인쇄 잉크처럼 채도 약간 낮추고, 종이에 찍힌 경계(안쪽 1px 선) */
       .sp-ht img { filter: saturate(.9) contrast(1.03) !important; }
       .sp-photo-cap, .sp-byline { font-family: inherit; }
