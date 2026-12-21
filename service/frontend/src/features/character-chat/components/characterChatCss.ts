@@ -52,7 +52,7 @@ export const CHARACTER_CHAT_CSS = `
 .cc button.cc-poster:hover .cc-talk i, .cc button.cc-poster:focus-visible .cc-talk i { transform: translateX(3px); }
 .cc button.cc-poster { transition: transform .2s ease, box-shadow .2s ease; }
 .cc button.cc-poster:hover, .cc button.cc-poster:focus-visible { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(0,0,0,.55); }
-.cc-p-line { font-size: 12px; color: #d8d1c3; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-p-line { font-size: 12px; color: #d8d1c3; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-p-tags { font-size: 11px; color: #a79f90; }
 .cc-empty { margin: 24px 18px; color: #a79f90; font-size: 13.5px; text-align: center; }
 .cc-nav { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; z-index: 8; }

@@ -31,13 +31,13 @@ export const inCast = (id: string): boolean => id in PORTRAITS;
 
 /** 허브 카드에서 말을 거는 한 줄 — 기사 사실을 담지 않고 에디터의 관점만 드러낸다(클릭하고 싶게 만드는 미끼). */
 const HOOKS: Record<string, string> = {
-  mincheol: '오늘 숫자, 같이 볼래요?',
-  haeun: '이 뉴스 뒤에 사람이 있어요',
-  junseo: '당신한테 달라지는 것만 말해줄게요',
-  soyul: '어려운 말은 제가 풀어줄게요',
-  jihoon: '이 기술, 어디까지 갈까요?',
-  seoyeon: '제도부터 차근차근 짚어봐요',
-  yerin: '밖에서 보면 이렇게 보여요',
-  siu: '내가 챙길 것만 체크해 줄게요',
+  mincheol: '감정은 빼고, 숫자만 볼게요',
+  haeun: '기사 말고, 사람 얘기 해볼까요?',
+  junseo: '그래서 내가 뭘 해야 하냐고요? 알려드림',
+  soyul: '어렵죠? 제가 대신 알아봤어요!',
+  jihoon: '이거, 곧 우리 일상이 될걸요?',
+  seoyeon: '법이 바뀌면 내 지갑도 바뀌어요',
+  yerin: '지구 반대편 얘기, 사실 우리 얘기예요',
+  siu: '챙길 것만 쏙쏙, 체크해 드림',
 };
 export const hookOf = (id: string): string => HOOKS[id] ?? '오늘 이야기, 같이 볼래요?';

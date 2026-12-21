@@ -147,10 +147,10 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
                           <span className="cc-p-bot">
-                            <i className="cc-p-role">{e.nickname}</i>
                             <b className="cc-hook">{st ? hookOf(e.id) : '오늘은 쉬어요'}</b>
-                            {st && <span className="cc-talk">말 걸어보기 <i aria-hidden>→</i></span>}
-                            {(shownLikes(e.id) > 0 || shownChats(e.id) > 0) && <span className="cc-p-stat">{shownLikes(e.id) > 0 && <>♥ {compact(shownLikes(e.id))}</>}{shownChats(e.id) > 0 && <> 💬 {compact(shownChats(e.id))}</>}</span>}
+                            <span className="cc-p-line">{st ? st.headline : `오늘 지면에 ${e.nickname}의 분야 소식이 없어요`}</span>
+                            <span className="cc-p-tags">{st ? `#${st.category || '오늘의사안'} #${e.nickname} #기사근거` : `#${e.nickname} #오늘은쉬어요`}</span>
+                            {(shownLikes(e.id) > 0 || shownChats(e.id) > 0) && <span className="cc-p-stat">{shownChats(e.id) > 0 && <>💬 {compact(shownChats(e.id))}</>}{shownLikes(e.id) > 0 && <> ♥ {compact(shownLikes(e.id))}</>}</span>}
                           </span>
                         </button>
                         <button className="cc-like" aria-pressed={likes.includes(e.id)} aria-label={`${e.nickname} 좋아요`} onClick={() => toggleLike(e.id)}>{likes.includes(e.id) ? '♥' : '♡'}</button>
