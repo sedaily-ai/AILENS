@@ -11,6 +11,7 @@ import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
 import { PaperBundles } from './PaperBundles';
+import { PaperLenses } from './PaperLenses';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -627,6 +628,16 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             )}
           </div>
         </div>
+        {/* 같은 날 지면의 기사 중 대표 에디터 4명이 눈여겨본 기사 — 날짜를 넘기면 그날 기사로 갈아 끼운다. 홈에서만, 1건 보기일 때만. */}
+        {variant === 'home' && paperMode === 'single' && hero && (
+          <PaperLenses
+            key={hero.date}
+            pool={allItems.filter((l) => l.paper_section && l.date === hero.date)}
+            hrefOf={articleHref}
+            titleOf={paperHeadline}
+            C={PAPER}
+          />
+        )}
         {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
         <div className="lz-tabbar">
         {paperMode === 'single' ? (
