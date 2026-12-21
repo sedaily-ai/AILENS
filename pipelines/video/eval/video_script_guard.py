@@ -172,12 +172,14 @@ def check_script(script: dict, *, tone: str = "hamnida", case: dict | None = Non
     # 6. 귀속 어미 연속 반복
     flags = [bool(_ATTRIB.search(c.get("narration") or "")) for c in cuts]
     run = best = 0
-    for f in flags:
+    best_end = 0
+    for idx, f in enumerate(flags, 1):
         run = run + 1 if f else 0
-        best = max(best, run)
+        if run > best:
+            best, best_end = run, idx
     total_attr = sum(flags)
     if best > MAX_ATTRIB_CONSECUTIVE:
-        add("귀속 어미 반복", "FAIL", f"'~라고 했습니다'류가 {best}컷 연속")
+        add("귀속 어미 반복", "FAIL", f"'~라고 했습니다'류가 컷{best_end - best + 1}~{best_end}({best}컷) 연속 — 같은 화자의 말은 한 컷으로 합치거나 서술을 바꿔 연속 {MAX_ATTRIB_CONSECUTIVE}컷까지만")
     elif total_attr >= 5:
         add("귀속 어미 반복", "WARN", f"전체 {total_attr}컷이 '~라고 했습니다'류")
     else:
