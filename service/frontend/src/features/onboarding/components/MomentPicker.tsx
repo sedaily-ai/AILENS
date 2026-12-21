@@ -4,9 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GlanceArt } from './GlanceArt';
-import { GlanceOption, GLANCE_OPTION_CSS } from './GlanceOption';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
-import { PeopleDots } from './MomentViews';
 import { MomentClock } from './MomentViews';
 import { SKY_KEY } from './SkySync';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
@@ -315,6 +313,22 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
         .mpk-fold { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d5dbe6; border-radius: 999px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; }
         .mpk-fold:hover { border-color: #b8c6e4; color: ${INK}; }
                 .mpk-bar2-r { display: flex; align-items: center; gap: 8px; }
+        .xv { width: min(760px, 100%); margin: 22px auto 0; justify-self: center; color: var(--sky-ink, ${INK}); }
+        .xv-view { overflow: hidden; }
+        .xv-track { display: flex; transition: transform .5s cubic-bezier(.65, 0, .25, 1); }
+        .xv-panel { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 8px; transition: opacity .35s ease; }
+        .xv-panel[aria-hidden='true'] { opacity: 0; pointer-events: none; }
+        .xv-q { margin: 0; font-size: 15px; font-weight: 700; text-align: center; }
+        .xv-q small { font-size: 12px; font-weight: 500; opacity: .7; }
+        .xv-sub { margin: 0; font-size: 13px; opacity: .75; }
+        .xv-result { justify-content: center; min-height: 84px; }
+        .xv-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 640px; }
+        .xv .xv-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 10px; border: 0; border-radius: 18px; background: none; font: inherit; color: inherit; cursor: pointer; transition: transform .2s cubic-bezier(.2,.8,.2,1); outline: none; -webkit-tap-highlight-color: transparent; }
+        .xv .xv-opt:hover { transform: translateY(-4px); }
+        .xv .xv-opt:focus-visible { background: rgba(255,255,255,.4); }
+        .xv-opt span { font-size: 13.5px; font-weight: 700; }
+        .xv-bar { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
+        @media (prefers-reduced-motion: reduce) { .xv-track, .xv-panel { transition: none; } }
         .mpk-thread { display: flex; flex-direction: column; gap: 12px; padding-bottom: 6px; }
         .mpk-me-btn { border: none; font: inherit; cursor: pointer; }
         .mpk-thread { transition: opacity .38s ease, transform .38s ease; }
@@ -344,7 +358,6 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
         @keyframes mpk-in-l { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
         .mpk-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: color-mix(in srgb, var(--sky-ink, ${META}) 74%, transparent); }
         .mpk-h { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(19px, 2vw, 23px); font-weight: 800; letter-spacing: -0.02em; color: var(--sky-ink, ${INK}); word-break: keep-all; }
-        ${GLANCE_OPTION_CSS}
         .mpk-rt { margin: 4px 0 0; font-family: 'Noto Serif KR', serif; font-size: clamp(20px, 2.1vw, 24px); font-weight: 800; letter-spacing: -0.02em; color: ${INK}; word-break: keep-all; }
         .mpk-rl { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: #4b5563; word-break: keep-all; }
         .mpk-mail { padding-left: 28px; border-left: 1px solid #eef1f6; }
@@ -470,76 +483,53 @@ export function MomentPicker({ formatHref, askAs, composerLead }: { /** 질문�
         <h2 style={askAs ? { fontSize: 'clamp(17px, 2.4vw, 22px)' } : undefined}>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
       <AskBar as={askAs} lead={composerLead} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
-      <div className="mpk-poll">
-        <span>뉴스는 주로 언제 보세요? {dist && <small>· {dist.total}명 참여</small>}</span>
-        {!folded && <div className="mpk-slots">
-          {MOMENTS.map(m=><button key={m.id} type="button" aria-pressed={pickM===m.id} onClick={()=>pickMoment(m.id)}>{m.short}</button>)}
-        </div>}
-        {!folded && <button className="mpk-fold" type="button" aria-expanded={clock} onClick={()=>setClock(!clock)}>{clock?'시계 닫기':'시계로 보기'}</button>}
-        <button type="button" className="mpk-fold" aria-expanded={!folded} onClick={toggleFold}>{folded ? '투표 펼치기' : '접기'}</button>
-      </div>
-      {!folded && (
-      <>
-      {clock && <div className="mpk-clockwrap">
-        <MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact />
-      </div>}
-      <div className="mpk-thread">
-        {curM && (
+      <div className="xv" data-folded={folded}>
+        {folded ? (
+          <button type="button" className="mpk-fold" onClick={toggleFold}>뉴스 습관 투표 펼치기</button>
+        ) : (
           <>
-            <button type="button" className="mpk-me-bub mpk-me-btn" onClick={() => setPickM(null)} aria-label="언제인지 다시 고르기">{curM.tag}</button>
-            <div className="mpk-bot">
-              <Mascot name={mascotFor(pickM, pickG)} height={52} />
-              <div className="mpk-bub">
-                <span className="mpk-k">뉴스 습관 · 형태</span>
-                <p className="mpk-h">{curM.short} 시간이군요. 그때는 무엇부터 눈에 들어와요?</p>
-              </div>
-            </div>
-            <div className="mpk-fq">
-              <ul className="mpk-list">
-                {GLANCES.map((g) => (
-                  <GlanceOption
-                    key={g.id}
-                    on={pickG === g.id}
-                    tone={g.id}
-                    art={<GlanceArt id={g.id} size={56} />}
-                    title={g.label}
-                    pct={pickG ? dist?.shares.glance[g.id] : undefined}
-                    onPick={() => {
-                      setPickG(g.id);
-                      trackEvent('home_glance_select', { glance: g.id });
-                    }}
-                  />
-                ))}
-              </ul>
-              {curG && (
-                <div className="mpk-fq-people">
-                  <PeopleDots pct={dist?.shares.glance[curG.id]} />
-                  <p className="mpk-fq-cap">
-                    {dist ? <><b>{dist.shares.glance[curG.id]}%</b> · {dist.total}명 중 같은 형태를 골라요</> : '응답 모으는 중'}
-                  </p>
+            <div className="xv-view">
+              <div className="xv-track" style={{ transform: `translateX(-${(curG ? 2 : curM ? 1 : 0) * 100}%)` }}>
+                <div className="xv-panel" aria-hidden={!!curM}>
+                  <p className="xv-q">뉴스는 주로 언제 보세요?{dist && <small> · {dist.total}명 참여</small>}</p>
+                  <div className="xv-opts">
+                    {MOMENTS.map((m) => (
+                      <button key={m.id} type="button" className="xv-opt" tabIndex={curM ? -1 : 0} onClick={() => pickMoment(m.id)}>
+                        <Mascot name={SCENE_OF_MOMENT[m.id]} height={64} />
+                        <span>{m.short}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
-            </div>
-            {curG && (
-              <div className="mpk-bot">
-                <Mascot name={mascotFor(pickM, pickG)} height={52} />
-                <div className="mpk-bub">
-                  <span className="mpk-k">내 뉴스 습관 · {resultTitle(curM, curG)}</span>
-                  <p className="mpk-h">{curG.hook}</p>
+                <div className="xv-panel" aria-hidden={!curM || !!curG}>
+                  <p className="xv-q">{curM ? `${curM.short}엔 무엇부터 눈에 들어와요?` : ' '}</p>
+                  <div className="xv-opts">
+                    {GLANCES.map((g) => (
+                      <button key={g.id} type="button" className="xv-opt" tabIndex={curM && !curG ? 0 : -1} onClick={() => { setPickG(g.id); trackEvent('home_glance_select', { glance: g.id }); }}>
+                        <GlanceArt id={g.id} size={64} />
+                        <span>{g.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="xv-panel xv-result" aria-hidden={!curG}>
+                  {curM && curG && (
+                    <>
+                      <p className="xv-q"><b>{resultTitle(curM, curG)}</b></p>
+                      <p className="xv-sub">{dist ? `응답 ${dist.total}명 중 ${dist.shares.glance[curG.id]}%가 같은 형태를 골라요` : '응답을 모으는 중이에요'}</p>
+                    </>
+                  )}
                 </div>
               </div>
-            )}
+            </div>
+            <div className="xv-bar">
+              {curM ? <button type="button" className="mpk-fold" onClick={resetPicks}>↺ 다시 고르기</button> : <button type="button" className="mpk-fold" aria-expanded={clock} onClick={() => setClock(!clock)}>{clock ? '시계 닫기' : '시계로 보기'}</button>}
+              <button type="button" className="mpk-fold" onClick={toggleFold}>접기</button>
+            </div>
+            {clock && !curM && <div className="mpk-clockwrap"><MomentClock pickM={pickM} onPick={pickMoment} dist={dist} compact /></div>}
           </>
         )}
       </div>
-      {qStep === 2 && (
-        <div className="mpk-actions">
-          <button type="button" className="mpk-back" onClick={resetPicks}>← 다시 고르기</button>
-          <span style={{ minWidth: 72 }} />
-        </div>
-      )}
-      </>
-      )}
     </section>
   );
 }
