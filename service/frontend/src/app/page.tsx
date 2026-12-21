@@ -1,24 +1,20 @@
 import { FeedPage } from "@/widgets/FeedPage";
-import { fetchVideos, fetchWebtoons, fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, withLetterLead, toWebtoonPreviewSummaries, toVideoPreviewSummaries } from "@/shared/lib/api/cmsPostsApi";
+import { fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
 import { pickLensPostsForHome, trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
-import type { CmsVideo, CmsWebtoon, CmsLens } from "@/shared/lib/api/cmsPostsApi";
+import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 
 // 홈은 항상 메인 피드를 보여 준다. FeedPage는 selectedGroup: MbtiGroupId를 필수 prop으로 받지만 내부적으로 거의 쓰지 않으므로 고정 상수만 넘긴다.
 const DEFAULT_GROUP = "SF";
 
 interface HomeContentProps {
-  initialWebtoons: CmsWebtoon[];
-  initialVideos: CmsVideo[];
   initialLensPosts: CmsLens[];
   initialArchiveItems: ArchiveItem[];
   paperDates?: string[];
 }
 
 function HomeContent({
-  initialWebtoons,
-  initialVideos,
   initialLensPosts,
   initialArchiveItems,
   paperDates,
@@ -26,8 +22,6 @@ function HomeContent({
   return (
     <FeedPage
       selectedGroup={DEFAULT_GROUP}
-      initialWebtoons={initialWebtoons}
-      initialVideos={initialVideos}
       initialLensPosts={initialLensPosts}
       initialArchiveItems={initialArchiveItems}
       paperDates={paperDates}
@@ -35,7 +29,9 @@ function HomeContent({
   );
 }
 
-// 서버 컴포넌트 — 홈 피드가 렌더하는 섹션(LatestGridSection/WebtoonPreviewSection/VideoPreviewSection)의 데이터를 서버에서 미리 가져와
+// 서버 컴포넌트 — 홈 피드가 렌더하는 섹션(지면 LensPreviewSection·최신 그리드)의 데이터를 서버에서 미리 가져온다.
+// 웹툰·영상·오디오(home_player) 조회는 2026-12-21 뺐다 — 해당 구역은 12/16 홈 개편으로 없어져 쓰지 않았다.
+// (옛 설명) 홈 피드가 렌더하는 섹션의 데이터를 서버에서 미리 가져와
 // FeedPage → NewsFeedTab → 각 섹션까지 initialX prop으로 내려준다. 정적 HTML에 콘텐츠가 포함되어야 SEO에 유리하다.
 // 나머지 섹션(NewsTimeMachineSection 등)은 의도된 mock/placeholder라 그대로 둔다.
 // 최신 뉴스 히어로+그리드(LatestGridSection)는 fetchCmsPosts('letters', ...) + buildArchiveItems 한 번으로 최신순 슬라이스를 만든다.
@@ -46,13 +42,9 @@ function HomeContent({
 
 export default async function HomePage() {
   const [
-    initialWebtoons,
-    initialVideos,
     initialLensPosts,
     letters,
   ] = await Promise.all([
-    fetchWebtoons(),
-    fetchVideos(),
     // 홈은 최신 100건이면 충분하다(히어로 4지면 탭·카테고리 줄·최신 그리드가 최신 몇 건만 사용). 기본값 1000건은 홈 HTML에 약 1.8MB를 싣는다.
     // 100건은 LensPreviewSection의 클라이언트 조회와 같은 캐시 키(lens:100)다.
     fetchLensPosts(100),
@@ -81,14 +73,9 @@ export default async function HomePage() {
   const shownDate = lensPreviewPosts.reduce((m, l) => (l.date > m ? l.date : m), "");
   const paperDates = allPaperDates.filter((d) => d <= shownDate).slice(0, 30);
 
-  // 웹툰/영상 미리보기도 상위 4개만 쓰므로 축약해 넘긴다(cmsPostsApi.ts의 toWebtoonPreviewSummaries()/toVideoPreviewSummaries() 참조). 각각 WebtoonPreviewSection/VideoPreviewSection 외 소비자가 없다.
-  const webtoonPreviewItems = toWebtoonPreviewSummaries(initialWebtoons);
-  const videoPreviewItems = toVideoPreviewSummaries(initialVideos, initialLensPosts);
 
   return (
     <HomeContent
-      initialWebtoons={webtoonPreviewItems}
-      initialVideos={videoPreviewItems}
       initialLensPosts={lensPreviewPosts}
       initialArchiveItems={initialArchiveItems}
       paperDates={paperDates}

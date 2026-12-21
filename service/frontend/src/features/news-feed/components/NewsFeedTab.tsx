@@ -1,9 +1,8 @@
 'use client';
 
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
-import type { CmsVideo, CmsWebtoon, CmsLens } from "@/shared/lib/api/cmsPostsApi";
+import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import type { HomePlayerPost } from "@/shared/lib/api/homePlayerApi";
 import { LensPreviewSection } from "./sections/LensPreviewSection";
 import { LatestGridSection } from "./sections/LatestGridSection";
 import type { ReactNode } from "react";
@@ -11,10 +10,7 @@ import type { ReactNode } from "react";
 interface Props {
   selectedGroup: MbtiGroupId;
   onMbtiChange?: (group: MbtiGroupId) => void;
-  // initialWebtoons·initialVideos·initialHomePlayerPosts는 2026-12-16 홈 섹션 삭제로 쓰지 않는다(호출부 호환 위해 타입만 유지).
   // 빌드타임(app/page.tsx) 서버 프리페치 값을 각 섹션에 하향 전달한다. 없으면 각 섹션이 클라이언트에서 로드한다.
-  initialWebtoons?: CmsWebtoon[];
-  initialVideos?: CmsVideo[];
   initialLensPosts?: CmsLens[];
   paperDates?: string[];
   // "최신 뉴스" 그리드와 카테고리 레일이 공유하는 letters 원본. 한 번만 fetch해 최신순 슬라이스와 카테고리별 필터에 함께 사용한다(app/page.tsx 참조).
@@ -24,8 +20,6 @@ interface Props {
   sidebar?: ReactNode;
   // 홈 지면 위 소개 영역. features 간 import 금지라 onboarding의 장면 카드를 FeedPage가 조립해 넘긴다.
   homeIntro?: ReactNode;
-  // 오디오 섹션(AudioPreviewSection) 서버 프리페치 — home_player 채널(TodayNewsPlayer.tsx와 같은 소스).
-  initialHomePlayerPosts?: HomePlayerPost[];
   // 본문 칼럼(gridColumn:1) 맨 위, 히어로 캐러셀 위에 얹는 배너 슬롯. sidebar와 같은 이유로 렌더된 엘리먼트를 받는다.
   topBanner?: ReactNode;
 }

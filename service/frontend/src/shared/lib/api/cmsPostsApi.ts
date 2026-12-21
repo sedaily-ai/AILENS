@@ -65,11 +65,6 @@ export async function fetchCmsPosts(
 // trend_card 채널은 백엔드 _VALID_CHANNELS에서 제거되었다. 호출부가 여전히 CmsTrendCard[] 형태를 기대하므로
 // 시그니처는 유지하고 요청 없이 빈 배열을 돌려준다.
 
-// 홈 웹툰 미리보기(WebtoonPreviewSection) 전용 축약본. 상위 4개와 cover_image_url만 쓰므로 panels 등 무거운 필드를 제외한다.
-export function toWebtoonPreviewSummaries(webtoons: CmsWebtoon[]): CmsWebtoon[] {
-  return webtoons.slice(0, 4).map((w) => ({ ...w, panels: [] }));
-}
-
 export async function fetchWebtoons(): Promise<CmsWebtoon[]> {
   return cached('webtoon', async () => {
     try {
@@ -94,17 +89,6 @@ export async function fetchWebtoonBySlug(slug: string): Promise<CmsWebtoon | nul
   } catch {
     return null;
   }
-}
-
-// 홈 영상 미리보기(VideoPreviewSection) 전용 축약본. 상위 4개만 쓰며 CmsVideo에는 무거운 필드가 없어 개수만 줄인다.
-export function toVideoPreviewSummaries(videos: CmsVideo[], lens: CmsLens[] = []): CmsVideo[] {
-  // 영상 id는 같은 이슈 lens 글의 id(슬러그 동일)이며, 기사 사진을 포스터로 붙인다.
-  const photoById = new Map(lens.map((l) => [l.id, pickPhoto(l)] as const));
-  return videos.slice(0, 4).map((v) => ({ ...v, poster_url: photoById.get(v.id) ?? null }));
-}
-
-function pickPhoto(l: CmsLens): string | null {
-  return l.photo_image_url || l.cover_image_url || null;
 }
 
 export async function fetchVideos(): Promise<CmsVideo[]> {
