@@ -2,7 +2,15 @@ export const CHARACTER_CHAT_CSS = `
 .cc { min-height: 100vh; background: #0c0b0a; color: #f1ece2; font-family: var(--font-sans, 'Noto Sans KR', sans-serif); display: flex; justify-content: center; }
 .cc-col { position: relative; width: min(560px, 100%); min-height: 100vh; padding-bottom: 110px; }
 .cc button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; text-align: left; }
-.cc button.cc-voice { margin-top: 14px; padding: 9px 16px; border-radius: 999px; background: #f1ece2; color: #0c0b0a !important; font-size: 13px; font-weight: 700; }
+.cc button.cc-voice { margin: 0; padding: 9px 16px; border-radius: 999px; background: #f1ece2; color: #0c0b0a !important; font-size: 13px; font-weight: 700; }
+.cc-pli { position: relative; list-style: none; }
+.cc button.cc-like { position: absolute; top: 10px; left: 10px; z-index: 4; width: 34px; height: 34px; border-radius: 50%; background: rgba(12,11,10,.55); text-align: center; font-size: 17px; line-height: 34px; padding: 0; color: #f1ece2; }
+.cc button.cc-like[aria-pressed=true] { color: #ff6b81; }
+.cc-p-stat { font-size: 11px; color: #cfc7b8; }
+.cc-acts { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.cc button.cc-heart { padding: 9px 14px; border-radius: 999px; border: 1px solid rgba(241,236,226,.25); font-size: 13px; }
+.cc button.cc-heart[aria-pressed=true] { color: #ff6b81; border-color: #ff6b81; }
+.cc-chatn { font-size: 12.5px; color: #a79f90; }
 .cc-for { color: #a79f90; font-size: 13px; }
 .cc-tags-pad { padding: 0 18px; margin-top: 0; }
 .cc-thumb-sm { width: 56px; height: 56px; }

@@ -18,6 +18,10 @@ interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?:
 const edOf = (id: string) => EDITORS.find((e) => e.id === id);
 const SAVED = 'cc-saved';
 const CONVOS = 'cc-convos';
+const LIKES = 'cc-likes';
+/** 서버가 집계한 에디터별 수치(좋아요·대화 수). 집계 API가 붙기 전에는 비어 있고, 값이 0이면 화면에 표시하지 않는다(지어낸 숫자를 보이지 않는다). */
+export type EditorStats = Record<string, { likes?: number; chats?: number }>;
+const compact = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}천` : String(n));
 interface Convo { storyId: string; editor: string; at: number; msgs: Msg[] }
 const convoKey = (storyId: string, editor: string) => `${storyId}::${editor}`;
 const loadConvos = (): Record<string, Convo> => {
@@ -61,7 +65,7 @@ function Face({ id, size }: { id: string; size: number }) {
   return <img src={portraitOf(id) ?? e.image} alt="" width={size} height={size} draggable={false} className="cc-face" style={{ width: size, height: size, background: e.tone.bg }} />;
 }
 
-export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; topics: EditorTopics }) {
+export function CharacterChatApp({ stories, topics, stats = {} }: { stories: ChatStory[]; topics: EditorTopics; stats?: EditorStats }) {
   const [view, setView] = useState<View>({ v: 'hub' });
   const [nav, setNav] = useState<'home' | 'chats' | 'saved'>('home');
   const [who, setWho] = useState<string | null>(null);
@@ -70,6 +74,16 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
     if (typeof window === 'undefined') return [];
     try { return JSON.parse(localStorage.getItem(SAVED) ?? '[]') as string[]; } catch { return []; }
   });
+  const [likes, setLikes] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try { return JSON.parse(localStorage.getItem(LIKES) ?? '[]') as string[]; } catch { return []; }
+  });
+  const toggleLike = (id: string) => {
+    const next = likes.includes(id) ? likes.filter((x) => x !== id) : [...likes, id];
+    setLikes(next);
+    try { localStorage.setItem(LIKES, JSON.stringify(next)); } catch { /* 무시 */ }
+  };
+  const likeCount = (id: string) => (stats[id]?.likes ?? 0) + (likes.includes(id) ? 1 : 0);
   const [convos, setConvos] = useState<Record<string, Convo>>(loadConvos);
   const saveConvo = (storyId: string, editor: string, msgs: Msg[]) => {
     const next = { ...convos, [convoKey(storyId, editor)]: { storyId, editor, at: Date.now(), msgs } };
@@ -111,7 +125,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
                     const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
                     const por = portraitOf(e.id);
                     return (
-                      <li key={e.id}>
+                      <li key={e.id} className="cc-pli">
                         <button className={`cc-poster${st ? '' : ' cc-poster-off'}`} style={{ background: e.tone.bg }} onClick={() => setView({ v: 'char', editor: e.id })}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
@@ -121,8 +135,10 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
                             <b>{st ? st.headline : '오늘은 쉬어요'}</b>
                             <span className="cc-p-line">{st && t ? t.line : `오늘 지면에 ${e.nickname}의 분야 소식이 없어요`}</span>
                             <span className="cc-p-tags">{st ? `#${st.category || '오늘의사안'} #${e.nickname} #기사근거` : '#오늘은쉬어요'}</span>
+                            {(likeCount(e.id) > 0 || (stats[e.id]?.chats ?? 0) > 0) && <span className="cc-p-stat">{likeCount(e.id) > 0 && <>♥ {compact(likeCount(e.id))}</>}{(stats[e.id]?.chats ?? 0) > 0 && <> 💬 {compact(stats[e.id]?.chats ?? 0)}</>}</span>}
                           </span>
                         </button>
+                        <button className="cc-like" aria-pressed={likes.includes(e.id)} aria-label={`${e.nickname} 좋아요`} onClick={() => toggleLike(e.id)}>{likes.includes(e.id) ? '♥' : '♡'}</button>
                       </li>
                     );
                   })}
@@ -176,7 +192,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
           </>
         )}
 
-        {view.v === 'char' && <CharIntro editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => setView({ v: 'hub' })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
+        {view.v === 'char' && <CharIntro liked={likes.includes(view.editor)} likeCount={likeCount(view.editor)} chats={stats[view.editor]?.chats ?? 0} onLike={() => toggleLike(view.editor)} editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => setView({ v: 'hub' })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
 
         {view.v === 'story' && story && (
           <>
@@ -303,7 +319,7 @@ function Room({ story, editorId, opening, initial, onSave, situation, onSituatio
   );
 }
 
-function CharIntro({ editorId, stories, topics, saved, onSave, onBack, onStart, onTopic }: { editorId: string; stories: ChatStory[]; topics: EditorTopics; saved: string[]; onSave: (id: string) => void; onBack: () => void; onStart: (storyId: string, opening?: string) => void; onTopic: (storyId: string) => void }) {
+function CharIntro({ liked, likeCount, chats, onLike, editorId, stories, topics, saved, onSave, onBack, onStart, onTopic }: { liked: boolean; likeCount: number; chats: number; onLike: () => void; editorId: string; stories: ChatStory[]; topics: EditorTopics; saved: string[]; onSave: (id: string) => void; onBack: () => void; onStart: (storyId: string, opening?: string) => void; onTopic: (storyId: string) => void }) {
   const e = edOf(editorId);
   const sc = scriptOf(editorId);
   const [more, setMore] = useState(false);
@@ -331,7 +347,11 @@ function CharIntro({ editorId, stories, topics, saved, onSave, onBack, onStart, 
         <h1>{e.nickname}</h1>
         <p className="cc-deck">{e.summary}</p>
         <div className="cc-tags"><span>#{e.role}</span><span>#{e.mbti}</span>{e.when && <span>#{e.when}에 만나요</span>}</div>
-        {e.voice && <button className="cc-voice" onClick={voice}>{playing ? '■ 멈추기' : '▶ 목소리 듣기'}</button>}
+        <div className="cc-acts">
+          {e.voice && <button className="cc-voice" onClick={voice}>{playing ? '■ 멈추기' : '▶ 목소리 듣기'}</button>}
+          <button className="cc-heart" aria-pressed={liked} onClick={onLike}>{liked ? '♥' : '♡'} 좋아요{likeCount > 0 ? ` ${compact(likeCount)}` : ''}</button>
+          {chats > 0 && <span className="cc-chatn">💬 대화 {compact(chats)}</span>}
+        </div>
       </section>
       <h2 className="cc-h">소개</h2>
       <div className="cc-detail">
