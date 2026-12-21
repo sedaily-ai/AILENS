@@ -6,7 +6,7 @@ import { EDITORS, SITUATIONS } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
 import type { ChatStory, EditorTopics } from '../types';
-import { scriptOf } from '../lib/editorScript';
+import { scriptOf, portraitOf } from '../lib/editorScript';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
@@ -17,6 +17,11 @@ interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?:
 
 const edOf = (id: string) => EDITORS.find((e) => e.id === id);
 const SAVED = 'cc-saved';
+const NAV_ITEMS = [
+  ['home', '홈', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
+  ['editor', '에디터', 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'],
+  ['saved', '저장', 'M6 3h12v18l-6-4-6 4z'],
+] as const;
 
 async function ask(story: ChatStory, editorId: string, situation: string | null, q: string, hist: Msg[]): Promise<Msg> {
   const ed = edOf(editorId);
@@ -46,7 +51,7 @@ function Face({ id, size }: { id: string; size: number }) {
   const e = edOf(id);
   if (!e) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={e.image} alt="" width={size} height={size} draggable={false} className="cc-face" style={{ width: size, height: size, background: e.tone.bg }} />;
+  return <img src={portraitOf(id) ?? e.image} alt="" width={size} height={size} draggable={false} className="cc-face" style={{ width: size, height: size, background: e.tone.bg }} />;
 }
 
 export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; topics: EditorTopics }) {
@@ -64,11 +69,6 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
     setSaved(next);
     try { localStorage.setItem(SAVED, JSON.stringify(next)); } catch { /* 무시 */ }
   };
-  // 홈 포스터 카드 — 사안마다 맡은 에디터(오늘 고른 주제의 주인, 없으면 분야 메인 에디터)와 그가 꺼내는 한 줄.
-  const cards = stories.map((st) => {
-    const owner = Object.entries(topics).find(([, t]) => t.storyId === st.id);
-    return { story: st, editor: owner?.[0] ?? st.mainEditor, line: owner?.[1].line ?? st.deck };
-  });
   const story = view.v !== 'hub' ? stories.find((s) => s.id === view.id) : undefined;
 
   return (
@@ -83,7 +83,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
             </header>
             {nav === 'home' && (
               <>
-                <h1 className="cc-title">오늘 에디터들이 고른 이야기</h1>
+                <h1 className="cc-title">누구와 이야기할래요?</h1>
                 <div className="cc-chips" role="tablist" aria-label="에디터별로 보기">
                   <button role="tab" aria-selected={who === null} onClick={() => setWho(null)}>전체</button>
                   {EDITORS.map((e) => (
@@ -93,24 +93,28 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
                   ))}
                 </div>
                 <ul className="cc-grid">
-                  {cards.filter((c) => who === null || c.editor === who).map((c) => {
-                    const ed = edOf(c.editor);
+                  {EDITORS.filter((e) => who === null || e.id === who).map((e) => {
+                    const t = topics[e.id];
+                    const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
+                    const por = portraitOf(e.id);
                     return (
-                      <li key={c.story.id}>
-                        <button className="cc-poster" onClick={() => setView({ v: 'story', id: c.story.id })} style={c.story.photo ? { backgroundImage: `url(${c.story.photo})` } : undefined}>
-                          <span className="cc-p-top"><Face id={c.editor} size={30} /><em>{ed?.nickname}</em></span>
+                      <li key={e.id}>
+                        <button className={`cc-poster${st ? '' : ' cc-poster-off'}`} style={{ background: e.tone.bg }} onClick={() => { if (st && t) setView({ v: 'room', id: st.id, editor: e.id, opening: t.line }); else if (stories[0]) setView({ v: 'story', id: stories[0].id }); }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} alt="" draggable={false} />
+                          {st?.photo && <span className="cc-p-news" style={{ backgroundImage: `url(${st.photo})` }} aria-hidden />}
                           <span className="cc-p-bot">
-                            <b>{c.story.headline}</b>
-                            <span className="cc-p-line">{c.line}</span>
-                            <span className="cc-p-tags">#{c.story.category || '오늘의사안'} #{ed?.nickname}</span>
+                            <i className="cc-p-role">{e.nickname} · {e.name}</i>
+                            <b>{st ? st.headline : '오늘은 쉬어요'}</b>
+                            <span className="cc-p-line">{st && t ? t.line : `오늘 지면에 ${e.nickname}의 분야 소식이 없어요`}</span>
+                            <span className="cc-p-tags">{st ? `#${st.category || '오늘의사안'} #${e.nickname} #기사근거` : '#오늘은쉬어요'}</span>
                           </span>
                         </button>
                       </li>
                     );
                   })}
                 </ul>
-                {who !== null && !cards.some((c) => c.editor === who) && <p className="cc-empty">오늘은 {edOf(who)?.nickname}가 고른 이야기가 없어요. 다른 에디터를 눌러 보세요.</p>}
-              </>
+                              </>
             )}
             {nav === 'editor' && (
               <ul className="cc-list">
@@ -158,9 +162,15 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
               )
             )}
             <nav className="cc-nav" aria-label="캐릭터 챗 메뉴">
-              {([['home', '홈'], ['editor', '에디터'], ['saved', '저장']] as const).map(([k, l]) => (
-                <button key={k} aria-current={nav === k ? 'page' : undefined} onClick={() => setNav(k)}>{l}</button>
-              ))}
+              <div className="cc-pill">
+                {NAV_ITEMS.map(([k, l, d]) => (
+                  <button key={k} aria-current={nav === k ? 'page' : undefined} onClick={() => setNav(k)}>
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+                    <span>{l}</span>
+                  </button>
+                ))}
+              </div>
+              <Link href="/" className="cc-round" aria-label="LENS 뉴스 홈으로">LENS</Link>
             </nav>
           </>
         )}

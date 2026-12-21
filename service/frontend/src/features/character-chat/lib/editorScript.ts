@@ -12,3 +12,12 @@ export const SCRIPTS: Record<string, EditorScript> = {
   siu: { action: '체크리스트가 생활에 필요한 항목만 골라 표시한다.', hello: '생활에 닿는 것만 체크리스트로 정리해 드릴게요.', replies: ['내가 챙길 게 뭐예요?', '비용은 얼마나 들어요?', '언제까지 해야 해요?'], focus: '생활 체크리스트 중심으로' },
 };
 export const scriptOf = (id: string): EditorScript => SCRIPTS[id] ?? DEFAULT;
+
+/** 캐릭터 챗용 일러스트 초상(없는 에디터는 기본 프로필 이미지를 쓴다). 2026-12-21 4명 우선. */
+const PORTRAITS: Record<string, string> = {
+  mincheol: '/characters/mincheol.webp',
+  haeun: '/characters/haeun.webp',
+  junseo: '/characters/junseo.webp',
+  soyul: '/characters/soyul.webp',
+};
+export const portraitOf = (id: string): string | undefined => PORTRAITS[id];

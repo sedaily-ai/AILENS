@@ -13,19 +13,27 @@ export const CHARACTER_CHAT_CSS = `
 .cc-chips button:first-child { padding-left: 14px; }
 .cc-chips button[aria-selected=true] { background: #f1ece2; color: #0c0b0a; }
 .cc-grid { list-style: none; margin: 0; padding: 4px 14px 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.cc-poster { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 100%; aspect-ratio: 3 / 4.3; padding: 10px; border-radius: 16px; overflow: hidden; background: #2a2622 center/cover no-repeat; }
-.cc-poster::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.25), transparent 30%, transparent 40%, rgba(0,0,0,.88)); }
-.cc-poster > span { position: relative; }
+.cc-poster { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 100%; aspect-ratio: 3 / 4.3; padding: 10px; border-radius: 16px; overflow: hidden; }
+.cc-poster::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to bottom, transparent 25%, rgba(0,0,0,.92)); }
+.cc-p-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.cc-p-small { object-fit: contain; object-position: center 30%; padding: 18% 14% 40%; }
+.cc-poster-off .cc-p-img { filter: grayscale(.85) brightness(.55); }
+.cc-p-news { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 10px; background: #2a2622 center/cover; border: 2px solid rgba(255,255,255,.7); }
+.cc-p-role { align-self: flex-start; font-style: normal; font-size: 11.5px; color: #f1ece2; background: rgba(12,11,10,.7); padding: 3px 9px; border-radius: 999px; }
+.cc-poster > span { position: relative; z-index: 2; }
+.cc-p-news { position: absolute !important; }
 .cc-p-top { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(12,11,10,.55); }
 .cc-p-top em { font-style: normal; font-size: 12px; }
 .cc-p-bot { display: flex; flex-direction: column; gap: 4px; }
-.cc-p-bot b { font-size: 15px; line-height: 1.35; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-p-bot b { font-size: 14px; line-height: 1.35; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-p-line { font-size: 12px; color: #d8d1c3; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cc-p-tags { font-size: 11px; color: #a79f90; }
 .cc-empty { margin: 24px 18px; color: #a79f90; font-size: 13.5px; text-align: center; }
-.cc-nav { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; border-radius: 999px; background: rgba(33,30,27,.96); border: 1px solid rgba(241,236,226,.1); z-index: 8; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
-.cc-nav button { white-space: nowrap; padding: 10px 22px; border-radius: 999px; font-size: 13.5px; color: #a79f90; text-align: center; }
-.cc-nav button[aria-current=page] { background: #f1ece2; color: #0c0b0a; font-weight: 700; }
+.cc-nav { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; z-index: 8; }
+.cc-pill { display: flex; gap: 2px; padding: 6px; border-radius: 999px; background: rgba(28,26,23,.96); border: 1px solid rgba(241,236,226,.1); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.cc-pill button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 72px; padding: 8px 12px 6px; border-radius: 999px; font-size: 11px; color: #8a8172; white-space: nowrap; }
+.cc-pill button[aria-current=page] { color: #f1ece2; background: rgba(241,236,226,.12); }
+.cc-round { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #d9b45a; color: #0c0b0a; font-family: Georgia, serif; font-weight: 700; font-size: 12px; letter-spacing: .5px; text-decoration: none; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 .cc-top { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; height: 54px; background: rgba(12,11,10,.94); border-bottom: 1px solid rgba(241,236,226,.08); }
 .cc-top b { text-align: center; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 8px; }
 .cc-back { font-size: 28px; line-height: 1; padding: 0 12px; text-decoration: none; color: inherit; }
