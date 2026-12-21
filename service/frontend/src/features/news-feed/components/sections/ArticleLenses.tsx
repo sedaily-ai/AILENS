@@ -47,10 +47,18 @@ const onEnter = (fn: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter
 
 function Cuts({ item }: { item: CmsLensItem }) {
   const cuts = item.images ?? [];
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const root = box.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.setAttribute('data-in', ''); io.unobserve(en.target); } }), { threshold: 0.12 });
+    root.querySelectorAll('.lv-cut').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [cuts.length]);
   if (cuts.length === 0) return <span className="lv-msg">웹툰 컷을 찾지 못했어요.</span>;
-  // 웹툰은 세로로 이어 붙여 스크롤로 본다(컷 사이 간격 없이 한 장처럼).
+  // 웹툰은 세로로 이어 붙여 스크롤로 본다. 컷이 화면에 들어올 때 살짝 올라오며 나타난다.
   return (
-    <span className="lv-scroll">
+    <span ref={box} className="lv-scroll">
       {cuts.map((cut, i) => (
         <span key={cut.url} className="lv-cut">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -58,26 +66,32 @@ function Cuts({ item }: { item: CmsLensItem }) {
           {cut.text_caption && <span className="lv-cap">{cut.caption}</span>}
         </span>
       ))}
+      <span className="lv-end">끝 · 기사 전문은 사진을 눌러 보세요</span>
     </span>
   );
 }
 
-function Sound({ item, title }: { item: CmsLensItem; title: string }) {
+function Sound({ item, name, face }: { item: CmsLensItem; name: string; face?: string }) {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
   const [d, setD] = useState(0);
   if (!item.media_url) return <span className="lv-msg">오디오를 찾지 못했어요.</span>;
   const toggle = () => { const a = ref.current; if (!a) return; if (a.paused) void a.play(); else a.pause(); };
+  const C = 2 * Math.PI * 92;
+  const frac = d ? Math.min(1, t / d) : 0;
   return (
     <span className="lv-sound">
       <audio ref={ref} src={item.media_url} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
         onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setD(e.currentTarget.duration)} />
-      <span role="button" tabIndex={0} className="lv-play" aria-label={playing ? '일시정지' : '재생'} onClick={(e) => { swallow(e); toggle(); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { swallow(e); toggle(); } }}>
-        {playing ? '❚❚' : '▶'}
+      <span className="lv-ring" data-playing={playing || undefined}>
+        <svg viewBox="0 0 200 200" aria-hidden><circle cx="100" cy="100" r="92" className="lv-ring-bg" /><circle cx="100" cy="100" r="92" className="lv-ring-fg" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} /></svg>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {face ? <img src={face} alt="" draggable={false} /> : <i />}
       </span>
-      <span className="lv-st"><b>{title}</b><small>{mmss(t)}{d ? ` / ${mmss(d)}` : ''}</small></span>
-      <i className="lv-bar"><u style={{ width: d ? `${(t / d) * 100}%` : '0%' }} /></i>
+      <span className="lv-st"><b>{name}의 오디오 브리핑</b><small>{mmss(t)}{d ? ` / ${mmss(d)}` : ''}</small></span>
+      <span role="button" tabIndex={0} className="lv-play" aria-label={playing ? '일시정지' : '재생'} onClick={(e) => { swallow(e); toggle(); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { swallow(e); toggle(); } }}>{playing ? '❚❚' : '▶'}</span>
     </span>
   );
 }
@@ -86,28 +100,51 @@ function Sound({ item, title }: { item: CmsLensItem; title: string }) {
 // 포털로 body에 그리지만 React 이벤트는 부모(<a>)로 올라가므로 바깥 .lv의 swallow가 기사 이동을 막는다.
 function FormatModal({ id, tabs, headline, body, onSelect, onClose }: { id: Format; tabs: { id: Format; word: string }[]; headline: string; body: ReactNode; onSelect: (id: Format) => void; onClose: () => void }) {
   const closeRef = useRef<HTMLSpanElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [idle, setIdle] = useState(false);
+  const [prog, setProg] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wake = () => {
+    setIdle(false);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setIdle(true), 2800);
+  };
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
-    return () => { document.body.style.overflow = prev; back?.focus?.(); };
+    timer.current = setTimeout(() => setIdle(true), 2800);
+    return () => { document.body.style.overflow = prev; back?.focus?.(); if (timer.current) clearTimeout(timer.current); };
   }, []);
+  const measure = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const max = el.scrollHeight - el.clientHeight;
+    setProg(max > 0 ? el.scrollTop / max : 0);
+  };
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+    const raf = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(raf);
+  }, [id]);
   if (typeof document === 'undefined') return null;
+  const onScroll = () => { measure(); wake(); };
   return createPortal(
-    <div className="lvm-back" onClick={(e) => { swallow(e); onClose(); }}>
+    <div className="lvm-back" onClick={(e) => { swallow(e); onClose(); }} onPointerMove={wake} onTouchStart={wake}>
       <div className={`lvm lvm-${id}`} role="dialog" aria-modal="true" aria-label={`${tabs.find((t) => t.id === id)?.word ?? ''} 보기`} onClick={(e) => e.stopPropagation()}>
-        <div className="lvm-head">
+        <div className="lvm-prog" aria-hidden><i style={{ transform: `scaleX(${prog})` }} /></div>
+        <div className="lvm-head" data-idle={idle || undefined}>
           <span className="lvm-tabs" role="tablist">
             {tabs.map((t) => (
               <span key={t.id} role="tab" tabIndex={0} aria-selected={t.id === id} className="lvm-tab" data-on={t.id === id || undefined}
                 onClick={(e) => { swallow(e); onSelect(t.id); }} onKeyDown={onEnter(() => onSelect(t.id))}>{t.word}</span>
             ))}
           </span>
+          <span className="lvm-title">{headline}</span>
           <span ref={closeRef} role="button" tabIndex={0} className="lvm-x" aria-label="닫기" onClick={(e) => { swallow(e); onClose(); }} onKeyDown={onEnter(onClose)}>닫기 ×</span>
         </div>
-        <div className="lvm-title">{headline}</div>
-        <div className="lvm-body">{body}</div>
+        <div ref={bodyRef} className="lvm-body" onScroll={onScroll}>{body}</div>
       </div>
     </div>,
     document.body,
@@ -141,6 +178,7 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
   const fmt = open?.kind === 'format' ? open.id : null;
   const item = fmt && fmt !== 'letter' ? itemOf(post ?? null, fmt) : undefined;
   const letterLines = sentences.slice(0, 3);
+  const faceEditor = EDITORS.find((e) => e.id === post?.editor_id) ?? EDITORS.find((e) => e.id === 'mincheol');
 
   return (
     <span ref={root} className="lv" onClick={swallow} onMouseLeave={() => { if (open?.kind === 'editor' && !open.pinned) setOpen(null); }}>
@@ -163,7 +201,7 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats }: { s
           {fmt !== 'letter' && post === undefined && <span className="lv-msg">불러오는 중…</span>}
           {fmt !== 'letter' && post === null && <span className="lv-msg">불러오지 못했어요. 기사에서 확인해 주세요.</span>}
           {fmt === 'webtoon' && post && (item ? <Cuts item={item} /> : <span className="lv-msg">웹툰이 아직 없어요.</span>)}
-          {fmt === 'podcast' && post && (item ? <Sound item={item} title="오디오 브리핑" /> : <span className="lv-msg">팟캐스트가 아직 없어요.</span>)}
+          {fmt === 'podcast' && post && (item ? <Sound item={item} name={faceEditor?.nickname ?? '에디터'} face={faceEditor?.image} /> : <span className="lv-msg">팟캐스트가 아직 없어요.</span>)}
           {fmt === 'video' && post && (item?.video_url
             ? <video className="lv-video" src={item.video_url} poster={item.thumbnail_url ?? undefined} controls playsInline preload="metadata" />
             : <span className="lv-msg">영상이 아직 없어요.</span>)}
@@ -223,41 +261,60 @@ export const ARTICLE_LENSES_CSS = `
 .lv-foot { display: flex; align-items: center; gap: 9px; font-size: 11px; color: #7a7266; }
 .lv-foot i { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--fg) var(--p), color-mix(in srgb, var(--fg) 18%, transparent) var(--p)); }
 .lv-next { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--fg); white-space: nowrap; }
-.lv-msg { font-size: 12.5px; color: #7a7266; padding: 6px 0; }
-.lv-letter { display: flex; flex-direction: column; gap: 6px; font: 600 14px/1.65 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; }
-.lv-letter > span { padding-left: 10px; border-left: 2px solid rgba(28,26,23,.5); }
-.lv-cap { font-size: 12.5px; line-height: 1.55; font-weight: 500; letter-spacing: -.01em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lv-sound { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.lv-play { width: 36px; height: 36px; border-radius: 50%; background: #1c1a17; color: #fff; display: grid; place-items: center; font-size: 11px; cursor: pointer; padding-left: 2px; }
-.lv-st { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.4; }
-.lv-st b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv-st small { font-size: 11.5px; color: #7a7266; }
-.lv-bar { flex-basis: 100%; height: 2px; background: rgba(28,26,23,.16); border-radius: 2px; }
-.lv-bar u { display: block; height: 100%; background: #1c1a17; border-radius: 2px; }
-.lv-video { width: 100%; max-height: 68vh; background: #000; display: block; border-radius: 10px; }
-.lvm-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(20,16,12,.62); animation: lvm-fade .2s ease-out; }
-.lvm { width: min(720px, 100%); max-height: min(86vh, 860px); display: flex; flex-direction: column; background: #fffdf8; color: #1c1a17; border-radius: 18px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.7); overflow: hidden; animation: lvm-pop .28s cubic-bezier(.22,1,.36,1); }
-.lvm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 0 14px; }
-.lvm-tabs { display: flex; gap: 4px; }
-.lvm-tab { cursor: pointer; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 999px; color: #7a7266; transition: background .2s, color .2s; }
-.lvm-tab:hover { background: rgba(28,26,23,.06); }
-.lvm-tab[data-on] { background: #1c1a17; color: #fff; }
-.lvm-tab:focus-visible { outline: 2px solid #1c1a17; outline-offset: 2px; }
-.lvm-title { padding: 12px 18px 0; font: 700 15px/1.4 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; }
-.lvm-x { cursor: pointer; font-size: 12px; color: #7a7266; white-space: nowrap; padding: 4px 2px; }
-.lvm-x:focus-visible { outline: 2px solid #1c1a17; outline-offset: 2px; }
-.lv-scroll { display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; width: 100%; }
-.lv-cut { display: block; }
-.lv-cut img { display: block; width: 100%; height: auto; background: #f1ece0; }
-.lvm-body { padding: 12px 18px 20px; overflow: auto; display: flex; flex-direction: column; min-height: 0; }
-.lvm-body .lv-cap { font-size: 14.5px; -webkit-line-clamp: unset; display: block; padding: 8px 4px 14px; }
-.lvm-body .lv-letter { font-size: 18px; gap: 12px; }
-.lvm-body .lv-play { width: 48px; height: 48px; font-size: 14px; }
-.lvm-body .lv-st b { font-size: 16px; }
-.lvm-body .lv-st small { font-size: 13px; }
-@keyframes lvm-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes lvm-pop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes lv-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lv-sheet, .lvm, .lvm-back { animation: none; } .lv-av { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lv-sheet { animation: none; } .lv-av { transition: none; } }
 @media (max-width: 600px) { .lv-text { -webkit-line-clamp: 3; font-size: 13px; line-height: 1.55; } .lv-words > span { width: 34px; height: 34px; } }
+
+/* ── 중앙 몰입 보기 — 카드 틀 없이 깊은 배경 위에 콘텐츠만. 조작은 얇은 막대로, 가만히 있으면 흐려진다 ── */
+.lvm-back { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; background: radial-gradient(ellipse at 50% 30%, rgba(40,32,24,.9), rgba(10,8,6,.96)); backdrop-filter: blur(18px) saturate(.8); animation: lvm-fade .35s ease-out; color: #f6f1e5; }
+.lvm { position: relative; width: min(720px, 100%); height: 100%; display: flex; flex-direction: column; animation: lvm-rise .45s cubic-bezier(.22,1,.36,1); }
+.lvm-prog { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: rgba(246,241,229,.12); z-index: 3; }
+.lvm-prog i { display: block; height: 100%; background: #f1c876; transform-origin: 0 50%; transition: transform .1s linear; }
+.lvm-head { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 16px 20px 28px; text-shadow: 0 1px 10px rgba(0,0,0,.7); transition: opacity .6s ease; }
+.lvm-head[data-idle]:not(:hover):not(:focus-within) { opacity: 0; }
+.lvm-tabs { display: flex; gap: 2px; }
+.lvm-tab { cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; color: rgba(246,241,229,.55); transition: color .2s, background .2s; }
+.lvm-tab:hover { color: #fff; }
+.lvm-tab[data-on] { color: #1c1a17; background: #f6f1e5; }
+.lvm-tab:focus-visible, .lvm-x:focus-visible, .lv-play:focus-visible { outline: 2px solid #f1c876; outline-offset: 2px; }
+.lvm-title { flex: 1; min-width: 0; font: 600 13px/1.4 var(--font-serif, 'Noto Serif KR', serif); color: rgba(246,241,229,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.lvm-x { cursor: pointer; font-size: 12.5px; color: rgba(246,241,229,.7); white-space: nowrap; padding: 6px 4px; }
+.lvm-body { flex: 1; min-height: 0; overflow: auto; padding: 72px 20px 40px; display: flex; flex-direction: column; scrollbar-width: none; }
+.lvm-body::-webkit-scrollbar { display: none; }
+.lv-msg { margin: auto; font-size: 14px; color: rgba(246,241,229,.6); }
+/* 웹툰 — 어두운 배경에 컷이 한 줄로 이어지고, 들어올 때 살짝 올라온다 */
+.lv-scroll { display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; width: 100%; }
+.lv-cut { display: block; opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.22,1,.36,1); }
+.lv-cut[data-in] { opacity: 1; transform: none; }
+.lv-cut img { display: block; width: 100%; height: auto; background: #1a1612; }
+.lv-cap { display: block; padding: 10px 6px 18px; font-size: 14.5px; line-height: 1.65; color: rgba(246,241,229,.85); word-break: keep-all; }
+.lv-end { margin: 36px auto 24px; font-size: 12px; color: rgba(246,241,229,.45); letter-spacing: .02em; }
+/* 소리 — 에디터 얼굴 둘레에 진행 링, 큰 글씨와 넓은 여백 */
+.lv-sound { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center; }
+.lv-ring { position: relative; width: 220px; height: 220px; display: grid; place-items: center; }
+.lv-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.lv-ring-bg { fill: none; stroke: rgba(246,241,229,.14); stroke-width: 3; }
+.lv-ring-fg { fill: none; stroke: #f1c876; stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
+.lv-ring img { width: 168px; height: 168px; border-radius: 50%; box-shadow: 0 20px 40px -14px rgba(0,0,0,.7); transition: transform .6s cubic-bezier(.22,1,.36,1); }
+.lv-ring[data-playing] img { transform: scale(1.04); }
+.lv-ring i { width: 168px; height: 168px; border-radius: 50%; background: #2a241c; }
+.lv-st { display: flex; flex-direction: column; gap: 6px; }
+.lv-st b { font: 700 22px/1.4 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; }
+.lv-st small { font-size: 14px; color: rgba(246,241,229,.6); font-variant-numeric: tabular-nums; }
+.lv-play { width: 64px; height: 64px; border-radius: 50%; background: #f6f1e5; color: #1c1a17; display: grid; place-items: center; font-size: 17px; cursor: pointer; padding-left: 3px; transition: transform .2s; }
+.lv-play:hover { transform: scale(1.06); }
+/* 영상 — 영화관처럼 */
+.lvm-video .lvm-body { padding: 0 0 0; justify-content: center; }
+.lv-video { width: 100%; max-height: 82vh; background: #000; display: block; }
+/* 레터 — 책 읽듯 큰 명조체, 줄이 차례로 떠오름 */
+.lvm-letter .lvm-body { justify-content: center; padding-left: 28px; padding-right: 28px; }
+.lv-letter { display: flex; flex-direction: column; gap: 28px; font: 600 24px/1.7 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; color: #f6f1e5; }
+.lv-letter > span { animation: lvm-line .8s cubic-bezier(.22,1,.36,1) both; }
+.lv-letter > span:nth-child(2) { animation-delay: .18s; }
+.lv-letter > span:nth-child(3) { animation-delay: .36s; }
+@keyframes lvm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lvm-rise { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes lvm-line { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (max-width: 600px) { .lvm-title { display: none; } .lvm-head { padding: 12px 14px 24px; } .lvm-tab { padding: 8px 12px; } .lv-letter { font-size: 21px; } .lv-ring { width: 190px; height: 190px; } .lv-ring img, .lv-ring i { width: 144px; height: 144px; } }
+@media (prefers-reduced-motion: reduce) { .lvm-back, .lvm, .lv-letter > span { animation: none; } .lv-cut { transition: none; opacity: 1; transform: none; } .lvm-head { transition: none; } }
 `;
