@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { isPenguinEpisode, PenguinQuiz } from './PenguinQuiz';
+import './PenguinGallery.css';
 import { useCutViewTracking } from '@/shared/lib/tracking/useCutViewTracking';
 import { webtoonVariant } from '@/shared/lib/tracking/webtoonVariant';
 
@@ -33,10 +35,13 @@ export function WebtoonCutGallery({
   articleId,
   category,
 }: {
-  cuts: { url: string; caption?: string; text_caption?: boolean }[];
+  cuts: { url: string; caption?: string; text_caption?: boolean; penguin?: unknown }[];
   articleId?: string | null;
   category?: string | null;
 }) {
+  const candidate = cuts[0]?.penguin;
+  const episode = cuts.length === 8 && cuts.every(c => c.text_caption && /^(펭귄|분석가)　.+/.test(c.caption ?? '')) &&
+    isPenguinEpisode(candidate) ? candidate : null;
   const containerRef = useRef<HTMLDivElement>(null);
   // 로딩 우선순위: 탭을 열면 컷 7~8장이 한꺼번에 받아져 대역폭을 나눠 쓰는 바람에 느린 모바일에서 첫 컷이 늦게 뜬다.
   //  · 첫 두 컷은 높은 우선순위, 나머지는 낮은 우선순위(fetchPriority)로 받아 앞 컷이 먼저 끝나게 한다.
@@ -120,8 +125,8 @@ export function WebtoonCutGallery({
   return (
     <div
       ref={containerRef}
-      className="lm wcut"
-      style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(56px, 12vw, 140px)', borderRadius: 18, overflow: 'hidden', background: '#fff', boxShadow: WEBTOON_SHADOW }}
+      className={episode ? 'lm wcut penguin' : 'lm wcut'}
+      style={{ display: 'flex', flexDirection: 'column', gap: episode ? 20 : 'clamp(56px, 12vw, 140px)', borderRadius: 18, overflow: 'hidden', background: episode ? '#0c162c' : '#fff', boxShadow: WEBTOON_SHADOW }}
     >
       <style>{`
         /* 본문 칼럼 안에서 컷을 읽으며 이미지 자체 비율은 유지한다. */
@@ -129,15 +134,21 @@ export function WebtoonCutGallery({
         .wcut figure { transition: opacity .5s ease, transform .5s ease; }
         .wcut figure[data-pre] { opacity: 0; transform: translateY(14px); }
       `}</style>
+      {episode && <div className="penguin-title">
+        <strong>펭귄의 경제 실험실</strong>
+        <h2>{episode.title}</h2>
+        <p>{episode.subtitle}</p>
+      </div>}
       {cuts.map((cut, ci) => (
-        <figure key={ci} data-cut-index={ci + 1} style={{ margin: 0 }}>
+        <Fragment key={cut.url + ci}>
+        <figure data-cut-index={ci + 1} style={{ margin: 0 }}>
           {/* 컷마다 비율이 다를 수 있다(말풍선 여백이 붙은 컷은 3:2보다 세로로 길다). 비율을 고정하지 않고 이미지 자신의 비율로 높이를 정하며, width/height 속성은 로딩 전 자리(3:2)를 잡는 용도다. */}
           <div style={{ position: 'relative', width: '100%', background: '#fff' }}>
             <Image
               src={cut.url}
               alt={cut.caption || `${ci + 1}번째 컷`}
               width={1824}
-              height={1752}
+              height={episode ? 1216 : 1752}
               sizes="(min-width: 720px) 664px, calc(100vw - 40px)"
               quality={85}
               // 앞 두 컷만 일찍·우선(보이는 중이면 high, 숨겨진 탭이면 한가할 때 low로 미리), 나머지는 low로 뒤에서 받는다.
@@ -145,9 +156,15 @@ export function WebtoonCutGallery({
               fetchPriority={ci < 2 ? (visibleNow ? 'high' : 'low') : 'low'}
               style={{ display: 'block', width: '100%', height: 'auto' }}
             />
+            {episode?.effects[ci] && <span className="penguin-fx">{episode.effects[ci]}</span>}
           </div>
           {/* 흰 여백에 나레이션 글자를 보여 준다. 띠가 이미지에 박힌 옛 컷에는 이 줄이 없다. */}
-          {cut.text_caption && cut.caption ? (
+          {episode && cut.caption ? (
+            <figcaption className="penguin-line">
+              <b data-analyst={cut.caption.startsWith('분석가')}>{cut.caption.split('　', 1)[0]}</b>
+              {cut.caption.slice(cut.caption.indexOf('　') + 1)}
+            </figcaption>
+          ) : cut.text_caption && cut.caption ? (
             <figcaption
               style={{
                 margin: '0 auto',
@@ -166,6 +183,8 @@ export function WebtoonCutGallery({
             </figcaption>
           ) : null}
         </figure>
+        {episode && ci === 3 && <PenguinQuiz key={episode.quiz.question} quiz={episode.quiz} />}
+        </Fragment>
       ))}
     </div>
   );
