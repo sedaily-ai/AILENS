@@ -20,7 +20,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "common"))
 
 N_CUTS = 8
-BRAND, SOURCE, DISCLAIMER = "AI LENS", "서울경제", "AI로 제작한 영상입니다"
+# 엔딩 카드의 "AI로 제작한 영상입니다" 문구는 넣지 않는다(2026-12-21 사용자 결정).
+BRAND, SOURCE = "LENS", "서울경제신문"  # 제호는 2026-12-16 LENS 로 통일
 
 
 def picture_bottom(img) -> int:
@@ -100,7 +101,7 @@ def generate_webtoon_video(name: str, article_raw: str, headline: str, published
         if not sp["passed"]:
             return None
         lines = [c["narration"] for c in sp["script"]["cuts"]]
-        script = {"brand": BRAND, "source": SOURCE, "disclaimer": DISCLAIMER, "pictureRatio": 1.0, "imageAspect": aspect,
+        script = {"brand": BRAND, "source": SOURCE, "pictureRatio": 1.0, "imageAspect": aspect,
                   "cuts": [{"image": rel, "narration": c["narration"], "label": c["caption"], "duration": 0}
                            for rel, c in zip(rels, sp["script"]["cuts"])]}
         draft = work / "webtoon_video_script.json"

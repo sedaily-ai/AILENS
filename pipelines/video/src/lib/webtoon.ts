@@ -10,7 +10,8 @@ export type WebtoonCut = {
 export type WebtoonScript = {
   brand: string;
   source: string;
-  disclaimer?: string;
+  disclaimer?: string; // 쓰지 않음(엔딩 고지 문구 제거, 2026-12-21)
+  tagline?: string; // 엔딩 한 줄 문구. 없으면 '같은 뉴스, 다른 시선'
   // 웹툰 원본 높이 중 그림이 차지하는 비율. 아래쪽은 자막이 구워진 어두운 띠라 잘라낸다(20128922 기준 1537/1839).
   pictureRatio: number;
   imageAspect: number; // 원본 가로/세로 (2304/1839)
