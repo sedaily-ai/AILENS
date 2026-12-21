@@ -1,0 +1,1 @@
+export { EditorPortrait } from './EditorPortrait';

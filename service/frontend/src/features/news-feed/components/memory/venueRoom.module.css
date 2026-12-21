@@ -1,0 +1,194 @@
+.room {
+  --bg: #160d10;
+  --tint: #412027;
+  --accent: #ffca82;
+  --paper: #fff0d5;
+  --ink: #401c17;
+  --serif: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 50% 28%, var(--tint), transparent 72%), var(--bg);
+  color: #fff8ec;
+  font-family: Pretendard, 'Apple SD Gothic Neo', sans-serif;
+  word-break: keep-all;
+}
+.room[data-venue='drama'] {
+  --bg: #191513;
+  --tint: #563925;
+  --accent: #ffd491;
+  --paper: #fff3db;
+  --ink: #3d281c;
+}
+.room[data-venue='drama'] .ticket { border-radius: 3px; }
+.room[data-venue='drama'] .stub::before,
+.room[data-venue='drama'] .stub::after,
+.room[data-venue='drama'] .stub i { display: none; }
+.room[data-venue='park'] {
+  --bg: #061c22;
+  --tint: #103f47;
+  --accent: #ffdb73;
+  --paper: #f0f5e6;
+  --ink: #072f2b;
+}
+.room a, .room button {
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.room :focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+.room button:hover, .room a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  max-width: 1360px;
+  margin: auto;
+  padding: 6px clamp(16px, 4vw, 48px);
+  font-size: 14px;
+  border-bottom: 1px solid #fff2;
+}
+.header a { min-height: 44px; }
+.header a:first-child { justify-self: start; }
+.header a:last-child { justify-self: end; }
+.header .brand { font: 900 21px var(--serif); letter-spacing: -.08em; }
+.wrap { max-width: 760px; margin: auto; padding-bottom: max(26px, env(safe-area-inset-bottom)); }
+.heading { text-align: center; padding: clamp(18px, 3vh, 36px) 16px 20px; }
+.heading span { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .2em; }
+.heading span::before, .heading span::after { content: ''; width: 28px; height: 1px; background: currentColor; }
+.heading h1 { margin: 7px 0 0; font: 800 clamp(27px, 6vw, 44px)/1.2 var(--serif); letter-spacing: -.05em; }
+.room[data-venue='park'] h1 { font-family: inherit; font-weight: 900; }
+.scene { position: relative; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.art {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  background: url('/timemachine/cinema.webp') center / cover;
+  container-type: inline-size;
+}
+.room[data-venue='park'] .art { background-image: url('/timemachine/ballpark.webp'); }
+.art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 88%, var(--bg)); pointer-events: none; }
+/* 원화 1536×1024 기준 스크린과 전광판의 실제 안쪽 경계 */
+.art .screen {
+  position: absolute;
+  overflow: hidden;
+  inset: 17.4% 22.2% 38.1% 21.9%;
+  background: #fff0cf;
+  color: #31180f;
+  display: block;
+  cursor: zoom-in;
+}
+.art .screen:hover { text-decoration: none; }
+.room[data-venue='cinema'] .screen::before,
+.room[data-venue='cinema'] .screen::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 49.8% 0 0;
+  background: linear-gradient(#23000870, transparent 60%, #3d050a5c),
+    repeating-linear-gradient(90deg, #3b0c12, #a03223 1.6cqw, #721118 2.4cqw, #300609 4cqw);
+  border-bottom: .55cqw solid #bf8940;
+  transform-origin: left;
+  animation: curtain 1.05s cubic-bezier(.6,0,.2,1) both;
+  pointer-events: none;
+}
+.room[data-venue='cinema'] .screen::after { inset: 0 0 0 49.8%; transform-origin: right; }
+.projection { display: block; height: 100%; animation: reel .45s ease-out both; }
+.projection img { width: 100%; height: 100%; object-fit: cover; object-position: center top; mix-blend-mode: multiply; }
+.projection::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 5cqw #7a371a40; }
+.missing { display: grid; height: 100%; place-items: center; font-size: 13px; }
+.room[data-venue='park'] .screen { inset: 18.2% 33.2% 66.4% 33.1%; background: #06212b; color: #ffdc77; }
+.led { display: flex; height: 100%; flex-direction: column; justify-content: center; align-items: center; gap: .48cqw; animation: light .48s ease-out; }
+.led small { font: 700 1.33cqw/1 monospace; color: #7ef9ca; letter-spacing: .18em; }
+.led b { font: 900 4.7cqw/1 monospace; text-shadow: 0 0 1.4cqw #ffbb0080; }
+.led span { font-size: 1.87cqw; font-weight: 700; line-height: 1.1; color: white; }
+.led::after { content: ''; position: absolute; inset: 0; background: radial-gradient(#0004 .5px, transparent 1px) 0 0 / 3px 3px; }
+.ball { position: absolute; left: 50%; top: 75%; width: 1.1cqw; aspect-ratio: 1; border-radius: 50%; background: white; box-shadow: 0 0 7px #ffd369; opacity: 0; pointer-events: none; animation: hit 1s ease-out; }
+.art .plate {
+  position: absolute;
+  left: 50%;
+  top: 76%;
+  transform: translate(-50%, -50%);
+  width: max(46px, 10cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #ffed90;
+  box-shadow: 0 0 9px #f9bb33, inset 0 0 9px #f9bb33;
+}
+.plate::before { content: ''; position: absolute; inset: 0; border: 2px solid #ffed90; border-radius: inherit; animation: pulse 1.5s 3; }
+.art .plate:hover { background: #ffdd7744; }
+.scene .previous, .scene .next { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 48px; border-radius: 50%; background: #0a070780; }
+.previous { left: 2%; }
+.next { right: 2%; }
+.console { width: min(100% - 32px, 580px); margin: 5px auto 0; }
+.caption { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 13px; }
+.caption span { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.caption button { min-height: 44px; }
+.years {
+  display: flex;
+  gap: 5px;
+  padding: 11px 4px;
+  background: repeating-linear-gradient(90deg, #fff7 0 6px, transparent 6px 12px) left 2px / 100% 4px no-repeat,
+    repeating-linear-gradient(90deg, #fff7 0 6px, transparent 6px 12px) left bottom 2px / 100% 4px no-repeat, #08070b;
+}
+.years button { flex: 1; min-height: 44px; font: 700 clamp(16px, 4vw, 20px) monospace; border: 1px solid #fff3; background: #ffffff0e; border-radius: 3px; }
+.room[data-venue='park'] .years { padding: 5px; background: #011217; border: 1px solid #9ffee355; border-radius: 5px; }
+.room[data-venue='park'] .years button { background-image: radial-gradient(#5ba88b30 1px, transparent 1px); background-size: 4px 4px; }
+.years button[aria-pressed=true] { color: var(--bg); background-color: var(--accent); box-shadow: 0 0 13px #f0aa412e; }
+.ticket { display: grid; grid-template-columns: 1fr 22%; background: var(--paper); color: var(--ink); margin: 20px 0 6px; border-radius: 9px; box-shadow: 0 8px 32px #0003; }
+.details { padding: 17px clamp(12px, 3.5vw, 22px) 10px; }
+.meta { display: flex; gap: 5px 10px; flex-wrap: wrap; align-items: center; font-size: 12px; }
+.meta time { font: 700 14px/1.2 monospace; letter-spacing: .04em; }
+.details h2 { margin: 8px 0; font-size: clamp(17px, 4vw, 21px); font-weight: 800; letter-spacing: -.04em; line-height: 1.4; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; font-size: 13px; font-weight: 700; }
+.actions button, .actions a { min-height: 44px; gap: 4px; }
+.actions button { text-decoration: underline; text-underline-offset: 4px; }
+.stub { border-left: 1.5px dashed #54371660; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 12px; font-weight: 700; }
+.stub::before, .stub::after { position: absolute; content: ''; width: 14px; height: 14px; border-radius: 50%; left: -8px; top: -7px; background: var(--bg); }
+.stub::after { top: auto; bottom: -7px; }
+.stub button, .stub a { flex-direction: column; min-height: 52px; width: 100%; }
+.stub i { width: 65%; height: 20px; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 3px, currentColor 3px 4px, transparent 4px 7px, currentColor 7px 10px, transparent 10px 12px); }
+.ticket .status { grid-column: 1 / -1; font-size: 13px; padding: 8px; }
+.console .switch { width: 100%; min-height: 48px; font-size: 14px; }
+.fine { text-align: center; margin: 14px 12px 0; font-size: 12px; color: #ffffffab; line-height: 1.8; }
+.reader { position: fixed; inset: 0; margin: auto; width: min(100vw, 1100px); height: 100dvh; max-height: 100dvh; max-width: 100%; padding: 0; border: none; background: #181819; color: white; }
+.reader[open] { display: flex; flex-direction: column; }
+.reader::backdrop { background: #000e; }
+.reader header { padding: 4px 10px 4px 18px; display: flex; align-items: center; font-size: 14px; }
+.reader strong { margin-right: auto; }
+.reader button { width: 44px; height: 44px; }
+.reader a { min-height: 52px; padding-bottom: env(safe-area-inset-bottom); font-size: 15px; }
+.scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
+.scroll img { display: block; margin: auto; width: 100%; }
+.scroll[data-zoom=true] img { width: max(180%, 1250px); max-width: none; }
+@keyframes curtain { 0%, 10% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes pulse { to { opacity: 0; transform: scale(1.45); } }
+@keyframes reel { from { transform: translateY(-35%); filter: blur(4px); opacity: .35; } 65% { transform: translateY(2%); } to { transform: none; opacity: 1; } }
+@keyframes light { from { opacity: .2; transform: translateY(50%); } to { opacity: 1; transform: none; } }
+@keyframes hit { 0% { opacity: 0; } 15% { opacity: 1; } 70% { transform: translate(22cqw, -38cqw) scale(.7); opacity: 1; } 100% { transform: translate(31cqw, -35cqw) scale(.4); opacity: 0; } }
+@media (max-width: 540px) {
+  .art { width: 119%; margin-left: -9.5%; }
+  .led small { display: none; }
+  .led span { font-size: 2.25cqw; }
+  .scene .previous, .scene .next { width: 42px; border-radius: 6px; }
+  .previous { left: 0; }
+  .next { right: 0; }
+}
+@media (min-width: 960px) {
+  .wrap { display: grid; grid-template-columns: 1.8fr 1fr; align-items: center; gap: 16px 3vw; max-width: 1440px; padding: 2vh 3vw 32px; }
+  .heading, .fine { grid-column: 1 / -1; }
+  .scene { border-radius: 8px; box-shadow: 0 16px 44px #0003; }
+  .console { width: 100%; margin: 0; }
+  .details { padding-inline: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room[data-venue='cinema'] .screen::before,
+  .room[data-venue='cinema'] .screen::after { display: none; animation: none; }
+  .ball, .projection, .led, .plate::before { animation: none; }
+}

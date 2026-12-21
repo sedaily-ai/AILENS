@@ -1,0 +1,66 @@
+.lm.wcut.penguin {
+  --gold: #ffde64;
+  color: #fffaf1;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  padding-bottom: 20px;
+}
+.penguin .penguin-title, .penguin .penguin-quiz {
+  padding: clamp(18px, 4vw, 30px);
+  background: #152443;
+}
+.penguin .penguin-title strong, .penguin .penguin-quiz strong { color: var(--gold); font-size: 15px; }
+.penguin .penguin-title h2, .penguin .penguin-quiz h3 {
+  font-size: clamp(21px, 4vw, 28px);
+  margin: 6px 0 10px;
+  line-height: 1.32;
+  font-weight: 800;
+  color: inherit;
+}
+.penguin .penguin-title p, .penguin .penguin-quiz p { color: #e0e9fa; margin: 10px 0 0; font-size: 16px; line-height: 1.55; }
+.penguin .penguin-quiz button {
+  padding: 13px 16px;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 17px;
+  text-align: left;
+  font-weight: 700;
+  border: 1px solid #8296b4;
+  color: white;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.penguin .penguin-quiz button:focus-visible { outline: 3px solid #83cfff; }
+.penguin .penguin-quiz button[aria-pressed=true] { color: #10192f; background: var(--gold); }
+.penguin figure { container-type: inline-size; }
+.penguin .penguin-fx {
+  position: absolute;
+  right: 4%;
+  top: 4%;
+  color: var(--gold);
+  font: italic 900 clamp(24px, 7cqw, 46px)/1.2 sans-serif;
+  transform: rotate(8deg);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.16em #071630;
+}
+.penguin .penguin-line {
+  position: relative;
+  background: #fffdf6;
+  border: 2px solid #080f21;
+  border-radius: 22px;
+  color: #111a31;
+  font-size: clamp(17px, 4.5cqw, 24px);
+  font-weight: 800;
+  line-height: 1.45;
+  margin: -2cqw 3.2cqw 0;
+  padding: 3cqw 4cqw;
+}
+.penguin .penguin-line b {
+  display: inline-block;
+  font-size: 0.8em;
+  margin-right: 0.5em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--gold);
+}
+.penguin .penguin-line b[data-analyst=true] { background: #c4e4ff; }
