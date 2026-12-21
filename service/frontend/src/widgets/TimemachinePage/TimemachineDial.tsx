@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Shuffle, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Bookmark, Dices, Hand, ZoomIn, X } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
@@ -12,6 +11,7 @@ import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
 import { PageTurn } from './PageTurn';
 import s from './Dial.module.css';
+import controls from './DialControls.module.css';
 
 /** 다이얼 카드 목록 — 해마다 한 장. 큐레이션된 해(창간·월드컵 등)는 그 날짜와 이름을 쓰고, 나머지는 대표 지면(보통 8월 1일). */
 const issues: readonly (readonly [string, string, string])[] = DIAL_YEAR_DATES.map(([year, rep]) => {
@@ -26,8 +26,10 @@ const issues: readonly (readonly [string, string, string])[] = DIAL_YEAR_DATES.m
 const eraYears = curated.map(([day]) => Number(day.slice(0, 4)));
 const eraOf = (year: number) => [...eraYears].reverse().find((y) => y <= year) ?? eraYears[0];
 
-/** 보관함에 쌓아 보여 주는 최대 장수(그 이상은 숫자로만). */
-const STACK_MAX = 7;
+// 발행 지면이 없는 해를 제외한 실제 슬라이더 위치에 연도를 표시한다.
+const milestones = issues.flatMap(([day], i) =>
+  [1960, 1970, 1988, 1997, 2002, 2009, 2018].includes(Number(day.slice(0, 4))) || i === issues.length - 1 ? [i] : [],
+);
 
 const issueLink = (date: string) => '/timemachine/result#date=' + date;
 const WHEEL_STEP = 40; // 트랙패드 좌우 스와이프가 이만큼 쌓이면 한 장 넘김
@@ -71,8 +73,13 @@ export function TimemachineDial() {
   const applyId = useRef(0);
   const typing = useRef<number | null>(null);
   const timers = useRef<number[]>([]);
-  const router = useRouter();
-  const vault = useRef<HTMLDivElement>(null);
+  const vault = useRef<HTMLSpanElement>(null);
+  const zoomVault = useRef<HTMLSpanElement>(null);
+  const zoomPaper = useRef<HTMLImageElement>(null);
+  const flight = useRef<Animation | null>(null);
+  const [landing, setLanding] = useState<string | null>(null);
+  const [still, setStill] = useState(false);
+  useEffect(() => () => flight.current?.cancel(), []);
   const [zoom, setZoom] = useState(false);
   const [full, setFull] = useState(false);
   const { items, save, remove } = useDrawer();
@@ -88,6 +95,11 @@ export function TimemachineDial() {
   const drawingRef = useRef(false);
   const [dialDate, dialTag, dialTitle] = issues[index];
   const date = exact ?? dialDate;
+  const era = eraOf(Number(date.slice(0, 4)));
+  const background = era === 1960 ? 'seoul-1960-street' : 'eras/' + era;
+  const markReady = useCallback((day: string) => {
+    setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
+  }, []);
   // 가운데 지면 날짜가 바뀌면, 직전 지면이 이미 불러와져 있을 때 그 지면이 말려 넘어가는 연출을 건다.
   const [prevDate, setPrevDate] = useState(date);
   const [turn, setTurn] = useState<{ from: string; dir: 1 | -1; key: number } | null>(null);
@@ -102,6 +114,8 @@ export function TimemachineDial() {
   const go = useCallback(
     (delta: number) => {
       if (drawingRef.current) return;
+      applyId.current++;
+      if (typing.current) window.clearTimeout(typing.current);
       setPicked(false);
       setValue(null);
       setError(false);
@@ -116,7 +130,7 @@ export function TimemachineDial() {
     [last],
   );
 
-  // 첫 진입: #year= 가 있으면 가장 가까운 연도 카드로 시작한다.
+  // 결과 화면에서 돌아오면 연도 카드 사이의 날짜도 그대로 복원한다.
   useEffect(() => {
     function restore() {
       if (location.hash === '#find') {
@@ -133,7 +147,9 @@ export function TimemachineDial() {
       const year = params.get('year');
       if (!year || !parseDate(year)) return;
       const distance = (day: string) => Math.abs(Date.parse(day) - Date.parse(year));
-      setIndex(issues.reduce((best, [day], i) => (distance(day) < distance(issues[best][0]) ? i : best), 0));
+      const near = issues.reduce((best, [day], i) => (distance(day) < distance(issues[best][0]) ? i : best), 0);
+      setIndex(near);
+      setExact(year >= FIRST_DAY && issues[near][0] !== year ? year : null);
     }
     restore();
     window.addEventListener('hashchange', restore);
@@ -150,6 +166,8 @@ export function TimemachineDial() {
     if (drawingRef.current) return;
     const day = exact ?? issues[index][0];
     const found = mine.find((item) => item.date === day);
+    flight.current?.cancel();
+    setLanding(null);
     if (found) {
       remove(found.id);
       setFull(false);
@@ -169,26 +187,65 @@ export function TimemachineDial() {
       return;
     }
     setFull(false);
-    const from = stage.current?.querySelector('[data-center]')?.getBoundingClientRect();
-    const to = vault.current?.getBoundingClientRect();
-    if (!from || !to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const source = zoom ? zoomPaper.current : stage.current?.querySelector<HTMLImageElement>('[data-center] img');
+    const target = zoom ? zoomVault.current : vault.current;
+    if (!source || !target || still || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = source.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    if (!from.width || !to.width || to.bottom < 0) return;
+    // 낮은 화면에서는 담는 동안 보관함까지 필요한 거리만 따라 내려간다.
+    const pocketBottom = target.parentElement?.getBoundingClientRect().bottom ?? to.bottom;
+    const reveal = zoom ? 0 : Math.max(0, pocketBottom + 12 - window.innerHeight);
+    if (reveal) window.scrollBy({ top: reveal, behavior: 'smooth' });
     const el = document.createElement('img');
-    el.src = newspaperThumbUrl(day);
+    el.src = source.currentSrc || source.src;
     el.alt = '';
-    el.style.cssText = `position:fixed;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;object-fit:cover;object-position:top;z-index:60;pointer-events:none;box-shadow:0 14px 34px #000a;transform-origin:center`;
+    el.className = s.flyingPaper;
+    Object.assign(el.style, {
+      left: from.left + 'px', top: from.top + 'px',
+      width: from.width + 'px', height: from.height + 'px',
+    });
     document.body.appendChild(el);
     const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    const fly = el.animate(
-      [
-        { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 },
-        { transform: `translate(${dx * 0.55}px,${dy * 0.35 - 60}px) scale(.62) rotate(8deg)`, opacity: 1, offset: 0.55 },
-        { transform: `translate(${dx}px,${dy}px) scale(.28) rotate(16deg)`, opacity: 0.85 },
-      ],
-      { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)' },
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2) - reveal;
+    const scale = to.width / from.width;
+    setLanding(added.id);
+    const fly = el.animate([
+      { transform: 'translate(0,0) scale(1) rotate(0deg)' },
+      { transform: `translate(${dx * .43}px,${dy * .38 - 54}px) scale(${(1 + scale) / 2}) rotate(-9deg)`, offset: .48 },
+      { transform: `translate(${dx}px,${dy}px) scale(${scale}) rotate(4deg)` },
+    ], { duration: 690, easing: 'cubic-bezier(.38,.04,.27,1)' });
+    flight.current = fly;
+    fly.onfinish = fly.oncancel = () => {
+      el.remove();
+      if (flight.current === fly) {
+        flight.current = null;
+        setLanding(null);
+      }
+    };
+  }
+
+  function paperStack(inZoom = false) {
+    const stack = mine.slice(0, 6);
+    return (
+      <Link href="/timemachine/my" className={s.pocket} aria-label={`내 보관함, 지면 ${mine.length}장 보기`}>
+        <span className={s.bundle} ref={inZoom ? zoomVault : vault} aria-hidden="true">
+          {stack.map((item, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={item.id} src={newspaperThumbUrl(item.date)} alt="" draggable={false}
+              style={{
+                '--spread': (stack.length - 1) / 2 - i, '--tilt': [4, -6, 10, -13, 16, -18][i] + 'deg',
+                zIndex: 6 - i, visibility: landing === item.id ? 'hidden' : 'visible',
+              } as CSSProperties}
+              onError={e => {
+                const img = e.currentTarget;
+                if (img.getAttribute('src') !== newspaperImageUrl(item.date)) img.src = newspaperImageUrl(item.date);
+              }} />
+          ))}
+        </span>
+        <span className={s.pocketLabel}>내 보관함 <b aria-live="polite">{mine.length}</b></span>
+      </Link>
     );
-    fly.onfinish = () => el.remove();
-    fly.oncancel = () => el.remove();
   }
 
   // 크게 보기가 열려 있을 때 Esc 로 닫는다.
@@ -225,12 +282,17 @@ export function TimemachineDial() {
       };
       // 먼저 그 날짜로 바로 옮기고(반응이 즉시 보이게), 지면이 없는 날이면 뒤에서 가까운 발행일로 바로잡는다.
       if (!parseDate(target, today)) return null;
+      if (target < FIRST_DAY) {
+        show(FIRST_DAY, '창간 전 날짜라 1960년 8월 1일 창간호를 열었어요.');
+        return FIRST_DAY;
+      }
       show(target, '');
       let found: string | null = null;
       for (let k = 0; k <= 7 && !found; k++) {
         for (const sign of k === 0 ? [0] : dir ? [dir] : [1, -1]) {
           const day = shiftDay(target, sign * k, 0);
-          if (!parseDate(day, today)) continue;
+          if (id !== applyId.current) return null;
+          if (day < FIRST_DAY || !parseDate(day, today)) continue;
           if (await hasPaper(day)) {
             found = day;
             break;
@@ -320,29 +382,31 @@ export function TimemachineDial() {
     return () => el.removeEventListener('wheel', onWheel);
   }, [go]);
 
-  function onPointerDown(e: React.PointerEvent) {
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     drag.current = { x: e.clientX, moved: false };
   }
-  function onPointerMove(e: React.PointerEvent) {
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current;
-    if (d && Math.abs(e.clientX - d.x) > 10) d.moved = true;
+    if (d && e.buttons && Math.abs(e.clientX - d.x) > 10) {
+      d.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.style.setProperty('--drag', Math.max(-85, Math.min(85, (e.clientX - d.x) * .55)) + 'px');
+    }
   }
-  function onPointerUp(e: React.PointerEvent) {
+  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d) return;
+    e.currentTarget.style.removeProperty('--drag');
     const dx = e.clientX - d.x;
     if (Math.abs(dx) >= DRAG_STEP) go(dx < 0 ? 1 : -1);
   }
 
   return (
     <main id="main-content" className={s.root}>
-      <div className={s.bg} aria-hidden="true">
-        <div key={date} className={s.scene} style={{ backgroundImage: 'url(/timemachine/eras/' + eraOf(Number(date.slice(0, 4))) + '.webp)' }} />
-      </div>
       <header className={s.head}>
         <Link href="/" className={s.brand}>
           <ArrowLeft size={17} />
-          서울경제 <small>타임머신</small>
+          서울경제 <small>그때 그 시절</small>
         </Link>
         <nav>
           <Link href="/timemachine/collections">컬렉션</Link>
@@ -350,84 +414,110 @@ export function TimemachineDial() {
         </nav>
       </header>
 
-      <section className={s.dial} aria-label="연도 다이얼">
-        <p className={s.kicker}>당신이 기억하는 그날, 세상은 어땠을까요?</p>
-        <div className={s.year} aria-live="polite">
-          <button type="button" aria-label="이전 지면" onClick={() => go(-1)} disabled={index === 0}>
-            <ChevronLeft />
-          </button>
-          <div key={date} className={s.yearText}>
-            <b>{date.slice(0, 4)}</b>
-            <span>{tag ? tag + ' · ' + title : title}</span>
+      <section className={s.dial} data-still={still} aria-label="연도 다이얼">
+        <div className={s.landscape} data-print={era === 1960}>
+          <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: 'url(/timemachine/' + background + '.webp)' }}>
+            {era === 1960 && <div className={s.street}>
+              <i className={s.cloud} />
+              <i className={s.tram} />
+              <i className={s.leaf} /><i className={s.leaf} /><i className={s.leaf} />
+            </div>}
           </div>
-          <button type="button" aria-label="다음 지면" onClick={() => go(1)} disabled={index === last}>
-            <ChevronRight />
-          </button>
-        </div>
+          {era === 1960 && <button type="button" className={s.pauseScene}
+            onClick={() => setStill(!still)}>{still ? '움직임 켜기' : '움직임 끄기'}</button>}
+          <p className={s.kicker}>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</p>
+          <div className={s.year} aria-live="polite">
+            <div key={date} className={s.yearText}>
+              <b>{date.slice(0, 4)}</b>
+              <span>{title}</span>
+            </div>
+          </div>
 
-        <div
-          ref={stage}
-          className={s.stage}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onClickCapture={(e) => {
-            if (drag.current?.moved) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
-          }}
-        >
-          {issues.map(([dialDay], i) => {
-            const o = i - index;
-            const day = o === 0 ? date : dialDay;
-            if (Math.abs(o) > 3) return null;
-            const near = Math.abs(o);
-            const style = {
-              '--x': o * 0.62,
-              '--r': o * 7 + 'deg',
-              '--s': near === 0 ? 1 : Math.max(0.6, 0.86 - near * 0.06),
-              '--z': 10 - near,
-              opacity: near === 0 ? 1 : near === 1 ? 0.55 : near === 2 ? 0.28 : 0.1,
-            } as CSSProperties;
-            const img = (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={newspaperPreviewUrl(day)}
-                alt={near === 0 ? day + ' 서울경제 1면' : ''}
-                draggable={false}
-                data-ready={loaded[day] ? '' : undefined}
-                onLoad={() => setLoaded((prev) => (prev[day] ? prev : { ...prev, [day]: true }))}
-                onError={(event) => {
-                  const el = event.currentTarget;
-                  if (el.getAttribute('src') !== newspaperImageUrl(day)) el.src = newspaperImageUrl(day);
-                }}
-              />
-            );
-            return near === 0 ? (
-              <Link key={day} data-center href={issueLink(day)} className={(picked ? s.card + ' ' + s.picked : s.card) + (loaded[day] ? '' : ' ' + s.loading)} style={style} aria-label={day + ' 지면 크게 보기'}
-                draggable={false}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-                  e.preventDefault();
-                  setZoom(true);
-                }}
-              >
-                {img}
-                <i className={s.grain} aria-hidden="true" />
-                {turn && <PageTurn key={turn.key} src={newspaperPreviewUrl(turn.from)} dir={turn.dir} onDone={endTurn} />}
-              </Link>
-            ) : (
-              <button key={day} type="button" className={s.card + (loaded[day] ? '' : ' ' + s.loading)} style={style} onClick={() => go(o)} aria-label={day.slice(0, 4) + '년으로 넘기기'} tabIndex={-1}>
-                {img}
-                <i className={s.grain} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
+          <div
+            ref={stage}
+            className={s.stage}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={e => {
+              drag.current = null;
+              e.currentTarget.style.removeProperty('--drag');
+            }}
+            onClickCapture={(e) => {
+              if (drag.current?.moved) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            }}
+          >
+            {issues.map(([dialDay], i) => {
+              const o = i - index;
+              const day = o === 0 ? date : dialDay;
+              if (Math.abs(o) > 2) return null;
+              const near = Math.abs(o);
+              const style = {
+                '--x': Math.sign(o) * (near === 1 ? 0.48 : 0.72),
+                '--r': o * 9 + 'deg',
+                '--s': near === 0 ? 1 : 1 - near * 0.145,
+                '--z': 10 - near,
+                opacity: near === 0 ? 1 : near === 1 ? 0.91 : 0.65,
+              } as CSSProperties;
+              const img = (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={newspaperPreviewUrl(day)}
+                  alt={near === 0 ? day + ' 서울경제 1면' : ''}
+                  draggable={false}
+                  data-ready={loaded[day] ? '' : undefined}
+                  ref={loaded[day] ? undefined : el => {
+                    // SSR 중 이미 로드된 지면은 load 이벤트가 다시 오지 않는다.
+                    if (el?.complete && el.naturalWidth) markReady(day);
+                  }}
+                  onLoad={() => markReady(day)}
+                  onError={(event) => {
+                    const el = event.currentTarget;
+                    if (el.getAttribute('src') !== newspaperImageUrl(day)) el.src = newspaperImageUrl(day);
+                  }}
+                />
+              );
+              return near === 0 ? (
+                <Link key={day} data-center href={issueLink(day)} className={(picked ? s.card + ' ' + s.picked : s.card) + (loaded[day] ? '' : ' ' + s.loading)} style={style} aria-label={day + ' 지면 크게 보기'}
+                  draggable={false}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    e.preventDefault();
+                    setZoom(true);
+                  }}
+                >
+                  {img}
+                  <i className={s.grain} aria-hidden="true" />
+                  <span className={s.magnifier} aria-hidden="true">
+                    <span>지면 확대</span><ZoomIn size={19} strokeWidth={1.8} />
+                  </span>
+                  {turn && <PageTurn key={turn.key} src={newspaperPreviewUrl(turn.from)} dir={turn.dir} onDone={endTurn} />}
+                </Link>
+              ) : (
+                <button key={day} type="button" className={s.card + (loaded[day] ? '' : ' ' + s.loading)} style={style} onClick={() => go(o)} aria-label={day.slice(0, 4) + '년으로 넘기기'} tabIndex={-1}>
+                  {img}
+                  <i className={s.grain} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
 
+          <div className={s.flipGuide} role="group" aria-label="좌우로 지면 넘기기">
+            <button type="button" aria-label="이전 지면" onClick={() => go(-1)} disabled={index === 0}>
+              <ArrowLeft size={20} aria-hidden="true" />
+            </button>
+            <Hand size={19} strokeWidth={1.75} aria-hidden="true" />
+            <button type="button" aria-label="다음 지면" onClick={() => go(1)} disabled={index === last}>
+              <ArrowRight size={20} aria-hidden="true" />
+            </button>
+            <span aria-hidden="true">좌우로 넘기기</span>
+          </div>
+          <small className={s.credit}>{era}년대 배경 · {era === 1960 ? 'AI 판화' : '시대 이미지'}</small>
+        </div>
         <div className={s.scrub}>
-          <span>{issues[0][0].slice(0, 4)}</span>
           <input
             type="range"
             min={0}
@@ -437,143 +527,132 @@ export function TimemachineDial() {
             aria-valuetext={date.slice(0, 4) + '년'}
             onChange={(e) => go(Number(e.target.value) - index)}
           />
-          <span>{issues[last][0].slice(0, 4)}</span>
-        </div>
-        <p className={s.hint}>지면을 누르면 크게 볼 수 있어요 · 연도만 입력해도 이동해요 · ← → 키 · 트랙패드 좌우 스와이프 · 드래그</p>
-
-        <div className={s.dateRow}>
-          <button type="button" className={s.step} aria-label="하루 전 (Shift: 한 달 전)" onClick={(e) => void applyDate(shiftDay(date, -1, e.shiftKey ? -1 : 0), -1)}>
-            <ChevronLeft />
-          </button>
-        <form
-          className={s.find}
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            const day = value ?? date;
-            if (!parseDate(day, today)) {
-              setError(true);
-              fields.current[0]?.focus();
-              return;
-            }
-            void applyDate(day);
-          }}
-        >
-          <CalendarDays aria-hidden="true" />
-          <div className={s.ymd} role="group" aria-label="신문 발행일">
-            {(['년', '월', '일'] as const).map((unit, k) => {
-              const parts = (value ?? date).split('-');
-              const size = k === 0 ? 4 : 2;
-              return (
-                <label key={unit} className={k === 0 ? s.ymdY : s.ymdMD}>
-                  <input
-                    ref={(el) => {
-                      fields.current[k] = el;
-                    }}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    aria-label={unit === '년' ? '연도' : unit === '월' ? '월' : '일'}
-                    value={parts[k] ?? ''}
-                    maxLength={size}
-                    onFocus={(e) => e.currentTarget.select()}
-                    onChange={(e) => {
-                      const digits = e.target.value.replace(/\D/g, '').slice(0, size);
-                      const next = [...parts];
-                      next[k] = digits;
-                      setValue(next.join('-'));
-                      setError(false);
-                      liveApply(next, k, false);
-                      if (digits.length === size && k < 2) fields.current[k + 1]?.focus();
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                        e.stopPropagation();
-                        return;
-                      }
-                      if (e.key === 'Backspace' && !e.currentTarget.value && k > 0) {
-                        fields.current[k - 1]?.focus();
-                        return;
-                      }
-                      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                      e.preventDefault();
-                      e.stopPropagation();
-                      const step = e.key === 'ArrowUp' ? 1 : -1;
-                      const [yy, mm, dd] = parts.map((x) => parseInt(x, 10) || 0);
-                      const now = [yy || 2000, mm || 1, dd || 1];
-                      const lim = [Number(today.slice(0, 4)), 12, new Date(Date.UTC(now[0], now[1], 0)).getUTCDate()];
-                      const lo = [1900, 1, 1];
-                      const cur = now[k] + step;
-                      now[k] = cur > lim[k] ? lo[k] : cur < lo[k] ? lim[k] : cur;
-                      now[2] = Math.min(now[2], new Date(Date.UTC(now[0], now[1], 0)).getUTCDate());
-                      const arrowed = toIso(now[0], now[1], now[2]);
-                      setValue(arrowed);
-                      setError(false);
-                      liveApply(arrowed.split('-'), k, true);
-                    }}
-                    onBlur={(e) => {
-                      if (k === 0 || !e.currentTarget.value) return;
-                      const cur = (value ?? date).split('-');
-                      cur[k] = cur[k].padStart(2, '0');
-                      setValue(cur.join('-'));
-                    }}
-                  />
-                  <span aria-hidden="true">{unit}</span>
-                </label>
-              );
-            })}
+          <div className={s.milestones}>
+            {milestones.map(i => (
+              <button key={i} type="button" style={{ left: (100 * i / last) + '%' }}
+                data-year={issues[i][0].slice(0, 4)} aria-current={i === index ? 'date' : undefined} onClick={() => go(i - index)}>
+                {issues[i][0].slice(0, 4)}
+              </button>
+            ))}
           </div>
-        </form>
-          <button type="button" className={s.step} aria-label="하루 후 (Shift: 한 달 후)" onClick={(e) => void applyDate(shiftDay(date, 1, e.shiftKey ? 1 : 0), 1)}>
-            <ChevronRight />
-          </button>
         </div>
-        <div className={s.draw}>
-          <button type="button" onClick={randomDay} disabled={drawing} className={s.drawButton}>
-            <Shuffle aria-hidden="true" />
-            {drawing ? '고르는 중…' : '아무 날'}
-          </button>
-          <button type="button" onClick={toggleSave} disabled={drawing} className={savedItem ? s.saveButton + ' ' + s.saved : s.saveButton} aria-pressed={!!savedItem}>
-            {savedItem ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-            {savedItem ? '담았어요' : '담기'}
-          </button>
-          <Link href={issueLink(date)} className={s.open}>
-            그날 영수증·기사 보기 <ArrowRight />
-          </Link>
+        <div className={controls.bar}>
+          <div className={controls.dateRow}>
+            <button type="button" className={controls.step} aria-label="하루 전 (Shift: 한 달 전)" onClick={(e) => void applyDate(shiftDay(date, -1, e.shiftKey ? -1 : 0), -1)}>
+              <ChevronLeft />
+            </button>
+          <form
+            className={controls.find}
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              const day = value ?? date;
+              if (!parseDate(day, today)) {
+                setError(true);
+                fields.current[0]?.focus();
+                return;
+              }
+              void applyDate(day);
+            }}
+          >
+            <label className={controls.calendar} title="달력에서 고르기">
+              <CalendarDays aria-hidden="true" />
+              <input type="date" aria-label="달력에서 날짜 선택" min={FIRST_DAY} max={today} value={date}
+                onChange={e => {
+                  if (typing.current) window.clearTimeout(typing.current);
+                  if (e.target.value) void applyDate(e.target.value);
+                }} />
+            </label>
+            <div className={controls.date} role="group" aria-label="신문 발행일">
+              {(['년', '월', '일'] as const).map((unit, k) => {
+                const parts = (value ?? date).split('-');
+                const size = k === 0 ? 4 : 2;
+                return (
+                  <label key={unit}>
+                    <input
+                      ref={(el) => {
+                        fields.current[k] = el;
+                      }}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      aria-label={unit === '년' ? '연도' : unit === '월' ? '월' : '일'}
+                      value={parts[k] ?? ''}
+                      maxLength={size}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, size);
+                        const next = [...parts];
+                        next[k] = digits;
+                        setValue(next.join('-'));
+                        setError(false);
+                        liveApply(next, k, false);
+                        if (digits.length === size && k < 2) fields.current[k + 1]?.focus();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                          e.stopPropagation();
+                          return;
+                        }
+                        if (e.key === 'Backspace' && !e.currentTarget.value && k > 0) {
+                          fields.current[k - 1]?.focus();
+                          return;
+                        }
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const step = e.key === 'ArrowUp' ? 1 : -1;
+                        const [yy, mm, dd] = parts.map((x) => parseInt(x, 10) || 0);
+                        const now = [yy || 2000, mm || 1, dd || 1];
+                        const lim = [Number(today.slice(0, 4)), 12, new Date(Date.UTC(now[0], now[1], 0)).getUTCDate()];
+                        const lo = [1900, 1, 1];
+                        const cur = now[k] + step;
+                        now[k] = cur > lim[k] ? lo[k] : cur < lo[k] ? lim[k] : cur;
+                        now[2] = Math.min(now[2], new Date(Date.UTC(now[0], now[1], 0)).getUTCDate());
+                        const arrowed = toIso(now[0], now[1], now[2]);
+                        setValue(arrowed);
+                        setError(false);
+                        liveApply(arrowed.split('-'), k, true);
+                      }}
+                      onBlur={(e) => {
+                        if (k === 0 || !e.currentTarget.value) return;
+                        const cur = (value ?? date).split('-');
+                        cur[k] = cur[k].padStart(2, '0');
+                        setValue(cur.join('-'));
+                      }}
+                    />
+                    <span aria-hidden="true">{unit}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </form>
+            <button type="button" className={controls.step} aria-label="하루 후 (Shift: 한 달 후)" onClick={(e) => void applyDate(shiftDay(date, 1, e.shiftKey ? 1 : 0), 1)}>
+              <ChevronRight />
+            </button>
+          </div>
+          <div className={controls.actions}>
+            <button type="button" onClick={randomDay} disabled={drawing} className={controls.action}>
+              <Dices aria-hidden="true" />
+              {drawing ? '고르는 중…' : '아무 날'}
+            </button>
+            <button type="button" onClick={toggleSave} disabled={drawing} className={controls.action} title={savedItem ? "보관함에서 빼기" : "내 보관함에 담기"} aria-pressed={!!savedItem}>
+              <Bookmark aria-hidden="true" />
+              {savedItem ? '담았어요' : '담기'}
+            </button>
+            <Link href={issueLink(date)} className={controls.ticket}>
+              영수증·기사 보기 <span><ArrowRight aria-hidden="true" /></span>
+            </Link>
+          </div>
         </div>
         {notice && <p role="status" className={s.notice}>{notice}</p>}
         {error && <p role="alert" className={s.error}>1900년 1월 1일부터 오늘까지의 날짜를 입력해 주세요.</p>}
         {full && <p role="alert" className={s.error}>보관함이 가득 찼어요. 지면을 빼고 담아 주세요.</p>}
 
-        <div ref={vault} className={s.vault}>
-          <button type="button" className={mine.length === 0 ? s.vaultStack + ' ' + s.vaultBlank : s.vaultStack} onClick={() => router.push('/timemachine/my')} aria-label={'내 보관함 ' + mine.length + '장 보러 가기'}>
-            {mine.slice(0, STACK_MAX).reverse().map((item, i, arr) => {
-              const mid = (arr.length - 1) / 2;
-              return (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={item.id}
-                  src={newspaperThumbUrl(item.date)}
-                  alt=""
-                  draggable={false}
-                  style={{ left: i * 34, top: 8 + Math.abs(i - mid) * 3, '--r': (i - mid) * 3 + 'deg' } as CSSProperties}
-                />
-              );
-            })}
-            {mine.length > 0 && (
-              <b key={mine.length} className={s.vaultBadge}>
-                {mine.length}
-              </b>
-            )}
-            <span className={s.vaultLabel}>
-              내 보관함{mine.length > 0 ? ' · ' + mine.length + '장' : ''}
-              {mine.length === 0 && <small>마음에 드는 지면을 담아 보세요</small>}
-            </span>
-          </button>
-        </div>
+        {paperStack()}
       </section>
 
       <section className={s.shelf}>
-        <p className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 CURATION</p>
+        <p id="curation" className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 CURATION</p>
         <div className={s.shelfHead}>
           <h2>주제로 읽는 시간</h2>
           <Link href="/timemachine/collections">
@@ -598,7 +677,7 @@ export function TimemachineDial() {
         <div className={s.zoom} role="dialog" aria-modal="true" aria-label={date + ' 지면 크게 보기'} onClick={() => setZoom(false)}>
           <div className={s.zoomBar} onClick={(e) => e.stopPropagation()}>
             <strong>
-              {date.replaceAll('-', '.')} <span>{tag ? tag + ' · ' + title : title}</span>
+              {date.replaceAll('-', '.')} <span>{title}</span>
             </strong>
             <div>
               <button type="button" onClick={toggleSave} className={s.zoomSave}>
@@ -615,6 +694,7 @@ export function TimemachineDial() {
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            ref={zoomPaper}
             key={date}
             src={newspaperLargeUrl(date)}
             alt={date + ' 서울경제 1면'}
@@ -625,6 +705,7 @@ export function TimemachineDial() {
               if (el.getAttribute('src') !== newspaperImageUrl(date)) el.src = newspaperImageUrl(date);
             }}
           />
+          {paperStack(true)}
           <button type="button" className={s.zoomPrev} aria-label="이전 지면" disabled={index === 0} onClick={(e) => { e.stopPropagation(); go(-1); }}>
             <ChevronLeft />
           </button>

@@ -2,20 +2,18 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
-import { newspaperThumbUrl } from '../birthday/lib/birthdayNewspaper';
 import { INTERESTS, REGIONS, TEAMS, curations, type Curation, type InterestId, type RegionId, type TeamId } from './data/curations';
 import { saveCurationProfile, useCurationProfile, type CurationProfile } from './lib/curationProfile';
-import { CurationArt, CurationArtDefs } from './CurationArt';
 import c from './curation.module.css';
+import catalog from './collectionIndex.module.css';
+import print from './collectionPicker.module.css';
 
-const KIND = { change: '시대 순', yearly: '해마다' } as const;
 const period = (item: Curation) => item.days.length > 1 ? `${item.days[0].slice(0, 4)}–${item.days[item.days.length - 1].slice(0, 4)}` : item.days[0].slice(0, 4);
 const label = <T extends string>(list: readonly [T, string][], id: T | null) => list.find(([key]) => key === id)?.[1] ?? '';
 /** 받침 유무로 조사 고르기(을/를, 은/는). */
 const josa = (word: string, withBatchim: string, without: string) => { const code = word.charCodeAt(word.length - 1) - 0xac00; return code >= 0 && code <= 11171 && code % 28 ? withBatchim : without; };
 const teamName = (id: TeamId | null) => TEAMS.find(team => team.id === id)?.name ?? '';
 
-const EN: Record<InterestId, string> = { car: 'CAR', christmas: 'CHRISTMAS', books: 'BOOKS', seoul: 'CITY', baduk: 'BADUK', snack: 'SNACK', ramen: 'RAMEN', baseball: 'BASEBALL', movies: 'CINEMA', drama: 'DRAMA', ai: 'AI', holiday: 'HOLIDAY' };
 /** 오른쪽 아래 상징 — 해마다 주제는 날짜, 나머지는 첫 해(태어난 해가 있으면 그때 나이). */
 const mark = (item: Curation, born: number | null) => {
   if (item.kind === 'yearly') return item.days[0].slice(5).replace('-', '.');
@@ -23,33 +21,42 @@ const mark = (item: Curation, born: number | null) => {
   return born && first >= born ? `${first} · ${first - born}살` : String(first);
 };
 
-/** 관심사마다 고유한 색(일러스트 잉크와 같은 바랜 5색) — 고른 항목 태그의 점에 쓴다. */
-const HUE: Record<InterestId, string> = {
-  car: '#dd7440', christmas: '#d8648f', books: '#e8bd45', seoul: '#3a64a8', baduk: '#3a9a6e', snack: '#e8bd45',
-  ramen: '#dd7440', baseball: '#3a9a6e', movies: '#3a64a8', drama: '#d8648f', ai: '#3a64a8', holiday: '#e8bd45',
+// covers.webp의 4×4 인쇄 순서. 구단은 글러브와 응원석 표지를 나눠 쓴다.
+const covers: Record<string, number> = {
+  'cur-christmas': 0, 'cur-car': 1, 'cur-seoul': 2, 'cur-ai': 3,
+  'cur-snack': 4, 'cur-seollal': 5, 'cur-chuseok': 6, 'cur-baseball': 7,
+  'cur-books': 8, 'cur-movies': 9, 'cur-drama': 10, 'cur-baduk': 11,
+  'cur-ramen': 12, 'cur-busan': 13,
 };
-/** 아무것도 안 골랐을 때 — 위 새벽빛(산호·분홍·파랑)의 잔광. */
-/** 앨범 표지 같은 정사각 카드 — 사진 위에 실제 지면이 겹쳐 있다. */
-function Card({ item, born }: { item: Curation; born: number | null }) {
-  const fan = item.days.slice(-3);
-  const firstAge = born ? item.days.map(day => Number(day.slice(0, 4)) - born).find(age => age >= 0) : undefined;
+const spreads = ['cur-movies', 'cur-drama', 'cur-baseball', 'cur-seoul'];
+
+function Card({ item, born, featured = false, describe = false }: { item: Curation; born: number | null; featured?: boolean; describe?: boolean }) {
+  const spread = featured ? spreads.indexOf(item.id) : -1;
+  const index = spread >= 0 ? spread : covers[item.id] ?? (14 + Math.max(0, TEAMS.findIndex(t => t.id === item.team)) % 2);
+  const columns = spread >= 0 ? 2 : 4;
+  // 인접한 표지의 가장자리 1%가 노출되지 않도록 각 칸 안쪽을 쓴다.
+  const position = (cell: number, scale: number) => (scale * (cell + .5) - 50) / (scale * columns - 100) * 100;
+  const height = featured && spread < 0 ? 204 : 102;
   const title = born && item.kind === 'yearly' ? `${born}년생의 ${item.title.replace(/는 어땠을까$/, '')}` : item.title;
+  const age = born ? item.days.map(day => Number(day.slice(0, 4)) - born).find(n => n >= 0) : undefined;
   return <li className={c.card}>
     <Link href={`/timemachine/topic/${item.id}`} className={c.cardLink} aria-label={`${title} 펼쳐 보기`}>
-      <span className={c.cover}>
-        <CurationArt interest={item.interest} label={`${EN[item.interest]} · ${period(item).replace('–', '→')}`} mark={mark(item, born)} />
-        <span className={c.fan} aria-hidden="true">
-          {fan.map((day, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={day} src={newspaperThumbUrl(day)} alt="" loading="lazy" draggable={false} style={{ '--i': i - (fan.length - 1) / 2, zIndex: i } as React.CSSProperties}
-              onError={event => { event.currentTarget.hidden = true; }} />
-          ))}
-        </span>
-        <span className={c.badge}>{KIND[item.kind]}</span>
-        <span className={c.play} aria-hidden="true"><ArrowRight size={18} /></span>
+      <span aria-hidden="true" className={c.poster} data-scene={item.interest} data-spread={spread}
+        style={{
+          backgroundImage: `url(/timemachine/${spread >= 0 ? 'features' : 'covers'}.webp)`,
+          backgroundSize: `${102 * columns}% ${height * columns}%`,
+          backgroundPosition: `${position(index % columns, 102)}% ${position(Math.floor(index / columns), height)}%`,
+        }}>
+        {spread === 0 && <><b className={c.sign}>극 장</b><i className={c.reel} /><i className={c.reel} /></>}
+        {!featured && item.interest === 'car' && <><i className={c.hub} /><i className={c.hub} /></>}
+        {!featured && <small>{mark(item, born)}</small>}
       </span>
-      <strong className={c.title}>{title}</strong>
-      <span className={c.sub}>{period(item)} · 지면 {item.days.length}장{firstAge !== undefined ? ` · ${firstAge}살부터` : ''}</span>
+      <span className={c.caption}>
+        <strong className={c.title}>{title}</strong>
+        {describe && <span className={catalog.description}>{item.blurb}</span>}
+        {featured && <span className={c.summary}>{item.blurb}</span>}
+        <span className={c.sub}>{period(item)} · 지면 {item.days.length}장{age !== undefined ? ` · ${age}살부터` : ''}</span>
+      </span>
     </Link>
   </li>;
 }
@@ -79,8 +86,14 @@ function Row({ title, kicker, items, born, pending }: { title: string; kicker?: 
   </section>;
 }
 
+function stampArt(id: InterestId) {
+  const cell = covers[id === 'holiday' ? 'cur-seollal' : 'cur-' + id];
+  return { backgroundPosition: `${(cell % 4) * 100 / 3}% ${Math.floor(cell / 4) * 100 / 3}%` };
+}
+
 /** 취향 고르기 — 좋아하는 것, 태어난 해, 고향, 응원 구단. */
-function Picker({ initial, onDone, onCancel }: { initial: CurationProfile | null; onDone: (profile: CurationProfile) => void; onCancel?: () => void }) {
+function Picker({ initial, onDone, onCancel, illustrated = false }: { illustrated?: boolean; initial: CurationProfile | null; onDone: (profile: CurationProfile) => void; onCancel?: () => void }) {
+  const ui = illustrated ? print : c;
   const [interests, setInterests] = useState<InterestId[]>(initial?.interests ?? []);
   const [bornText, setBornText] = useState(initial?.born ? String(initial.born) : '');
   const [home, setHome] = useState<RegionId | null>(initial?.home ?? null);
@@ -89,32 +102,41 @@ function Picker({ initial, onDone, onCancel }: { initial: CurationProfile | null
   const bornNum = Number(bornText);
   const born = bornText.length === 4 && bornNum >= 1920 && bornNum <= 2026 ? bornNum : null;
   const teams = home ? [...TEAMS].sort((a, b) => Number(b.region === home) - Number(a.region === home)) : TEAMS;
-  return <div className={c.picker}>
-    <div className={c.pickHead}>
-      <span className={c.kicker}>나만의 시간 선반</span>
+  return <div className={ui.picker}>
+    <div className={ui.pickHead}>
+      <span className={ui.kicker}>나만의 시간 선반</span>
       <h3>좋아하는 것을 고르면, 그 시간을 엮어 드려요</h3>
     </div>
-    <fieldset className={c.step}>
+    <fieldset className={ui.step}>
       <legend>좋아하는 것 <small>여러 개 고를 수 있어요</small></legend>
-      <div className={c.pills}>{INTERESTS.map(([id, name]) => <button key={id} type="button" aria-pressed={interests.includes(id)} onClick={() => toggle(id)}>{interests.includes(id) && <Check size={14} />}{name}</button>)}</div>
+      <div className={illustrated ? print.stamps : ui.pills}>
+        {INTERESTS.map(([id, name]) => (
+          <button key={id} type="button" aria-pressed={interests.includes(id)} onClick={() => toggle(id)}>
+            {illustrated && <span aria-hidden="true" className={print.art} style={stampArt(id)} />}
+            {interests.includes(id) && <Check aria-hidden="true" size={14} />}
+            {name}
+          </button>
+        ))}
+      </div>
     </fieldset>
-    <div className={c.stepRow}>
-      <fieldset className={c.step}>
-        <legend>태어난 해</legend>
-        <input className={c.year} value={bornText} onChange={event => setBornText(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="1988" aria-label="태어난 해" />
+    <div className={ui.stepRow}>
+      <fieldset className={ui.step}>
+        <legend>태어난 해{illustrated && <small>선택</small>}</legend>
+        <input className={ui.year} value={bornText} onChange={event => setBornText(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="1988" aria-label="태어난 해" />
       </fieldset>
-      <fieldset className={c.step}>
-        <legend>고향</legend>
-        <div className={c.pills}>{REGIONS.map(([id, name]) => <button key={id} type="button" aria-pressed={home === id} onClick={() => setHome(home === id ? null : id)}>{name}</button>)}</div>
+      <fieldset className={ui.step}>
+        <legend>고향{illustrated && <small>선택</small>}</legend>
+        <div className={ui.pills}>{REGIONS.map(([id, name]) => <button key={id} type="button" aria-pressed={home === id} onClick={() => setHome(home === id ? null : id)}>{name}</button>)}</div>
       </fieldset>
     </div>
-    {interests.includes('baseball') && <fieldset className={c.step}>
+    {interests.includes('baseball') && <fieldset className={ui.step}>
       <legend>응원하는 구단 {home && <small>고향 구단을 앞에 두었어요</small>}</legend>
-      <div className={c.pills}>{teams.map(item => <button key={item.id} type="button" aria-pressed={team === item.id} onClick={() => setTeam(team === item.id ? null : item.id)}>{item.name}</button>)}</div>
+      <div className={ui.pills}>{teams.map(item => <button key={item.id} type="button" aria-pressed={team === item.id} onClick={() => setTeam(team === item.id ? null : item.id)}>{item.name}</button>)}</div>
     </fieldset>}
-    <div className={c.pickFoot}>
-      {onCancel && <button type="button" className={c.ghost} onClick={onCancel}>취소</button>}
-      <button type="button" className={c.primary} disabled={!interests.length} onClick={() => onDone({ interests, born, home, team: interests.includes('baseball') ? team : null })}>내 선반 만들기 <ArrowRight size={15} /></button>
+    <div className={ui.pickFoot}>
+      {illustrated && <span className={print.count} aria-live="polite">관심사 <b>{interests.length}</b>개 선택</span>}
+      {onCancel && <button type="button" className={ui.ghost} onClick={onCancel}>취소</button>}
+      <button type="button" className={ui.primary} disabled={!interests.length} onClick={() => onDone({ interests, born, home, team: interests.includes('baseball') ? team : null })}>내 선반 만들기 <ArrowRight size={15} /></button>
     </div>
   </div>;
 }
@@ -123,15 +145,15 @@ function Picker({ initial, onDone, onCancel }: { initial: CurationProfile | null
 export function CurationShelf() {
   const profile = useCurationProfile();
   const [editing, setEditing] = useState(false);
-  if (!profile || editing) {
+  const [paused, setPaused] = useState(false);
+  if (editing) {
     return <div className={c.root}>
-      <CurationArtDefs />
-      <Picker initial={profile} onCancel={profile ? () => setEditing(false) : undefined} onDone={next => { saveCurationProfile(next); setEditing(false); }} />
+      <Picker initial={profile} onCancel={() => setEditing(false)} onDone={next => { saveCurationProfile(next); setEditing(false); }} />
       <Row title="먼저 둘러보기" items={curations.filter(item => !item.team && !item.region || item.id === 'cur-seoul').slice(0, 8)} born={null} />
-      <p className={c.fine}>취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
+      <p className={c.fine}>AI로 그린 표지 · 취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
     </div>;
   }
-  const { interests, born, home, team } = profile;
+  const { interests, born, home, team } = profile ?? { interests: ['movies', 'drama'] as InterestId[], born: null, home: null, team: null };
   const mine = curations.filter(item => interests.includes(item.interest) && !item.team && (!item.region || item.region === 'seoul' && interests.includes('seoul')));
   const myTeam = team ? curations.filter(item => item.team === team) : [];
   const homeItems = home ? curations.filter(item => item.region === home && !item.team) : [];
@@ -140,22 +162,68 @@ export function CurationShelf() {
   const rest = curations.filter(item => !shown.has(item.id) && !item.team && !(item.region && item.region !== 'seoul'));
   const likes = interests.map(id => label(INTERESTS, id)).slice(0, 3).join('·') + (interests.length > 3 ? ' 등' : '');
   const who = [home && home !== 'etc' ? `${label(REGIONS, home)}에서 자란` : '', born ? `${born}년생` : ''].filter(Boolean).join(' ');
-  return <div className={c.root}>
-    <CurationArtDefs />
+  return <div className={c.root} data-paused={paused}>
     <div className={c.hello}>
-      <div>
-        <span className={c.kicker}>나만의 시간 선반</span>
-        <h3>{who ? `${who}, ` : ''}{likes}{josa(likes, '을', '를')} 좋아하는 당신의 시간</h3>
-        <div className={c.tags}>{interests.map(id => <span key={id}><i style={{ background: HUE[id] }} />{label(INTERESTS, id)}</span>)}{born && <span>{born}년생</span>}{home && <span>{label(REGIONS, home)}</span>}{team && <span>{teamName(team)}</span>}</div>
+      <h3>{profile ? `${who ? who + ', ' : ''}${likes}${josa(likes, '을', '를')} 좋아하는 당신에게` : '극장과 안방에서 만난 이야기'}</h3>
+      <div className={c.actions}>
+        <button type="button" className={c.motion} onClick={() => setPaused(!paused)}>움직임 {paused ? '켜기' : '끄기'}</button>
+        <button type="button" onClick={() => setEditing(true)}><Pencil size={14} /> 취향 {profile ? '바꾸기' : '고르기'}</button>
       </div>
-      <button type="button" className={c.ghost} onClick={() => setEditing(true)}><Pencil size={14} /> 취향 바꾸기</button>
     </div>
-    <Row kicker="당신을 위해 엮은" title="좋아하는 것들의 시간" items={mine} born={born} />
+    <ul className={c.features}>
+      {mine.slice(0, 2).map(item => <Card key={item.id} item={item} born={born} featured />)}
+    </ul>
+    <Row title="내가 고른 다른 주제" items={mine.slice(2)} born={born} />
     {(myTeam.length > 0 || (home && home !== 'etc')) && <Row kicker="내 고향 · 내 팀"
       title={[home && home !== 'etc' ? `${label(REGIONS, home)}의 시간` : '', team ? `${teamName(team)}와 함께한 날들` : ''].filter(Boolean).join(', ')}
       items={[...myTeam, ...homeItems, ...homeTeams]} born={born}
       pending={home && home !== 'etc' && home !== 'seoul' && !homeItems.length ? [`${label(REGIONS, home)}${josa(label(REGIONS, home), '은', '는')} 어떻게 변했나`] : undefined} />}
-    <Row kicker="더 둘러보기" title="다른 사람들이 펼쳐 본 주제" items={rest} born={born} />
-    <p className={c.fine}>취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
+    <Row title="다른 주제 둘러보기" items={rest} born={born} />
+    <p className={c.fine}>AI로 그린 표지 · 취향은 이 기기에만 저장돼요 · 주제별 날짜와 설명은 편집팀이 확인하고 있어요</p>
   </div>;
+}
+
+
+const sections = [
+  ['all', '전체'], ['yearly', '기념일과 명절'], ['city', '도시'], ['tech', '기술'],
+  ['life', '먹거리'], ['culture', '문화와 스포츠'],
+] as const;
+
+export function CollectionIndex() {
+  const profile = useCurationProfile();
+  const [editing, setEditing] = useState(false);
+  const [category, setCategory] = useState<typeof sections[number][0]>('all');
+  const [paused, setPaused] = useState(false);
+  const priority = (item: Curation) => Number(profile?.interests.includes(item.interest) ?? false)
+    + (item.team && item.team === profile?.team ? 4 : 0)
+    + (item.region && item.region === profile?.home ? 2 : 0);
+  const topics = curations.filter(item => {
+    if (item.team && item.team !== profile?.team &&
+        !(profile?.interests.includes('baseball') && !profile.team && profile.home === item.region)) return false;
+    return category === 'all' || category === item.category;
+  }).sort((a, b) => priority(b) - priority(a));
+
+  return <section className={c.root} data-paused={paused} aria-label="주제별 컬렉션">
+    <div className={catalog.heading}>
+      <h2>주제로 읽는 시간</h2>
+      <div className={c.actions}>
+        <button type="button" className={c.motion} onClick={() => setPaused(!paused)}>움직임 {paused ? '켜기' : '끄기'}</button>
+        <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}><Pencil size={14}/> 취향 {profile ? '바꾸기' : '고르기'}</button>
+      </div>
+    </div>
+    {editing && <Picker illustrated initial={profile} onCancel={() => setEditing(false)} onDone={next => {
+      saveCurationProfile(next);
+      setCategory('all');
+      setEditing(false);
+    }}/>}
+    <div className={catalog.filters} role="group" aria-label="주제 분류">
+      {sections.map(([key, name]) => <button key={key} type="button" aria-pressed={category === key}
+        onClick={() => setCategory(key)}>{name}</button>)}
+      <span aria-live="polite">{topics.length}편</span>
+    </div>
+    <ul className={catalog.grid}>
+      {topics.map(item => <Card key={item.id} item={item} born={profile?.born ?? null} describe />)}
+    </ul>
+    <p className={catalog.credit}>표지는 AI로 그린 삽화입니다. 주제별 날짜와 설명은 편집팀이 확인하고 있어요. 취향은 이 기기에만 저장됩니다.</p>
+  </section>;
 }

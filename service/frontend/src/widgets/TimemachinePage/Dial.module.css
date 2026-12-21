@@ -244,12 +244,6 @@
     0 0 36px #ffcf8977,
     0 14px 34px #000a;
 }
-.hint{
-  margin: 22px 0 0;
-  font-size: 13px;
-  color: #d4c8b8;
-  text-align: center;
-}
 .find{
   display: flex;
   flex-wrap: wrap;
@@ -981,3 +975,262 @@
   background:
     radial-gradient(80% 140px at 50% 150px, #c98f7a1a, transparent 75%),
     linear-gradient(in oklab 180deg,#0c0e14 0,#141416 30px,#221d1d 60px,#3a2d2b 90px,#5b4440 120px,#86655c 150px,#b28f7f 180px,#d4b9a4 205px,#eadbc8 230px,#f5efe3 270px); }
+
+/* 판화 배경 위에 지면을 얹고, 조작부는 종이색 여백에 둔다. */
+.root { --gold:#a7321e; background:#fff3d9; }
+.head,.dial { color:#162f38; }
+.head { padding-block:18px; border-bottom:1px solid #42372944; }
+.dial { --w:clamp(204px,min(30vw,34svh),425px); padding:0 0 24px; }
+.landscape {
+  position:relative; isolation:isolate; width:100%; overflow:hidden;
+  background:#ffebc4; border-bottom:2px solid #463524;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:clamp(20px,3vh,40px) 0 22px;
+}
+.landscape .scene { z-index:-2; opacity:1; background-position:50% 64%; }
+.landscape[data-print="false"]::before {
+  content:''; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(#fff1d7 0%,#fff1d7c4 23%,transparent 60%);
+}
+.root .landscape .kicker { color:#842d17; font:bold 13px monospace; letter-spacing:.08em; }
+.landscape .year { margin-top:5px; }
+.landscape .yearText { min-width:min(54vw,325px); }
+.landscape .yearText b { font:700 clamp(70px,10svh,136px)/.95 Georgia,serif; letter-spacing:-.06em; }
+.landscape .yearText span { font:800 clamp(16px,1.6vw,21px)/1.4 var(--serif); color:#182c35; margin-top:4px; }
+.landscape .year button { background:#fff3d9c9; border:1px solid #42372944; }
+.landscape .stage { margin-top:18px; overscroll-behavior-x:contain; translate:var(--drag,0px) 0; }
+.root .landscape .card { transform-origin:50% 85%; border:4px solid #fff5dc; box-shadow:1px 5px 18px #30190255; cursor:pointer; }
+.root .landscape .card[data-center] { cursor:zoom-in; }
+.landscape .credit { color:#251a12; background:#fff3d9ed; padding:7px 13px; margin:14px 0 0; font-size:13px; }
+.landscape .credit { position:absolute; left:2%; bottom:12px; font-size:11px; margin:0; padding:4px 8px; }
+.dial .scrub { width:min(86%,1150px); margin:14px 0 10px; display:block; color:#24211c; }
+.scrub input[type="range"] {
+  display:block; width:100%; margin:0; height:24px; appearance:none; border-radius:0;
+  background:linear-gradient(currentColor,currentColor) center 6px/100% 1px no-repeat,
+    repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 1%) center 7px/100% 7px no-repeat;
+  color:#473827;
+}
+.scrub input::-webkit-slider-thumb { appearance:none; background:#b02c16; width:4px; height:24px; border-radius:0; }
+.scrub input::-moz-range-thumb { background:#b02c16; width:4px; height:24px; border:none; border-radius:0; }
+.milestones { position:relative; height:34px; }
+.milestones button { position:absolute; transform:translateX(-50%); padding:4px 0 8px; background:none; border:none; font:600 16px Georgia,serif; }
+.milestones [aria-current] { color:#aa2b14; }
+.controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 22px; max-width:100%; }
+.controls .dateRow,.controls .draw { margin:0; gap:6px; }
+.controls .dateRow .find { padding:0 10px; border-radius:0; border-block:1px solid #49362166; background:transparent; }
+.controls .ymd { padding:0; gap:5px; }
+.root .controls .ymd input,.controls .ymd span,.controls .find svg { color:#162e36; }
+.root .controls .step,.root .controls .draw button { background:none; color:#192c30; border:1px solid #51412e44; border-radius:0; }
+.root .controls .step:hover,.root .controls .draw button:hover,.root .controls .draw .saved { color:#fff; background:#18363a; }
+.root .controls .draw .open { background:#ab311e; color:white; border-radius:0; }
+.root .controls .draw .open:hover { background:#762112; color:white; }
+.root .dial + .shelf { background:#f5efe3; padding-top:44px; border-top:1px solid #42372944; }
+.dial .notice,.dial .error { color:#942710; }
+@media(max-width:720px) {
+  .head { padding:16px 4vw; gap:5px; }
+  .head nav { gap:10px; font-size:13px; }
+  .head .brand { font-size:15px; gap:4px; }
+  .dial { --w:min(48vw,29svh); }
+  .landscape .scene { background-position:12% center; }
+  .landscape::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(#ffedcb 4%,#ffedcbd9 25%,transparent 56%); }
+  .landscape .credit { position:static; margin:6px 0 0; }
+  .landscape { padding:18px 0 12px; }
+  .landscape .year { gap:8px; }
+  .landscape .yearText b { font-size:66px; }
+  .dial .scrub { width:86%; }
+  .milestones button { font-size:13px; }
+  .milestones button[data-year="1997"],.milestones button[data-year="2009"] { display:none; }
+  .root .controls .step { width:34px; }
+  .root .controls .draw > * { font-size:13px; padding:0 10px; gap:4px; }
+  .controls .find > svg { display:none; }
+  .root .controls .ymd input { font-size:17px; padding:0; }
+}
+@media(prefers-reduced-motion:reduce){
+  .landscape .scene,.landscape .yearText,.landscape .card img[data-ready] { animation:none; }
+}
+/* 지면 수집 구간에서만 보관함을 따라오게 한다. */
+.root .dial {
+  padding-bottom:clamp(42px,9vh,120px);
+  background:linear-gradient(to bottom,#fff3d9 0%,#fff3d9 calc(100% - 340px),#f9dfb9 calc(100% - 215px),#efdac2 calc(100% - 155px),#f5efe3 100%);
+}
+.root .dial + .shelf { border-top:none; padding-top:clamp(22px,4vw,64px); }
+.dial .landscape { overflow:clip; border:0; background:#fff3d9; padding-bottom:42px; }
+.landscape .scene {
+  container-type:size;
+  mask-image:linear-gradient(#000 0%,#000 75%,#000c 87%,transparent 100%);
+}
+.landscape .credit { bottom:24px; }
+@supports (animation-timeline: view()) {
+  @media(prefers-reduced-motion:no-preference) {
+    .dial[data-still="false"] .landscape .scene {
+      animation:toPaper linear both;
+      animation-timeline:view();
+      animation-range:exit 0% exit 85%;
+    }
+  }
+}
+@keyframes toPaper {
+  from { filter:saturate(1); opacity:1; }
+  to { filter:saturate(.2) sepia(.42); opacity:.22; }
+}
+.street {
+  position:absolute; width:max(100cqw,200cqh); aspect-ratio:2;
+  left:50%; top:64%; transform:translate(-50%,-64%); pointer-events:none;
+}
+.tram {
+  position:absolute; bottom:10%; left:7%; width:24%; aspect-ratio:1120/1400;
+  background:url('/timemachine/seoul-1960-tram.webp') center bottom / contain no-repeat;
+  transform-origin:35% 100%;
+}
+.tram::before {
+  content:''; position:absolute; inset:91% 10% -1% 6%; border-radius:50%;
+  background:#462a1280; filter:blur(6px); z-index:-1;
+}
+.cloud {
+  position:absolute; left:32%; top:15%; width:19%; height:10%; opacity:.28;
+  background:radial-gradient(ellipse 33% 26% at 30% 65%,#fffbce 96%,transparent),
+    radial-gradient(ellipse 23% 42% at 50% 46%,#fffbce 96%,transparent),
+    radial-gradient(ellipse 25% 22% at 72% 68%,#fffbce 96%,transparent);
+  mix-blend-mode:soft-light;
+}
+.leaf { position:absolute; left:18%; top:9%; width:.8%; aspect-ratio:1.9; background:#9b541f; border-radius:100% 0; opacity:0; }
+.leaf:nth-child(4) { left:26%; top:12%; background:#97712a; }
+.leaf:nth-child(5) { left:12%; top:13%; background:#6b6324; }
+.root .pauseScene {
+  position:absolute; top:14px; right:2%; background:#fff6e1db; padding:7px 11px; border:none;
+  font-size:12px; color:#523920; z-index:2;
+}
+@media(prefers-reduced-motion:no-preference){
+  .tram { animation:arrival 14s cubic-bezier(.17,.53,.38,1) both; }
+  .cloud { animation:breeze 34s linear infinite alternate; }
+  .leaf { animation:driftLeaf 14s 1s ease-in-out infinite; }
+  .leaf:nth-child(4){ animation-delay:6s; }
+  .leaf:nth-child(5){ animation-delay:11s; }
+  .dial[data-still="true"] .street i { animation-play-state:paused; }
+}
+@keyframes arrival {
+  from { transform:translate(19%,-12%) scale(.76); }
+  65% { transform:translate(1%,-1.5%) scale(.965); }
+  to { transform:translate(0,0) scale(1); }
+}
+@keyframes breeze { from{translate:-70% 0} to{translate:90% 0} }
+@keyframes driftLeaf {
+  0%,58%,100% { opacity:0; }
+  5%,44% { opacity:.86; }
+  15% { transform:translate(7cqw,16cqh) rotate(110deg); }
+  31% { transform:translate(3cqw,38cqh) rotate(290deg); }
+  58%,100% { transform:translate(14cqw,74cqh) rotate(520deg); }
+}
+.flyingPaper {
+  position:fixed; z-index:999; pointer-events:none; object-fit:cover; object-position:top;
+  box-shadow:0 14px 34px #35190566; border:3px solid #fff3da; transform-origin:center;
+}
+.root .pocket {
+  --paper:70px;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+  position:sticky; z-index:26; bottom:22px; align-self:flex-end; margin:22px 3vw 0 0;
+  width:140px; height:136px; color:#312214; isolation:isolate;
+}
+.bundle {
+  position:relative; display:block; width:var(--paper); aspect-ratio:3/4;
+  background:repeating-linear-gradient(#f5dfb9 0 5%,#c7ac81 5% 6%);
+  border:2px solid #fff6de; box-shadow:0 3px 11px #47200b35;
+}
+.bundle:empty::after { content:'+'; position:absolute; inset:0; display:grid; place-items:center; font:32px Georgia; background:#fff5daaa; }
+.root .pocket .bundle img {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top;
+  background:#fff3da; border:2px solid #fff6de; box-shadow:0 3px 9px #37160045;
+  transform-origin:center 94%; transform:translateX(calc(var(--spread)*9%)) rotate(var(--tilt));
+  transition:transform .36s cubic-bezier(.22,.74,.23,1);
+}
+.pocket::before,.pocket::after {
+  content:''; position:absolute; bottom:17px; width:85%; height:42%; border-radius:2px;
+}
+.pocket::before { background:#73402b; z-index:-1; transform:rotate(-3deg); }
+.pocket::after {
+  z-index:8; background:linear-gradient(125deg,#d99755,#ae5b2a);
+  clip-path:polygon(0 0,32% 0,39% 13%,100% 13%,100% 100%,0 100%);
+}
+.pocketLabel {
+  position:relative; z-index:9; display:flex; gap:6px; align-items:center; margin-top:-11px;
+  padding:6px 10px; background:#fff3d9; box-shadow:0 2px 7px #41190630; font-size:13px; font-weight:700;
+}
+.pocketLabel b { color:#a3321b; font:700 15px Georgia,serif; }
+.root .pocket:is(:hover,:focus-visible) .bundle img {
+  transform:translate(calc(var(--spread)*24%),-23%) rotate(calc(var(--spread)*11deg));
+}
+.root .zoom .pocket { position:absolute; bottom:20px; right:12px; margin:0; }
+@media(min-width:1190px){
+  .dial .scrub { width:min(calc(100% - 390px),1150px); }
+}
+@media(max-width:1189px){
+  .root .pocket { --paper:52px; width:106px; height:100px; bottom:12px; }
+  .dial .scrub { width:86%; }
+  .root .dial .pocket { position:relative; bottom:auto; }
+}
+@media(min-width:721px) and (max-width:1189px) {
+  .root .dial .pocket { position:sticky; bottom:14px; }
+  .root .dial .controls, .root .dial .scrub { width:calc(100% - 310px); }
+}
+@media(max-width:1189px){
+  .root .dial .pocket:focus-visible { outline:2px solid #842d17; }
+  .pocketLabel { font-size:12px; padding:4px 7px; }
+}
+@media(max-width:720px){
+  .street { left:12%; transform:translate(-12%,-64%); }
+  .dial .scrub { width:86%; }
+  .root .landscape { padding-bottom:14px; }
+  .root .pauseScene { top:auto; bottom:12px; font-size:10px; padding:5px; }
+  .root .pocket { margin:10px 6vw 0 0; }
+  .dial .scrub { margin-block:6px; }
+  .root .dial .controls { row-gap:5px; }
+  .root .dial { --w:min(48vw,25svh); }
+  .root .dial { padding-bottom:30px; }
+  .root .controls .draw > * { padding:0 7px; }
+}
+@media(prefers-reduced-motion:reduce){
+  .root .pocket .bundle img { transition:none; }
+  .pauseScene { display:none; }
+}
+
+/* 지면을 읽는 두 가지 동작 */
+.magnifier {
+  position:absolute; bottom:7px; right:7px; min-width:36px; height:36px;
+  display:flex; align-items:center; justify-content:center;
+  padding:0 8px; background:#172e34ed; color:#fff7df; border-radius:50px;
+  box-shadow:0 1px 5px #29201530;
+}
+.magnifier span {
+  max-width:0; overflow:hidden; white-space:nowrap; opacity:0;
+  font:600 12px/1.3 'Pretendard',sans-serif;
+}
+.card:is(:hover,:focus-visible) .magnifier span { max-width:82px; opacity:1; padding:0 6px 0 3px; }
+.flipGuide {
+  position:relative; display:flex; align-items:center; justify-content:center; gap:7px;
+  color:#193339; margin-top:12px; height:36px; border-radius:30px;
+  background:#fff5dff2; box-shadow:0 1px 5px #3a1b1124;
+}
+.root .flipGuide button {
+  width:44px; height:44px; display:grid; place-items:center;
+  padding:0; border:none; background:none; border-radius:50%;
+}
+.flipGuide button:disabled { opacity:.35; cursor:default; }
+.flipGuide span {
+  position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%);
+  background:#172e34; color:#fff7df; font-size:12px; border-radius:3px;
+  padding:5px 9px; pointer-events:none; white-space:nowrap; opacity:0;
+}
+.flipGuide:focus-within span { opacity:1; }
+@media(hover:hover) {
+  .flipGuide:hover span { opacity:1; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .magnifier span { transition:max-width .2s,opacity .2s; }
+  .flipGuide span { transition:opacity .18s; }
+  .dial[data-still="false"] .flipGuide > svg { animation:handCue 2.4s ease-in-out 2; }
+}
+@keyframes handCue {
+  0%,80%,100% { transform:none; }
+  25% { transform:translateX(-5px) rotate(-10deg); }
+  55% { transform:translateX(5px) rotate(10deg); }
+}

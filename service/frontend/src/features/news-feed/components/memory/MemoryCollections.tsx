@@ -1,6 +1,7 @@
 'use client';
 
-import { CurationShelf } from './CurationShelf';
+import { CollectionIndex } from './CurationShelf';
+import index from './collectionIndex.module.css';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import Link from 'next/link';
@@ -36,12 +37,17 @@ export function MemoryCollections() {
   const [open, setOpen] = useState<Open | null>(null);
   return <div>
     <InkFilter />
-    <header className={styles.pageHead}>
-      <h1>주제로 읽는 시간</h1>
-      <p className={styles.sectionSub}>자동차, 서울, 크리스마스처럼 하나의 주제로 엮은 서울경제 지면을 펼쳐 보세요.</p>
+    <header className={index.cover}>
+      <Link href="/timemachine/topic/cur-christmas">
+        <span className={index.kicker}>겨울 특집　1965 — 2025</span>
+        <h1>우리가 기억하는<br/>크리스마스</h1>
+        <p>신문 한 장이 5원이던 겨울부터<br/>일곱 번의 크리스마스이브를 펼쳐 보세요.</p>
+        <span className={index.read}>첫 번째 겨울로 <ArrowRight size={18}/></span>
+      </Link>
     </header>
-    <CurationShelf />
-    <p className={styles.editionNote}>독자의 하루 컬렉션 · 예시</p>
+    <CollectionIndex />
+    <details className={index.examples}>
+      <summary>독자의 하루 컬렉션 <small>예시</small></summary>
     <ul className={styles.deckGrid}>
       {SEED_COLLECTIONS.map(seed => <li key={seed.id}>
         <button type="button" className={styles.deck} onClick={() => setOpen({ kind: 'seed', seed })} aria-label={`${seed.headline} 서랍 열기`}>
@@ -57,6 +63,7 @@ export function MemoryCollections() {
         </button>
       </li>)}
     </ul>
+    </details>
     {open && open.kind === 'seed' && <Drawer open={open} level={open.seed.level} onClose={() => setOpen(null)} />}
   </div>;
 }
