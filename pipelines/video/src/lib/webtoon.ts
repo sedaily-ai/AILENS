@@ -15,14 +15,17 @@ export type WebtoonScript = {
   pictureRatio: number;
   imageAspect: number; // 원본 가로/세로 (2304/1839)
   cuts: WebtoonCut[];
+  // 나레이션 전체를 한 번에 합성한 단일 음성(webtoon_audio.py --whole). 있으면 컷별 audioFile 대신 이것을 처음부터 끝까지 튼다.
+  // 이때 각 컷의 duration 은 음성 안 컷 경계(쉼 감지)로 잘린 구간 길이이고, 컷 사이 쉼이 이미 들어 있어 따로 더하지 않는다.
+  audioFile?: string;
 };
 
 export const WEBTOON_FPS = 30;
 export const CUT_PAD_SECONDS = 0.45; // 나레이션이 끝난 뒤 숨 쉬는 시간
 export const END_CARD_SECONDS = 3;
 
-export const webtoonCutFrames = (cut: WebtoonCut, fps = WEBTOON_FPS): number =>
-  Math.max(Math.ceil((cut.duration + CUT_PAD_SECONDS) * fps), fps);
+export const webtoonCutFrames = (cut: WebtoonCut, fps = WEBTOON_FPS, whole = false): number =>
+  Math.max(Math.round((cut.duration + (whole ? 0 : CUT_PAD_SECONDS)) * fps), fps);
 
 export const webtoonDurationInFrames = (script: WebtoonScript, fps = WEBTOON_FPS): number =>
-  script.cuts.reduce((sum, c) => sum + webtoonCutFrames(c, fps), 0) + Math.round(END_CARD_SECONDS * fps);
+  script.cuts.reduce((sum, c) => sum + webtoonCutFrames(c, fps, !!script.audioFile), 0) + Math.round(END_CARD_SECONDS * fps);

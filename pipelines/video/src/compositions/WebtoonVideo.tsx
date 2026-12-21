@@ -42,7 +42,7 @@ const CutScene: React.FC<{ cut: WebtoonCut; index: number; total: number; script
         {cut.narration}
       </div>
       <div style={{ position: 'absolute', left: 0, bottom: 0, height: 8, width: `${((index + t) / total) * 100}%`, background: COLORS.accent }} />
-      {cut.audioFile ? <Audio src={resolve(cut.audioFile)} /> : null}
+      {cut.audioFile && !script.audioFile ? <Audio src={resolve(cut.audioFile)} /> : null}
     </AbsoluteFill>
   );
 };
@@ -64,8 +64,9 @@ export const WebtoonVideo: React.FC<{ script: WebtoonScript }> = ({ script }) =>
   let at = 0;
   return (
     <AbsoluteFill style={{ background: COLORS.background }}>
+      {script.audioFile ? <Audio src={resolve(script.audioFile)} /> : null}
       {script.cuts.map((cut, i) => {
-        const frames = webtoonCutFrames(cut, fps);
+        const frames = webtoonCutFrames(cut, fps, !!script.audioFile);
         const from = at;
         at += frames;
         return (
