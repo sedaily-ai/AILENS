@@ -15,7 +15,6 @@ export function ConditionalFooter() {
   if (HIDE_FOOTER_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return null;
   }
-  // 메인 피드('/')는 스크롤하면 하단에 질문창(MomentPicker AskBar의 dock)이 떠서 푸터 끝이 가리지 않게 여백을 예약한다.
-  // (2026-12-21 하단 오디오 플레이어 TodayNewsPlayer를 빼고 질문창으로 바꿈.)
-  return <SiteFooter reservePlayerSpace={pathname === '/'} />;
+  // 홈 하단 고정 요소(오디오 플레이어)는 2026-12-21 없앴다 — 하단에 떠 있는 것을 두지 않는다.
+  return <SiteFooter />;
 }
