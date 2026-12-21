@@ -55,7 +55,7 @@ interface HeaderProps {
 // 코어 탭은 15~16px대로 키워 존재감을 준다. active 표시는 파란색·굵기이며, 액센트 컬러는 로고 옆 BETA 배지와 같은 파랑(#1d4ed8)이다
 // (챗봇 아이콘의 보라(violet-500)와 섞이지 않도록 탭 액센트는 이 하나로만 쓴다). 선택 하단선은 사용하지 않는다.
 const TAB_BASE =
-  'hdr-tab group relative inline-flex items-center px-2.5 lg:px-4 py-2 text-[13px] lg:text-[15px] transition-colors duration-200 whitespace-nowrap flex-shrink-0';
+  'hdr-tab group relative inline-flex items-center px-2.5 lg:px-3 py-2 text-[13px] lg:text-[15px] transition-colors duration-200 whitespace-nowrap flex-shrink-0';
 // 2026-12-16 시안 B(신문 지면 톤) — 파랑 대신 먹색 글자 + 남색 밑줄(활성), 비활성은 따뜻한 회갈색. 밑줄·구분선은 아래 HEADER_CSS의 .hdr-tab 규칙.
 const TAB_ACTIVE = 'text-[#1c1a17] font-bold hdr-tab-on';
 const TAB_IDLE = 'font-medium text-[#5c554b] hover:text-[#1c1a17]';
@@ -76,8 +76,8 @@ const HEADER_CSS = `
   .hdr-nav .hdr-tab { letter-spacing: -.01em; }
   .hdr-nav .hdr-tab + .hdr-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d3cbb9; }
   .hdr-nav .hdr-tab::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: 1px; height: 1px; background: ${HEADER_INK}; transition: left .2s ease, right .2s ease; }
-  .hdr-nav .hdr-tab:hover::after { left: 14px; right: 14px; }
-  .hdr-nav .hdr-tab.hdr-tab-on::after { left: 14px; right: 14px; height: 2px; bottom: 0; background: ${HEADER_INK}; }
+  .hdr-nav .hdr-tab:hover::after { left: 12px; right: 12px; }
+  .hdr-nav .hdr-tab.hdr-tab-on::after { left: 12px; right: 12px; height: 2px; bottom: 0; background: ${HEADER_INK}; }
   @media (max-width: 1023px) { .hdr-nav .hdr-tab:hover::after { left: 8px; right: 8px; } .hdr-nav .hdr-tab.hdr-tab-on::after { left: 6px; right: 6px; } }
   .hdr-logo { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: .04em; color: ${HEADER_INK}; }
   .hdr-logo:hover { color: ${HEADER_ACCENT}; }
@@ -377,7 +377,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
                 <Fragment key={tab.key}>
                   {/* 분류 탭과 서비스 탭 사이 구분선. */}
                   {startsServiceSection(primaryTabs, i) && (
-                    <span aria-hidden className="mx-1.5 lg:mx-2 h-4 w-px flex-shrink-0 self-center bg-[#d9d3c7]" />
+                    <span aria-hidden className="mx-2 lg:mx-3 h-5 w-[2px] flex-shrink-0 self-center bg-[#2b2823]" />
                   )}
                   <DesktopTab tab={tab} />
                 </Fragment>
