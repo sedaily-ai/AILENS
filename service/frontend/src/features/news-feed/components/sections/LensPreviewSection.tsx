@@ -645,6 +645,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           <PaperTakes
             key={hero.date}
             takes={dayTakes}
+            date={hero.date}
             hrefOf={(key) => { const a = dayPool.find((x) => x.id === key); return a ? articleHref(a) : null; }}
           />
         )}
