@@ -82,7 +82,7 @@ ${EDITOR_CHAT_CSS}
 .pt-list { list-style: none; margin: 0; padding: 0; counter-reset: n; }
 .pt-list li { counter-increment: n; position: relative; padding: 6px 0 6px 18px; border-top: 1px solid rgba(28,26,23,.07); }
 .pt-list li::before { content: counter(n); position: absolute; left: 0; top: 7px; font: 600 11px/1.6 var(--font-sans, sans-serif); color: #a39a8a; }
-.pt-item { display: block; color: inherit; text-decoration: none; font: 500 13px/1.5 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pt-item { display: block; color: inherit; text-decoration: none; font: 500 13px/1.5 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 a.pt-item:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 a.pt-item:focus-visible { outline: 2px solid #1c1a17; outline-offset: 2px; }
 .pt-item mark { background: linear-gradient(transparent 58%, rgba(236,196,92,.5) 58%); color: inherit; }

@@ -350,7 +350,9 @@
 }
 .dial{
   position: relative;
-  padding-bottom: 280px;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 56px;
 }
 @keyframes stamp{
   from {
@@ -382,10 +384,11 @@
 .saved{
   background: #fff4df;
 }
+/* 내 보관함 — 다이얼 버튼 줄 바로 아래 가운데. 예전엔 오른쪽 아래에 떠 있어 버튼과 떨어져 보였고, 그 자리를 비우려고 다이얼 아래 280px 을 비워 뒀다(2026-12-21 라이브 점검). */
 .vault{
-  position: absolute;
-  right: clamp(16px, 3vw, 44px);
-  bottom: 28px;
+  position: relative;
+  align-self: center;
+  margin-top: 28px;
   z-index: 25;
 }
 .vaultStack{
@@ -973,7 +976,8 @@
 
 /* 밤(다이얼) → 새벽 → 아침(종이). 보라를 빼고 먹 → 장밋빛 흙색 → 바랜 살구 → 종이로, 시대 사진·지면에서 뽑은 색, 길게(약 680px) 천천히 번지게.
    양 끝(밤, 종이)에 거리를 더 주어 시작과 끝이 티 나지 않게 하고, 잡음 층은 밤색을 밝혀 경계선을 만들어서 쓰지 않는다 */
-.dial + .shelf{ padding-top:clamp(480px,40vw,580px);
+/* 2026-12-21 라이브 점검: 이 번짐(약 580px)이 버튼 아래 큰 빈 공간으로 읽혀 길이를 절반 이하로 줄였다(색 순서는 그대로). */
+.dial + .shelf{ padding-top:clamp(180px,17vw,240px);
   background:
-    radial-gradient(80% 260px at 50% 320px, #c98f7a1a, transparent 75%),
-    linear-gradient(in oklab 180deg,#0c0e14 0,#141416 90px,#221d1d 170px,#3a2d2b 240px,#5b4440 310px,#86655c 380px,#b28f7f 450px,#d4b9a4 520px,#eadbc8 590px,#f5efe3 680px); }
+    radial-gradient(80% 140px at 50% 150px, #c98f7a1a, transparent 75%),
+    linear-gradient(in oklab 180deg,#0c0e14 0,#141416 30px,#221d1d 60px,#3a2d2b 90px,#5b4440 120px,#86655c 150px,#b28f7f 180px,#d4b9a4 205px,#eadbc8 230px,#f5efe3 270px); }

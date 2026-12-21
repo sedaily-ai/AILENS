@@ -77,18 +77,12 @@ const RULE = '#c9c6bd';
 const SOFT = '#6b665c';
 const FAINT = '#8f897d';
 
-export function SiteFooter({ reservePlayerSpace = false }: { reservePlayerSpace?: boolean }) {
+export function SiteFooter() {
   const year = new Date().getFullYear();
   return (
-    <footer
-      className="sf"
-      style={{
-        // 하단 패딩에 TodayNewsPlayer.tsx의 고정 높이(63px)를 더한다 — 플레이어는 메인 피드('/')에서만 뜨므로 ConditionalFooter가 그때만 넘긴다.
-        ['--footer-player-space' as string]: reservePlayerSpace ? '64px' : '0px',
-      }}
-    >
+    <footer className="sf">
       <style>{`
-        .sf { position: relative; margin-top: 0; background: #f3f2ee; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #f3f2ee; padding: 0 clamp(20px, 4vw, 44px) calc(clamp(20px, 3vw, 28px) + var(--footer-player-space)); }
+        .sf { position: relative; margin-top: 0; background: #f3f2ee; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #f3f2ee; padding: 0 clamp(20px, 4vw, 44px) clamp(20px, 3vw, 28px); }
         .sf::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; border-top: 1px solid ${RULE}; }
         .sf a { color: inherit; text-decoration: none; }
         .sf-in { max-width: 1232px; margin: 0 auto; }

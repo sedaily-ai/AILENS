@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
-import type { CmsVideo, CmsWebtoon, CmsLens } from "@/shared/lib/api/cmsPostsApi";
+import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import type { HomePlayerPost } from "@/shared/lib/api/homePlayerApi";
 import { SearchOverlay } from "@/shared/ui/search/SearchOverlay";
 import { Header } from "@/widgets/Header";
 
@@ -23,23 +22,17 @@ interface Props {
   onSwitchToStory?: () => void;
   onMbtiChange?: (group: MbtiGroupId) => void;
   // 빌드타임(app/page.tsx) 서버 프리페치 값. NewsFeedTab까지 그대로 하향 전달한다.
-  initialWebtoons?: CmsWebtoon[];
-  initialVideos?: CmsVideo[];
   initialLensPosts?: CmsLens[];
   paperDates?: string[];
   initialArchiveItems?: ArchiveItem[];
-  initialHomePlayerPosts?: HomePlayerPost[];
 }
 
 export function FeedPage({
   selectedGroup,
   onMbtiChange,
-  initialWebtoons,
-  initialVideos,
   initialLensPosts,
   paperDates,
   initialArchiveItems,
-  initialHomePlayerPosts,
 }: Props) {
   const [showSearch, setShowSearch] = useState(false);
 
@@ -48,12 +41,12 @@ export function FeedPage({
   // 리다이렉트로 캐시될 수 있으므로 브라우저에서 처리한다. 목적지는 다시 이 규칙에 걸리지 않아 반복 이동이 없다.
   //  - /?tab=archive → 나의 LENS 내 서랍(비로그인은 로그인 후 서랍으로 복귀)
   //  - /?tab=dna, /?tab=feed → 홈(주소의 tab만 지운다)
-  //  - /#birthday-market → 내 생일 타임머신(/birthday-market). 홈 아래 '그날로 떠나요' 구역은 2026-12-16 홈 지면 개편 때 없어졌다.
+  //  - /#birthday-market → '그때 그 시절'(/timemachine). 홈 아래 '그날로 떠나요' 구역은 2026-12-16 홈 지면 개편 때 없어졌고, 생일 타임머신은 2026-12-21 타임머신으로 합쳤다.
   //    공유된 옛 주소와 QR·외부 링크가 남아 있어 해시를 새 주소로 보낸다(해시는 서버로 오지 않으므로 브라우저에서 처리).
   const router = useRouter();
   useEffect(() => {
     if (window.location.hash === '#birthday-market') {
-      router.replace('/birthday-market');
+      router.replace('/timemachine');
       return;
     }
     const params = new URLSearchParams(window.location.search);
@@ -109,12 +102,9 @@ export function FeedPage({
             })()}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
-            initialWebtoons={initialWebtoons}
-            initialVideos={initialVideos}
             initialLensPosts={initialLensPosts}
             paperDates={paperDates}
             initialArchiveItems={initialArchiveItems}
-            initialHomePlayerPosts={initialHomePlayerPosts}
           />
         )}
 

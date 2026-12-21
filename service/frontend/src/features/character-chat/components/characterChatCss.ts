@@ -1,7 +1,7 @@
 export const CHARACTER_CHAT_CSS = `
-.cc { min-height: 100vh; background: #0c0b0a; color: #f1ece2; font-family: var(--font-sans, 'Noto Sans KR', sans-serif); display: flex; justify-content: center; }
+.cc { min-height: 100vh; background: #0c0b0a; color: #f1ece2; font-family: var(--font-sans, 'Noto Sans KR', sans-serif); display: flex; justify-content: center; word-break: keep-all; overflow-wrap: break-word; }
 .cc-col { position: relative; width: min(560px, 100%); min-height: 100vh; padding-bottom: 110px; }
-.cc button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; text-align: left; }
+.cc button { word-break: keep-all; font: inherit; color: inherit; cursor: pointer; background: none; border: 0; text-align: left; }
 .cc button.cc-voice { margin: 0; padding: 9px 16px; border-radius: 999px; background: #f1ece2; color: #0c0b0a !important; font-size: 13px; font-weight: 700; }
 .cc-pli { position: relative; list-style: none; }
 .cc button.cc-like { position: absolute; top: 12px; right: 12px; left: auto; z-index: 4; width: 32px; height: 32px; border-radius: 50%; background: rgba(12,11,10,.55); text-align: center; font-size: 16px; line-height: 32px; padding: 0; color: #f1ece2; backdrop-filter: none; }

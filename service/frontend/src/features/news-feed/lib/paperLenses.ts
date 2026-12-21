@@ -67,12 +67,17 @@ const DAY_RULES: Record<LensId, DayRule> = {
 
 /** 혼자 읽혀도 뜻이 통하는 완결 문장(16~100자, 문장 끝이 닫힘, 말줄임 없음). 따옴표 안 문장은 문장 끝 따옴표를 허용한다. */
 const isWhole = (s: string) => s.length >= 16 && s.length <= 100 && /[다요][.”"]*$/.test(s) && !/…/.test(s);
+/** 앞 문장에 기대는 중간 문장 — 접속 부사로 시작하거나("앞서", "한편"…), 주어가 '도'로 앞 문장을 받는 경우("모녀 측도"),
+ * 지시어로 시작하는 경우("이는", "이 같은"). 혼자 읽으면 맥락이 끊기므로 3줄 요약 후보에서 뺀다(2026-12-21 라이브 점검). */
+const DANGLING = /^(?:앞서|이어|이어서|또|또한|이에|이에 따라|이와 함께|이와 관련해|한편|다만|그러나|하지만|그러면서|그래서|따라서|반면|아울러|특히|게다가|이는|이 같은|이같은|이번|그는|그녀는|그간|당시|이후|이 밖에|이밖에)[\s,]|^\S+\s?측도\s/;
+const standsAlone = (s: string) => !DANGLING.test(s);
 
 function dayPoolOf(items: DayItem[]) {
   return items.flatMap((it) => {
     const own = [...new Set(it.sentences.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 8))];
     const whole = own.filter(isWhole);
-    return (whole.length ? whole : own).map((s) => ({ key: it.key, s, source: it.headline }));
+    const alone = whole.filter(standsAlone);
+    return (alone.length ? alone : whole.length ? whole : own).map((s) => ({ key: it.key, s, source: it.headline }));
   });
 }
 
@@ -100,6 +105,12 @@ export function dayTakesOf(items: DayItem[]): DayTake[] {
   });
 }
 
+const FULL_MAX = 64;
+/** 3줄 요약용 문장 — 자르지 않고 문장 끝(~다/~요)까지 그대로 쓴다. 끝 마침표만 뗀다. */
+export function wholeLine(s: string): string {
+  return s.split(/(?<=[다요])\.\s+/)[0].replace(/\.$/, '');
+}
+
 const CLAUSE_MAX = 38;
 /** 3줄 요약용 짧은 문장 — 첫 문장만 쓰고, 길면 쉼표 앞에서 끊거나 낱말 경계에서 줄인다. */
 export function shortLine(s: string): string {
@@ -120,17 +131,19 @@ export function dayTripletsOf(items: DayItem[], n = 3): Record<LensId, DayTake[]
     const list = dayListOf(items, id, 30);
     const picked: DayTake[] = [];
     const myKeys = new Set<string>();
-    for (const pass of [0, 1, 2]) {
+    // 문장을 자르지 않고 끝까지 보여 주므로 짧은 문장(FULL_MAX 이하)을 먼저 고르고, 모자랄 때만 긴 문장을 쓴다.
+    for (const pass of [0, 1, 2, 3]) {
       for (const t of list) {
         if (picked.length >= n) break;
         if (usedS.has(t.text) || picked.includes(t)) continue;
+        if (pass < 2 && t.text.length > FULL_MAX) continue;
         if (pass === 0 && (usedK.has(t.key) || myKeys.has(t.key))) continue;
-        if (pass === 1 && myKeys.has(t.key)) continue;
+        if (pass >= 1 && pass < 3 && myKeys.has(t.key)) continue;
         picked.push(t); myKeys.add(t.key);
       }
     }
     picked.forEach((t) => { usedS.add(t.text); usedK.add(t.key); });
-    out[id] = picked.map((t) => ({ ...t, text: shortLine(t.text), marks: t.marks }));
+    out[id] = picked.map((t) => ({ ...t, text: wholeLine(t.text), marks: t.marks.filter((m) => wholeLine(t.text).includes(m)) }));
   }
   return out;
 }

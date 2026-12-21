@@ -4,7 +4,6 @@ import "./pretendard.css";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ConditionalFooter } from "@/widgets/SiteFooter";
-import { ConditionalTodayNewsPlayer } from "@/widgets/TodayNewsPlayer";
 
 // GA4 Measurement ID — ailens.sedaily.ai 전용 속성.
 const GA_ID = "G-BJZ09B6PB6";
@@ -300,7 +299,6 @@ export default function RootLayout({
               재도입 시 높이를 서버 HTML에서 예약하거나 본문을 밀지 않는 방식으로 구현해야 한다. */}
           {children}
           <ConditionalFooter />
-          <ConditionalTodayNewsPlayer />
         </Providers>
       </body>
     </html>

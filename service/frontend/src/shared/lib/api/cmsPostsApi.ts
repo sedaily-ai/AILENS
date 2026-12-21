@@ -65,11 +65,6 @@ export async function fetchCmsPosts(
 // trend_card 채널은 백엔드 _VALID_CHANNELS에서 제거되었다. 호출부가 여전히 CmsTrendCard[] 형태를 기대하므로
 // 시그니처는 유지하고 요청 없이 빈 배열을 돌려준다.
 
-// 홈 웹툰 미리보기(WebtoonPreviewSection) 전용 축약본. 상위 4개와 cover_image_url만 쓰므로 panels 등 무거운 필드를 제외한다.
-export function toWebtoonPreviewSummaries(webtoons: CmsWebtoon[]): CmsWebtoon[] {
-  return webtoons.slice(0, 4).map((w) => ({ ...w, panels: [] }));
-}
-
 export async function fetchWebtoons(): Promise<CmsWebtoon[]> {
   return cached('webtoon', async () => {
     try {
@@ -94,17 +89,6 @@ export async function fetchWebtoonBySlug(slug: string): Promise<CmsWebtoon | nul
   } catch {
     return null;
   }
-}
-
-// 홈 영상 미리보기(VideoPreviewSection) 전용 축약본. 상위 4개만 쓰며 CmsVideo에는 무거운 필드가 없어 개수만 줄인다.
-export function toVideoPreviewSummaries(videos: CmsVideo[], lens: CmsLens[] = []): CmsVideo[] {
-  // 영상 id는 같은 이슈 lens 글의 id(슬러그 동일)이며, 기사 사진을 포스터로 붙인다.
-  const photoById = new Map(lens.map((l) => [l.id, pickPhoto(l)] as const));
-  return videos.slice(0, 4).map((v) => ({ ...v, poster_url: photoById.get(v.id) ?? null }));
-}
-
-function pickPhoto(l: CmsLens): string | null {
-  return l.photo_image_url || l.cover_image_url || null;
 }
 
 export async function fetchVideos(): Promise<CmsVideo[]> {
@@ -341,6 +325,27 @@ export async function fetchLensBySlug(slug: string): Promise<CmsLens | null> {
   } catch {
     return null;
   }
+}
+
+// 지면 본문 채우기(2026-12-21) — 목록 API의 레터 핵심 문장(bullets)은 기사당 1문장뿐이라 홈 지면 톱기사가 비어 보인다.
+// 지면에 실제로 나오는 기사(지면 면이 있는 글, 최대 16건)만 단건 조회해 레터 본문 문단을 앞에서부터 900자까지 bullets 자리에 넣는다.
+// 소제목 줄(◾·■로 시작)은 뺀다. 단건 조회가 실패하면 원래 bullets를 그대로 둔다. 응답은 cacheOpts로 캐시된다.
+// 나중에 백엔드 목록 축약판(cms_posts_shaping.shape_lens_summary)이 본문 앞부분을 주게 되면 이 함수는 지운다.
+const LETTER_LEAD_MAX_POSTS = 16;
+export async function withLetterLead(posts: CmsLens[]): Promise<CmsLens[]> {
+  const targets = new Set(posts.filter((l) => l.paper_section).slice(0, LETTER_LEAD_MAX_POSTS).map((l) => l.id));
+  const details = await Promise.all(posts.map((l) => (targets.has(l.id) ? fetchLensBySlug(l.id) : Promise.resolve(null))));
+  return posts.map((l, i) => {
+    const letter = (details[i]?.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
+    const paras = (letter?.paragraphs ?? [])
+      .map((t) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+      .filter((t) => t && !/^[◾■▶●◆]/.test(t));
+    if (paras.length === 0) return l;
+    return {
+      ...l,
+      lenses: (l.lenses ?? []).map((f) => (f.format === 'letter' || f.label === '레터' ? { ...f, bullets: trimBullets(paras) } : f)),
+    };
+  });
 }
 
 export type { CmsChannel, CmsLetter, CmsTrendCard, CmsWebtoon, CmsVideo, CmsLensItem, CmsLens } from "./cmsPostTypes";

@@ -1,5 +1,5 @@
 // 좌상단 탈출구 — 타임머신은 공용 Header를 숨기는 몰입형 공간이므로(/games·/webtoon과 같은 방식, ConditionalFooter.tsx가 공용 푸터도 숨긴다) 홈으로 나가는 길을 이 필 하나가 담당한다.
-// /timeline 아래 모든 화면과 /birthday-market(내 생일 타임머신)이 공유한다. 홈 첫 화면으로 돌려보낸다(홈의 그날로 떠나요 구역은 12/16 홈 개편에서 빠져 #birthday-market 앵커가 없다).
+// /timeline 아래 모든 화면이 쓴다(내 생일 타임머신 /birthday-market은 2026-12-21 '그때 그 시절'로 합쳐 없어졌다). 홈 첫 화면으로 돌려보낸다(홈의 그날로 떠나요 구역은 12/16 홈 개편에서 빠져 #birthday-market 앵커가 없다).
 // 접근성: 테두리는 인터랙티브 요소 경계 대비 3:1 이상(WCAG 1.4.11), 터치 타겟 44px, hover는 키보드 포커스에도 반응하도록 CSS(.tl-exit)로 처리하고, "◀" 글리프는 aria-hidden으로 감싼다.
 import type { CSSProperties } from 'react';
 import Link from 'next/link';

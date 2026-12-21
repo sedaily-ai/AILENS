@@ -23,8 +23,9 @@ export function pickTopics(stories: ChatStory[], picks: Record<string, { storyId
     out[e.id] = { storyId: s.id, line: s.bullets[0] ?? s.deck ?? s.headline };
     used.add(s.id);
   }
-  // 길잡이는 분야 사안을 맡지 않고 오늘 지면의 대표 사안(맨 앞 사안)을 안내한다. 다른 에디터와 사안이 겹쳐도 된다.
-  const lead = stories[0];
+  // 길잡이는 분야 사안을 맡지 않고 오늘 지면의 대표 사안을 안내한다. 첫 화면 카드가 같은 기사로 겹쳐 보이지 않게,
+  // 다른 에디터가 맡지 않은 사안 중 맨 앞을 쓰고 모두 맡았을 때만 맨 앞 사안을 함께 쓴다.
+  const lead = stories.find((x) => !used.has(x.id)) ?? stories[0];
   if (lead) for (const g of CAST.filter((c) => c.guide)) out[g.id] = { storyId: lead.id, line: lead.deck || lead.headline };
   return out;
 }

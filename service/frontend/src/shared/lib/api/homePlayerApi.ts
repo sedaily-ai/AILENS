@@ -50,21 +50,6 @@ function toItem(i: ApiHomePlayerItem): HomePlayerPost {
   };
 }
 
-// 홈 하단 미니 플레이어 전용 — 브라우저에서만 호출되는 위젯이라 항상
-// no-store(발행 즉시 반영, 위젯 자체엔 SSR 캐시가 필요 없다).
-export async function fetchHomePlayerPlaylist(): Promise<HomePlayerItem[]> {
-  try {
-    const res = await fetch(`${CMS_API_URL}/api/v2/posts?channel=home_player&limit=50`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { posts?: ApiHomePlayerItem[] };
-    return data.posts?.filter((i) => i.media_embed_url).map(toItem).sort((a, b) => a.order - b.order) ?? [];
-  } catch {
-    return [];
-  }
-}
-
 // SSR용 캐시 옵션 — cmsPostsApi.ts의 cacheOpts()와 동일한 이유로 각
 // api 파일이 자체적으로 갖는다(브라우저 fetch에서 next.tags가 표준
 // RequestCache 값으로 오인돼 브라우저 HTTP 캐시를 켜버리는 문제 회피,
@@ -72,12 +57,6 @@ export async function fetchHomePlayerPlaylist(): Promise<HomePlayerItem[]> {
 function ssrCacheOpts(tag: string): RequestInit {
   if (typeof window !== 'undefined') return { cache: 'no-store' };
   return { cache: 'force-cache', next: { tags: [tag], revalidate: 300 } };
-}
-
-// 홈 "오늘의 뉴스를 귀로" 미리보기(AudioPreviewSection) 전용 축약본. 이 컴포넌트는 최대 4장만 보여주고
-// 카드당 id/title/mediaEmbedUrl/category/date만 쓰므로, 서버가 넘기기 전에 4개로 자르고 안 쓰는 필드(팟캐스트 전체 대본 transcript 등)를 비워 홈 HTML 크기를 줄인다.
-export function toAudioPreviewSummaries(posts: HomePlayerPost[]): HomePlayerPost[] {
-  return posts.slice(0, 5).map((p) => ({ ...p, transcript: null, excerpt: '' }));
 }
 
 /** /listen 목록 페이지용 — 발행일 순 정렬. */

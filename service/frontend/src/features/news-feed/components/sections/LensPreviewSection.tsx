@@ -1,5 +1,6 @@
 'use client';
 
+import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import Image from 'next/image';
@@ -54,7 +55,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
   real: {
     label: '실사형 — 실제 종이 지면(e-Paper)처럼: 흰 신문 용지, 굵은 고딕 제목, 작고 촘촘한 본문, 컬러 사진',
     paper: { bg: '#fbfaf6', edge: '#d9d7d0', ink: '#111111', inkSoft: '#262626', meta: '#666666', rule: '#111111', hair: '#b9b9b9', accent: '#111111', brand: '#1a5fb4', photoBg: '#dddddd' },
-    tune: { grain: 0.25, fold: 0, age: 0.03, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 },
+    tune: { grain: 0.38, fold: 0, age: 0.05, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 },
     css: (P) => `
       .lz-np-title { font-family: inherit; font-weight: 900; letter-spacing: -.02em; font-size: clamp(40px, 5.6vw, 64px); }
       .lz-np-sub { letter-spacing: .1em; }
@@ -66,17 +67,24 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-lead-h { font-weight: 800; letter-spacing: -.055em; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.2; border-bottom: none; padding-bottom: 8px; }
       /* 종이 한 장 — 뒤에 한 장 더 깔린 듯한 겹침, 가장자리 살짝 어두움, 바닥에 닿는 넓고 옅은 그림자 */
       /* 2026-12-16 그림자가 깊다는 피드백 — 겹침 3px·가장자리 어두움·바닥 그림자 모두 절반 이하로 */
+      /* 2026-12-21 입체감을 조금 더 — 뒤에 두 장이 어긋나 깔림, 왼쪽 위에서 빛이 들고 오른쪽 아래로 옅게 어두워짐, 아래 모서리가 들린 듯한 그림자. 종이 결도 조금 진하게. */
       .lz-paper { box-shadow:
-          inset 0 0 60px rgba(110,100,80,.03),
-          0 1px 2px rgba(0,0,0,.04),
-          3px 3px 0 -1px #f7f6f2, 3px 3px 0 0 #e6e4de,
-          0 14px 28px -22px rgba(30,25,15,.16) !important; border-color: ${P.edge} !important; }
+          inset 0 0 70px rgba(110,100,80,.05),
+          inset 0 1px 0 rgba(255,255,255,.9),
+          0 1px 2px rgba(0,0,0,.05),
+          4px 4px 0 -1px #f6f4ee, 4px 4px 0 0 #e2dfd6,
+          8px 8px 0 -1px #f1eee6, 8px 8px 0 0 #dcd8cd,
+          0 18px 26px -20px rgba(30,25,15,.30),
+          0 34px 40px -36px rgba(30,25,15,.32) !important; border-color: ${P.edge} !important; }
+      .lz-paper { isolation: isolate; }
+      .lz-paper::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+          background: linear-gradient(135deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 38%, rgba(0,0,0,0) 62%, rgba(110,90,60,.07) 100%); }
       /* 사진 — 인쇄 잉크처럼 채도 약간 낮추고, 종이에 찍힌 경계(안쪽 1px 선) */
       .sp-ht img { filter: saturate(.9) contrast(1.03) !important; }
       .sp-photo-cap, .sp-byline { font-family: inherit; }
       .sp-lead-row { border-bottom: 1px solid ${P.rule}; padding-top: 6px; }
       .sp-deck-box { background: transparent; color: ${P.ink}; border-top: 1px solid ${P.rule}; border-bottom: 1px solid ${P.rule}; padding: 3px 0; align-self: stretch; text-align: center; font-size: 12px; }
-      .sp-deck-line { padding-left: 0; font-size: 14px; font-weight: 800; letter-spacing: -.05em; line-height: 1.5; }
+      .sp-deck-line { padding-left: 0; font-family: 'Noto Serif KR', serif; font-size: 14.5px; font-weight: 700; letter-spacing: -.04em; line-height: 1.55; }
       .sp-deck-line::before { content: none; }
       .sp-body { font-size: 12.5px; line-height: 1.62; letter-spacing: -.03em; color: #1a1a1a; }
       .sp-p { text-indent: .5em; }
@@ -86,7 +94,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
       .sp-second-h { font-size: clamp(19px, 1.9vw, 23px); }
       .sp-side-h { font-size: clamp(21px, 2vw, 26px); }
       .sp-second-line { color: ${P.ink} !important; font-weight: 700 !important; }
-      .sp-side-deck { border-left: none; padding-left: 0; font-size: 13.5px; font-weight: 800; }
+      .sp-side-deck { border-left: none; padding-left: 0; font-family: 'Noto Serif KR', serif; font-size: 14px; font-weight: 700; letter-spacing: -.04em; }
     `,
   },
   retro: {
@@ -120,6 +128,60 @@ function bodySentences(l: CmsLens): string[] {
   const letter = (l.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
   return (letter?.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean);
 }
+// 지면 칸에 맞춰 본문 일부만 — 글자 수 예산(budget) 안에서 문단을 앞에서부터 담고, 넘치는 문단은 문장 끝에서 자른다.
+// 다 꺼내면 지면이 기사 전문처럼 길어져서(2026-12-21 피드백) 칸마다 예산을 둔다. 나머지는 rest로 넘겨 다음 칸이 이어 쓴다.
+function fitParas(paras: string[], budget: number): { take: string[]; rest: string[] } {
+  const take: string[] = [];
+  let used = 0;
+  for (let i = 0; i < paras.length; i++) {
+    const p = paras[i];
+    if (used + p.length <= budget) { take.push(p); used += p.length; continue; }
+    const sents = p.match(/.+?[.!?。]["”’)]*(?=\s|$)\s*|.+$/g) ?? [p];
+    let part = '';
+    let k = 0;
+    while (k < sents.length && used + part.length + sents[k].length <= budget) { part += sents[k]; k++; }
+    if (part.trim()) take.push(part.trim());
+    const left = sents.slice(k).join('').trim();
+    return { take, rest: [...(left ? [left] : []), ...paras.slice(i + 1)] };
+  }
+  return { take, rest: [] };
+}
+// 칸별 글자 수 예산 — 톱 부제 옆, 톱 사진 아래(2단), 둘째·셋째 기사, 오른쪽 톱(사진 있을 때/없을 때)
+// 톱·둘째·셋째는 글을 넉넉히 주고 칸 높이에 맞춰 아래를 흐리게 끊는다(.sp-fill). 오른쪽 톱만 글자 수로 자른다.
+const FIT = { lead: 900, second: 600, sidePhoto: 170, sideNoPhoto: 420 };
+// 칸 높이를 채우는 본문(2026-12-21) — 칸이 정한 높이를 줄 높이의 배수로 내려 맞춰(--fill-h) 항상 온전한 줄에서 끊고,
+// 넘치는 글이 있을 때만 마지막 줄을 흐리게 하고 "기사 계속 ▸"를 보인다(종이 신문의 "○면에 계속"). 칸 크기가 바뀌면 다시 잰다.
+// 표시만 바꾸는 DOM 조작이라 상태를 두지 않는다(리렌더 없음). "기사 계속"은 visibility로만 숨겨 자리를 지켜 레이아웃이 흔들리지 않게 한다.
+function FillBody({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const contRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const cont = contRef.current;
+    if (!el || !cont) return;
+    const measure = () => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
+      const box = el.clientHeight;
+      const lines = Math.max(1, Math.floor((box + 1) / lh));
+      const more = el.scrollHeight > box + 1;
+      el.style.setProperty('--fill-h', `${lines * lh}px`);
+      el.dataset.more = more ? '1' : '0';
+      cont.style.visibility = more ? 'visible' : 'hidden';
+      // 줄 배수로 내려 맞추고 남은 틈(1줄 미만)만큼 "기사 계속"을 끌어올려 흐린 줄 바로 아래 붙인다.
+      cont.style.transform = `translateY(${-Math.max(0, box - lines * lh)}px)`;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <>
+      <span ref={ref} className="sp-body sp-fill">{children}</span>
+      <span ref={contRef} className="sp-cont" aria-hidden style={{ visibility: 'hidden' }}>기사 계속 ▸</span>
+    </>
+  );
+}
 // 네 가지 시선이 뽑아 쓸 기사 문장 — 부제 줄과 본문 문장.
 const lensSentences = (l: CmsLens) => [...bodySentences(l), ...deckLines(l.context)];
 const lensFormats = (l: CmsLens) => (l.lenses ?? []).map((f) => f.label);
@@ -136,6 +198,9 @@ function fullPaperDate(iso?: string): string {
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
 import { PaperTimeMachine } from './PaperTimeMachine';
 import { PAPER_TUNE_CREAM, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
+
+/** 지면 '묶음' 보기 공개 여부. 공개 전에는 버튼을 COMING SOON 으로 흐리게 두고 누를 수 없게 한다. */
+const BUNDLE_OPEN = false;
 
 export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro }: { /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** archive 변형에서 "전체 보기" 자리에 들어가는 요소(지난 지면의 날짜 선택 달력 등). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
@@ -167,7 +232,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   // 묶음 이야기를 보고 돌아와도 고른 보기 방식이 유지되게 기억한다(이 기기에서만).
   useEffect(() => {
     try {
-      if (localStorage.getItem('lens-paper-mode') === 'bundle') void Promise.resolve().then(() => setPaperModeState('bundle'));
+      // 묶음은 COMING SOON(2026-12-21) — 예전에 묶음을 골라 둔 기기도 1건으로 연다. 공개하면 아래 BUNDLE_OPEN 을 켠다.
+      if (BUNDLE_OPEN && localStorage.getItem('lens-paper-mode') === 'bundle') void Promise.resolve().then(() => setPaperModeState('bundle'));
     } catch { /* 저장소 차단 시 기본값 */ }
   }, []);
   function setPaperMode(m: 'single' | 'bundle') {
@@ -251,10 +317,15 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     if (!h) return null;
     const hHref = articleHref(h);
     // 사진은 반드시 그 기사 자신의 사진만 쓴다. 다른 기사 사진을 톱기사 옆에 두면 그 기사 사진으로 오해된다(2026-12-16, 산업면에서 확인).
-    const photo = pickLensPhoto(h);
+    // 한 면 안에서 같은 사진은 한 번만 — 읽는 순서(톱 → 둘째·셋째 → 오른쪽 톱)로 먼저 나온 기사에만 붙이고, 뒤 기사는 사진 없이 제목형으로 둔다(2026-12-21).
+    const seen = new Set<string>();
+    const once = (u: string | null) => { if (!u || seen.has(u)) return null; seen.add(u); return u; };
+    const photo = once(pickLensPhoto(h));
     const seconds = sa.slice(1, 3);
+    const secondPhotos = seconds.map((x) => once(pickLensPhoto(x)));
     const sideTop = sa[3] ?? null;
-    const sidePhoto = sideTop ? pickLensPhoto(sideTop) : null;
+    const sidePhoto = sideTop ? once(pickLensPhoto(sideTop)) : null;
+    const leadFit = fitParas(bodySentences(h), FIT.lead);
     return (
       <div className="sp-page">
         <div className="sp-main">
@@ -269,9 +340,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                   <span key={k} className="sp-deck-line">{line}</span>
                 ))}
               </span>
-              <span className="sp-body">
-                {bodySentences(h).slice(0, photo ? 2 : 4).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
-              </span>
+              <FillBody>{leadFit.take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
               <span className="sp-byline">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
               <span className="sp-more">기사 전문 <span aria-hidden>→</span></span>
             </Link>
@@ -282,19 +351,14 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
                   <ArticleLenses slug={h.id} formats={lensFormats(h)} headline={h.headline} sentences={lensSentences(h)} />
                 </span>
-                {bodySentences(h).length > 2 && (
-                  <span className="sp-body sp-body-2col">
-                    {bodySentences(h).slice(2).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
-                  </span>
-                )}
               </Link>
             )}
           </div>
           {/* ②③ 둘째·셋째 기사 — 왼쪽 단 안에서 2단으로 나란히(제목 → 사진 → 부제). 오른쪽 단과 높이를 맞춘다. */}
           {seconds.length > 0 && (
             <div className="sp-seconds">
-              {seconds.map((second) => {
-                const sp = pickLensPhoto(second);
+              {seconds.map((second, si) => {
+                const sp = secondPhotos[si];
                 return (
                   <Link key={second.id} href={articleHref(second)} prefetch className="sp-second">
                     <span className="sp-second-h">{paperHeadline(second.headline)}</span>
@@ -308,9 +372,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
                       <span key={k} className="sp-deck-line sp-second-line">{line}</span>
                     ))}
-                    <span className="sp-body">
-                      {bodySentences(second).slice(0, 3).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
-                    </span>
+                    <FillBody>{fitParas(bodySentences(second), FIT.second).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
                     <span className="sp-byline">{kstDateTimeLabel(second.published_at) ?? second.date.replaceAll('-', '.')}</span>
                   </Link>
                 );
@@ -333,7 +395,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
               <span className="sp-body">
-                {bodySentences(sideTop).map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+                {fitParas(bodySentences(sideTop), sidePhoto ? FIT.sidePhoto : FIT.sideNoPhoto).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
               </span>
               <span className="sp-byline">{kstDateTimeLabel(sideTop.published_at) ?? sideTop.date.replaceAll('-', '.')}</span>
             </Link>
@@ -346,7 +408,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   };
 
   return (
-    <section style={{ padding: 'clamp(28px, 4vw, 40px) 0 0' }}>
+    <section style={{ padding: variant === 'home' ? 'clamp(14px, 2vw, 22px) 0 0' : 'clamp(28px, 4vw, 40px) 0 0' }}>
       <style>{`
         /* 지면 탭 — 세리프 라벨 + 잉크색 밑줄, 미끄러지는 인디케이터
            (2026-09-30 최종 정리). */
@@ -384,7 +446,9 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-mast::before { content: ''; position: absolute; left: 0; right: 0; top: -5px; border-top: 1px solid ${PAPER.rule}; }
         .lz-mast-l { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
         .lz-mast > :last-child { justify-self: end; }
-        .lz-mast-bar { justify-self: center; min-width: min(320px, 28vw); padding: 2px 18px; background: ${PAPER.brand}; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-align: center; }
+        .lz-mast-bar { justify-self: center; min-width: min(320px, 28vw); padding: 2px 18px; background: ${PAPER.brand}; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-align: center; text-decoration: none; transition: filter .15s ease; }
+        a.lz-mast-bar:hover { filter: brightness(1.15); color: #fff; }
+        a.lz-mast-bar:focus-visible { outline: 2px solid ${PAPER.ink}; outline-offset: 2px; }
         @media (max-width: 760px) { .lz-mast { grid-template-columns: 1fr auto; } .lz-mast-bar { display: none; } }
         .lz-founded { margin-right: 10px; padding-right: 12px; border-right: 1px solid ${PAPER.hair}; font-size: 11.5px; font-weight: 500; letter-spacing: .02em; color: ${PAPER.meta}; white-space: nowrap; }
         @media (max-width: 1100px) { .lz-founded { display: none; } }
@@ -404,6 +468,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-mode { display: inline-flex; flex: none; margin-bottom: 7px; border: 1px solid ${PAPER.ink}; }
         .lz-mode button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 4px 12px; border: 0; background: transparent; color: ${PAPER.ink}; cursor: pointer; }
         .lz-mode button + button { border-left: 1px solid ${PAPER.ink}; }
+        .lz-mode button.lz-soon { cursor: default; opacity: .45; display: inline-flex; align-items: center; gap: 5px; }
+        .lz-mode button.lz-soon small { font-size: 9px; font-weight: 800; letter-spacing: .06em; }
         .lz-mode button[aria-pressed='true'] { background: ${PAPER.ink}; color: #f5f1e8; }
         .lz-tabs { display: flex; align-items: stretch; gap: 0; margin: 0 0 20px; border-bottom: 1px solid ${PAPER.hair}; overflow-x: auto; scrollbar-width: none; }
         .lz-tabs::-webkit-scrollbar { display: none; }
@@ -448,6 +514,19 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .sp-lead-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 0 18px; border-bottom: 1px solid ${PAPER.hair}; }
         @media (min-width: 640px) { .sp-lead-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 20px; } .sp-lead-row.no-photo { grid-template-columns: minmax(0, 1fr); } }
         .sp-deck-col { display: flex; flex-direction: column; gap: 12px; }
+        /* 칸 높이에 맞춰 본문 채우기(2026-12-21) — 넓은 화면: 본문은 자기 크기를 주장하지 않고(contain: size) 남은 높이를 채운 뒤 아래를 흐리게.
+           톱은 사진 높이, 둘째·셋째는 두 칸 중 긴 쪽에 맞춰 바닥선이 맞는다. 좁은 화면: 8줄까지만. */
+        .sp-fill { overflow: hidden; max-height: calc(1.62em * 8); }
+        /* 넘칠 때만: 온전한 줄까지(--fill-h)만 보이고 마지막 한 줄 반을 흐리게. 그 아래는 잘라 낸다. */
+        .sp-fill[data-more='1'] { -webkit-mask-image: linear-gradient(#000 calc(var(--fill-h, 100%) - 2.2em), transparent var(--fill-h, 100%)); mask-image: linear-gradient(#000 calc(var(--fill-h, 100%) - 2.2em), transparent var(--fill-h, 100%)); }
+        .sp-cont { display: block; margin-top: -8px; text-align: right; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: ${PAPER.meta}; }
+        a:hover .sp-cont, a:focus-visible .sp-cont { color: ${PAPER.accent}; }
+        /* 외톨이 단어 방지 — 문단 마지막 줄에 한두 글자만 남지 않게 줄바꿈을 고르게 */
+        .sp-p { text-wrap: pretty; }
+        @media (min-width: 640px) {
+          .sp-fill { contain: size; flex: 1 1 0; max-height: none; min-height: calc(1.62em * 6); }
+          .sp-second .sp-fill { min-height: calc(1.62em * 7); }
+        }
         .sp-deck-box { align-self: flex-start; padding: 3px 10px 2px; background: ${PAPER.ink}; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; color: ${PAPER.bg}; }
         .sp-deck-lines { display: flex; flex-direction: column; gap: 6px; }
         .sp-deck-line { display: block; position: relative; padding-left: 1.05em; font-size: 15.5px; font-weight: 700; line-height: 1.55; letter-spacing: -.035em; color: ${PAPER.ink}; word-break: keep-all; }
@@ -468,7 +547,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-paper::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: var(--pt-grain); background-image: ${PAPER_GRAIN}; }
         /* 신문 본문 — 명조, 양끝 맞춤, 문단 첫 줄 들여쓰기. 2단 본문은 단 사이 가는 괘선.
            word-break: keep-all — break-all이면 "4.0%"가 "4. / 0%"로, 단어가 음절 중간에서 끊겼다(2026-12-20). 긴 영문·URL만 overflow-wrap으로 넘긴다. */
-        .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: justify; word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
+        .sp-body { display: block; font-family: 'Noto Serif KR', serif; font-size: 13.5px; line-height: 1.72; letter-spacing: -.02em; color: #2e2a24; text-align: start; word-break: keep-all; overflow-wrap: break-word; line-break: strict; }
         .sp-p { display: block; text-indent: .7em; }
         .sp-p + .sp-p { margin-top: 2px; }
         .sp-body-2col { margin-top: 12px; }
@@ -576,7 +655,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       )}
 
       {variant === 'home' && (
-      <header style={{ marginBottom: 18, borderTop: '1px solid #e5e7eb' }}>
+      <header style={{ marginBottom: 12, borderTop: '1px solid #e5e7eb' }}>
         {/* 데이트라인을 "오늘의 지면" 라벨과 한 줄로 합쳐 히어로 이미지 이전의 줄 수를 줄인다. */}
         {/* 헤더 타이포 — 제목("오늘의 이슈, 4가지 시선")은 검색·정체성 때문에 작은 머리글(kicker)로 유지하고, 페인포인트→해결 한 줄(세리프)을 주 카피로 둔다. 핵심 단어만 앰버 밑줄로 강조한다. */}
       </header>
@@ -615,7 +694,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             <h2 className="lz-kick"><span className="sr-only">{paperTitle(viewDay ?? hero?.date)}</span><span aria-hidden>{fullPaperDate(viewDay ?? hero?.date)}</span></h2>
           </div>
           {/* 날짜 띠 가운데 파란 막대 — 실제 지면의 sedaily.com 띠 */}
-          <span className="lz-mast-bar" aria-hidden>sedaily.com</span>
+          <a className="lz-mast-bar" href="https://www.sedaily.com" target="_blank" rel="noopener" aria-label="서울경제 홈페이지(sedaily.com) 새 창으로 열기" onClick={() => trackEvent('home_mast_sedaily', {})}>sedaily.com</a>
           {/* 지난 지면 목록 페이지로 이동하는 "전체 보기 →" 링크. /paper는 리다이렉트라 전환 중 빈 화면이 비치므로 지면 날짜로 직접 이동한다. 날짜 이동은 해당 페이지에서 한다. */}
           <div className="flex items-center flex-shrink-0" style={{ gap: 6 }}>
             {/* 실제 서울경제 지면의 날짜 띠 오른쪽 창간일 표기 */}
@@ -673,7 +752,11 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         )}
           <div className="lz-mode" role="group" aria-label="보기 방식">
             <button type="button" aria-pressed={paperMode === 'single'} onClick={() => setPaperMode('single')}>1건</button>
-            <button type="button" aria-pressed={paperMode === 'bundle'} onClick={() => setPaperMode('bundle')}>묶음</button>
+            {BUNDLE_OPEN ? (
+              <button type="button" aria-pressed={paperMode === 'bundle'} onClick={() => setPaperMode('bundle')}>묶음</button>
+            ) : (
+              <button type="button" className="lz-soon" disabled aria-disabled="true" title="곧 공개돼요">묶음<small>COMING SOON</small></button>
+            )}
           </div>
         </div>
 

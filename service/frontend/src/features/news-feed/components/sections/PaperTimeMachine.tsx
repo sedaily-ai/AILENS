@@ -3,12 +3,14 @@
 // 지면 오른쪽 단 아래 "타임머신" 상자(2026-12-16 시안 B-3) — 같은 날짜의 10·20·30년 전 서울경제 1면 사진과 그날 1면 톱 제목.
 // 데이터는 홈 타임머신(생일 신문)과 같은 정적 파일(/timemachine-newspaper/*)을 쓴다(birthday/lib/birthdayNewspaper.ts 참조).
 // 일요일자가 없는 시기의 일요일이면 다음 날(월요일)자를 보여 준다(frontRequestDate).
-// 날짜 입력은 브라우저 기본 달력 대신 종이 서식처럼 "____년 __월 __일" 칸에 숫자를 적고 [1면 보기]를 누르는 방식이다(2026-12-16, 지면 톤 통일).
+// 날짜는 연·월·일 다이얼(PaperDateWheel)을 굴려 고른다 — 옛 생일 타임머신 다이얼을 지면 톤으로 옮김(2026-12-21). '숫자로 입력'을 누르면 아래 칸 입력으로 바꾼다.
+// 칸 입력은 브라우저 기본 달력 대신 종이 서식처럼 "____년 __월 __일" 칸에 숫자를 적고 [1면 보기]를 누르는 방식이다(2026-12-16, 지면 톤 통일).
 // 사진이 없는 날은 안내 문구를 보인다.
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { SITE_URL } from '@/shared/constants/site';
+import { PaperDateWheel } from './PaperDateWheel';
 import { frontRequestDate, loadSedailyNewspaperMonth, newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
 
 const OFFSETS = [10, 20, 30] as const;
@@ -17,12 +19,11 @@ const FIRST_ISSUE = '1960-08-01';
 
 type Front = { date: string; titles: string[] } | null;
 
-function backDate(date: string, years: number): string | null {
+/** N년 전 같은 날(2월 29일이면 28일). 다이얼이 가리킬 날짜. */
+function yearsAgo(date: string, years: number): string {
   const [y, m, d] = date.split('-').map(Number);
-  const back = new Date(Date.UTC(y - years, m - 1, d));
-  // 2월 29일처럼 그해에 없는 날이면 건너뛴다.
-  if (back.getUTCMonth() !== m - 1) return null;
-  return frontRequestDate(back.toISOString().slice(0, 10));
+  const dd = Math.min(d, new Date(Date.UTC(y - years, m, 0)).getUTCDate());
+  return `${y - years}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 }
 
 function dateLabel(date: string): string {
@@ -32,8 +33,19 @@ function dateLabel(date: string): string {
 }
 
 export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg: string; ink: string; inkSoft: string; meta: string; rule: string; hair: string; photoBg: string } }) {
-  const [offset, setOffset] = useState<(typeof OFFSETS)[number]>(10);
-  const [custom, setCustom] = useState('');
+  /** 다이얼이 가리키는 날(굴리는 즉시)과 지면을 불러올 날(멈추고 잠깐 뒤 따라옴). */
+  const [sel, setSel] = useState(() => yearsAgo(date, 10));
+  const [shown, setShown] = useState(sel);
+  useEffect(() => {
+    if (sel === shown) return;
+    const t = window.setTimeout(() => setShown(sel), 280);
+    return () => window.clearTimeout(t);
+  }, [sel, shown]);
+  function jump(iso: string) {
+    setSel(iso);
+    setShown(iso);
+  }
+  const [typing, setTyping] = useState(false);
   const [yy, setYy] = useState('');
   const [mm, setMm] = useState('');
   const [dd, setDd] = useState('');
@@ -46,14 +58,16 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
     if (!y || !m || !d || real.getUTCMonth() !== m - 1 || real.getUTCDate() !== d) { setFormError('날짜를 다시 확인해 주세요.'); return; }
     if (iso < FIRST_ISSUE || iso > date) { setFormError('1960년 8월 1일부터 오늘까지 볼 수 있어요.'); return; }
     setFormError('');
-    setCustom(iso);
+    jump(iso);
   }
-  function clearDate() {
-    setYy(''); setMm(''); setDd(''); setFormError(''); setCustom('');
+  function toggleTyping() {
+    if (!typing) { const [y, m, d] = sel.split('-'); setYy(y); setMm(m); setDd(d); }
+    setFormError('');
+    setTyping(!typing);
   }
   const [brokenImg, setBrokenImg] = useState('');
-  const validCustom = /^\d{4}-\d{2}-\d{2}$/.test(custom) && custom >= FIRST_ISSUE && custom <= date;
-  const target = validCustom ? frontRequestDate(custom) : backDate(date, offset);
+  const target = frontRequestDate(shown);
+  const pickedDate = shown;
   const [front, setFront] = useState<{ key: string; value: Front }>({ key: '', value: null });
 
   useEffect(() => {
@@ -94,6 +108,8 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
         .ptm-title { display: block; margin-top: 4px; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 800; line-height: 1.45; letter-spacing: -.035em; color: ${colors.ink}; word-break: keep-all; }
         .ptm-link:hover .ptm-title { text-decoration: underline; text-underline-offset: 3px; }
         .ptm-form { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 9px 0 10px; border-top: 1px solid ${colors.hair}; border-bottom: 1px solid ${colors.hair}; }
+        .ptm-form-row { display: flex; align-items: baseline; justify-content: space-between; }
+        .ptm-typed { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 2px; }
         .ptm-form-k { font-size: 10px; font-weight: 700; letter-spacing: .16em; color: ${colors.meta}; }
         .ptm-fields { display: flex; align-items: baseline; gap: 4px; }
         .ptm-f { width: 2.4em; padding: 0 2px 1px; border: none; border-bottom: 1px solid ${colors.meta}; border-radius: 0; background: transparent; outline: none;
@@ -119,15 +135,22 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
         <span className="ptm-k">타임머신 · 그날 서울경제 1면</span>
         <div className="ptm-tabs" role="group" aria-label="몇 년 전">
           {OFFSETS.map((o) => (
-            <button key={o} type="button" className="ptm-tab" aria-pressed={!validCustom && offset === o} onClick={() => { setOffset(o); clearDate(); }}>
+            <button key={o} type="button" className="ptm-tab" aria-pressed={sel === yearsAgo(date, o)} onClick={() => jump(yearsAgo(date, o))}>
               {o}년 전
             </button>
           ))}
         </div>
       </div>
-      {/* 날짜 입력 — 종이 서식처럼 연·월·일 칸에 적는다. 비우면(지우기) 위의 N년 전으로 돌아간다. */}
-      <form className="ptm-form" onSubmit={submitDate} aria-describedby="ptm-date-hint" noValidate>
-        <span className="ptm-form-k">날짜로 찾기</span>
+      {/* 날짜 다이얼 — 연·월·일을 굴려 고른다. 멈추면 아래 1면이 그날로 바뀐다. */}
+      <div className="ptm-form">
+        <span className="ptm-form-row">
+          <span className="ptm-form-k">날짜로 찾기</span>
+          <button type="button" className="ptm-clear" onClick={toggleTyping}>{typing ? '다이얼로 고르기' : '숫자로 입력'}</button>
+        </span>
+        {typing ? (
+          <>
+      {/* 숫자로 입력 — 종이 서식처럼 연·월·일 칸에 적는다. */}
+      <form className="ptm-typed" onSubmit={submitDate} aria-describedby="ptm-date-hint" noValidate>
         <span className="ptm-fields">
           <input className="ptm-f ptm-f-y" inputMode="numeric" maxLength={4} placeholder="1988" value={yy} aria-label="연도"
             onChange={(e) => setYy(e.target.value.replace(/\D/g, '').slice(0, 4))} />
@@ -140,16 +163,17 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
           <span className="ptm-u">일</span>
           <button type="submit" className="ptm-go">1면 보기</button>
         </span>
-        {(formError || custom) && (
-          <span className="ptm-form-foot">
-            {formError ? <span className="ptm-err" role="alert">{formError}</span> : <span />}
-            {custom && <button type="button" className="ptm-clear" onClick={clearDate}>지우기</button>}
-          </span>
-        )}
+        {formError && <span className="ptm-err" role="alert">{formError}</span>}
       </form>
+          </>
+        ) : (
+          <PaperDateWheel value={sel} first={FIRST_ISSUE} last={date} onChange={setSel} colors={colors} />
+        )}
+      </div>
       <span id="ptm-date-hint" className="sr-only">1960년 8월 1일 창간호부터 오늘까지 고를 수 있습니다.</span>
-      {/* 누르면 내 생일 타임머신(/birthday-market)으로 이동한다. 예전에는 홈 아래 구역(#birthday-market)이었으나 2026-12-16 홈 개편에서 그 구역이 없어졌다. */}
-      <Link href="/birthday-market" className="ptm-link">
+      {/* 누르면 '그때 그 시절' 타임머신의 그날 결과(/timemachine/result#date=)로 간다 — 그날 1면·추억 영수증(최저시급·환율·물가)·그날 주요 기사.
+          2026-12-21 생일 타임머신(/birthday-market)과 기능이 겹쳐 링크를 이쪽으로 옮겼다. 고른 날짜(직접 넣은 날, 아니면 10·20·30년 전 그날)를 그대로 넘긴다. */}
+      <Link href={pickedDate ? `/timemachine/result#date=${pickedDate}` : '/timemachine'} className="ptm-link">
         <span className="ptm-img">
           {brokenImg === target ? (
             <span className="ptm-none">이 날짜의 1면 사진이 아직 없어요.</span>
@@ -172,7 +196,7 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
             {titles.slice(1).map((t, k) => <span key={k} className="ptm-li">{t}</span>)}
           </span>
         )}
-        <span className="ptm-more">{validCustom ? '이날 신문 자세히 보기' : '내 생일 신문 만들기'} <span aria-hidden>→</span></span>
+        <span className="ptm-more">이날 그때와 지금 보기 <span aria-hidden>→</span></span>
       </Link>
     </section>
   );
