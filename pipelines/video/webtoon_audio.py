@@ -14,12 +14,18 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "common"))
 import video_settings  # noqa: E402
 
+# 웹툰 영상 읽기 지시문(2026-12-21 블라인드 비교에서 10종 중 선택: onyx + 앵커 지시문). 운영 영상·팟캐스트 지시문(openai_tts.INSTRUCTIONS)은 바꾸지 않는다.
+WEBTOON_INSTRUCTIONS = "뉴스 앵커처럼 차분하고 또렷하게. 약간 빠른 속도로, 문장 끝을 무겁게 내리지 말고 자연스럽게 이어 읽기."
+
 
 def main() -> None:
     ap = argparse.ArgumentParser(); ap.add_argument("--input", required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--instructions", default=WEBTOON_INSTRUCTIONS, help="OpenAI 읽기 지시문(기본: 웹툰용 앵커 지시문)")
     a = ap.parse_args()
     env = {**os.environ, **video_settings.get_render_env()}
-    print(f"TTS provider={env.get('TTS_PROVIDER')} voice={env.get('TTS_VOICE_ID')}")
+    if env.get("TTS_PROVIDER") == "openai" and a.instructions:
+        env["OPENAI_TTS_INSTRUCTIONS"] = a.instructions
+    print(f"TTS provider={env.get('TTS_PROVIDER')} openai_voice={env.get('OPENAI_TTS_VOICE')} instructions={env.get('OPENAI_TTS_INSTRUCTIONS')}")
     subprocess.run(["npx", "tsx", "scripts/webtoon-audio.ts", "--input", a.input, "--out", a.out], cwd=HERE, env=env, check=True)
 
 
