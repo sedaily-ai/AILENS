@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowUpRight, BookOpen, ChevronRight } from 'lucide-react';
+import { BookOpen, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/entities/user';
 import { rememberReturnTo } from '@/shared/lib/auth/returnTo';
-import { LetterShelfStatus, useFollowedEditors, useLetterShelf } from '@/features/letter';
+import { EditorAvatar, editorsOfLetter, LetterShelfStatus, useFollowedEditors, useLetterShelf } from '@/features/letter';
 import { ArticlePageShell } from '@/widgets/ArticlePageShell';
 import { DrawerPanel } from './components/DrawerPanel';
 import { DashboardLetter } from './components/DashboardLetter';
@@ -22,6 +21,7 @@ import { useDashboardLetters } from './lib/useDashboardLetters';
 import { BrowserBookmarksImport } from './components/BrowserBookmarksImport';
 import { Scrapbook } from './components/Scrapbook';
 import { LeadBasis, LEAD_BASIS_CSS } from './components/LeadBasis';
+import { MyEditors, MY_EDITORS_CSS, josa } from './components/MyEditors';
 import { MY_LENS_CSS } from './myLensStyles';
 import { SCRAPBOOK_CSS } from './components/Scrapbook';
 
@@ -98,13 +98,15 @@ function MyLensDashboard() {
     void logout().finally(() => router.replace('/login'));
   }, [authRequired, logout, router]);
   const topCategory = profile.categories[0]?.label;
-  const todayLine = busy ? '오늘의 읽을거리를 고르고 있어요' : recommended.length ? `${topCategory ? topCategory + ' 소식을 포함해 ' : ''}새 레터 ${recommended.length}편이 있어요` : '오늘도 천천히 읽어 볼까요';
+  const leadEditor = recommended[0] ? editorsOfLetter(recommended[0])[0] : undefined;
+  const leadFollowed = !!leadEditor && follow.ids.includes(leadEditor.id);
+  const todayLine = busy ? '오늘의 읽을거리를 고르고 있어요' : recommended.length ? (leadEditor ? `${leadEditor.name}${josa(leadEditor.name, '이', '가')} 새 레터 ${recommended.length}편을 준비했어요` : `${topCategory ? topCategory + ' 소식을 포함해 ' : ''}새 레터 ${recommended.length}편이 있어요`) : '오늘도 천천히 읽어 볼까요';
   if (authRequired) return <ArticlePageShell><p role="status">로그인이 만료됐어요. 로그인 화면으로 이동합니다.</p></ArticlePageShell>;
 
 
   return (
     <ArticlePageShell>
-      <style>{MY_LENS_CSS + SCRAPBOOK_CSS + LEAD_BASIS_CSS}</style>
+      <style>{MY_LENS_CSS + SCRAPBOOK_CSS + LEAD_BASIS_CSS + MY_EDITORS_CSS}</style>
       <main id="main-content" tabIndex={-1} className="ml-page">
         <header className="ml-intro">
           <div><p className="ml-greeting">나의 LENS · {new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })}</p><h1>{user?.name ? `${user.name}님, ` : ''}{todayLine}<span className="ml-title-dot" aria-hidden /></h1></div>
@@ -127,6 +129,7 @@ function MyLensDashboard() {
               <div className="ml2-today-grid">
                 <div className="ml2-lead">
                   {busy ? <p className="ml-helper" role="status">나에게 맞는 레터를 불러오고 있어요.</p> : recommended.length ? <>
+                    {leadEditor && <p className="lead-by"><EditorAvatar editor={leadEditor} size={28} /><span><strong>{leadEditor.name}</strong>{leadFollowed ? '의 새 레터예요. 팔로우해서 먼저 보여 드려요.' : `${josa(leadEditor.name, '이', '가')} 고른 오늘의 레터예요.`}</span></p>}
                     <DashboardLetter letter={recommended[0]} featured saved={shelf.isSaved(recommended[0].slug)} onSave={() => toggleSaved(recommended[0].slug)} />
                     <LeadBasis slug={recommended[0].slug} />
                     {recommended.length > 1 && <ul className="ml2-more">{recommended.slice(1, 4).map(letter => <li key={letter.slug}><Link href={`/letter/${encodeURIComponent(letter.slug)}`} prefetch={false}>{letter.title}</Link><button type="button" className="ml2-mark" aria-pressed={shelf.isSaved(letter.slug)} aria-label={`${letter.title} ${shelf.isSaved(letter.slug) ? '스크랩 빼기' : '스크랩'}`} onClick={() => toggleSaved(letter.slug)}>{shelf.isSaved(letter.slug) ? '스크랩됨' : '스크랩'}</button></li>)}</ul>}
@@ -141,15 +144,7 @@ function MyLensDashboard() {
               <Scrapbook letters={savedLetters} loading={data.loading || !shelf.ready} failed={shelf.ready && !shelf.available} onRetry={shelf.retry} onRemove={toggleSaved} archive={homeArchive} articles={news.articles} allLetters={letters} />
             </section>
 
-            <section className="ml2-editors" aria-labelledby="ml-editors-title">
-              <h2 id="ml-editors-title" className="ml2-sub">팔로우한 에디터 <span className="ml-heading-count">{follow.ready ? follow.ids.length : '·'}</span></h2>
-              {!follow.ready ? <p className="ml-helper" role="status">불러오는 중</p> : !follow.available ? <p className="ml-helper">에디터 목록을 불러오지 못했어요.</p> : <div className="ml2-editor-row">
-                {follow.followed.map((editor) => <Link key={editor.id} href={`/letter/editors/${editor.id}`} className="ml2-editor">{editor.image && <Image src={editor.image} alt="" width={30} height={30} />}<span>{editor.name}</span></Link>)}
-                {follow.items.filter(item => item.active && !follow.followed.some(editor => editor.id === item.id)).map(item => <span key={item.id} className="ml2-editor"><Link href={item.href}>{item.name}</Link> <button type="button" disabled={follow.pending} onClick={() => void follow.toggle(item.id)}>해제</button></span>)}
-                {follow.items.filter(item => !item.active).map(item => <span key={item.id} className="ml2-editor ml2-editor-off">{item.name} · 활동 중지 <button type="button" disabled={follow.pending} onClick={() => void follow.toggle(item.id)}>해제</button></span>)}
-                <Link href="/letter" className="ml-text-link">{follow.followed.length ? '다른 에디터' : '에디터 찾아보기'} <ArrowUpRight size={14} /></Link>
-              </div>}
-            </section>
+            <MyEditors follow={follow} />
             </>}
             {tab === 'archive' && <><BrowserBookmarksImport owner={user!.userId} letters={letters} onImported={()=>{shelf.retry();server.retry();}} /><DrawerPanel key={`${archive.owner ?? 'browser'}:${params.get('kind')}`} initialFilter={params.get('kind') === 'letters' ? 'letters' : params.get('kind') === 'articles' ? 'articles' : 'sentences'} articleShelf={articleShelf} archive={archive} articles={news.articles} letters={letters} savedSlugs={shelf.saved} lettersLoading={data.loading || !shelf.ready} lettersFailed={!shelf.available} retryLetters={()=>{data.retry();shelf.retry();}} onSave={toggleSaved} /></>}
           </div>
