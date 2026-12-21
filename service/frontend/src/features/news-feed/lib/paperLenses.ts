@@ -42,3 +42,30 @@ export function takesOf(headline: string, sentences: string[], shown: string[] =
   }
   return out;
 }
+
+export interface DayItem { key: string; headline: string; sentences: string[] }
+export interface DayTake extends LensTake { key: string }
+
+/** 오늘 지면 전체에서 시선마다 한 줄 — 모든 기사의 문장을 한 풀에 모아 시선별로 가장 맞는 문장을 고른다(서로 다른 기사에서 나오도록 가능하면 기사도 겹치지 않게). */
+export function dayTakesOf(items: DayItem[]): DayTake[] {
+  const pool = items.flatMap((it) => {
+    const own = [...new Set(it.sentences.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 8))];
+    return own.map((s) => ({ key: it.key, s }));
+  });
+  if (pool.length === 0) return [];
+  const usedSentence = new Set<string>();
+  const usedKey = new Set<string>();
+  const out: DayTake[] = [];
+  for (const id of LENS_ORDER) {
+    const ranked = pool.map((p, order) => ({ ...p, order, ...RULES[id].score(p.s) })).sort((a, b) => b.score - a.score || a.order - b.order);
+    const best = ranked.find((r) => r.score > 0 && !usedSentence.has(r.s) && !usedKey.has(r.key))
+      ?? ranked.find((r) => r.score > 0 && !usedSentence.has(r.s))
+      ?? ranked.find((r) => !usedSentence.has(r.s) && !usedKey.has(r.key))
+      ?? ranked.find((r) => !usedSentence.has(r.s))
+      ?? ranked[0];
+    usedSentence.add(best.s); usedKey.add(best.key);
+    const text = clip(best.s);
+    out.push({ id, key: best.key, label: RULES[id].label, text, marks: best.score > 0 ? best.marks.filter((m) => text.includes(m)) : [] });
+  }
+  return out;
+}

@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { EDITORS } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import type { CmsLens, CmsLensItem } from '@/shared/lib/api/cmsPostTypes';
-import { takesOf } from '../../lib/paperLenses';
 
 // 지면 사진 모서리의 '시선·형식' 띠 — 사진 위 한 줄 캡션처럼 얹혀 자리를 차지하지 않는다.
 //  · 아바타를 누르면(PC는 올리면) 그 에디터의 시선 한 문장, 글자를 누르면 그 형식(레터·웹툰·소리·영상)이 사진 자리에서 열린다.
@@ -18,7 +17,7 @@ const FORMATS: { id: Format; word: string; label: string; icon: ReactNode }[] = 
   { id: 'podcast', word: '소리', label: '팟캐스트', icon: <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /> },
   { id: 'video', word: '영상', label: '영상', icon: <><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" /></> },
 ];
-type Open = { kind: 'editor'; i: number; pinned: boolean } | { kind: 'format'; id: Format } | null;
+type Open = { kind: 'format'; id: Format } | null;
 
 const detailCache = new Map<string, Promise<CmsLens | null>>();
 function loadDetail(slug: string): Promise<CmsLens | null> {
@@ -36,11 +35,6 @@ function loadDetail(slug: string): Promise<CmsLens | null> {
 const itemOf = (post: CmsLens | null, id: Format): CmsLensItem | undefined =>
   post?.lenses?.find((f) => f.format === id || f.label === FORMATS.find((x) => x.id === id)?.label);
 
-function withMarks(text: string, marks: string[]): ReactNode {
-  if (marks.length === 0) return text;
-  const re = new RegExp(`(${marks.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split('').join('\\s?')).join('|')})`, 'g');
-  return text.split(re).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
-}
 const mmss = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 const swallow = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); };
 const onEnter = (fn: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { swallow(e); fn(); } };
@@ -151,8 +145,7 @@ function FormatModal({ id, tabs, headline, body, onSelect, onClose }: { id: Form
   );
 }
 
-export function ArticleLenses({ slug, headline, sentences, shown, formats, quiet = false }: { slug: string; headline: string; sentences: string[]; shown: string[]; formats: string[]; quiet?: boolean }) {
-  const takes = useMemo(() => takesOf(headline, sentences, shown), [headline, sentences, shown]);
+export function ArticleLenses({ slug, headline, sentences, formats, quiet = false }: { slug: string; headline: string; sentences: string[]; formats: string[]; quiet?: boolean }) {
   const have = FORMATS.filter((f) => formats.includes(f.label));
   const [open, setOpen] = useState<Open>(null);
   const [post, setPost] = useState<CmsLens | null | undefined>(undefined);
@@ -172,28 +165,13 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats, quiet
     setOpen({ kind: 'format', id });
     if (id !== 'letter' && post === undefined) void loadDetail(slug).then(setPost);
   };
-  const canHover = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches;
-  const edit = open?.kind === 'editor' ? takes[open.i] : null;
-  const ed = edit ? EDITORS.find((e) => e.id === edit.id) : undefined;
   const fmt = open?.kind === 'format' ? open.id : null;
   const item = fmt && fmt !== 'letter' ? itemOf(post ?? null, fmt) : undefined;
   const letterLines = sentences.slice(0, 3);
   const faceEditor = EDITORS.find((e) => e.id === post?.editor_id) ?? EDITORS.find((e) => e.id === 'mincheol');
 
   return (
-    <span ref={root} className="lv" data-quiet={quiet || undefined} data-open={open !== null || undefined} onClick={swallow} onMouseLeave={() => { if (open?.kind === 'editor' && !open.pinned) setOpen(null); }}>
-      {edit && ed && open?.kind === 'editor' && (
-        <span className="lv-sheet lv-bub" role="note" aria-live="polite" style={{ ['--ax' as string]: `${24 + open.i * 28}px`, ['--bg' as string]: ed.tone.bg, ['--fg' as string]: ed.tone.fg }}>
-          <b>{ed.nickname}<small>{edit.label}</small></b>
-          <span className="lv-text">{withMarks(edit.text, edit.marks)}</span>
-          <span className="lv-foot">
-            <span>{open.i + 1} / {takes.length}</span>
-            <i style={{ ['--p' as string]: `${((open.i + 1) / takes.length) * 100}%` }} />
-            <span role="button" tabIndex={0} className="lv-next" onClick={(e) => { swallow(e); setOpen({ kind: 'editor', i: (open.i + 1) % takes.length, pinned: true }); }}
-              onKeyDown={onEnter(() => setOpen({ kind: 'editor', i: (open.i + 1) % takes.length, pinned: true }))}>다음 시선 ▶</span>
-          </span>
-        </span>
-      )}
+    <span ref={root} className="lv" data-quiet={quiet || undefined} data-open={open !== null || undefined} onClick={swallow}>
       {fmt && <FormatModal
         id={fmt} tabs={have.map((f) => ({ id: f.id, word: f.word }))} headline={headline} onSelect={openFormat} onClose={() => setOpen(null)}
         body={<>
@@ -207,23 +185,6 @@ export function ArticleLenses({ slug, headline, sentences, shown, formats, quiet
             : <span className="lv-msg">영상이 아직 없어요.</span>)}
         </>} />}
       <span className="lv-slip">
-        <span className="lv-avs">
-          {takes.map((t, i) => {
-            const e = EDITORS.find((x) => x.id === t.id);
-            if (!e) return null;
-            const on = open?.kind === 'editor' && open.i === i;
-            return (
-              <span key={t.id} role="button" tabIndex={0} aria-expanded={on} aria-label={`${e.nickname}의 시선`} data-on={on || undefined}
-                className="lv-av" style={{ ['--z' as string]: 4 - i }}
-                onClick={(ev) => { swallow(ev); setOpen(on && open?.kind === 'editor' && open.pinned ? null : { kind: 'editor', i, pinned: true }); }}
-                onKeyDown={onEnter(() => setOpen({ kind: 'editor', i, pinned: true }))}
-                onMouseEnter={() => { if (canHover() && !(open?.kind === 'editor' && open.pinned)) setOpen({ kind: 'editor', i, pinned: false }); }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={e.image} alt="" width={34} height={34} draggable={false} />
-              </span>
-            );
-          })}
-        </span>
         <span className="lv-words">
           {have.map((f) => (
             <span key={f.id} role="button" tabIndex={0} aria-expanded={fmt === f.id} data-on={fmt === f.id || undefined}

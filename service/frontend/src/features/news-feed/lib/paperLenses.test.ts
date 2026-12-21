@@ -36,3 +36,22 @@ describe('takesOf', () => {
     expect(takes.every((t) => !t.text.includes('조사 결과가 나왔습니다'))).toBe(true);
   });
 });
+
+describe('dayTakesOf', () => {
+  const items = [
+    { key: 'a', headline: 'A', sentences: ['표본 1만 3,803명 중 94.78%가 반대했습니다.', '조사는 대학생을 대상으로 했습니다.'] },
+    { key: 'b', headline: 'B', sentences: ['다음 달부터 수수료 면제를 시행합니다.', '청년 일자리와 가족 돌봄이 늘었습니다.'] },
+  ];
+  it('시선 4개를 순서대로, 가능하면 서로 다른 기사에서 고른다', async () => {
+    const { dayTakesOf } = await import('./paperLenses');
+    const t = dayTakesOf(items);
+    expect(t.map((x) => x.id)).toEqual(['mincheol', 'haeun', 'junseo', 'soyul']);
+    expect(t[0].key).toBe('a');
+    expect(t[2].key).toBe('b');
+    expect(new Set(t.map((x) => x.text)).size).toBe(4);
+  });
+  it('문장이 없으면 빈 배열', async () => {
+    const { dayTakesOf } = await import('./paperLenses');
+    expect(dayTakesOf([{ key: 'x', headline: 'x', sentences: [] }])).toEqual([]);
+  });
+});
