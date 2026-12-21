@@ -28,6 +28,7 @@ export function PaperTakes({ takes, hrefOf }: { takes: DayTake[]; hrefOf: (key: 
               <span className="pt-tx">
                 <b>{e.nickname}<small>{t.label}</small></b>
                 <span className="pt-line">{withMarks(t.text, t.marks)}</span>
+                <span className="pt-src">{t.source}</span>
               </span>
             </>
           );
@@ -50,6 +51,8 @@ export const PAPER_TAKES_CSS = `
 .pt-tx b { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; letter-spacing: -.01em; }
 .pt-tx small { font-size: 11px; font-weight: 500; color: #8a8172; }
 .pt-line { font: 500 13px/1.55 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.02em; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pt-src { font-size: 11px; color: #9a9080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-src::before { content: '— '; }
 .pt-line mark { background: linear-gradient(transparent 58%, rgba(236,196,92,.5) 58%); color: inherit; }
 @media (max-width: 900px) { .pt-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .pt-row::-webkit-scrollbar { display: none; } .pt-cell { flex: 0 0 78%; scroll-snap-align: start; } }
 `;

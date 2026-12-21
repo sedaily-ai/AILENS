@@ -44,13 +44,15 @@ export function takesOf(headline: string, sentences: string[], shown: string[] =
 }
 
 export interface DayItem { key: string; headline: string; sentences: string[] }
-export interface DayTake extends LensTake { key: string }
+export interface DayTake extends LensTake { key: string; source: string }
 
 /** 오늘 지면 전체에서 시선마다 한 줄 — 모든 기사의 문장을 한 풀에 모아 시선별로 가장 맞는 문장을 고른다(서로 다른 기사에서 나오도록 가능하면 기사도 겹치지 않게). */
 export function dayTakesOf(items: DayItem[]): DayTake[] {
   const pool = items.flatMap((it) => {
     const own = [...new Set(it.sentences.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 8))];
-    return own.map((s) => ({ key: it.key, s }));
+    // 혼자 읽혀도 뜻이 통하는 완결 문장만 — 따옴표·말줄임·너무 긴/짧은 문장은 뺀다(전부 빠지면 원래 후보).
+    const whole = own.filter((s) => s.length >= 16 && s.length <= 90 && /[다요]\.?$/.test(s) && !/[…“”"]/.test(s));
+    return (whole.length ? whole : own).map((s) => ({ key: it.key, s, source: it.headline }));
   });
   if (pool.length === 0) return [];
   const usedSentence = new Set<string>();
@@ -65,7 +67,7 @@ export function dayTakesOf(items: DayItem[]): DayTake[] {
       ?? ranked[0];
     usedSentence.add(best.s); usedKey.add(best.key);
     const text = clip(best.s);
-    out.push({ id, key: best.key, label: RULES[id].label, text, marks: best.score > 0 ? best.marks.filter((m) => text.includes(m)) : [] });
+    out.push({ id, key: best.key, source: best.source, label: RULES[id].label, text, marks: best.score > 0 ? best.marks.filter((m) => text.includes(m)) : [] });
   }
   return out;
 }
