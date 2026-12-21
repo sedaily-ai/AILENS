@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { EDITORS, SITUATIONS } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
-import type { ChatStory } from '../types';
+import type { ChatStory, EditorTopics } from '../types';
 import { scriptOf } from '../lib/editorScript';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
 // 대화의 재료는 오늘 지면이고 답은 기사 근거로만 한다. 말투 서버 지원 전 1단계라 질문 뒤에 에디터 시점 지시를 붙여 기존 챗으로 보낸다.
-type View = { v: 'hub' } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string };
+type View = { v: 'hub' } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string; opening?: string };
 interface Ev { title: string; date?: string; link?: string }
 interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?: string }
 
@@ -49,9 +49,9 @@ function Face({ id, size }: { id: string; size: number }) {
   return <img src={e.image} alt="" width={size} height={size} draggable={false} className="cc-face" style={{ width: size, height: size, background: e.tone.bg }} />;
 }
 
-export function CharacterChatApp({ stories }: { stories: ChatStory[] }) {
+export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; topics: EditorTopics }) {
   const [view, setView] = useState<View>({ v: 'hub' });
-  const [tab, setTab] = useState<'story' | 'editor'>('story');
+  const [tab, setTab] = useState<'story' | 'editor'>('editor');
   // 저장 표시는 사안 소개 화면에서만 쓰므로(서버 렌더에는 안 나옴) 처음부터 저장소 값을 읽어도 하이드레이션이 어긋나지 않는다.
   const [saved, setSaved] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -74,8 +74,8 @@ export function CharacterChatApp({ stories }: { stories: ChatStory[] }) {
             <header className="cc-top"><Link href="/" className="cc-back" aria-label="홈으로">‹</Link><b>캐릭터 챗</b><span /></header>
             <p className="cc-lead">오늘 지면을 본 에디터들과 이야기해요</p>
             <div className="cc-tabs" role="tablist">
-              <button role="tab" aria-selected={tab === 'story'} onClick={() => setTab('story')}>오늘의 사안</button>
               <button role="tab" aria-selected={tab === 'editor'} onClick={() => setTab('editor')}>에디터 {EDITORS.length}</button>
+              <button role="tab" aria-selected={tab === 'story'} onClick={() => setTab('story')}>오늘의 사안</button>
             </div>
             {tab === 'story' ? (
               <ul className="cc-list">
@@ -95,14 +95,21 @@ export function CharacterChatApp({ stories }: { stories: ChatStory[] }) {
               </ul>
             ) : (
               <ul className="cc-list">
-                {EDITORS.map((e) => (
-                  <li key={e.id}>
-                    <button className="cc-card cc-ed" onClick={() => { const s = stories.find((x) => x.mainEditor === e.id) ?? stories[0]; if (s) setView({ v: 'room', id: s.id, editor: e.id }); }}>
-                      <Face id={e.id} size={56} />
-                      <span className="cc-card-tx"><b>{e.nickname} <small>{e.name}</small></b><span className="cc-deck">{scriptOf(e.id).hello}</span></span>
-                    </button>
-                  </li>
-                ))}
+                {EDITORS.map((e) => {
+                  const t = topics[e.id];
+                  const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
+                  if (!t || !st) return null;
+                  return (
+                    <li key={e.id}>
+                      <button className="cc-char" onClick={() => setView({ v: 'room', id: st.id, editor: e.id, opening: t.line })}>
+                        <span className="cc-char-top"><Face id={e.id} size={64} /><span><b>{e.nickname}</b><small>{e.name}</small></span><i className="cc-live">이야기 중</i></span>
+                        <span className="cc-topic">{st.headline}</span>
+                        <span className="cc-say" style={{ background: e.tone.bg, color: e.tone.fg }}>{t.line}</span>
+                        <span className="cc-join">이 이야기에 끼기 →</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>
@@ -139,7 +146,7 @@ export function CharacterChatApp({ stories }: { stories: ChatStory[] }) {
           </>
         )}
 
-        {view.v === 'room' && story && <Room story={story} editorId={view.editor} situation={situation} onSituation={setSituation} onBack={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor })} />}
+        {view.v === 'room' && story && <Room story={story} editorId={view.editor} opening={view.opening} situation={situation} onSituation={setSituation} onBack={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor })} />}
       </div>
     </div>
   );
@@ -156,7 +163,7 @@ function StoryBullets({ bullets }: { bullets: string[] }) {
   );
 }
 
-function Room({ story, editorId, situation, onSituation, onBack, onSwitch }: { story: ChatStory; editorId: string; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onSwitch: (id: string) => void }) {
+function Room({ story, editorId, opening, situation, onSituation, onBack, onSwitch }: { story: ChatStory; editorId: string; opening?: string; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onSwitch: (id: string) => void }) {
   const ed = edOf(editorId);
   const sc = scriptOf(editorId);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -185,7 +192,7 @@ function Room({ story, editorId, situation, onSituation, onBack, onSwitch }: { s
         <p className="cc-notice">이 대화는 AI 에디터와 나누는 대화예요. 기사에 있는 근거로만 답하고, 투자 판단은 대신하지 않아요.</p>
         <div className="cc-tip"><b>오늘의 사안</b><span>{story.deck || story.headline}</span></div>
         <p className="cc-act">{sc.action}</p>
-        <div className="cc-msg cc-ed">{label}<p>{sc.hello}</p></div>
+        <div className="cc-msg cc-ed">{label}<p>{opening ? `지금 이 얘기를 하고 있었어요. ${opening}` : sc.hello}</p></div>
         {msgs.map((m, i) => m.role === 'user' ? (
           <div key={i} className="cc-msg cc-me"><p>{m.text}</p></div>
         ) : (

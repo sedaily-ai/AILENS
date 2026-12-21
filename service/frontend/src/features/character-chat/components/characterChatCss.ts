@@ -78,6 +78,17 @@ export const CHARACTER_CHAT_CSS = `
 .cc-rec { font-size: 12px; padding: 7px 11px; border-radius: 999px; background: #2a2622; white-space: nowrap; }
 .cc-send { width: 38px; height: 38px; border-radius: 50%; background: #f1ece2; color: #0c0b0a !important; text-align: center !important; padding: 0; font-size: 18px; }
 .cc-send:disabled { opacity: .3; cursor: default; }
+.cc-char { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 16px; border-radius: 18px; background: #181614; }
+.cc-char:hover, .cc-char:focus-visible { background: #211e1b; }
+.cc-char-top { display: flex; align-items: center; gap: 12px; }
+.cc-char-top span { display: flex; flex-direction: column; gap: 2px; }
+.cc-char-top b { font-size: 17px; }
+.cc-char-top small { font-size: 12px; color: #a79f90; }
+.cc-live { margin-left: auto; font-style: normal; font-size: 11.5px; color: #0c0b0a; background: #d9b45a; padding: 3px 9px; border-radius: 999px; }
+.cc-topic { font-size: 12.5px; color: #a79f90; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-topic::before { content: '주제 · '; color: #d9b45a; }
+.cc-say { padding: 12px 15px; border-radius: 16px; border-top-left-radius: 5px; font-size: 14px; line-height: 1.6; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-join { font-size: 12.5px; color: #cfc7b8; }
 @media (prefers-reduced-motion: no-preference) { .cc-msg { animation: cc-in .25s ease both; } }
 @keyframes cc-in { from { opacity: 0; transform: translateY(6px); } }
 `;
