@@ -121,6 +121,7 @@ function bodySentences(l: CmsLens): string[] {
 }
 // 네 가지 시선이 뽑아 쓸 기사 문장 — 부제 줄과 본문 문장.
 const lensSentences = (l: CmsLens) => [...bodySentences(l), ...deckLines(l.context)];
+const lensFormats = (l: CmsLens) => (l.lenses ?? []).map((f) => f.label);
 const lensShown = (l: CmsLens) => [...deckLines(l.context), paperHeadline(l.headline)];
 // 지면 날짜 띠 — "2026년 12월 16일 수요일"
 function fullPaperDate(iso?: string): string {
@@ -278,7 +279,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span data-hero-img className="sp-photo-img sp-ht">
                   <Image src={photo} alt={paperHeadline(h.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
-                  <ArticleLenses headline={h.headline} sentences={lensSentences(h)} shown={lensShown(h)} />
+                  <ArticleLenses slug={h.id} formats={lensFormats(h)} headline={h.headline} sentences={lensSentences(h)} shown={lensShown(h)} />
                 </span>
                 {bodySentences(h).length > 2 && (
                   <span className="sp-body sp-body-2col">
@@ -300,7 +301,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                       <span className="sp-second-img sp-ht">
                         <Image src={sp} alt={paperHeadline(second.headline)} fill sizes="(max-width: 900px) 100vw, 380px"
                           style={{ objectFit: 'cover' }} />
-                        <ArticleLenses headline={second.headline} sentences={lensSentences(second)} shown={lensShown(second)} />
+                        <ArticleLenses slug={second.id} formats={lensFormats(second)} headline={second.headline} sentences={lensSentences(second)} shown={lensShown(second)} />
                       </span>
                     )}
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
@@ -326,7 +327,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 <span className="sp-side-img sp-ht">
                   <Image src={sidePhoto} alt={paperHeadline(sideTop.headline)} fill sizes="(max-width: 900px) 100vw, 360px"
                     style={{ objectFit: 'cover' }} />
-                  <ArticleLenses headline={sideTop.headline} sentences={lensSentences(sideTop)} shown={lensShown(sideTop)} />
+                  <ArticleLenses slug={sideTop.id} formats={lensFormats(sideTop)} headline={sideTop.headline} sentences={lensSentences(sideTop)} shown={lensShown(sideTop)} />
                 </span>
               )}
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
