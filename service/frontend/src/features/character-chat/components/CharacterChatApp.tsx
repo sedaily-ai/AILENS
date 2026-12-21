@@ -91,7 +91,7 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
         {view.v === 'hub' && (
           <>
             <header className="cc-brand">
-              <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS <em>캐릭터 챗</em></Link>
+              <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS</Link>
               <Link href="/my-lens" className="cc-mine" aria-label="나의 LENS">나의 LENS</Link>
             </header>
             {nav === 'home' && (
