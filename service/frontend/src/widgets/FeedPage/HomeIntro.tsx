@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { fetchCmsPosts } from '@/shared/lib/api/cmsPostsApi';
 import { CAST, homePitchOf, portraitOf } from '@/features/character-chat';
 import { MomentPicker } from '@/features/onboarding';
 import type { AskAs, ToneOption } from '@/features/onboarding';
@@ -18,6 +19,15 @@ const TONES: { id: string; editor: string; label: string; hint: string }[] = [
 
 export function HomeIntro({ formatHref }: { formatHref?: (i: number) => string }) {
   const [sel, setSel] = useState<string | null>(null);
+  // 투표 '그림과 사진' 카드에 쓸 오늘 웹툰 컷(최신 3편의 표지 컷). 실패하면 사물 그림으로 남는다.
+  const [cuts, setCuts] = useState<string[]>([]);
+  useEffect(() => {
+    let off = false;
+    fetchCmsPosts('webtoon', undefined, 3).then((ps) => {
+      if (!off) setCuts(ps.map((p) => p.cover_image_url).filter((u): u is string => typeof u === 'string' && u.startsWith('https://')));
+    });
+    return () => { off = true; };
+  }, []);
   const c = sel ? CAST.find((x) => x.id === sel) : undefined;
   const askAs: AskAs | undefined = c ? { id: c.id, nickname: c.nickname, image: portraitOf(c.id) ?? c.image, ...homePitchOf(c.id) } : undefined;
   const tones: ToneOption[] = TONES.flatMap((t) => {
@@ -26,5 +36,5 @@ export function HomeIntro({ formatHref }: { formatHref?: (i: number) => string }
     const pitch = homePitchOf(m.id);
     return [{ id: t.id, label: t.label, hint: t.hint, hook: pitch.hook, bg: m.tone.bg, voice: m.voice, pick: { id: m.id, nickname: m.nickname, image: portraitOf(m.id) ?? m.image, greet: pitch.greet, chips: pitch.chips } }];
   });
-  return <MomentPicker formatHref={formatHref} askAs={askAs} tones={tones} onToneChange={(a) => { if (a) setSel(a.id); }} composerLead={<CharacterPicker selected={sel} onSelect={setSel} />} />;
+  return <MomentPicker comicCuts={cuts} formatHref={formatHref} askAs={askAs} tones={tones} onToneChange={(a) => { if (a) setSel(a.id); }} composerLead={<CharacterPicker selected={sel} onSelect={setSel} />} />;
 }
