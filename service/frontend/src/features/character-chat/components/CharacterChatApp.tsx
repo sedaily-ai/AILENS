@@ -11,7 +11,7 @@ import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
 // 캐릭터 챗 목적지 — 허브(오늘의 사안·에디터) → 사안 소개(캐스트) → 대화방. 구조는 캐릭터 챗 서비스의 일반적인 흐름을 따르되
 // 대화의 재료는 오늘 지면이고 답은 기사 근거로만 한다. 말투 서버 지원 전 1단계라 질문 뒤에 에디터 시점 지시를 붙여 기존 챗으로 보낸다.
-type View = { v: 'hub' } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string; opening?: string };
+type View = { v: 'hub' } | { v: 'story'; id: string } | { v: 'room'; id: string; editor: string; opening?: string; via?: 'story' };
 interface Ev { title: string; date?: string; link?: string }
 interface Msg { role: 'user' | 'editor'; text: string; evidence?: Ev[]; notice?: string }
 
@@ -189,25 +189,25 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
             <h2 className="cc-h">상세 정보</h2>
             <StoryBullets bullets={story.bullets} />
             <h2 className="cc-h">메인 에디터</h2>
-            <button className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor })}>
+            <button className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>
               <Face id={story.mainEditor} size={48} /><span><b>{edOf(story.mainEditor)?.nickname}</b><small>{scriptOf(story.mainEditor).hello}</small></span>
             </button>
             <h2 className="cc-h">다른 에디터</h2>
             <div className="cc-casts">
               {EDITORS.filter((e) => e.id !== story.mainEditor).map((e) => (
-                <button key={e.id} className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: e.id })}>
+                <button key={e.id} className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: e.id, via: 'story' })}>
                   <Face id={e.id} size={44} /><span><b>{e.nickname}</b><small>{e.name}</small></span>
                 </button>
               ))}
             </div>
             <div className="cc-cta">
-              <button className="cc-go" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor })}>대화 시작하기</button>
+              <button className="cc-go" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>대화 시작하기</button>
               <button className="cc-save" aria-pressed={saved.includes(story.id)} onClick={() => toggleSave(story.id)} aria-label="저장">{saved.includes(story.id) ? '★' : '☆'}</button>
             </div>
           </>
         )}
 
-        {view.v === 'room' && story && <Room key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor })} />}
+        {view.v === 'room' && story && <Room key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story.id, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => setView(view.via === 'story' ? { v: 'story', id: story.id } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
       </div>
     </div>
   );
@@ -224,7 +224,7 @@ function StoryBullets({ bullets }: { bullets: string[] }) {
   );
 }
 
-function Room({ story, editorId, opening, initial, onSave, situation, onSituation, onBack, onSwitch }: { story: ChatStory; editorId: string; opening?: string; initial: Msg[]; onSave: (m: Msg[]) => void; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onSwitch: (id: string) => void }) {
+function Room({ story, editorId, opening, initial, onSave, situation, onSituation, onBack, onTopic, onSwitch }: { story: ChatStory; editorId: string; opening?: string; initial: Msg[]; onSave: (m: Msg[]) => void; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onTopic: () => void; onSwitch: (id: string) => void }) {
   const ed = edOf(editorId);
   const sc = scriptOf(editorId);
   const [msgs, setMsgs] = useState<Msg[]>(initial);
@@ -249,7 +249,11 @@ function Room({ story, editorId, opening, initial, onSave, situation, onSituatio
   );
   return (
     <div className="cc-room">
-      <header className="cc-top"><button className="cc-back" onClick={onBack} aria-label="뒤로">‹</button><b>{story.headline}</b><span /></header>
+      <header className="cc-top cc-room-top">
+        <button className="cc-back" onClick={onBack} aria-label="뒤로">‹</button>
+        <button className="cc-who" onClick={onTopic} aria-label="이 사안 소개 보기"><Face id={editorId} size={34} /><span><b>{ed.nickname}</b><small>{story.headline}</small></span></button>
+        <span />
+      </header>
       <div className="cc-stage">
         <p className="cc-notice">이 대화는 AI 에디터와 나누는 대화예요. 기사에 있는 근거로만 답하고, 투자 판단은 대신하지 않아요.</p>
         <div className="cc-tip"><b>오늘의 사안</b><span>{story.deck || story.headline}</span></div>

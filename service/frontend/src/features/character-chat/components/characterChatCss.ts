@@ -2,6 +2,11 @@ export const CHARACTER_CHAT_CSS = `
 .cc { min-height: 100vh; background: #0c0b0a; color: #f1ece2; font-family: var(--font-sans, 'Noto Sans KR', sans-serif); display: flex; justify-content: center; }
 .cc-col { position: relative; width: min(560px, 100%); min-height: 100vh; padding-bottom: 110px; }
 .cc button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; text-align: left; }
+.cc-who { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px; }
+.cc-who span { display: flex; flex-direction: column; min-width: 0; }
+.cc-top .cc-who b { padding: 0; text-align: left; font-size: 14.5px; }
+.cc-who small { font-size: 11.5px; color: #a79f90; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cc-room-top { grid-template-columns: 40px 1fr 12px; }
 .cc-brand { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 6px; }
 .cc-logo { font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: #f1ece2; text-decoration: none; letter-spacing: .5px; }
 .cc-logo em { font-style: normal; font-family: var(--font-sans, sans-serif); font-size: 13px; font-weight: 500; color: #d9b45a; margin-left: 6px; letter-spacing: 0; }
@@ -74,7 +79,7 @@ export const CHARACTER_CHAT_CSS = `
 .cc-go { flex: 1; height: 50px; border-radius: 14px; background: #f1ece2; color: #0c0b0a !important; text-align: center !important; font-weight: 700; font-size: 15px; }
 .cc-save { width: 50px; height: 50px; border-radius: 14px; background: #f1ece2; color: #0c0b0a !important; font-size: 20px; text-align: center !important; padding: 0; }
 .cc-room { display: flex; flex-direction: column; min-height: 100vh; }
-.cc-stage { flex: 1; padding: 14px 16px 160px; display: flex; flex-direction: column; gap: 12px; }
+.cc-stage { flex: 1; padding: 14px 16px 170px; display: flex; flex-direction: column; gap: 12px; }
 .cc-notice { margin: 4px 0; text-align: center; font-size: 11.5px; color: #8a8172; line-height: 1.6; }
 .cc-tip { align-self: center; max-width: 88%; text-align: center; padding: 10px 16px; border-radius: 12px; background: #181614; font-size: 12.5px; }
 .cc-tip b { display: block; font-size: 12px; margin-bottom: 3px; color: #d9b45a; }
