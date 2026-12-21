@@ -30,6 +30,10 @@
         {
           "name": "SEEN_BACKEND",
           "value": "pg"
+        },
+        {
+          "name": "VIDEO_MODE",
+          "value": "webtoon"
         }
       ],
       "logConfiguration": {
