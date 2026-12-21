@@ -347,7 +347,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             {photo && (
               <Link href={hHref!} prefetch className="sp-photo">
                 <span data-hero-img className="sp-photo-img sp-ht">
-                  <Image src={photo} alt={paperHeadline(h.headline)} fill sizes="(max-width: 900px) 100vw, 560px"
+                  <Image src={photo} alt={paperHeadline(h.headline)} fill loading={variant === 'home' ? 'eager' : undefined} sizes="(max-width: 900px) 100vw, 560px"
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
                   <ArticleLenses slug={h.id} formats={lensFormats(h)} headline={h.headline} sentences={lensSentences(h)} />
                 </span>
@@ -408,7 +408,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   };
 
   return (
-    <section style={{ padding: variant === 'home' ? 'clamp(14px, 2vw, 22px) 0 0' : 'clamp(28px, 4vw, 40px) 0 0' }}>
+    <section className={variant === 'home' ? 'lz-home' : undefined} style={{ padding: variant === 'home' ? 'clamp(14px, 2vw, 22px) 0 0' : 'clamp(28px, 4vw, 40px) 0 0' }}>
       <style>{`
         /* 지면 탭 — 세리프 라벨 + 잉크색 밑줄, 미끄러지는 인디케이터
            (2026-09-30 최종 정리). */
@@ -647,6 +647,40 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-issue [data-hero-img] img { transition: transform .5s cubic-bezier(.22,.8,.22,1); }
         .lz-issue:hover [data-hero-img] img { transform: scale(1.03); }
         ${LOOKS[look].css?.(PAPER) ?? ''}
+        /* 휴대폰과 작은 태블릿은 오늘의 기사부터 읽고 아래에서 에디터 요약을 펼친다. */
+        @media screen and (max-width: 899px) {
+          .lz-home > header, .lz-home .lz-np, .lz-home .lz-mode:has(.lz-soon) { display:none; }
+          .lz-home .lz-paper { display:flex; flex-direction:column; reading-flow:flex-visual; }
+          .lz-home .lz-mast { padding:1px 0; gap:4px; }
+          .lz-home .lz-mast > :last-child { gap:0 !important; }
+          .lz-home .lz-kick { font-size:clamp(12px, 3.75vw, 15px); letter-spacing:-.035em; }
+          .lz-home .lz-step { width:44px; height:44px; border:0; }
+          .lz-home .lz-step svg { width:20px; height:20px; }
+          .lz-home .lz-mast-link { display:inline-flex; align-items:center; min-height:44px; margin-left:2px; font-size:13px; }
+          .lz-home .lz-tabbar { margin-bottom:16px; }
+          .lz-home .lz-tab { min-height:44px; align-items:center; padding:0 12px; }
+          .lz-home .lz-tab-name { font-size:15px; }
+          .lz-home .sp-lead-h { min-height:44px; overflow-wrap:anywhere; }
+          .lz-home .sp-photo .lv-slip { padding:2px 4px; }
+          .lz-home .sp-photo .lv-words { border:0; padding:0; }
+          .lz-home .sp-photo .lv-words > span { width:44px; height:44px; color:#fff; }
+          .lz-home .pt { order:1; margin:24px 0 0; border-top:2px solid ${PAPER.rule}; }
+          .lz-home .pt-head { min-height:44px; }
+        }
+        @media screen and (max-width: 639px) {
+          .lz-home .lz-paper {
+            margin-inline:calc(-1 * var(--feed-gutter));
+            padding:16px var(--feed-gutter) 24px !important;
+            border-inline:0 !important; box-shadow:none !important;
+          }
+          .lz-home .lz-tab-code { display:none; }
+          .lz-home .sp-lead-h { font-size:clamp(23px, 6.5vw, 28px); line-height:1.36; letter-spacing:-.04em; }
+          .lz-home .sp-lead-row { reading-flow:grid-rows; }
+          .lz-home .sp-photo { grid-row:1; }
+          .lz-home .sp-photo-img { aspect-ratio:16 / 9; }
+          .lz-home .sp-body { font-size:15px; }
+          .lz-home .sp-byline, .lz-home .sp-photo-cap { font-size:13px; }
+        }
       `}</style>
 
       {variant === 'home' && (

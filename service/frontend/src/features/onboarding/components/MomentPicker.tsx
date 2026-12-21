@@ -3,6 +3,7 @@
 import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { ChartNoAxesColumn, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { GlanceObject } from './GlanceObject';
 import { Mascot, mascotFor, SCENE_OF_MOMENT } from './Mascot';
@@ -187,17 +188,31 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
       // 저장소 접근 불가 — 이 화면에서만 적용된다.
     }
   }, [sky]);
-  // 접기·펼치기 — 기본은 펼침. 접은 상태는 이 기기에 기억한다(서버 HTML과 어긋나지 않게 마운트 후 읽음).
-  const [folded, setFolded] = useState(false);
+  // 직접 선택하기 전까지만 화면 크기에 맞춰 접는다. null은 서버 렌더링 단계.
+  const [folded, setFolded] = useState<boolean | null>(null);
+  const foldChosen = useRef(false);
   useEffect(() => {
+    const compact = window.matchMedia('(max-width: 899px)');
+    const sync = () => {
+      if (!foldChosen.current) setFolded(compact.matches);
+    };
     try {
-      if (window.localStorage.getItem(FOLD_KEY) === '1') void Promise.resolve().then(() => setFolded(true));
+      const saved = window.localStorage.getItem(FOLD_KEY);
+      if (saved === '1' || saved === '0') {
+        foldChosen.current = true;
+        void Promise.resolve().then(() => setFolded(saved === '1'));
+        return;
+      }
     } catch {
-      // 저장소 접근 불가 — 펼친 채로 둔다.
+      // 저장소를 쓸 수 없어도 이번 방문의 선택은 유지한다.
     }
+    void Promise.resolve().then(sync);
+    compact.addEventListener('change', sync);
+    return () => compact.removeEventListener('change', sync);
   }, []);
   const toggleFold = () => {
     const next = !folded;
+    foldChosen.current = true;
     setFolded(next);
     trackEvent('home_vote_fold', { folded: next });
     try {
@@ -692,6 +707,24 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
           .mpk .mpk-composer {padding:7px 8px 7px 14px;gap:6px;min-height:56px}
           .mpk .mpk-composer textarea::placeholder {font-size:13px}
         }
+        .xv-mobile-label { display:none; }
+        @media screen and (max-width:899px) {
+          .mpk { row-gap: 6px; margin-bottom: 6px; }
+          .mpk-welcome { margin-bottom: 4px; }
+          .mpk-welcome img { display:none !important; }
+          .mpk .mpk-composer-hint { display:none; }
+          .mpk-welcome h2 { max-width:none; font-size:clamp(17px, 5vw, 20px); }
+          .mpk .mpk-composer { box-shadow: 0 4px 16px -6px #11223a40; }
+          .mpk .xv { margin-top:0; }
+          .xv .xv-desktop-label, .xv[data-folded=auto] > :not(button) { display:none; }
+          .xv > .mpk-fold, .xv > .xv-fold {
+            position:static; display:flex; justify-content:center; width:100%; min-height:44px; align-items:center;
+            font-size:14px; font-weight:600; border:0; background:none; color:inherit; opacity:1; cursor:pointer;
+          }
+          .xv-mobile-label { display:inline-flex; align-items:center; gap:6px; }
+          .xv[data-folded=false] .xv-mobile-label svg:last-child { transform:rotate(180deg); }
+          .xv .xv-st, .xv .xv-arrow { min-height:44px; min-width:44px; }
+        }
       `}</style>
       <div className="mpk-welcome">
         {askAs ? (
@@ -703,12 +736,16 @@ export function MomentPicker({ formatHref, askAs, composerLead, tones, onToneCha
         <h2 style={askAs ? { fontSize: 'clamp(17px, 2.4vw, 22px)' } : undefined}>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
       <AskBar as={askAs} lead={composerLead} flow voting={qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
-      <div className="xv" data-folded={folded}>
-        {folded ? (
-          <button type="button" className="mpk-fold" onClick={toggleFold}>뉴스 습관 투표 펼치기</button>
-        ) : (
+      <div className="xv" data-folded={folded ?? 'auto'}>
+        <button type="button" className={folded ? 'mpk-fold' : 'xv-fold'} onClick={toggleFold} aria-expanded={!folded}>
+          <span className="xv-desktop-label">{folded ? '뉴스 습관 투표 펼치기' : '접기'}</span>
+          <span className="xv-mobile-label">
+            <ChartNoAxesColumn size={17} aria-hidden /> 뉴스 습관 투표
+            <ChevronDown size={16} aria-hidden />
+          </span>
+        </button>
+        {!folded && (
           <>
-            <button type="button" className="xv-fold" onClick={toggleFold}>접기</button>
             <div className="xv-view" style={viewH ? { height: viewH } : undefined}>
               <div className="xv-track" ref={trackRef} style={{ transform: `translateX(-${step * 100}%)` }}>
                 <div className="xv-panel" aria-hidden={step !== 0}>

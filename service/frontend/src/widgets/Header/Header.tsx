@@ -60,6 +60,14 @@ const HEADER_ACCENT = '#1f3a5f';
 // 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선, 활성 항목은 남색 굵은 밑줄, 마우스를 올리면 가는 먹색 밑줄이 가운데서 퍼진다.
 const HEADER_CSS = `
   .hdr-paper { background: #f3f2ee; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #f3f2ee, 0 3px 0 #c9c6bd; }
+  @media screen and (max-width: 767px) {
+    .hdr-paper > .mx-auto { padding-inline: clamp(16px, 5.13vw, 22px) !important; }
+  }
+  @media screen and (max-width: 899px) {
+    .hdr-logo, .hdr-paper .hdr-action { min-height: 44px; }
+    .hdr-paper .hdr-action { min-width:44px; }
+    .hdr-paper .hdr-action svg { margin:auto; }
+  }
   .hdr-paper.is-frosted { background: rgba(243,242,238,.94); backdrop-filter: blur(10px); }
   .hdr-nav .hdr-tab { letter-spacing: -.01em; }
   .hdr-nav .hdr-tab + .hdr-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d3cbb9; }
@@ -259,7 +267,7 @@ function MobileDrawer({
           <button
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 -mr-2 text-gray-500 hover:text-gray-900"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center -mr-2 text-gray-500 hover:text-gray-900"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
@@ -343,7 +351,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
               onPointerEnter={prefetchSearchIndex}
               onFocus={prefetchSearchIndex}
               onTouchStart={prefetchSearchIndex}
-              className="p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
+              className="hdr-action p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
               data-search-toggle
               aria-haspopup="dialog"
               aria-expanded={searchOpen}
@@ -377,7 +385,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
             </div>
             <button
               onClick={() => setMenuOpen(true)}
-              className="md:hidden p-2 -mr-1 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
+              className="hdr-action md:hidden p-2 -mr-1 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
               aria-label="메뉴 열기"
             >
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}>

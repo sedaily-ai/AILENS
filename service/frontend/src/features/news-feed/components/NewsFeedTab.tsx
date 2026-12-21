@@ -52,7 +52,7 @@ export function NewsFeedTab({
          모든 섹션은 본문 칼럼(gridColumn:1)에 두고, 사이드바는 gridColumn:2 하나로 본문 전체 높이만큼 늘어난다.
          홈은 2026-12-16 '최신 글' 사이드바를 뺐다(FeedPage가 sidebar를 넘기지 않음). sidebar가 없으면 1열로 본문이 전체 폭을 쓴다.
        */}
-      <div className="mx-auto" style={{ maxWidth: 1320, padding: 'clamp(8px, 2vw, 16px) clamp(24px, 3.5vw, 44px) 0' }}>
+      <div className="mx-auto" style={{ maxWidth: 1320, padding: 'clamp(8px, 2vw, 16px) var(--feed-gutter, clamp(24px, 3.5vw, 44px)) 0' }}>
         <div className={sidebar ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" : "grid grid-cols-1"} style={{ columnGap: 64 }}>
           <div style={{ gridColumn: 1 }}>
             {topBanner}

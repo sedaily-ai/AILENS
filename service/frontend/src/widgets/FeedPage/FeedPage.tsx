@@ -79,6 +79,7 @@ export function FeedPage({
 
       {/* 메인 콘텐츠 */}
       <style>{`
+        @media screen and (max-width: 639px) { #main-content .tab-fade-in { --feed-gutter: clamp(16px, 5.13vw, 22px); } }
         @keyframes tabFadeIn {
           0% { opacity: 0; transform: translateY(6px); }
           100% { opacity: 1; transform: translateY(0); }

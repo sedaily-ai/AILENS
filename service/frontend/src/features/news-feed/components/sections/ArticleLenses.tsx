@@ -281,5 +281,26 @@ export const ARTICLE_LENSES_CSS = `
 @keyframes lvm-rise { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes lvm-line { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (max-width: 600px) { .lvm-title { display: none; } .lvm-head { padding: 12px 14px 24px; } .lvm-tab { padding: 8px 12px; } .lv-letter { font-size: 21px; } .lv-ring { width: 190px; height: 190px; } .lv-ring img, .lv-ring i { width: 144px; height: 144px; } }
+@media screen and (max-width: 899px) {
+  /* 고정 조작부와 스크롤 영역을 분리해 긴 레터의 첫 줄도 읽을 수 있게 한다. */
+  .lvm .lvm-head {
+    position:relative; flex:none; justify-content:space-between; gap:8px;
+    padding:calc(8px + env(safe-area-inset-top)) 14px 8px;
+    border-bottom:1px solid #ffffff29;
+  }
+  .lvm .lvm-head[data-idle]:not(:hover):not(:focus-within) { opacity:1; }
+  .lvm .lvm-tab, .lvm .lvm-x {
+    display:inline-flex; min-width:44px; min-height:44px; align-items:center; justify-content:center;
+  }
+  .lvm .lvm-tab:not([data-on]), .lvm .lvm-x { color:#f6f1e5; }
+  .lvm:not(.lvm-video) .lvm-body {
+    padding:22px clamp(16px, 5.13vw, 28px) calc(28px + env(safe-area-inset-bottom));
+    overscroll-behavior:contain;
+  }
+  .lvm-letter .lvm-body { justify-content:flex-start; }
+  .lv-letter { flex:none; margin-block:auto; font-size:clamp(18px, 5vw, 22px); gap:22px; overflow-wrap:anywhere; }
+  .lv-video { max-height:100%; }
+
+}
 @media (prefers-reduced-motion: reduce) { .lvm-back, .lvm, .lv-letter > span { animation: none; } .lv-cut { transition: none; opacity: 1; transform: none; } .lvm-head { transition: none; } }
 `;

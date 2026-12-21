@@ -1,5 +1,6 @@
 'use client';
 
+import './mobileReading.css';
 import { useState } from 'react';
 import { Header } from '@/widgets/Header';
 import { SearchOverlay } from '@/shared/ui/search/SearchOverlay';
