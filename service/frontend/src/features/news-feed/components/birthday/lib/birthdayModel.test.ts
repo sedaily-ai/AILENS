@@ -2,7 +2,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import raw from '../data/birthdaySnapshot.json';
 import { EVENTS } from '@/shared/data/timelineEvents';
-import { parseDate, anniversary, wageAt, pensionCalendar, ageOn, calculate, shareUrl, sharedYear, manwon, elapsedLabel, hundredMillionNow } from './birthdayModel';
+import { parseDate, anniversary, wageAt, pensionCalendar, ageOn, calculate, manwon, elapsedLabel, hundredMillionNow } from './birthdayModel';
 
 const snapshot = { ...raw, events: EVENTS };
 
@@ -84,12 +84,6 @@ test('연금 달력은 해당 나이 생일의 다음 달 개시·70/100/136·�
   assert.deepEqual(pensionCalendar(parseDate('1960-06-01')!)!.breakEven, { early: { years: 73, months: 8 }, late: { years: 80, months: 11 } });
 });
 
-test('공유 링크는 연도만 담는다', () => {
-  const result = calculate('1988-02-03', snapshot);
-  assert.equal(shareUrl('http://localhost:3001/?secret=1#old', result), 'http://localhost:3001/birthday-market#birthday-year=1988');
-  assert.equal(shareUrl('https://ailens.sedaily.ai/birthday-market?sex=female#date=1988-02-03', result), 'https://ailens.sedaily.ai/birthday-market#birthday-year=1988');
-});
-
 test('금액·기간 표기', () => {
   assert.equal(manwon(10_850_000), '1,085만 원');
   assert.equal(manwon(1_607_390_000), '16억 739만 원');
@@ -107,11 +101,6 @@ test('사건 당시 나이는 생일 전후를 구분한다', () => {
   assert.ok(result.ages.every(event => event.date >= '1988-02-03' && event.date <= '2026-10-18'));
 });
 
-test('공유 링크는 유효한 출생연도만 복원한다', () => {
-  assert.equal(sharedYear('#birthday-year=1988'), '1988');
-  for (const hash of ['#birthday-year=1899', '#birthday-year=2027', '#birthday-year=1988&date=1988-02-03', '#date=1988-02-03', '#birthday-year=<script>', '#birthday-history']) assert.equal(sharedYear(hash), null);
-});
-
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-18T09:00:00Z')); });
 afterEach(() => vi.useRealTimers());
 
@@ -123,7 +112,4 @@ test('한국 시간 자정에 입력 상한이 바뀌고 자료 기준일 이후
   assert.equal(parseDate('2026-10-20'), null);
   const result = calculate('2026-10-19', snapshot);
   assert.equal(result.cpi, null);
-  vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
-  assert.equal(sharedYear('#birthday-year=2027'), '2027');
-  assert.equal(sharedYear('#birthday-year=2028'), null);
 });

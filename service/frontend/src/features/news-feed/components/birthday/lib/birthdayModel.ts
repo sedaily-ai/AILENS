@@ -1,7 +1,6 @@
 import type { AgeEvent, AgeMonths, BirthdayDate, BirthdayResult, MarketSnapshot, PensionCalendar, ViewMode } from '../data/birthdayTypes';
 import { kstTodayStr } from '@/shared/lib/date/date';
 import { AS_OF, CPI_LATEST, CPI_MONTHLY, WAGES } from '../data/birthdayCatalog';
-import { BIRTHDAY_MARKET_PATH } from '../data/birthdayRoutes';
 import { BIRTHDAY_MOMENTS, HERO_MOMENT_ID } from '../data/birthdayMoments';
 
 export const number = (value: number, digits = 0) => Number(value).toLocaleString('ko-KR', { maximumFractionDigits: digits });
@@ -138,20 +137,6 @@ export function calculate(birthDate: string, snapshot: MarketSnapshot, mode: Vie
   const { ages, heroAge } = pickMoments(birthDate, date.year, snapshot.events, mode);
   return { birthDate, date, cpi: cpiAt(birthDate, snapshot), cpiPeriod: cpiMonth ? `${date.year}년 ${date.month}월` : `${date.year}년 연평균`,
     wage: wageAt(birthDate), calendar: pensionCalendar(date), ages, heroAge, snapshot };
-}
-
-// 서비스 공유 링크에는 월·일을 넣지 않는다. 월·일 공개는 저장 이미지에서만 선택한다.
-export function shareUrl(base: string, result: BirthdayResult) {
-  const url = new URL(base);
-  url.pathname = BIRTHDAY_MARKET_PATH;
-  url.search = '';
-  url.hash = `birthday-year=${result.date.year}`;
-  return url.href;
-}
-
-export function sharedYear(hash: string): string | null {
-  const match = /^#birthday-year=(\d{4})$/.exec(hash);
-  return match && parseDate(`${match[1]}-01-01`) ? match[1] : null;
 }
 
 export function dateLabel(iso: string) {
