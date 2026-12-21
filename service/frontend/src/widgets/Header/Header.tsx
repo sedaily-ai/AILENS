@@ -61,7 +61,7 @@ const TAB_ACTIVE = 'text-[#1c1a17] font-bold hdr-tab-on';
 const TAB_IDLE = 'font-medium text-[#5c554b] hover:text-[#1c1a17]';
 const HEADER_INK = '#1c1a17';
 const HEADER_ACCENT = '#1f3a5f';
-// 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선, 활성 항목은 남색 굵은 밑줄, 마우스를 올리면 가는 먹색 밑줄이 가운데서 퍼진다.
+// 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선. 활성 밑줄·호버 배경은 탭마다 두지 않고 nav 안의 .hdr-ink/.hdr-glide 하나씩이 움직인다(useNavFx).
 const HEADER_CSS = `
   .hdr-paper { background: #f3f2ee; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #f3f2ee, 0 3px 0 #c9c6bd; }
   @media screen and (max-width: 767px) {
