@@ -36,7 +36,7 @@ const CSS = `
 .ccr-cap span { font-weight: 700; letter-spacing: -.02em; color: rgba(17,34,58,.72); }
 .ccr-cap a { color: rgba(17,34,58,.55); text-decoration: none; }
 .ccr-cap a:hover { color: #11223a; }
-.ccr-rail { display: flex; gap: 10px; overflow-x: auto; padding: 8px 6px 10px; scrollbar-width: none; justify-content: space-between; }
+.ccr-rail { display: flex; gap: 10px; overflow-x: auto; padding: 14px 6px 12px; scrollbar-width: none; justify-content: space-between; }
 .ccr-rail::-webkit-scrollbar { display: none; }
 .ccr .ccr-i { flex: none; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 7px; background: none; border: 0; padding: 0; margin: 0; color: inherit; cursor: pointer; position: relative; font: inherit; outline: none; -webkit-tap-highlight-color: transparent; }
 .ccr .ccr-i:focus, .ccr .ccr-i:focus-visible { outline: none; }
@@ -44,8 +44,9 @@ const CSS = `
 .ccr-face img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
 .ccr-face img.ccr-flat { object-fit: contain; padding: 5px; }
 .ccr-i:hover .ccr-face { transform: translateY(-3px); }
-.ccr-i:focus-visible .ccr-face { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ac); }
-.ccr-i.is-on .ccr-face { transform: scale(1.14); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ac), 0 12px 22px -8px color-mix(in srgb, var(--ac) 70%, transparent); }
+.ccr-i:focus-visible .ccr-face { box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--ac) 80%, transparent); transform: translateY(-2px); }
+.ccr-i.is-on .ccr-face { transform: translateY(-2px) scale(1.12); box-shadow: 0 14px 24px -8px color-mix(in srgb, var(--ac) 75%, transparent); }
+.ccr-i.is-on::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--ac); margin-top: -2px; }
 .ccr-i.is-off .ccr-face { opacity: .55; filter: saturate(.6); transform: scale(.94); }
 .ccr-i em { font-style: normal; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: rgba(17,34,58,.62); transition: color .2s ease; }
 .ccr-i.is-on em { color: #11223a; font-weight: 800; }
