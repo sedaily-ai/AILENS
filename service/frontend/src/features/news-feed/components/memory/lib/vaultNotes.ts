@@ -1,3 +1,4 @@
+'use client';
 import { useCallback, useSyncExternalStore } from 'react';
 
 /** 보관함 지면에 붙이는 '기억' — 한 줄, 함께한 사람, 사진. 지면(DrawerItem)과 따로, 이 브라우저에만 저장한다. */

@@ -1,3 +1,4 @@
+'use client';
 import { useCallback, useSyncExternalStore } from 'react';
 import { parseDate } from '../../birthday/lib/birthdayModel';
 import { parseDraft, parseDrawer, saveToDrawer, type DrawerItem, type MemoryDraft } from './memoryModel';

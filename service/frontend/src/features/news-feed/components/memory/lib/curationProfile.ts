@@ -1,3 +1,4 @@
+'use client';
 import { useSyncExternalStore } from 'react';
 import type { InterestId, RegionId, TeamId } from '../data/curations';
 
