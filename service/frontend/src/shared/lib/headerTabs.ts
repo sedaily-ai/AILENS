@@ -71,7 +71,7 @@ export function buildHeaderTabs(active?: HeaderTabKey): HeaderTab[] {
     // 타임머신 탭(2026-11-20): 발행된 타임머신 인터랙티브 콘텐츠 목록(/timemachine). 콘텐츠 정의는 widgets/TimemachinePage/contents.ts.
     { key: 'timemachine', label: '그때 그 시절', icon: '/nav/rewind-paper.svg', href: '/timemachine', active: active === 'timemachine', tier: 'core' as const, section: 'service' as const },
     // 캐릭터 챗(2026-12-21 시안): 에디터 캐릭터와 오늘 지면을 기사 근거로 이야기하는 목적지(/character-chat).
-    { key: 'character-chat', label: '소개팅', icon: '/nav/penguin-face.webp', href: '/character-chat', active: active === 'character-chat', tier: 'core' as const, section: 'service' as const },
+    { key: 'character-chat', label: '에디터 톡', icon: '/nav/penguin-face.webp', href: '/character-chat', active: active === 'character-chat', tier: 'core' as const, section: 'service' as const },
     // MY LENS(2026-12-22): 외부 사이트(my.sedaily.ai) 링크. 새 탭으로 연다.
     { key: 'mylens', label: 'MY LENS', href: 'https://my.sedaily.ai/', external: true, tier: 'core' as const, section: 'service' as const },
     // 부가 기능 탭(tier 'more')은 Header.tsx의 "더보기" 드롭다운으로 묶인다.
