@@ -75,10 +75,39 @@ const HEADER_CSS = `
   .hdr-paper.is-frosted { background: rgba(243,242,238,.94); backdrop-filter: blur(10px); }
   .hdr-nav .hdr-tab { letter-spacing: -.01em; }
   .hdr-nav .hdr-tab + .hdr-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d3cbb9; }
-  .hdr-nav .hdr-tab::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: 1px; height: 1px; background: ${HEADER_INK}; transition: left .2s ease, right .2s ease; }
-  .hdr-nav .hdr-tab:hover::after { left: 12px; right: 12px; }
-  .hdr-nav .hdr-tab.hdr-tab-on::after { left: 12px; right: 12px; height: 2px; bottom: 0; background: ${HEADER_INK}; }
-  @media (max-width: 1023px) { .hdr-nav .hdr-tab:hover::after { left: 8px; right: 8px; } .hdr-nav .hdr-tab.hdr-tab-on::after { left: 6px; right: 6px; } }
+  /* 탭 글자는 움직이는 배경(.hdr-glide) 위에 올라온다. 누르는 순간 살짝 눌린다. */
+  .hdr-nav .hdr-tab { z-index: 1; transition: color .18s ease, transform .18s cubic-bezier(.2,.8,.2,1); }
+  .hdr-nav .hdr-tab:active { transform: scale(.96); }
+  .hdr-nav .hdr-tab:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -4px; border-radius: 8px; }
+  /* 호버 배경: 종이 위 형광펜처럼 따뜻한 면이 마우스를 따라 탭 사이를 미끄러진다(위치·폭은 JS가 --x/--w로 넣는다). */
+  .hdr-glide { position: absolute; z-index: 0; left: 0; top: 50%; height: 34px; margin-top: -17px; width: var(--w, 0px); transform: translateX(var(--x, 0px)); border-radius: 9px;
+    background: #e7e1d4; box-shadow: inset 0 0 0 1px rgba(43,40,35,.07); opacity: 0; pointer-events: none;
+    transition: opacity .2s ease; }
+  .hdr-glide.is-on { opacity: 1; }
+  .hdr-glide.is-moving { transition: opacity .2s ease, transform .34s cubic-bezier(.2,.9,.25,1.12), width .34s cubic-bezier(.2,.9,.25,1.12); }
+  /* 먹색 밑줄: 하나가 활성 탭에 있다가 마우스를 따라가고, 떼면 제자리로 돌아온다. 페이지를 옮기면 이전 탭 자리에서 새 탭으로 이어서 미끄러진다. */
+  .hdr-ink { position: absolute; z-index: 2; left: 0; bottom: 0; height: 2px; width: var(--w, 0px); transform: translateX(var(--x, 0px)); background: ${HEADER_INK}; border-radius: 2px; opacity: 0; pointer-events: none; }
+  .hdr-ink.is-on { opacity: 1; }
+  .hdr-ink.is-hover { opacity: .45; }
+  .hdr-ink.is-moving { transition: opacity .2s ease, transform .42s cubic-bezier(.2,.9,.25,1.08), width .42s cubic-bezier(.2,.9,.25,1.08); }
+  /* 탭 아이콘마다 다른 짧은 움직임(마우스를 올릴 때 한 번). */
+  .hdr-ico { transform-origin: 50% 80%; }
+  .hdr-tab:hover .hdr-ico[data-k="timemachine"] { animation: hdrRewind .7s cubic-bezier(.3,.7,.3,1); }
+  .hdr-tab:hover .hdr-ico[data-k="character-chat"] { animation: hdrWaddle .75s ease-in-out; }
+  .hdr-tab:hover .hdr-ico[data-k="mylens"] { animation: hdrHop .8s cubic-bezier(.3,.7,.3,1); }
+  .hdr-ext { transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
+  .hdr-tab:hover .hdr-ext { transform: translate(2px,-2px); opacity: 1; }
+  @keyframes hdrRewind { 0% { transform: rotate(0) } 35% { transform: rotate(-28deg) scale(1.06) } 70% { transform: rotate(8deg) } 100% { transform: rotate(0) } }
+  @keyframes hdrWaddle { 0%,100% { transform: rotate(0) translateY(0) } 20% { transform: rotate(-10deg) translateY(-1px) } 45% { transform: rotate(9deg) translateY(-2px) } 70% { transform: rotate(-5deg) translateY(0) } }
+  @keyframes hdrHop { 0%,100% { transform: translateY(0) scale(1,1) } 18% { transform: translateY(0) scale(1.08,.9) } 38% { transform: translateY(-5px) scale(.95,1.06) rotate(-6deg) } 58% { transform: translateY(0) scale(1.06,.94) } 74% { transform: translateY(-2px) rotate(3deg) } }
+  /* 모바일 메뉴: 열릴 때 줄이 위에서부터 차례로 내려앉는다. */
+  .hdr-row-in { animation: hdrRowIn .36s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 24ms + 40ms); }
+  @keyframes hdrRowIn { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
+  @media (prefers-reduced-motion: reduce) {
+    .hdr-glide.is-moving, .hdr-ink.is-moving { transition: opacity .15s ease; }
+    .hdr-tab:hover .hdr-ico, .hdr-row-in { animation: none !important; }
+    .hdr-nav .hdr-tab:active { transform: none; }
+  }
   .hdr-logo { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: .04em; color: ${HEADER_INK}; }
   .hdr-logo:hover { color: ${HEADER_ACCENT}; }
 `;
@@ -160,6 +189,119 @@ function LetterMailboxIcon({ className }: { className?: string }) {
   );
 }
 
+const INK_FROM_KEY = 'hdr-ink-from';
+
+function activeKeyOf(tabs: HeaderTab[]): string | undefined {
+  return tabs.find((t) => t.active && t.tier !== 'more')?.key;
+}
+
+/**
+ * 데스크톱 탭 줄의 움직임: 호버 배경(.hdr-glide)과 먹색 밑줄(.hdr-ink).
+ * 위치는 CSS 변수(--x/--w)로만 바꿔 React 렌더 없이 transform/width 전환만 일어난다.
+ * - 처음 들어올 때는 전환 없이 그 자리에 나타나고(이전 위치에서 날아오는 깜빡임 방지), 그다음부터 미끄러진다.
+ * - 탭을 누르면 지금 밑줄 위치를 sessionStorage에 남기고, 새 페이지의 헤더가 그 자리에서 새 활성 탭으로 이어서 움직인다.
+ */
+function useNavFx(navRef: React.RefObject<HTMLElement | null>, activeKey: string | undefined) {
+  const glideRef = useRef<HTMLSpanElement>(null);
+  const inkRef = useRef<HTMLSpanElement>(null);
+
+  const rectOf = useCallback((el: HTMLElement) => {
+    const inset = el.offsetWidth > 60 ? 4 : 3;
+    return { x: el.offsetLeft + inset, w: el.offsetWidth - inset * 2 };
+  }, []);
+  const place = (node: HTMLElement | null, r: { x: number; w: number }) => {
+    if (!node) return;
+    node.style.setProperty('--x', `${r.x}px`);
+    node.style.setProperty('--w', `${r.w}px`);
+  };
+  const activeEl = useCallback(
+    () => navRef.current?.querySelector<HTMLElement>('.hdr-tab[aria-current="page"]') ?? null,
+    [navRef],
+  );
+  const inkHome = useCallback(() => {
+    const ink = inkRef.current;
+    const el = activeEl();
+    if (!ink) return;
+    ink.classList.remove('is-hover');
+    if (el) {
+      const r = rectOf(el);
+      place(ink, { x: r.x + 8, w: r.w - 16 });
+      ink.classList.add('is-on');
+    } else {
+      ink.classList.remove('is-on');
+    }
+  }, [activeEl, rectOf]);
+
+  // 처음 그릴 때와 활성 탭이 바뀔 때: 밑줄을 활성 탭에 둔다. 이전 페이지에서 넘어온 위치가 있으면 거기서부터 미끄러진다.
+  useEffect(() => {
+    const ink = inkRef.current;
+    if (!ink) return;
+    let from: { x: number; w: number } | null = null;
+    try {
+      const raw = sessionStorage.getItem(INK_FROM_KEY);
+      if (raw) from = JSON.parse(raw);
+      sessionStorage.removeItem(INK_FROM_KEY);
+    } catch { /* noop */ }
+    ink.classList.remove('is-moving');
+    if (from && activeEl()) {
+      place(ink, from);
+      ink.classList.add('is-on');
+      // 시작 위치가 먼저 그려진 다음 프레임에 전환을 켠다.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        ink.classList.add('is-moving');
+        inkHome();
+      }));
+    } else {
+      inkHome();
+      requestAnimationFrame(() => ink.classList.add('is-moving'));
+    }
+    const nav = navRef.current;
+    if (!nav) return;
+    const ro = new ResizeObserver(() => inkHome());
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [activeKey, activeEl, inkHome, navRef]);
+
+  const onOver = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return;
+    const tab = (e.target as HTMLElement).closest<HTMLElement>('.hdr-tab');
+    const glide = glideRef.current;
+    const ink = inkRef.current;
+    if (!tab || !glide) return;
+    const r = rectOf(tab);
+    if (!glide.classList.contains('is-on')) {
+      glide.classList.remove('is-moving');
+      place(glide, r);
+      // 위치가 먼저 적용되도록 강제 reflow 후 전환을 켠다.
+      void glide.offsetWidth;
+      glide.classList.add('is-on', 'is-moving');
+    } else {
+      place(glide, r);
+    }
+    if (ink) {
+      place(ink, { x: r.x + 8, w: r.w - 16 });
+      ink.classList.add('is-on');
+      ink.classList.toggle('is-hover', tab.getAttribute('aria-current') !== 'page');
+    }
+  }, [rectOf]);
+
+  const onLeave = useCallback(() => {
+    glideRef.current?.classList.remove('is-on');
+    inkHome();
+  }, [inkHome]);
+
+  const onClick = useCallback((e: React.MouseEvent) => {
+    const tab = (e.target as HTMLElement).closest<HTMLElement>('.hdr-tab');
+    if (!tab || tab.getAttribute('target') === '_blank') return;
+    const el = activeEl();
+    if (!el || el === tab) return;
+    const r = rectOf(el);
+    try { sessionStorage.setItem(INK_FROM_KEY, JSON.stringify({ x: r.x + 8, w: r.w - 16 })); } catch { /* noop */ }
+  }, [activeEl, rectOf]);
+
+  return { glideRef, inkRef, onOver, onLeave, onClick };
+}
+
 /** i번째 탭이 서비스 묶음의 첫 탭이면 true — 앞에 구분선(데스크톱)·소제목(모바일)을 둔다. */
 function startsServiceSection(list: HeaderTab[], i: number): boolean {
   return list[i].section === 'service' && i > 0 && list[i - 1].section !== 'service';
@@ -174,10 +316,10 @@ function TabLabel({ tab }: { tab: HeaderTab }) {
       </span>
       {tab.icon && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={tab.icon} alt="" width={20} height={20} draggable={false} className="w-[20px] h-[20px] flex-shrink-0 -mt-px" />
+        <img src={tab.icon} alt="" width={20} height={20} draggable={false} data-k={tab.key} className="hdr-ico w-[20px] h-[20px] flex-shrink-0 -mt-px" />
       )}
       {tab.external && (
-        <svg aria-hidden viewBox="0 0 12 12" width={10} height={10} className="flex-shrink-0 opacity-60" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden viewBox="0 0 12 12" width={10} height={10} className="hdr-ext flex-shrink-0 opacity-60" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 2h6v6M10 2 3 9" />
         </svg>
       )}
@@ -305,12 +447,13 @@ function MobileDrawer({
             // 메뉴 닫기를 다음 frame 으로 미뤄 Link 의 navigation 이 먼저 commit 되도록.
             // (동기로 close 하면 panel unmount → navigation race cancel 가능)
             const deferClose = () => requestAnimationFrame(onClose);
+            const rowStyle = { '--i': i } as React.CSSProperties;
             const row = tab.external ? (
-              <a href={tab.href} target="_blank" rel="noopener noreferrer" onClick={deferClose} className={cls}>
+              <a href={tab.href} target="_blank" rel="noopener noreferrer" onClick={deferClose} className={`${cls} hdr-row-in`} style={rowStyle}>
                 <TabLabel tab={tab} />
               </a>
             ) : (
-              <Link href={tab.href} onClick={deferClose} className={cls} aria-current={tab.active ? 'page' : undefined}>
+              <Link href={tab.href} onClick={deferClose} className={`${cls} hdr-row-in`} style={rowStyle} aria-current={tab.active ? 'page' : undefined}>
                 <TabLabel tab={tab} />
               </Link>
             );
@@ -337,6 +480,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
   // 데스크톱 1차 줄에는 tier:'more'(타임라인·게임) 탭을 두지 않는다("더보기" 드롭다운은 2026-10-11 삭제). 모바일 드로어는 전체 목록을 그대로 보여준다.
   const primaryTabs = tabs.filter((t) => t.tier !== 'more');
   const primaryNavRef = useRef<HTMLElement>(null);
+  const { glideRef: navGlideRef, inkRef: navInkRef, onOver: onNavOver, onLeave: onNavLeave, onClick: onNavClick } = useNavFx(primaryNavRef, activeKeyOf(tabs));
   const activeKey = primaryTabs.find((tab) => tab.active)?.key;
   useEffect(() => {
     const nav = primaryNavRef.current;
@@ -372,7 +516,16 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
           </Link>
 
           {/* 공통 탐색을 유지하고 현재 탭은 파랑·굵기로 표시한다. */}
-          <nav ref={primaryNavRef} aria-label="주요 서비스" className="hdr-nav hidden md:flex min-w-0 items-stretch self-stretch gap-0 flex-1 overflow-x-auto scrollbar-hide">
+          <nav
+            ref={primaryNavRef}
+            aria-label="주요 서비스"
+            className="hdr-nav relative hidden md:flex min-w-0 items-stretch self-stretch gap-0 flex-1 overflow-x-auto scrollbar-hide"
+            onPointerOver={onNavOver}
+            onPointerLeave={onNavLeave}
+            onClickCapture={onNavClick}
+          >
+              <span ref={navGlideRef} aria-hidden className="hdr-glide" />
+              <span ref={navInkRef} aria-hidden className="hdr-ink" />
               {primaryTabs.map((tab, i) => (
                 <Fragment key={tab.key}>
                   {/* 분류 탭과 서비스 탭 사이 구분선. */}
