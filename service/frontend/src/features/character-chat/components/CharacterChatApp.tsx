@@ -137,7 +137,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                   ))}
                 </div>
                 <ul className="cc-grid">
-                  {CAST.filter((e) => who === null || e.id === who).map((e) => {
+                  {[...CAST].sort((x, y) => Number(!!topics[y.id]) - Number(!!topics[x.id])).filter((e) => who === null || e.id === who).map((e) => {
                     const t = topics[e.id];
                     const st = t ? stories.find((x) => x.id === t.storyId) : undefined;
                     const por = portraitOf(e.id);

@@ -13,12 +13,16 @@ export const SCRIPTS: Record<string, EditorScript> = {
 };
 export const scriptOf = (id: string): EditorScript => SCRIPTS[id] ?? DEFAULT;
 
-/** 캐릭터 챗용 일러스트 초상(없는 에디터는 기본 프로필 이미지를 쓴다). 2026-12-21 4명 우선. */
+/** 캐릭터 챗용 일러스트 초상(없는 에디터는 기본 프로필 이미지를 쓴다). 2026-12-21 시안 v2(8명, 배경이 있는 장면 일러스트). */
 const PORTRAITS: Record<string, string> = {
   mincheol: '/characters/mincheol.webp',
   haeun: '/characters/haeun.webp',
   junseo: '/characters/junseo.webp',
   soyul: '/characters/soyul.webp',
+  jihoon: '/characters/jihoon.webp',
+  seoyeon: '/characters/seoyeon.webp',
+  yerin: '/characters/yerin.webp',
+  siu: '/characters/siu.webp',
 };
 export const portraitOf = (id: string): string | undefined => PORTRAITS[id];
 /** 애니 일러스트 초상이 있는 에디터만 캐릭터 챗에 등장한다(기존 단순 프로필 에디터는 새 일러스트가 생길 때까지 숨긴다). */
