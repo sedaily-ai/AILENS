@@ -10,8 +10,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { SITE_URL } from '@/shared/constants/site';
 import { frontRequestDate, loadSedailyNewspaperMonth, newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
-import { rememberBirthdaySelection } from '../birthday/lib/birthdaySession';
-import { prefetchFrontPage } from '../birthday/lib/birthdayFrontPage';
 
 const OFFSETS = [10, 20, 30] as const;
 /** 서울경제 창간일 — 입력 가능한 가장 이른 날. */
@@ -56,6 +54,7 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
   const [brokenImg, setBrokenImg] = useState('');
   const validCustom = /^\d{4}-\d{2}-\d{2}$/.test(custom) && custom >= FIRST_ISSUE && custom <= date;
   const target = validCustom ? frontRequestDate(custom) : backDate(date, offset);
+  const pickedDate = validCustom ? custom : backDate(date, offset);
   const [front, setFront] = useState<{ key: string; value: Front }>({ key: '', value: null });
 
   useEffect(() => {
@@ -150,19 +149,9 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
         )}
       </form>
       <span id="ptm-date-hint" className="sr-only">1960년 8월 1일 창간호부터 오늘까지 고를 수 있습니다.</span>
-      {/* 누르면 내 생일 타임머신(/birthday-market)으로 이동한다. 예전에는 홈 아래 구역(#birthday-market)이었으나 2026-12-16 홈 개편에서 그 구역이 없어졌다.
-          2026-12-21 입력 통합 — 여기서 고른 날짜(직접 넣은 날, 아니면 10·20·30년 전 그날)를 생일 타임머신에 넘겨,
-          그 페이지에서 날짜를 다시 넣지 않고 바로 결과(그날 1면·물가·연금 달력)가 열리게 한다. */}
-      <Link
-        href="/birthday-market"
-        className="ptm-link"
-        onClick={() => {
-          const picked = validCustom ? custom : backDate(date, offset);
-          if (!picked) return;
-          rememberBirthdaySelection({ date: picked, mode: 'personal' });
-          prefetchFrontPage(picked);
-        }}
-      >
+      {/* 누르면 '그때 그 시절' 타임머신의 그날 결과(/timemachine/result#date=)로 간다 — 그날 1면·추억 영수증(최저시급·환율·물가)·그날 주요 기사.
+          2026-12-21 생일 타임머신(/birthday-market)과 기능이 겹쳐 링크를 이쪽으로 옮겼다. 고른 날짜(직접 넣은 날, 아니면 10·20·30년 전 그날)를 그대로 넘긴다. */}
+      <Link href={pickedDate ? `/timemachine/result#date=${pickedDate}` : '/timemachine'} className="ptm-link">
         <span className="ptm-img">
           {brokenImg === target ? (
             <span className="ptm-none">이 날짜의 1면 사진이 아직 없어요.</span>
