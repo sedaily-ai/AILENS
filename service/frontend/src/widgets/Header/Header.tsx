@@ -39,6 +39,8 @@ export type HeaderTab = {
   tier?: 'core' | 'more';
   /** 글자 앞 작은 아이콘(public 경로). */
   icon?: string;
+  /** 외부 사이트 링크면 true — <a target="_blank">로 새 탭에서 연다. */
+  external?: boolean;
 };
 
 interface HeaderProps {
@@ -181,6 +183,13 @@ function DesktopTab({ tab }: { tab: HeaderTab }) {
   const warm = () => {
     try { router.prefetch(href); } catch { /* noop */ }
   };
+  if (tab.external) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+        <TabLabel tab={tab} />
+      </a>
+    );
+  }
   return (
     <Link
       href={href}
@@ -284,6 +293,13 @@ function MobileDrawer({
             // 메뉴 닫기를 다음 frame 으로 미뤄 Link 의 navigation 이 먼저 commit 되도록.
             // (동기로 close 하면 panel unmount → navigation race cancel 가능)
             const deferClose = () => requestAnimationFrame(onClose);
+            if (tab.external) {
+              return (
+                <a key={tab.key} href={tab.href} target="_blank" rel="noopener noreferrer" onClick={deferClose} className={cls}>
+                  <TabLabel tab={tab} />
+                </a>
+              );
+            }
             return (
               <Link key={tab.key} href={tab.href} onClick={deferClose} className={cls} aria-current={tab.active ? 'page' : undefined}>
                 <TabLabel tab={tab} />
