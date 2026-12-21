@@ -1,2 +1,3 @@
 export { TimemachinePage } from './TimemachinePage';
-export { MemoryResultPage, MemoryCollectionsPage, MemoryDrawerPage, StreetPage } from './MemoryPages';
+export { TimemachineDial } from './TimemachineDial';
+export { MemoryResultPage, MemoryCollectionsPage, MemoryMyPage, StreetPage } from './MemoryPages';

@@ -1,13 +1,6 @@
-import type { Metadata } from 'next';
-import { MemoryDrawerPage } from '@/widgets/TimemachinePage';
+import { redirect } from 'next/navigation';
 
-// 내 서랍은 이 브라우저에 저장한 기록이라 서버가 그릴 내용이 없다. 검색에 내지 않는다.
-export const metadata: Metadata = {
-  title: '내 서랍 | 서울경제 타임머신',
-  description: '내가 저장한 신문 1면과 추억 영수증, 수집가 레벨.',
-  robots: { index: false, follow: true },
-};
-
+// 내 보관함은 마이페이지(/timemachine/my)가 되었다. 옛 주소(/timemachine/drawer)는 그쪽으로 보낸다.
 export default function Page() {
-  return <MemoryDrawerPage />;
+  redirect('/timemachine/my');
 }

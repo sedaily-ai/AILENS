@@ -1,0 +1,21 @@
+.scrim { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 16px 40px; background: #141310f5; overscroll-behavior: contain; }
+.sheet { width: min(1120px, 100%); margin: auto; color: #f3eee2; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 14px; border-bottom: 1px solid #f3eee266; }
+.head h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font: 700 26px 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; letter-spacing: -.01em; }
+.head small { font: 400 14px 'Noto Sans KR', sans-serif; color: #d4c8b8; }
+.close { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #f3eee21f; color: #f3eee2; cursor: pointer; transition: background .2s; }
+.close:hover { background: #f3eee24d; }
+.close svg { width: 18px; height: 18px; }
+.front { display: grid; justify-items: center; gap: 18px; width: min(420px, 100%); margin: 24px auto 0; padding: 16px; border-radius: 6px; background: #f3eee2; color: #1c1a17; }
+.frontActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.frontActions :is(a, button) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #1c1a1712; color: #1c1a17; font: 600 15px inherit; text-decoration: none; cursor: pointer; }
+.frontActions a[data-primary] { background: #1c1a17; color: #f3eee2; }
+.frontActions svg { width: 15px; height: 15px; }
+.full { margin: 10px 0 0; text-align: center; font-size: 14px; color: #f0b8a8; }
+.record { margin-top: 44px; padding: 28px clamp(16px, 4vw, 36px) 28px; border-radius: 10px; background: #f3eee2; color: #1c1a17; }
+.recordTitle { margin: 0 0 6px; font: 700 18px 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif; text-align: center; }
+.recordGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 760px; margin-inline: auto; }
+@media (max-width: 720px) {
+  .head h2 { font-size: 21px; }
+  .recordGrid { grid-template-columns: minmax(0, 1fr); }
+}

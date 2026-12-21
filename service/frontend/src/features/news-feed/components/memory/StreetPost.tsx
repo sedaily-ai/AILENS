@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, ArrowRight, Mail, MapPin, Newspaper, Smartphone, Stamp } from 'lucide-react';
 import { loadDayArticles, type ArticlesState } from './lib/dayArticles';
@@ -237,7 +236,6 @@ export function StreetPost({ date, articles }: { date: string; articles: Article
               {collected === 3
                 ? '명동 스탬프 세 개를 모두 모았어요.'
                 : '지도에서 장소를 골라 세 곳의 스탬프를 모아보세요.'}
-              {date && collected > 0 && <Link href="/timemachine/drawer#stamps">　내 스탬프 보기 →</Link>}
             </footer>
             <dialog
               ref={stand}
