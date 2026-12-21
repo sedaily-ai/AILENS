@@ -16,7 +16,7 @@ export function toStories(posts: CmsLens[], limit = 8): ChatStory[] {
   return dated.filter((p) => p.date === day).slice(0, limit).map((p, n) => ({
     id: p.id,
     headline: displayHeadline(p.headline).replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim(),
-    deck: String(p.context ?? '').split(/\n+/).map((t) => t.trim()).filter(Boolean)[0] ?? '',
+    deck: String(p.context ?? '').split(/\n+/).map((t) => t.replace(/^[\s■□▪▫●○·•▶▷\-–—]+/, '').trim()).filter(Boolean)[0] ?? '',
     category: p.category ?? '',
     photo: p.photo_image_url ?? p.cover_image_url ?? null,
     bullets: (p.lenses ?? []).filter((f) => f.label === '레터' || f.label === '웹툰').flatMap((f) => f.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean).slice(0, 12),

@@ -60,7 +60,19 @@ export const CHARACTER_CHAT_CSS = `
 .cc-face { border-radius: 50%; object-fit: cover; flex: none; }
 .cc-ed { align-items: center; }
 .cc-hero { position: relative; height: 380px; background: #2a2622 center/cover no-repeat; }
-.cc-hero::after { content: ''; position: absolute; inset: auto 0 0; height: 140px; background: linear-gradient(transparent, #0c0b0a); }
+.cc-hero-char { height: 420px; overflow: hidden; }
+.cc-hero-char .cc-p-img { object-position: center 12%; }
+.cc-hero-sm { height: 250px; }
+.cc-hero-sm .cc-p-small { padding: 56px 100px 60px; object-position: center; }
+.cc-hero-sm .cc-hero-tag { bottom: 70px; }
+.cc-hero-tag { position: absolute; left: 16px; bottom: 82px; z-index: 2; font-size: 12.5px; padding: 4px 11px; border-radius: 999px; background: rgba(12,11,10,.7); }
+.cc-sheet-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.cc-sheet-photo { flex: none; width: 56px; height: 56px; border-radius: 12px; background: #2a2622 center/cover; }
+.cc-scene { align-self: stretch; display: flex; flex-direction: column; gap: 5px; padding: 14px 16px; border-radius: 14px; background: #181614; font-size: 13px; line-height: 1.6; }
+.cc-scene b { font-size: 12px; color: #d9b45a; }
+.cc-scene span { color: #d9d2c4; }
+.cc-scene em { color: #8a8172; font-size: 12.5px; }
+.cc-hero::after { content: ''; position: absolute; z-index: 1; inset: auto 0 0; height: 160px; background: linear-gradient(transparent, #0c0b0a); }
 .cc-float { position: absolute; top: 12px; left: 6px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; background: rgba(12,11,10,.55); text-align: center; padding: 0; }
 .cc-sheet { margin: -70px 14px 0; position: relative; z-index: 2; padding: 18px; border-radius: 16px; background: #181614; }
 .cc-sheet h1 { margin: 0 0 6px; font-size: 21px; line-height: 1.35; letter-spacing: -.02em; font-family: var(--font-serif, 'Noto Serif KR', serif); }
@@ -80,7 +92,7 @@ export const CHARACTER_CHAT_CSS = `
 .cc-save { width: 50px; height: 50px; border-radius: 14px; background: #f1ece2; color: #0c0b0a !important; font-size: 20px; text-align: center !important; padding: 0; }
 .cc-room { display: flex; flex-direction: column; min-height: 100vh; }
 .cc-stage { flex: 1; padding: 14px 16px 170px; display: flex; flex-direction: column; gap: 12px; }
-.cc-notice { margin: 4px 0; text-align: center; font-size: 11.5px; color: #8a8172; line-height: 1.6; }
+.cc-notice { margin: 0 4px 8px; text-align: center; font-size: 11px; color: #6f675a; line-height: 1.5; }
 .cc-tip { align-self: center; max-width: 88%; text-align: center; padding: 10px 16px; border-radius: 12px; background: #181614; font-size: 12.5px; }
 .cc-tip b { display: block; font-size: 12px; margin-bottom: 3px; color: #d9b45a; }
 .cc-tip span { color: #cfc7b8; }

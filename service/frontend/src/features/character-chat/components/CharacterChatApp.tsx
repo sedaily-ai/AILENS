@@ -178,11 +178,17 @@ export function CharacterChatApp({ stories, topics }: { stories: ChatStory[]; to
 
         {view.v === 'story' && story && (
           <>
-            <div className="cc-hero" style={story.photo ? { backgroundImage: `url(${story.photo})` } : undefined}>
+            <div className={`cc-hero cc-hero-char${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={portraitOf(story.mainEditor) ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={portraitOf(story.mainEditor) ?? edOf(story.mainEditor)?.image} alt="" draggable={false} />
               <button className="cc-back cc-float" onClick={() => setView({ v: 'hub' })} aria-label="뒤로">‹</button>
+              <span className="cc-hero-tag">{edOf(story.mainEditor)?.nickname} · {edOf(story.mainEditor)?.name}</span>
             </div>
             <section className="cc-sheet">
-              <h1>{story.headline}</h1>
+              <div className="cc-sheet-row">
+                <h1>{story.headline}</h1>
+                {story.photo && <span className="cc-sheet-photo" style={{ backgroundImage: `url(${story.photo})` }} aria-hidden />}
+              </div>
               <p className="cc-deck">{story.deck}</p>
               <div className="cc-tags"><span>#{story.category || '오늘의사안'}</span><span>#4가지시선</span><span>#기사근거</span></div>
             </section>
@@ -255,9 +261,11 @@ function Room({ story, editorId, opening, initial, onSave, situation, onSituatio
         <span />
       </header>
       <div className="cc-stage">
-        <p className="cc-notice">이 대화는 AI 에디터와 나누는 대화예요. 기사에 있는 근거로만 답하고, 투자 판단은 대신하지 않아요.</p>
-        <div className="cc-tip"><b>오늘의 사안</b><span>{story.deck || story.headline}</span></div>
-        <p className="cc-act">{sc.action}</p>
+        <div className="cc-scene">
+          <b>오늘의 사안</b>
+          <span>{story.deck || story.headline}</span>
+          <em>{sc.action}</em>
+        </div>
         <div className="cc-msg cc-ed">{label}<p>{opening ? `지금 이 얘기를 하고 있었어요. ${opening}` : sc.hello}</p></div>
         {msgs.map((m, i) => m.role === 'user' ? (
           <div key={i} className="cc-msg cc-me"><p>{m.text}</p></div>
@@ -281,9 +289,10 @@ function Room({ story, editorId, opening, initial, onSave, situation, onSituatio
         <div ref={end} />
       </div>
       <footer className="cc-input">
+        <p className="cc-notice">AI 에디터와의 대화예요 · 기사 근거로만 답하고, 투자 판단은 대신하지 않아요</p>
         {sug && <div className="cc-sug">{sc.replies.map((r) => <button key={r} onClick={() => send(r)}>{r}</button>)}</div>}
         <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="질문을 입력하세요. 근거 기사와 함께 답해요." aria-label="질문 입력" />
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="질문을 입력하세요" aria-label="질문 입력" />
           <button type="button" className="cc-rec" onClick={() => setSug(!sug)}>추천 질문</button>
           <button type="submit" className="cc-send" disabled={busy || !text.trim()} aria-label="보내기">↑</button>
         </form>
