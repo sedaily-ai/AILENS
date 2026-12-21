@@ -6,6 +6,7 @@ import { EDITORS } from '@ailens/domain';
 import { dayTripletsOf, LENS_ORDER, type DayItem, type LensId } from '../../lib/paperLenses';
 import { loadDayItems } from '../../lib/dayItemsApi';
 import { EditorChat, EDITOR_CHAT_CSS, portraitUrl } from './EditorChat';
+import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 
 // 오늘 지면 한 줄 — 에디터 4명이 각자의 시선으로 오늘 지면에서 한 줄씩 짚어 준다(기사 문장에서 뽑은 값, 생성 없음). 누르면 그 기사로 간다.
 function withMarks(text: string, marks: string[]): ReactNode {
@@ -35,7 +36,7 @@ export function PaperTakes({ date, hrefOf }: { date: string; hrefOf: (key: strin
             <li key={id} className="pt-cell">
               <button type="button" className="pt-head" onClick={() => setChatId(id)} aria-label={`${e.nickname} 소개 보기`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={portraitUrl(id)} alt="" width={36} height={36} draggable={false} className="pt-av" />
+                <img src={optimizedImageUrl(portraitUrl(id), 36 * 3)} alt="" width={36} height={36} draggable={false} loading="lazy" decoding="async" className="pt-av" />
                 <b>{e.nickname}</b><small>{LABELS[id]}</small>
                 <span className="pt-talk">소개 ▸</span>
               </button>
@@ -89,5 +90,5 @@ a.pt-item:focus-visible { outline: 2px solid #1c1a17; outline-offset: 2px; }
 .pt-none { margin: 6px 0; font-size: 13px; color: #a39a8a; }
 .pt-sk { height: 38px; }
 .pt-sk::after { content: ''; display: block; height: 10px; margin-top: 4px; border-radius: 5px; background: rgba(28,26,23,.06); width: 88%; }
-@media (max-width: 900px) { .pt-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .pt-row::-webkit-scrollbar { display: none; } .pt-cell { flex: 0 0 78%; scroll-snap-align: start; } }
+@media (max-width: 900px) { .pt-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .pt-row::-webkit-scrollbar { display: none; } .pt-cell { flex: 0 0 78%; scroll-snap-align: start; } .pt-head { min-height: 44px; padding: 4px 0; margin-bottom: 4px; } }
 `;

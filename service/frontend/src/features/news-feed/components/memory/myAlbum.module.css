@@ -64,3 +64,27 @@
 @media (max-width:720px){ .profile{ flex-wrap:wrap; } .tools{ gap:14px; } .share{ padding:10px 14px; } .paper{ transform:translateX(calc(-50% + var(--o) * 44vw)) rotateY(calc(var(--o) * -9deg)) rotateZ(calc(var(--o) * 2deg)) scale(calc(1 - var(--a) * .14)); } .stage{ height:min(44svh,108vw); } .profile{ padding-top:18px; gap:12px; } .scrub{ margin-top:10px; } .arrow{ width:40px; height:40px; margin-top:-20px; } .info{ margin-top:10px; } .line,.acts{ margin-top:8px; } .lineEmpty{ font-size:15px; } }
 
 @media(prefers-reduced-motion:reduce){ .paper,.dot,.strip button{ transition:none; } }
+@media(max-width:720px){
+ .root .head{padding:4px 4vw;gap:8px}
+ .root .head nav{gap:10px}
+ .root .head a {display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;white-space:nowrap;gap:4px}
+ .root .head nav a{font-size:14px;padding:0}
+ .root .head a small{font-size:12px}
+ .root .add{min-height:44px}
+}
+@media(max-width:360px){.root .head a small{display:none}}
+@media(max-width:720px){
+ .root[data-single] :is(.scrub,.arrow,.strip,.when small){display:none}
+ .root[data-single] .stage {margin-top:20px;height:min(46svh,104vw)}
+ .root[data-single] .info {margin-top:18px}
+ .root[data-single] .lineEmpty{font-size:16px;color:#d7cab7;font-style:normal}
+ .root .tools {width:100%;justify-content:space-between}
+ .root .tools .share, .root .arrow {min-height:44px;min-width:44px}
+ .root .acts {gap:10px;margin-top:16px}
+ .root .acts button {min-height:48px;border-radius:8px;font-size:15px}
+}
+
+@media(max-width:720px){
+ .root .head .brand{font:700 16px 'Pretendard',sans-serif;letter-spacing:-.04em}
+ .root .head nav a{font:600 14px 'Pretendard',sans-serif}
+}

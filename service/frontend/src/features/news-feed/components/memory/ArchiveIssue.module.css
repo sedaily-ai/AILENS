@@ -287,3 +287,31 @@
 .sequence button:hover {
   text-decoration: underline;
 }
+@media(max-width:720px){
+ :global(html:not([data-classic])) .edition .stories {order:0;width:100%;margin-top:4px}
+ :global(html:not([data-classic])) .mast a {min-height:44px;min-width:44px}
+ :global(html:not([data-classic])) .issueBar a, :global(html:not([data-classic])) .issueBar button {height:48px;width:100%;justify-content:center;border-radius:8px;font-size:16px}
+ :global(html:not([data-classic])) .scene h1 {font-size:clamp(26px,7.8vw,35px)}
+ :global(html:not([data-classic])) .scene {padding:22px 0 40px}
+ :global(html:not([data-classic])) .edition[data-original] {gap:16px}
+}
+
+.phoneTitle{display:none}
+@media(max-width:720px){
+ :global(html:not([data-classic])) .wideTitle{display:none}
+ :global(html:not([data-classic])) .phoneTitle{display:inline}
+}
+
+@media(max-width:720px){
+ .mast{gap:10px;height:54px}
+ .mast a{font:600 14px 'Pretendard',sans-serif;white-space:nowrap;justify-content:center;gap:4px}
+ .mast a:first-child b{font-size:16px}
+ .mast small{font:400 12px 'Pretendard',sans-serif}
+ @media(min-width:361px){.mast a:first-child small{display:inline}}
+}
+
+.issueBar .shareDay { order: 1; border: 1px solid #17364055; padding-inline: 14px; }
+@media(max-width:720px) {
+  .edition .issueBar .shareDay, .edition .issueBar .primary, .edition .issueBar .saved { flex: 1 1 auto; width: auto; }
+  :global(html:not([data-classic])) .issueBar :is(button.shareDay,button.primary,a.saved) { width:auto; font-size:15px; padding:0 8px; }
+}

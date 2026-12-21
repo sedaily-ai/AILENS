@@ -5,6 +5,7 @@
 // 두 파일 모두 같은 출처(/timemachine-newspaper/*, CloudFront → S3)라서 서버 호출이 아니고, 주소에 드러나는 것은 날짜(사진)·연도(목록)뿐이다.
 import type { BigKindsArticle } from '@/shared/lib/api/timelineApi';
 import { SITE_URL } from '@/shared/constants/site';
+import { NEWSPAPER_BASE, newspaperImageUrl } from './newspaperUrls';
 
 /**
  * 신문 장면(1면 사진·네이버 1면 목록·새 문구·일요일 대체) 스위치. 이미지 업로드를 확인한 뒤 2026-11-04에 켰다. false로 되돌리면 켜기 전과 같게(사진·연도 파일 요청 없음) 동작한다.
@@ -13,31 +14,21 @@ import { SITE_URL } from '@/shared/constants/site';
 const SWITCHED_ON = true;
 export const NEWSPAPER_SCENE = SWITCHED_ON || process.env.NEXT_PUBLIC_TIMEMACHINE_NEWSPAPER === 'on';
 
-export const NEWSPAPER_BASE = '/timemachine-newspaper';
+export { NEWSPAPER_BASE, newspaperImageUrl, newspaperPreviewUrl, newspaperPreviewSrcSet } from './newspaperUrls';
 /** 네이버 신문보기에 서울경제 1면 목록이 처음 나오는 날(2011-07-08과 일요일은 "발행된 종이신문이 없거나…"). */
 export const NAVER_FROM = '2011-07-09';
 /** 이 날부터 일요일자 신문이 없다(요구사항 HTML·표시 규칙 3절). */
 export const NO_SUNDAY_FROM = '1996-09-29';
 
-/** 날짜로 정해진 원본 사진 주소. 올리면 바로 보이고, 없으면 404다. */
-export function newspaperImageUrl(date: string) {
-  const [year, month] = date.split('-');
-  return `${NEWSPAPER_BASE}/img/${year}/${month}/${date.replaceAll('-', '')}.jpg`;
-}
-/** 신문 미리보기는 축소된 사본을 전송하고, 확대 화면은 원본을 쓴다. */
-export function newspaperPreviewUrl(date: string) {
-  const original = `${SITE_URL}${newspaperImageUrl(date)}`;
-  return `/_next/image?url=${encodeURIComponent(original)}&w=1024&q=75`;
-}
 /** 카드·덱처럼 작게 쓰는 미리보기(폭 640). 원본이 없는 날짜는 404라서 쓰는 쪽이 onError 로 걸러낸다. */
 export function newspaperThumbUrl(date: string) {
   const original = `${SITE_URL}${newspaperImageUrl(date)}`;
   return `/_next/image?url=${encodeURIComponent(original)}&w=640&q=75`;
 }
-/** 크게 펼쳐 보는 용도(폭 1920) — 글자를 읽을 수 있는 크기. */
+/** 크게 펼쳐 보는 용도 — 글자를 읽을 수 있는 크기. 폭은 next.config의 images.deviceSizes 최댓값(1600)만 쓴다 — 1920은 설정 목록 밖이라 /_next/image가 HTTP 400을 돌려줬다. */
 export function newspaperLargeUrl(date: string) {
   const original = `${SITE_URL}${newspaperImageUrl(date)}`;
-  return `/_next/image?url=${encodeURIComponent(original)}&w=1920&q=75`;
+  return `/_next/image?url=${encodeURIComponent(original)}&w=1600&q=75`;
 }
 export const newspaperYearUrl = (year: number) => `${NEWSPAPER_BASE}/index/v1/${year}.json`;
 export const newspaperMonthUrl = (year: number, month: number) => `${NEWSPAPER_BASE}/index/v2/${year}/${String(month).padStart(2, '0')}.json`;

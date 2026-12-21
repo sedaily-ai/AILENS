@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { frontArticleHref } from './birthdayFrontPage';
 import {
-  frontRequestDate, isPaperlessSunday, loadNewspaperYear, naverArticles, newspaperImageUrl, newspaperPreviewUrl, newspaperYearUrl, parseNewspaperYear, shiftDate, type NewspaperYear,
+  frontRequestDate, isPaperlessSunday, loadNewspaperYear, naverArticles, newspaperImageUrl, newspaperPreviewSrcSet, newspaperPreviewUrl, newspaperYearUrl, parseNewspaperYear, shiftDate, type NewspaperYear,
 } from './birthdayNewspaper';
 
 const row = (rank: number, over: Record<string, unknown> = {}) => ({ rank, title: `기사 ${rank}`, url: `https://n.news.naver.com/mnews/article/011/${String(rank).padStart(10, '0')}`, ...over });
@@ -14,6 +14,21 @@ test('사진 미리보기는 고정된 신문 이미지 주소로 최적화한�
   expect(url.searchParams.get('url')).toBe('https://ailens.sedaily.ai/timemachine-newspaper/img/1995/05/19950517.jpg');
   expect(url.searchParams.get('w')).toBe('1024');
   expect(url.searchParams.get('q')).toBe('75');
+});
+
+test('미리보기 폭을 좁혀 달 수 있다(다이얼 카드는 768)', () => {
+  const url = new URL(newspaperPreviewUrl('1995-05-17', 768), 'https://example.test');
+  expect(url.searchParams.get('w')).toBe('768');
+  expect(url.searchParams.get('q')).toBe('75');
+});
+
+test('반응형 srcset은 폭 후보를 모두 담는다', () => {
+  const set = newspaperPreviewSrcSet('1995-05-17');
+  expect(set.split(', ').map((part) => part.split(' ')[1])).toEqual(['480w', '640w', '768w', '1024w']);
+  for (const part of set.split(', ')) {
+    const url = new URL(part.split(' ')[0], 'https://example.test');
+    expect(url.searchParams.get('w')).toBe(part.split(' ')[1].slice(0, -1));
+  }
 });
 
 test('사진 주소는 날짜로 정해진다', () => {

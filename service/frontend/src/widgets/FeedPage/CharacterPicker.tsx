@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CAST, portraitOf } from '@/features/character-chat';
+import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 
 // 질문창 왼쪽의 "누가 답할까" 버튼 — 평소엔 작은 원형 아바타(기본은 길잡이 펭귄)만 보이고, 누르면 캐릭터 목록이 펼쳐진다.
 // 기본(펭귄)을 고르면 선택이 풀린다(null). 아직 열리지 않은 캐릭터는 흐리게 보이되 누를 수 없다.
@@ -18,7 +19,8 @@ export function CharacterPicker({ selected, onSelect }: { selected: string | nul
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
   }, [open]);
-  const img = (id: string, fallback: string) => portraitOf(id) ?? fallback;
+  // 버튼 44px·펼친 목록 54px 원형 아바타라 표시 폭×3(54×3=162→200)만 받는다.
+  const img = (id: string, fallback: string) => optimizedImageUrl(portraitOf(id) ?? fallback, 54 * 3);
   return (
     <div className="cpk" ref={box} style={{ ['--ac' as string]: cur.tone.fg }}>
       <style>{CSS}</style>

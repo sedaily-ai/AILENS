@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Bookmark, Dices, Hand, ZoomIn, X } from 'lucide-react';
+import { ChevronDown, Pause, Play, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Bookmark, Dices, Hand, ZoomIn, X } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
-import { newspaperPreviewUrl, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
+import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
 import { CurationShelf, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
@@ -36,6 +36,10 @@ const WHEEL_STEP = 40; // 트랙패드 좌우 스와이프가 이만큼 쌓이�
 const WHEEL_COOLDOWN = 280; // ms — 관성 스크롤이 여러 장을 넘기지 않게 한다
 const DRAG_STEP = 50; // px
 const FIRST_DAY = '1960-08-01';
+// 다이얼 지면 카드는 최대 425px 폭(--w)이라 1024px 썸네일은 2.4배 과했다. 768px(deviceSizes 값)이면 가장 큰 카드에서도 약 1.8배라 지면 글자를 읽기에 충분하고, 첫 화면 지면 3장의 전송량이 약 1.1MB에서 약 0.6MB로 줄어든다.
+const DIAL_PAPER_WIDTH = 768;
+// 카드 폭은 .dial의 --w와 맞춘다. 작은 화면에서 옆 지면은 낮은 우선순위로 받는다.
+const DIAL_PAPER_SIZES = '(max-width: 720px) min(52vw, 25svh, 245px), (max-height: 1250px) 34svh, 425px';
 const pad = (n: number) => String(n).padStart(2, '0');
 const toIso = (y: number, m: number, d: number) => y.toString().padStart(4, '0') + '-' + pad(m) + '-' + pad(d);
 const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -62,6 +66,9 @@ const hasPaper = (day: string) =>
 
 /** 카드 뽑기처럼 좌우로 넘기는 연도 다이얼. ←/→ 키, 트랙패드 좌우 스와이프, 드래그, 버튼 모두 같은 go()로 모인다. */
 export function TimemachineDial() {
+  const mobileFolder = useRef<HTMLSpanElement>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const [draftDay, setDraftDay] = useState('');
   const [index, setIndex] = useState(0);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -70,6 +77,8 @@ export function TimemachineDial() {
   const [exact, setExact] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  // 각 지면 카드가 실제로 받은 이미지 주소(currentSrc) — 페이지 넘김 연출이 같은 파일을 다시 받지 않게 쓴다.
+  const [loadedSrc, setLoadedSrc] = useState<Record<string, string>>({});
   const applyId = useRef(0);
   const typing = useRef<number | null>(null);
   const timers = useRef<number[]>([]);
@@ -97,15 +106,16 @@ export function TimemachineDial() {
   const date = exact ?? dialDate;
   const era = eraOf(Number(date.slice(0, 4)));
   const background = era === 1960 ? 'seoul-1960-street' : 'eras/' + era;
-  const markReady = useCallback((day: string) => {
+  const markReady = useCallback((day: string, src?: string) => {
     setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
+    if (src) setLoadedSrc(prev => prev[day] === src ? prev : { ...prev, [day]: src });
   }, []);
   // 가운데 지면 날짜가 바뀌면, 직전 지면이 이미 불러와져 있을 때 그 지면이 말려 넘어가는 연출을 건다.
   const [prevDate, setPrevDate] = useState(date);
   const [turn, setTurn] = useState<{ from: string; dir: 1 | -1; key: number } | null>(null);
   if (prevDate !== date) {
     setPrevDate(date);
-    setTurn(loaded[prevDate] ? { from: prevDate, dir: date > prevDate ? 1 : -1, key: (turn?.key ?? 0) + 1 } : null);
+    setTurn(loaded[prevDate] && !still ? { from: prevDate, dir: date > prevDate ? 1 : -1, key: (turn?.key ?? 0) + 1 } : null);
   }
   const endTurn = useCallback(() => setTurn(null), []);
   const tag = exact ? '' : dialTag;
@@ -134,7 +144,12 @@ export function TimemachineDial() {
   useEffect(() => {
     function restore() {
       if (location.hash === '#find') {
-        fields.current[0]?.focus();
+        if (sheet.current?.parentElement?.offsetWidth) {
+          setDraftDay(issues[0][0]);
+          sheet.current?.showModal();
+        } else {
+          fields.current[0]?.focus();
+        }
         history.replaceState(history.state, '', location.pathname);
         return;
       }
@@ -188,7 +203,8 @@ export function TimemachineDial() {
     }
     setFull(false);
     const source = zoom ? zoomPaper.current : stage.current?.querySelector<HTMLImageElement>('[data-center] img');
-    const target = zoom ? zoomVault.current : vault.current;
+    const folder = mobileFolder.current;
+    const target = zoom ? zoomVault.current : folder?.offsetWidth ? folder : vault.current;
     if (!source || !target || still || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const from = source.getBoundingClientRect();
     const to = target.getBoundingClientRect();
@@ -273,7 +289,7 @@ export function TimemachineDial() {
       const show = (day: string, message: string) => {
         const near = issues.reduce((best, [d], i) => (Math.abs(Date.parse(d) - Date.parse(day)) < Math.abs(Date.parse(issues[best][0]) - Date.parse(day)) ? i : best), 0);
         setIndex(near);
-        setExact(day);
+        setExact(issues[near][0] === day ? null : day);
         setValue(null);
         setError(false);
         setPicked(false);
@@ -348,6 +364,7 @@ export function TimemachineDial() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (sheet.current?.open || e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
@@ -406,7 +423,7 @@ export function TimemachineDial() {
       <header className={s.head}>
         <Link href="/" className={s.brand}>
           <ArrowLeft size={17} />
-          서울경제 <small>그때 그 시절</small>
+          서울경제 <small><span className={s.wideTitle}>그때 그 시절</span><span className={s.phoneTitle}>타임머신</span></small>
         </Link>
         <nav>
           <Link href="/timemachine/collections">컬렉션</Link>
@@ -424,8 +441,8 @@ export function TimemachineDial() {
             </div>}
           </div>
           {era === 1960 && <button type="button" className={s.pauseScene}
-            onClick={() => setStill(!still)}>{still ? '움직임 켜기' : '움직임 끄기'}</button>}
-          <p className={s.kicker}>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</p>
+            aria-label={still ? '움직임 켜기' : '움직임 끄기'} onClick={() => setStill(!still)}><span>{still ? '움직임 켜기' : '움직임 끄기'}</span>{still ? <Play size={15}/> : <Pause size={15}/>}</button>}
+          <p className={s.kicker}><strong>{tag === '창간' ? '서울경제 창간호' : tag || '서울경제 1면'}</strong><span>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</span></p>
           <div className={s.year} aria-live="polite">
             <div key={date} className={s.yearText}>
               <b>{date.slice(0, 4)}</b>
@@ -465,18 +482,27 @@ export function TimemachineDial() {
               const img = (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={newspaperPreviewUrl(day)}
+                  src={newspaperPreviewUrl(day, DIAL_PAPER_WIDTH)}
+                  srcSet={newspaperPreviewSrcSet(day)}
+                  sizes={DIAL_PAPER_SIZES}
+                  fetchPriority={near === 0 ? 'high' : 'low'}
+                  decoding="async"
                   alt={near === 0 ? day + ' 서울경제 1면' : ''}
                   draggable={false}
                   data-ready={loaded[day] ? '' : undefined}
                   ref={loaded[day] ? undefined : el => {
                     // SSR 중 이미 로드된 지면은 load 이벤트가 다시 오지 않는다.
-                    if (el?.complete && el.naturalWidth) markReady(day);
+                    if (el?.complete && el.naturalWidth) markReady(day, el.currentSrc || el.src);
                   }}
-                  onLoad={() => markReady(day)}
+                  onLoad={(event) => {
+                    markReady(day, event.currentTarget.currentSrc || event.currentTarget.src);
+                  }}
                   onError={(event) => {
                     const el = event.currentTarget;
-                    if (el.getAttribute('src') !== newspaperImageUrl(day)) el.src = newspaperImageUrl(day);
+                    if (el.getAttribute('src') !== newspaperImageUrl(day)) {
+                      el.removeAttribute('srcset');
+                      el.src = newspaperImageUrl(day);
+                    }
                   }}
                 />
               );
@@ -494,7 +520,7 @@ export function TimemachineDial() {
                   <span className={s.magnifier} aria-hidden="true">
                     <span>지면 확대</span><ZoomIn size={19} strokeWidth={1.8} />
                   </span>
-                  {turn && <PageTurn key={turn.key} src={newspaperPreviewUrl(turn.from)} dir={turn.dir} onDone={endTurn} />}
+                  {turn && <PageTurn key={turn.key} src={loadedSrc[turn.from] ?? newspaperPreviewUrl(turn.from, DIAL_PAPER_WIDTH)} dir={turn.dir} onDone={endTurn} />}
                 </Link>
               ) : (
                 <button key={day} type="button" className={s.card + (loaded[day] ? '' : ' ' + s.loading)} style={style} onClick={() => go(o)} aria-label={day.slice(0, 4) + '년으로 넘기기'} tabIndex={-1}>
@@ -509,13 +535,48 @@ export function TimemachineDial() {
             <button type="button" aria-label="이전 지면" onClick={() => go(-1)} disabled={index === 0}>
               <ArrowLeft size={20} aria-hidden="true" />
             </button>
-            <Hand size={19} strokeWidth={1.75} aria-hidden="true" />
+            <Hand size={19} strokeWidth={1.75} aria-hidden="true" /><em>옆으로 넘겨 보세요</em>
             <button type="button" aria-label="다음 지면" onClick={() => go(1)} disabled={index === last}>
               <ArrowRight size={20} aria-hidden="true" />
             </button>
             <span aria-hidden="true">좌우로 넘기기</span>
           </div>
-          <small className={s.credit}>{era}년대 배경 · {era === 1960 ? 'AI 판화' : '시대 이미지'}</small>
+          <small className={s.credit}>{era === 1960 ? 'AI 판화' : 'AI 시대 배경'}</small>
+        </div>
+        <div className={s.reader}>
+          {date === FIRST_DAY && <p className={s.invitation}>내가 태어난 날, 세상은 어떤 모습이었을까요?</p>}
+          <div className={s.dayline}>
+            <button type="button" aria-haspopup="dialog" onClick={() => { setDraftDay(date); sheet.current?.showModal(); }} aria-label={date+' 날짜 찾기'}>
+              <CalendarDays size={18}/>{date.slice(0,4)}년 {Number(date.slice(5,7))}월 {Number(date.slice(8))}일 <ChevronDown size={16}/>
+            </button>
+            <button onClick={randomDay} disabled={drawing}><Dices size={17}/>{drawing ? '고르는 중…' : '아무 날'}</button>
+          </div>
+          <div className={s.ctas}>
+            <Link href={issueLink(date)}>그날의 신문 읽기 <ArrowRight size={19}/></Link>
+            <button onClick={toggleSave} aria-pressed={!!savedItem} aria-label={savedItem ? '보관함에서 지면 빼기' : '보관함에 지면 담기'}>
+              <span ref={mobileFolder} className={s.miniFolder} data-landing={!!landing && savedItem?.id === landing || undefined}><i/>{savedItem && <Check size={16}/>}</span>
+              {savedItem ? '담았어요' : '담기'}
+            </button>
+          </div>
+          <dialog className={s.dateSheet} ref={sheet} aria-label="날짜 찾기" onClick={e=>{if(e.target===sheet.current) sheet.current?.close()}}>
+            <form onSubmit={e=>{e.preventDefault();sheet.current?.close();void applyDate(draftDay)}}>
+              <div><h2>어느 날이 궁금하세요?</h2><button type="button" aria-label="닫기" onClick={()=>sheet.current?.close()}><X size={22}/></button></div>
+              <label>신문 발행일<input type="date" value={draftDay} required min={FIRST_DAY} max={today} onChange={e=>setDraftDay(e.target.value)}/></label>
+              <p>신문이 없는 날은 가까운 발행일로 안내해요.</p>
+              <aside style={{display:'flex',justifyContent:'space-between',fontSize:14}}>
+                {[-1,1].map(n=><button key={n} type="button" disabled={!draftDay || (n < 0 ? draftDay <= FIRST_DAY : draftDay >= today)} onClick={()=>{sheet.current?.close();void applyDate(shiftDay(draftDay,n,0),n)}}>{n===-1?'← 하루 전':'하루 후 →'}</button>)}
+              </aside>
+              <button className={s.openDay}>이 날짜로 이동 <ArrowRight size={18}/></button>
+              <div className={s.years}>
+                <label htmlFor="dial-date">연도별 지면</label>
+                <span className={s.yearPicker}><select id="dial-date" value={index} onChange={e=>{sheet.current?.close(); go(Number(e.target.value)-index)}}>
+                  {issues.map(([day],i)=><option key={day} value={i}>{day.slice(0,4)}년</option>)}
+                </select><ChevronDown size={16} aria-hidden="true"/></span>
+              </div>
+              <h3>기억에 남는 날들</h3>
+              <section>{curated.map(([day,event])=><button type="button" key={day} onClick={()=>{sheet.current?.close();void applyDate(day)}}><b>{day.slice(0,4)}</b>{event}</button>)}</section>
+            </form>
+          </dialog>
         </div>
         <div className={s.scrub}>
           <input
@@ -536,7 +597,7 @@ export function TimemachineDial() {
             ))}
           </div>
         </div>
-        <div className={controls.bar}>
+        <div className={controls.bar} data-wide-controls="">
           <div className={controls.dateRow}>
             <button type="button" className={controls.step} aria-label="하루 전 (Shift: 한 달 전)" onClick={(e) => void applyDate(shiftDay(date, -1, e.shiftKey ? -1 : 0), -1)}>
               <ChevronLeft />
