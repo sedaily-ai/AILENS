@@ -1,0 +1,78 @@
+.films {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.2vw, 16px);
+  margin: 4px 0 16px;
+}
+
+.cover {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 6px;
+  text-align: left;
+  padding: 16px clamp(18px, 2vw, 30px);
+  border-radius: 12px;
+  color: white;
+  line-height: 1.25;
+}
+
+.guide {
+  background: url('/mascot/comic.webp') right 4% top 15% / auto 125% no-repeat,
+    linear-gradient(110deg, #1434b9, #2565ef);
+}
+
+.time {
+  background: linear-gradient(100deg, #101422f5, #1014229c 45%, transparent 87%),
+    url('/films/river.webp') center 43% / cover;
+}
+
+.name { font-size: 14px; font-weight: 700; }
+.time .name { color: #ffe0a1; }
+.guide .name { color: #bcfaff; }
+.cover strong { font: 800 clamp(19px, 2vw, 27px)/1.35 'Noto Serif KR', serif; letter-spacing: -.045em; }
+.play {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  border-radius: 20px;
+  background: #0006;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.cover:is(:hover,:focus-visible) .play { background: white; color: #172337; }
+.films :focus-visible { outline: 3px solid #438dff; outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .cover { min-height: 100px; padding: 12px; gap: 8px; }
+  .cover strong { display: none; }
+  .name { font-size: clamp(15px, 4vw, 18px); }
+  .guide { background-size: auto 86%, cover; background-position: right -9px bottom -6px, center; }
+  .guide .name, .time .name { color: white; text-shadow: 0 1px 4px #07132e99; }
+}
+
+@media (max-width: 370px) {
+  .guide { background-size: auto 68%, cover; }
+}
+
+html:has(.dialog[open]) { overflow: hidden; }
+.dialog {
+  width: min(960px, 96vw);
+  max-width: none;
+  max-height: 96dvh;
+  margin: auto;
+  border: none;
+  padding: 0;
+  border-radius: 14px;
+  color: white;
+  background: #11151e;
+}
+
+.dialog::backdrop { background: #030712cf; }
+.dialog video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: calc(96dvh - 104px); background: black; }
+.bar { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 8px 0 18px; font-size: 15px; }
+.bar button, .bar a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 4px; }
+.bar a { color: #ffe0a1; }
