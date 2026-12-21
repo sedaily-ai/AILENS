@@ -24,6 +24,7 @@ export interface PanelRemark { who: GuideId; role: string; line: string; fact?: 
 export interface StoryConfig {
   slug: string;
   kicker: string;
+  cover?: string;
   title: string;
   sub: string;
   accent: string;

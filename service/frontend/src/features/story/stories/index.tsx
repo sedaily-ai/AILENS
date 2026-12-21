@@ -1,5 +1,6 @@
 'use client';
 
+import { myeongdong } from './myeongdong';
 import type { StoryConfig, Src as SrcT } from '../engine/types';
 import { BigFact, CompareBars, DelegateGame, Envelopes, PartyCalc, PriceFlip, Quotes, Src } from '../engine/widgets';
 
@@ -277,6 +278,7 @@ export const soonchae: StoryConfig = {
 };
 
 export const STORIES: Record<string, StoryConfig> = {
+  [myeongdong.slug]: myeongdong,
   [yearEndValue.slug]: yearEndValue,
   [aiAssistant.slug]: aiAssistant,
   [soonchae.slug]: soonchae,

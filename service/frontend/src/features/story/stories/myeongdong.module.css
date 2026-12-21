@@ -1,0 +1,52 @@
+.lab {
+  background: #f1efe5;
+  padding: clamp(18px, 4vw, 36px);
+  color: #153b39;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+.lab p {
+  margin: 16px 0;
+}
+.bar {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 3px;
+}
+.bar i {
+  background: #c5bda9;
+  aspect-ratio: 1;
+}
+.bar i[data-foreign='true'] {
+  background: #126556;
+}
+.legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  margin: 8px 0 22px;
+}
+.lab input {
+  width: 100%;
+  display: block;
+  accent-color: #126556;
+  height: 32px;
+}
+.lab button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lab output {
+  display: block;
+  border-block: 1px solid #a1aaa2;
+  padding: 16px 0;
+  margin-bottom: 14px;
+}
+.lab output b {
+  display: block;
+  font:
+    700 clamp(27px, 5vw, 44px)/1.5 Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}

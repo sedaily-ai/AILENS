@@ -12,6 +12,7 @@ import { Header } from "@/widgets/Header";
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
 import { MomentPicker, SkyBackdrop } from "@/features/onboarding";
+import { CharacterChatBanner } from "./CharacterChatBanner";
 import { pickTopArticle } from "@/shared/lib/content/topArticle";
 import { lensPath } from "@ailens/domain";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
@@ -103,9 +104,12 @@ export function FeedPage({
               // 소개 영역의 형태 카드는 오늘의 1면 기사를 그 형태(?v=1~4)로 바로 연다.
               const top = initialLensPosts ? pickTopArticle(initialLensPosts) : null;
               return (
-                <MomentPicker
-                  formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined}
-                />
+                <>
+                  <MomentPicker
+                    formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined}
+                  />
+                  <CharacterChatBanner />
+                </>
               );
             })()}
             selectedGroup={selectedGroup}
