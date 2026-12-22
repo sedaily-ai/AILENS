@@ -101,8 +101,8 @@ def test_opening_keeps_reader_conditions_and_prioritizes_denial():
     assert "내는 비용" in editing_note(fees)
     assert "부인" in editing_note(fees + " 정부는 보도를 반박했다.")
     rule = "[원문 제목] 제도화 전 간담회\n개정안은 지역을 제한한다."
-    assert "개정안임" in editing_note(rule)
-    assert "개정안임" not in editing_note(rule.split("\n")[0] + "\n\n---\n[공용 팩트시트]\n지역을 제한한다.")
+    assert "개정안대로라면" in editing_note(rule)
+    assert "개정안대로라면" not in editing_note(rule.split("\n")[0] + "\n\n---\n[공용 팩트시트]\n지역을 제한한다.")
     assert "종전 일정" not in editing_note("대상 기관을 발표한다. " * 50 + "다른 회의가 미뤄졌다.")
 
 
@@ -163,3 +163,32 @@ def test_poll_after_glossary_survives_reader_parsing():
     assert parse_letters(fixed)[-2:] == poll.splitlines()
     assert fixed.count(poll) == 1 and normalize_letter(fixed, "") == fixed
     assert normalize_letter(raw.replace("③", ""), "") == raw.replace("③", "")
+
+
+def test_price_forecast_does_not_erase_intermediate_rise():
+    source = "내년 2.36달러까지 오를 평균판매가격은 2030년에는 1.44달러로 올해(1.67달러)보다 낮아질 전망이다."
+    wrong = "[제목] 가격 전망\n[리드] 가격 전망입니다.\n[핵심 요약]\n- 평균판매가격은 2030년까지 하락할 전망입니다."
+    assert "내년 상승 후 하락" in editing_note(source)
+    assert any("가격 전망에서" in p for p in attribution_problems(wrong, source))
+    for wording in ["내년 반등 후 2030년까지 하락할", "내년 상승 후 2030년까지 하락할", "2030년에 올해보다 낮아질"]:
+        assert not any("가격 전망에서" in p for p in attribution_problems(wrong.replace("2030년까지 하락할", wording), source))
+    assert "내년 상승 후 하락" not in editing_note("가격 전망\n\n---\n[공용 팩트시트]\n" + source)
+    assert "내년 상승 후 하락" not in editing_note("내년 오를 가격입니다. 2030년에는 수요가 올해보다 낮습니다.")
+
+
+def test_distinguish_proposal_from_current_law_in_vote():
+    poll = "◾ 투표: 제한을 어떻게 보십니까\n① 완화 ② 현행대로 유지 ③ 유보"
+    assert any("현행" in p for p in attribution_problems(poll, "개정안에 담긴 조건이다."))
+    assert not attribution_problems(poll.replace("현행대로", "개정안대로"), "개정안을 발표했다.")
+    assert not attribution_problems(poll, "현행 법과 개정안을 비교했다.")
+
+
+def test_repeated_prices_and_unsupported_margin():
+    source = "내년 2.36달러까지 오를 가격은 2030년에는 올해보다 낮아진다. 영업이익이 현재 70~80%다."
+    values = "올해 1.67달러, 내년 2.36달러, 2030년 1.44달러입니다."
+    raw = f"[제목] 가격 전망\n[리드] {values}\n◾ 수익\n영업이익률이 70~80%입니다.\n[핵심 요약]\n- {values}"
+    issues = attribution_problems(raw, source)
+    assert any("같은 가격" in p for p in issues)
+    assert any("영업이익률" in p for p in issues)
+    fixed = raw.replace("영업이익률", "영업이익").replace("- " + values, "- 내년 상승 후 하락합니다.")
+    assert not any("같은 가격" in p or "영업이익률" in p for p in attribution_problems(fixed, source))

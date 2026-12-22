@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
-from letter_editing import commissioned_by_paper, denial_actor, has_denial, quote_problems, side_topics, source_text
+from letter_editing import commissioned_by_paper, denial_actor, has_denial, price_turn_years, quote_problems, side_topics, source_text
 from content_style import QUOTE_RE as _QUOTE_RE, text_problems
 
 # 금지 표현·인용·내부 용어 검사는 4포맷 공통 모듈(content_style, 2026-12-21)로 옮겼다. 여기서는 레터 고유 형식과 말투만 본다.
@@ -237,6 +237,24 @@ def attribution_problems(raw: str, source: str) -> list[str]:
         if re.search(rf"{re.escape(company)}(?:은|는|이|가|에서) (?![^.!?\n]{{0,80}}비대면)"
                      rf"[^.!?\n]{{0,55}}?{account}를? ?(?:처음 |새로 )?개설", prose):
             issues.append(f"{company}의 비대면 {account} 개설 조건이 빠졌는지 확인하고 원문대로 쓴다")
+    if "개정안" in article and "현행" not in article:
+        poll = re.search(r"^◾ *투표[^\n]*(?:\n[ \t]*①[^\n]*)?", raw, re.M)
+        if poll and "현행" in poll[0]:
+            issues.append("투표에서 개정안을 현행 제도로 표현했다. 개정안의 조건을 가정해 질문과 선택지를 쓴다")
+    if "영업이익률" in prose and "영업이익률" not in article and re.search(r"영업이익[이가은는] (?:현재 )?[0-9~., ]+%", article):
+        issues.append("원문의 영업이익을 영업이익률로 바꾸지 않는다. 지표가 불분명한 수치는 생략한다")
+    turns = price_turn_years(article)
+    if turns and not has_denial(article):
+        prices = re.compile(r"\d[\d,]*(?:\.\d+)? *(?:달러|원|엔)")
+        shared = set(prices.findall(" ".join(deck))) & set(prices.findall(lead_text(raw)))
+        if len(shared) >= 3:
+            issues.append("요약과 리드에 같은 가격이 세 개 이상 반복된다. 요약에는 변화 방향과 결과를, 리드에는 시점별 가격을 둔다")
+    for year in sorted(turns):
+        for text in [*_title_block(raw), lead_text(raw), *deck]:
+            if (re.search(rf"가격.{{0,20}}{year}까지.{{0,12}}(?:하락|내려|떨어|낮아)", text)
+                    and not re.search(r"오른|오를|오르|올랐|올라|정점|상승|고점|반등", text)):
+                issues.append(f"가격 전망에서 내년 상승이 빠졌다. {year}까지 하락과 {year}에 올해보다 낮아진다는 비교를 구분한다")
+                break
     actor = denial_actor(article)
     if actor:
         for label, text in (("리드", lead_text(raw)), ("요약", " ".join(deck))):
