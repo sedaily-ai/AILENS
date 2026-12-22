@@ -51,13 +51,14 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise SystemExit('Another batch is running in this checkout') from None
-    data = json.loads((DIAL / 'annualScenes.json').read_text())
+    data = json.loads((WEB / 'src/features/news-feed/components/memory/data/annualScenes.json').read_text())
     prompts = json.loads(Path(__file__).with_name('prompts.json').read_text())
     woodcuts = json.loads(Path(__file__).with_name('woodcuts.json').read_text())
     for year, text in prompts.items():
         prompts[year] = STYLE.replace('YEAR', year) + DECADES[(int(year) - 1960) // 10] + '. ' + text
     for year, text in woodcuts['scenes'].items():
         prompts[year] = woodcuts['style'].replace('YEAR', year) + woodcuts['texture'] + '. ' + text
+    prompts.update(json.loads(Path(__file__).with_name('sketches.json').read_text()))
     years = set(map(int, re.findall(r"\[(\d{4}),", (DIAL / 'dialYears.ts').read_text())))
     if len(set(s['year'] for s in data)) != len(data) or any(
         s['year'] not in years or date.fromisoformat(s['date']).year != s['year'] for s in data

@@ -1461,3 +1461,14 @@
 @media(max-width:720px) {
   .landscape[data-annual="2009"] .scene {background-size:137% auto; background-position:right 47%}
 }
+
+.root .dial {background:#fff3d9;padding-bottom:16px}
+.root .dial .reader {order:1}
+.root .dial :is(.error,.notice) {order:2}
+.root .dial .landscape {padding-bottom:26px}
+.root .dial .landscape .credit {bottom:12px}
+@media(max-width:720px) {
+  :global(html:not([data-classic])) .root .dial {background:#fff3d9;padding-bottom:20px}
+  :global(html:not([data-classic])) .root .dial .landscape {padding-bottom:0}
+  :global(html:not([data-classic])) .root .reader {padding-top:5px}
+}

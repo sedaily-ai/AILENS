@@ -43,7 +43,7 @@
 .bar .step:hover::before { background: #a6311b10; border-color: var(--red); }
 .bar .step svg { width: 18px; }
 .bar .calendar { width: 32px; color: var(--red); cursor: pointer; }
-.calendar svg { width: 21px; }
+.calendar svg { width: 28px; }
 .calendar input[type=date] {
   position: absolute; inset: 0; width: 100%; height: 100%;
   opacity: 0; cursor: pointer; padding: 0; border: 0;
@@ -71,7 +71,7 @@
   justify-content:center; gap:7px; min-height: 44px;
   white-space: nowrap; font: 650 15px/1.35 'Pretendard',sans-serif;
 }
-.bar .action svg { width: 21px; height: 21px; stroke-width: 1.7; transition: transform .24s; }
+.bar .action svg { width: 29px; height: 29px; stroke-width: 1.7; transition: transform .24s; }
 .bar .action:first-child { padding-left: clamp(12px,2vw,32px); border-left: 1px solid #65431d45; }
 .bar .action:first-child:hover svg { transform: rotate(-24deg); }
 .bar .action[aria-pressed] { min-width: 76px; }
@@ -124,3 +124,58 @@
 @media(prefers-reduced-motion:reduce) {
   .bar .ticket svg, .bar .action svg { transition:none; }
 }
+
+.timeline {position:relative;width:min(88%,1120px);margin:0 auto 10px;color:var(--ink,#17343a)}
+.timeline input[type=range] {
+  display:block;position:relative;width:100%;height:36px;cursor:pointer;margin:0;
+  appearance:none;background:transparent;accent-color:#a6311b;border:0;padding:0;
+}
+.timeline input::-webkit-slider-thumb {
+  appearance:none;width:14px;height:26px;background:#a6311b;
+  clip-path:polygon(0 0,100% 0,100% 30%,63% 50%,63% 100%,37% 100%,37% 50%,0 30%);
+}
+.timeline input::-moz-range-thumb {width:10px;height:24px;border:0;border-radius:2px;background:#a6311b}
+.labels {position:relative;height:34px;margin:0 7px}
+.labels button {position:absolute;transform:translateX(-50%);border:0;background:none;color:inherit;font:600 17px/1.3 Georgia,serif;padding:3px 6px 10px;cursor:pointer}
+.labels button:is([aria-current],:hover,:focus-visible) {color:#a6311b;text-decoration:underline;text-underline-offset:5px}
+.peek {
+  position:absolute;left:clamp(94px,var(--at),100% - 94px);bottom:calc(100% + 1px);
+  transform:translateX(-50%);width:188px;box-sizing:border-box;background:#fff9eb;z-index:28;
+  border:1px solid #cdb893;border-radius:8px;padding:6px 6px 10px;
+  pointer-events:none;box-shadow:0 6px 20px #48271333;text-align:left;
+}
+.peek div {aspect-ratio:2.25;background:center/cover;border-radius:4px;margin-bottom:6px}
+.peek b {display:block;font:700 17px Georgia,serif;color:#a6311b;margin:0 6px}
+.peek span {display:block;font:650 14px/1.4 'Pretendard',sans-serif;word-break:keep-all;margin:3px 6px 0}
+@media(min-width:721px) {
+  .bar {width:min(90%,1000px);padding-block:13px;margin:0;border-bottom:0}
+  .bar .actions {gap:clamp(14px,2vw,30px)}
+  .bar .action:first-child {padding:0;border:none}
+  .bar .ticket {border-radius:4px;mask:none;min-height:50px;gap:10px;padding-left:19px}
+  .bar .ticket span {border:none;width:auto;padding-right:17px}
+  .bar .date input {box-shadow:none}
+}
+@media(min-width:995px) {.bar {flex-direction:row}}
+@media(max-width:720px) {
+  .timeline {width:86%;margin-bottom:4px;order:0}
+  .labels {height:30px}
+  .labels button {font-size:13px;padding-inline:2px}
+  .labels button:is([data-year="1997"],[data-year="2009"],[data-year="2018"]) {display:none}
+  .peek {width:156px;left:clamp(78px,var(--at),100% - 78px)}
+}
+.ticks {position:absolute;inset:13px 7px auto;pointer-events:none}
+.ticks svg {width:100%;height:22px;overflow:visible;stroke:#735537;stroke-linecap:round;fill:none}
+.ticks path {vector-effect:non-scaling-stroke}
+.reels {
+  position:absolute;z-index:12;bottom:100%;left:50%;transform:translateX(-50%);
+  display:flex;gap:10px;padding:12px 15px;white-space:nowrap;border-radius:7px;
+  background:#fff3d9;color:#6d4126;border:2px solid #8c492b;
+  box-shadow:0 8px 26px #26120544,inset 0 0 0 4px #fff9ea,inset 0 0 0 5px #cd995f;
+  font:600 14px/1.2 serif;pointer-events:none;
+}
+.reels > div {display:flex;align-items:center;gap:4px}
+.reels > div > div {height:44px;overflow:hidden;border-radius:4px;background:linear-gradient(#d9bf92,#fffdfa 36% 66%,#dcc59e);padding-inline:5px}
+.reels b {display:block;height:44px;font:700 clamp(25px,6vw,34px)/44px Georgia,serif;color:#a6311b;text-align:center;font-variant-numeric:tabular-nums}
+.reels > div > div > div {animation:spinDate cubic-bezier(.19,.5,.23,1) forwards}
+@keyframes spinDate {from {transform:translateY(0)} to {transform:translateY(calc(44px - 100%))}}
+@media(prefers-reduced-motion:reduce) {.reels {display:none}}

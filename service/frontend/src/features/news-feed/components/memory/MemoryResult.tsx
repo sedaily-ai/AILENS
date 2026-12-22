@@ -17,6 +17,8 @@ import { ITEM_PRICES, itemMultiples } from '../birthday/lib/birthdayItemPrices';
 import { CPI_MONTHLY } from '../birthday/data/birthdayCatalog';
 import { PriceIcon } from './PriceIcon';
 import { issues } from './data/dialIssues';
+import { sceneImage, sources } from './data/dialStories';
+import { RelatedEditions } from './RelatedEditions';
 import archive from './ArchiveIssue.module.css';
 import { MemoryFrontPage } from './MemoryFrontPage';
 import { StoryCanvas, type SheetData } from './StoryCanvas';
@@ -369,9 +371,11 @@ function ResultBody({
     const id = window.setTimeout(() => setStatus(''), 4800);
     return () => window.clearTimeout(id);
   }, [status]);
-  const story = issues.find(([day]) => day === draft.date);
-  const era = [...issues].reverse().find(([day]) => day.slice(0, 4) <= draft.date.slice(0, 4))?.[0].slice(0, 4) ?? '1960';
-  const backdrop = era === '1960' ? 'seoul-1960-street' : 'eras/' + era;
+  const year = Number(draft.date.slice(0, 4));
+  const annual = sources.get(year);
+  const story = annual?.date === draft.date ? annual : undefined;
+  const fallback = [...issues].reverse().find(([day]) => Number(day.slice(0, 4)) <= year);
+  const backdrop = sceneImage(annual ? year : Number(fallback?.[0].slice(0, 4) ?? 1960));
   const dialUrl = MEMORY_PATHS.maker + '#year=' + draft.date;
   const [phone, setPhone] = useState(false);
   useEffect(() => {
@@ -416,11 +420,11 @@ function ResultBody({
           </div>
         </nav>
       )}
-      <header className={archive.scene} style={{ backgroundImage: `url(/timemachine/${backdrop}.webp)` }}>
+      <header className={archive.scene} style={{ backgroundImage: `url(${backdrop})` }}>
         <div>
-          <time dateTime={draft.date}>{draft.date.replaceAll('-', ' . ')}{story && '　 /　' + story[1]}</time>
-          <h1>{original ? story?.[2] ?? '그날의 서울경제' : '나만의 특별판'}</h1>
-          {original && story && <p>{story[3]}</p>}
+          <time dateTime={draft.date}>{draft.date.replaceAll('-', ' . ')}{story && !story.articleId && '　 /　' + story.source}</time>
+          <h1>{original ? story?.title ?? '그날의 서울경제' : '나만의 특별판'}</h1>
+          {original && story && <p>{story.note}</p>}
         </div>
         <small>시대 배경 · AI 재현</small>
       </header>
@@ -551,8 +555,9 @@ function ResultBody({
           <Printer /> 영수증 인쇄
         </button>
       </div>
+      {original && <RelatedEditions date={issueDate} onPick={pickDate} />}
       <footer className={archive.returnBar}>
-        <Link href={dialUrl}><ArrowLeft size={16}/> {draft.date.replaceAll('-', '.')} 타임머신으로</Link>
+        <Link href={dialUrl}><ArrowLeft size={16}/> 다른 날짜 고르기</Link>
         <Link href={MEMORY_PATHS.collections}>주제로 읽는 시간 →</Link>
       </footer>
       <dialog ref={dialog} className={styles.editor} aria-label="나만의 1면 편집" onClose={() => setEditing(false)}>
@@ -657,7 +662,7 @@ function ArticlesTab({
             </small>
             <strong>{article.title}</strong>
             <span>{article.summary}</span>
-            <em>기사 펼쳐 읽기　↗</em>
+            <em>기사 읽기 →</em>
           </button>
         </li>
       ))}
