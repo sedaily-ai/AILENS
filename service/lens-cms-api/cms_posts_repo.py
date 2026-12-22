@@ -201,7 +201,7 @@ def _fetch_lens_items(cur, pub_id: int, admin_extra: Optional[Dict[str, Any]] = 
             ],
             "paragraphs": row.get("body_json") or [],
             # 본문은 정규화된 문단을 사용하고, 시각 자료의 문단 일치는 상세 응답에서 검사한다.
-            **({key: extra_item[key] for key in ("visuals", "inline_focus") if key in extra_item}
+            **({key: extra_item[key] for key in ("visuals", "inline_focus", "panels", "panel_digest") if key in extra_item}
                if fmt == "letter" else {}),
             "images": _images_with_caption_flags(row.get("images_json") or [], extra_item.get("images") or []),
             "video_url": row["media_url"] if fmt == "video" else None,

@@ -1,5 +1,7 @@
 'use client';
 
+import { validPanel } from './letterPanel';
+import { LetterPanelView } from './LetterPanelView';
 import { renderEvidenceLine, LetterFigure } from './LetterFigure';
 import { focusParts, readingLines } from './readingLines';
 import { visualFor } from './letterVisual';
@@ -67,15 +69,21 @@ export function LetterReadingBody({
           if (b.type === 'p' || b.type === 'lead') return <p key={bi}>{renderInline(b.text, kw, { numbers: true, seen: seenTerms })}</p>;
           return null;
         };
+        const panels = !graphic && Array.isArray(l.panels)
+          ? l.panels.slice(0, 2).filter(p => validPanel(p, l.paragraphs ?? [])) : [];
+        const intro = panels.find(p => p.slot === 'intro');
+        const leadFigure = !graphic && !intro && l.paragraphs?.[0]
+          ? visualFor(l.visuals, l.paragraphs[0]) : undefined;
+        const bodyPanel = panels.find(p => p.slot === 'body');
         const visuals = blocks.map(block =>
-          !graphic && block.type === 'p' ? visualFor(l.visuals, block.text) : undefined
+          !graphic && block.type === 'p' && block.text !== leadFigure?.anchor ? visualFor(l.visuals, block.text) : undefined
         );
         const embedded = visuals.map(v => v && ['quote', 'context', 'topics'].includes(v.kind) ? v : undefined);
         const focus = !graphic && !visuals.some(Boolean) ? l.inline_focus : undefined;
         const focusIndex = focus ? blocks.findIndex(block =>
           block.type === 'p' && block.text === focus.anchor && focusParts(block.text, focus.text)
         ) : -1;
-        const metricIndex = graphic || visuals.some(Boolean) || focusIndex >= 0 ? -1 : blocks.findIndex(block =>
+        const metricIndex = graphic || panels.length || leadFigure || visuals.some(Boolean) || focusIndex >= 0 ? -1 : blocks.findIndex(block =>
           block.type === 'p' && metricIn(block.text) !== undefined
         );
         const rendered = blocks.map((b, bi) => {
@@ -222,6 +230,16 @@ export function LetterReadingBody({
           }
           if (!relay && index === secondHeading && secondHeading > 0) {
             return [<InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />, node];
+          }
+          if (intro && index === firstHeading) {
+            return [<LetterPanelView key="plan-intro" panel={intro} />, node];
+          }
+          if (leadFigure && index === firstHeading) {
+            return [<LetterFigure key="model-intro" visual={leadFigure} />, node];
+          }
+          const block = blocks[index];
+          if (bodyPanel && block.type === 'p' && block.text === bodyPanel.anchor) {
+            return [node, <LetterPanelView key="plan-body" panel={bodyPanel} />];
           }
           const visual = visuals[index];
           if (visual && !embedded[index]) return [node, <LetterFigure key={`visual-${index}`} visual={visual} />];

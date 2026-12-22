@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any, Dict, List
 
 # editor_id 가 NULL 인 글의 표시 명의 (spec §5.1.1) — "편집팀"처럼 딱딱한
@@ -213,6 +215,36 @@ def _penguin_panel(img: dict) -> dict:
                         "quiz": {k: q[k] for k in ("question", "choices", "correct", "answer")}}}
 
 
+def _letter_panels(item: dict) -> dict:
+    panels, paragraphs = item.get("panels"), item.get("paragraphs")
+    if (item.get("format") or item.get("label")) not in ("letter", "레터"):
+        return {}
+    if not isinstance(panels, list) or not 1 <= len(panels) <= 2 or not isinstance(paragraphs, list) or not paragraphs:
+        return {}
+    compact = json.dumps(paragraphs, ensure_ascii=False, separators=(",", ":")).encode()
+    if hashlib.sha256(compact).hexdigest() != item.get("panel_digest"):
+        return {}
+    allowed = {"amounts": (2, 3, 4), "outlook": (4,), "budget": (2,), "wafer": (0,), "rent": (0,),
+               "conditions": (2, 3, 4), "status": (2,), "schedule": (2,), "limits": (2,), "signal": (0,), "campus": (0,)}
+    result = []
+    for panel in panels:
+        if not isinstance(panel, dict):
+            continue
+        kind, slot, anchor, title, rows = (panel.get(k) for k in ("kind", "slot", "anchor", "title", "rows"))
+        if not isinstance(kind, str) or kind not in allowed or slot not in ("intro", "body"):
+            continue
+        if not isinstance(anchor, str) or paragraphs.count(anchor) != 1 or (slot == "intro") != (anchor == paragraphs[0]):
+            continue
+        if not isinstance(title, str) or not 1 <= len(title) <= 60 or not isinstance(rows, list) or len(rows) not in allowed[kind]:
+            continue
+        if not all(isinstance(row, list) and len(row) == 2 and
+                   all(isinstance(cell, str) and 0 < len(cell) <= 50 for cell in row) for row in rows):
+            continue
+        if all(other["slot"] != slot for other in result):
+            result.append(dict(kind=kind, slot=slot, anchor=anchor, title=title, rows=rows))
+    return {"panels": result} if result else {}
+
+
 def _letter_visuals(item: dict) -> dict:
     """편집으로 근거 문단이 바뀐 시각 자료는 내보내지 않는다."""
     candidates = item.get("visuals")
@@ -269,6 +301,7 @@ def shape_lens(post: Dict[str, Any]) -> Dict[str, Any]:
             # bullets만 쓰므로 대개 빈 배열.
             "paragraphs": [x for x in (item.get("paragraphs") or []) if x],
             **_letter_visuals(item),
+            **_letter_panels(item),
             # "웹툰" 포맷 전용 컷(이미지+캡션, 2026-08-19) — webtoon 채널
             # 글의 body_inline.images와 같은 모양({url, caption}), 저장
             # 위치만 이 슬롯.

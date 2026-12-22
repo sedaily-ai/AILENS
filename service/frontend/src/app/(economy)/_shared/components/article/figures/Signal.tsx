@@ -1,32 +1,36 @@
+'use client';
+
+import { useId } from 'react';
 import styles from './story.module.css';
 
 const towers = [44,33,60,40,54,35,24,47,58,34,28,42,23,53,47,36,54,65,34,39,61,50,32,52,70,36,44,59,30,45];
 
 export function Signal() {
+  const uid = useId().replaceAll(':', '');
   return (
     <figure className={`${styles.figure} ${styles.signal}`}>
       <figcaption>전파가 끊기면 어디까지 영향이 갈까</figcaption>
       <div className={styles.switch} role="group" aria-label="통신 상태 비교">
-        <label><input type="radio" name="lens-signal" defaultChecked />평상시</label>
-        <label><input type="radio" name="lens-signal" value="jam" />전파 교란 시</label>
+        <label><input type="radio" name={uid+"-signal"} defaultChecked />평상시</label>
+        <label><input type="radio" name={uid+"-signal"} value="jam" />전파 교란 시</label>
       </div>
       <svg viewBox="0 0 560 270" aria-hidden="true">
         <defs>
-          <linearGradient id="ln-night" x2="0" y2="1">
+          <linearGradient id={uid+"-night"} x2="0" y2="1">
             <stop stopColor="#101c39"/><stop offset="1" stopColor="#35659a"/>
           </linearGradient>
-          <pattern id="ln-windows" width="9" height="10" patternUnits="userSpaceOnUse">
+          <pattern id={uid+"-windows"} width="9" height="10" patternUnits="userSpaceOnUse">
             <path d="M1 3h4" stroke="#8fd5ff" strokeWidth="3"/>
           </pattern>
         </defs>
-        <path fill="url(#ln-night)" d="M0 0H560V270H0Z"/>
+        <path fill={"url(#"+uid+"-night)"} d="M0 0H560V270H0Z"/>
         {[42,144,285,410,526,37,322,478,248,192,119,361].map((x,i)=>
           <circle key={x} cx={x} cy={12+(i*43)%118} r={i%3===0?1.6:1} fill="#c7e7ff" opacity=".65"/>)}
         <circle cx="491" cy="45" r="18" fill="#ffe8af"/>
         <path d="M0 152L65 167 118 159 208 184 275 166 306 174 401 149 520 174 560 166V270H0Z" fill="#264675"/>
         {towers.map((height,i)=><g key={i}>
           <rect x={i*19} y={244-height} width={18} height={height} fill={i%2?'#182d52':'#1e3861'}/>
-          <rect x={i*19+2} y={248-height} width={14} height={height-6} fill="url(#ln-windows)" opacity=".32"/>
+          <rect x={i*19+2} y={248-height} width={14} height={height-6} fill={"url(#"+uid+"-windows)"} opacity=".32"/>
         </g>)}
         <path d="M0 236H560V270H0Z" fill="#0b1830"/>
         <path d="M0 249H560" stroke="#6687b0" strokeWidth="3" strokeDasharray="25 13"/>
