@@ -91,6 +91,7 @@ export function LensViewClient({
   const activeFormat = lensFormatFor(lenses[active], active);
   // 레일 "듣기" — 팟캐스트 시선 탭으로 이동(없으면 항목 숨김).
   // 원문 링크는 사진 유무와 관계없이 기사 머리에 둔다.
+  const showSummary = summary && summary !== lens.headline;
   const sourceLink = lens.source_url ? (
     <a
       href={lens.source_url}
@@ -169,33 +170,50 @@ export function LensViewClient({
 
         <div className="lw">
           <header className="edition-head">
-            <div>
+            <div className="edition-credit">
               {lens.category && <b>{categoryForDataLabel(lens.category)
                 ? <Link href={`/${lensCategorySlug(lens.category)}`}>{displayCategoryLabel(lens.category)}</Link>
                 : lens.category}</b>}
               <time dateTime={lens.published_at ?? lens.date}>{kstDateTimeLabel(lens.published_at) ?? lens.date.replaceAll('-', '.')}</time>
+              {!showSummary && sourceLink}
+              <details className="tools-inline">
+                <summary>읽기 설정 · 공유</summary>
+                <div>
+                  <ArticleSaveButton save={save} />
+                  <ArticleShareButton title={seoHeadline(lens.headline)} url={`${SITE_URL}${lensPath(lens)}`} />
+                  <ArticleFontSizeControl cssVar="--lens-font-scale" storageKey="lens-font-size" />
+                  <ArticlePrintButton />
+                  {policies}
+                </div>
+              </details>
             </div>
             <h1 id="art-h1" data-speakable="headline">{displayHeadline(lens.headline).replaceAll('·', '\u2060·\u2060')}</h1>
-            {summary && summary !== lens.headline && <p data-speakable="summary">{renderInline(summary, [], { numbers: true })}</p>}
+            {showSummary && (
+              <section className="lens-brief">
+                <div className="brief-title">
+                  <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="brief-light" x2="1" y2="1">
+                          <stop stopColor="#127bff" />
+                          <stop offset="1" stopColor="#9143ee" />
+                        </linearGradient>
+                      </defs>
+                      <path fill="url(#brief-light)" d="M9.5 3.5Q11 12 18 13.5Q11 15 9.5 23Q8 15 1 13.5Q8 12 9.5 3.5Z" />
+                      <path fill="#8855ed" d="M18 0Q18.8 4.2 23 5Q18.8 5.8 18 10Q17.2 5.8 13 5Q17.2 4.2 18 0Z" />
+                    </svg>
+                    LENS 요약
+                  </h2>
+                  {sourceLink}
+                </div>
+                <p data-speakable="summary">{renderInline(summary, [], { numbers: true })}</p>
+              </section>
+            )}
           </header>
-          <div className="edition-credit">
-            {sourceLink}
-            {queue && <a className="map-shortcut" href="#read-next">이어서 읽기 ↓</a>}
-            <details className="tools-inline">
-              <summary>읽기 설정 · 공유</summary>
-              <div>
-                <ArticleSaveButton save={save} />
-                <ArticleShareButton title={seoHeadline(lens.headline)} url={`${SITE_URL}${lensPath(lens)}`} />
-                <ArticleFontSizeControl cssVar="--lens-font-scale" storageKey="lens-font-size" />
-                <ArticlePrintButton />
-                {policies}
-              </div>
-            </details>
-          </div>
         </div>
 
         {count > 0 && (
-          <div className="lw" style={{ paddingTop: 22 }}>
+          <div className="lw" style={{ paddingTop: 16 }}>
           <div>
             <FormatPicker lens={lens} lenses={lenses} active={active} mediaDur={mediaDur} select={select} onTabKeyDown={onTabKeyDown} tabRefs={tabRefs} />
 

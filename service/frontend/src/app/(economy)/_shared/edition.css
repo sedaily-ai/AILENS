@@ -254,7 +254,6 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition {--blue:#2855a4;--hair:#e2e6ed}
 .edition .edition-head b {background:transparent;padding:0}
 .edition .edition-head #art-h1 {letter-spacing:-.044em;line-height:1.32!important}
-.edition-credit .map-shortcut {color:#566174;font-weight:500}
 .edition .fmt-bar {border-block:1px solid var(--hair)}
 .edition .fmt-row {gap:0}
 .edition .fmt-row .fmt {
@@ -329,7 +328,6 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
  .edition .fmt-row .fmt-amt {font-size:12px}
  .edition .positions strong {font-size:14px}
  .edition .edition-credit {gap:4px 10px}
- .edition .edition-credit .map-shortcut {font-size:12px}
 }
 .edition:has(.sbar[data-show=true] .compact-formats) .format-links {display:none}
 .edition .sbar-segs {height:2px}
@@ -339,3 +337,31 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition .article-end .media-origin {font-size:13px}
 .edition .article-end .source-info {margin-top:4px}
 .edition .rail:not([open])>nav {display:none}
+
+.edition .lens-brief {
+  margin:0;padding:12px 20px 17px;border-radius:14px;
+  background:linear-gradient(115deg,#f0f6ff,#f7f5ff);
+}
+.brief-title {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:4px}
+.edition .brief-title .lnk {color:#515f79;text-decoration:none;font-weight:550;gap:3px}
+.edition .brief-title .lnk:hover {text-decoration:underline}
+.edition .lens-brief h2 {
+  display:flex;align-items:center;gap:6px;margin:0;
+  color:#4356be;font-weight:750;font-size:14px;line-height:1.4;letter-spacing:-.02em;
+}
+.edition .edition-head .lens-brief p {
+  margin:0;color:#34415a;font-size:calc(17px * var(--lens-font-scale,1));
+  line-height:1.65;overflow-wrap:anywhere;
+}
+.edition .lens-brief strong {font-weight:700;color:#1a2946}
+@media(max-width:639px) {
+  .edition .lens-brief {padding:9px 15px 14px}
+  .edition .edition-head .lens-brief p {font-size:calc(16px * var(--lens-font-scale,1))}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .lens-brief svg path:last-child {transform-box:fill-box;transform-origin:center;animation:brief-shine 1s ease-in-out}
+  @keyframes brief-shine {
+    0% {opacity:.2;transform:scale(.5) rotate(-25deg)}
+    55% {transform:scale(1.12) rotate(8deg)}
+  }
+}
