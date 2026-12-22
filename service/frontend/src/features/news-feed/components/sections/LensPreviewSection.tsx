@@ -12,6 +12,7 @@ import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
+import { PaperGraphic } from './PaperGraphic';
 import { PaperBundles } from './PaperBundles';
 import { ArticleLenses, ARTICLE_LENSES_CSS } from './ArticleLenses';
 import { PaperTakes, PAPER_TAKES_CSS } from './PaperTakes';
@@ -345,6 +346,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                   <span key={k} className="sp-deck-line">{line}</span>
                 ))}
               </span>
+              {!photo && <PaperGraphic post={h} />}
               <FillBody>{leadFit.take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
               <span className="sp-byline">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
               <span className="sp-more">기사 전문 <span aria-hidden>→</span></span>
@@ -357,6 +359,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
                   <ArticleLenses slug={h.id} formats={lensFormats(h)} headline={h.headline} sentences={lensSentences(h)} />
                 </span>
+                <PaperGraphic post={h} />
                 <ArticlePending />
               </Link>
             )}
@@ -376,6 +379,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                         <ArticleLenses quiet slug={second.id} formats={lensFormats(second)} headline={second.headline} sentences={lensSentences(second)} />
                       </span>
                     )}
+                    <PaperGraphic post={second} />
                     {deckLines(second.context).slice(0, 1).map((line, k) => (
                       <span key={k} className="sp-deck-line sp-second-line">{line}</span>
                     ))}
@@ -401,6 +405,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                   <ArticleLenses quiet slug={sideTop.id} formats={lensFormats(sideTop)} headline={sideTop.headline} sentences={lensSentences(sideTop)} />
                 </span>
               )}
+              <PaperGraphic post={sideTop} />
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
               <span className="sp-body">
                 {fitParas(bodySentences(sideTop), sidePhoto ? FIT.sidePhoto : FIT.sideNoPhoto).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}

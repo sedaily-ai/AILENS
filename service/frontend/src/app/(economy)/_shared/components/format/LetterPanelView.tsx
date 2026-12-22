@@ -5,7 +5,7 @@ import { Building2, ChartNoAxesCombined, CircleDollarSign, House, KeyRound, Laye
 import type { LetterPanel } from '@/shared/lib/api/cmsPostTypes';
 import { Campus } from '../article/figures/Campus';
 import { Signal } from '../article/figures/Signal';
-import { amountOf } from './letterPanel';
+import { amountOf } from '@/shared/lib/content/letterPanel';
 import s from './LetterPanelView.module.css';
 
 function Wafer() {
