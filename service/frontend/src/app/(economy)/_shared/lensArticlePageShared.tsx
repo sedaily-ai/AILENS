@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { fetchLensCards, loadArticle, type CmsLens, type LensCard } from '@/shared/lib/api/cmsPostsApi';
-import { latestArticleLinks } from '@/shared/lib/api/todayLettersApi';
+import { readingQueue } from './components/article/readingQueue';
 import { buildPageTitle } from '@/shared/lib/seo/meta/buildPageTitle';
 import { buildSeoDescription } from '@/shared/lib/seo/meta/sanitizeDescription';
 import { clampModifiedIso } from '@/shared/lib/date/date';
@@ -27,26 +27,6 @@ type RouteParams = { year: string; month: string; day: string; slug: string };
 
 // 같은 서버 렌더의 metadata와 본문이 단건 응답과 오류 판정을 공유한다.
 const findLens = cache(loadArticle);
-
-// 하단 "{카테고리} 더 보기"(같은 카테고리 최신 3건)와 "관련 기사"(같은 하위 카테고리 최대 4건,
-// 앞 3건과 겹치지 않게)를 한 번에 뽑는다 — 이미 받아온 전체 목록에서 거르므로 추가 API 호출 없음.
-// 카테고리가 없는 글(미분류)은 카테고리 무관 최신으로 폴백.
-function findOtherLens(
-  cards: LensCard[],
-  slug: string,
-  current: CmsLens | null,
-): { more: LensCard[]; related: LensCard[] } {
-  const items = cards.filter((l) => l.id !== slug);
-  if (!current?.category) return { more: items.slice(0, 3), related: [] };
-  const currentSlug = categoryForDataLabel(current.category)?.slug;
-  const sameCat = items.filter((l) => (currentSlug ? categoryForDataLabel(l.category)?.slug === currentSlug : l.category === current.category));
-  const more = sameCat.slice(0, 3);
-  const taken = new Set(more.map((l) => l.id));
-  const related = current.subcategory
-    ? sameCat.filter((l) => l.subcategory === current.subcategory && !taken.has(l.id)).slice(0, 4)
-    : [];
-  return { more, related };
-}
 
 // 이전/다음 기사 — 같은 카테고리 안에서 발행 시각 순. "이전"=더 오래된 글, "다음"=더 최근 글.
 // 카테고리가 없는 글은 전체 목록 기준. 이미 받아온 전체 목록에서 고르므로 추가 API 호출은 없다.
@@ -296,9 +276,10 @@ export async function LensArticlePageContent(
   // 링크 목록과 공유 사진 확인은 서로 기다릴 필요가 없다.
   const [cards, shareImages] = await Promise.all([fetchLensCards(), pickShareImages(lens)]);
   const tList = performance.now();
-  const { more: otherLens, related: relatedLens } = findOtherLens(cards, slug, lens);
-  const hotLetters = latestArticleLinks(cards);
   const neighbors = findNeighbors(cards, slug, lens);
+  const skip = [neighbors.prev, neighbors.next].flatMap(article => article ? [article.id] : []);
+  const feature = letterFeature(lens);
+  const queue = readingQueue(cards, lens, skip, feature?.topics);
   const jsonLd = buildJsonLd(lens, shareImages);
   const tEnd = performance.now();
   console.log(`[detail-timing] ${JSON.stringify({
@@ -316,7 +297,7 @@ export async function LensArticlePageContent(
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
-      <LensViewClient feature={letterFeature(lens)} slug={slug} initialLens={lens} otherLens={otherLens} relatedLens={relatedLens} neighbors={neighbors} initialHotLetters={hotLetters} />
+      <LensViewClient feature={feature} slug={slug} initialLens={lens} queue={queue} neighbors={neighbors} />
     </>
   );
 }

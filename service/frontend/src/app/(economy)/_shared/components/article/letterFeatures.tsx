@@ -4,6 +4,7 @@ import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 const features = [
   {
     "story": "drone",
+    "topics": ['드론', '원전'],
     "source": "https://www.sedaily.com/article/20129368",
     "terms": [
       "공유",
@@ -14,6 +15,7 @@ const features = [
   },
   {
     "story": "futures",
+    "topics": ['무기한 선물', '레버리지'],
     "source": "https://www.sedaily.com/article/20129371",
     "terms": [
       "25%",
@@ -27,6 +29,7 @@ const features = [
   },
   {
     "story": "wind",
+    "topics": ['해상풍력', '풍력'],
     "source": "https://www.sedaily.com/article/20129377",
     "terms": [
       "2029년 7월",
@@ -37,6 +40,7 @@ const features = [
   },
   {
     "story": "campus",
+    "topics": ['대학도시', '대학 부지', '국립대', '사립대', '캠퍼스', '지방대'],
     "source": "https://www.sedaily.com/article/20129372",
     "terms": [
       "기부채납",
@@ -54,6 +58,7 @@ export function letterFeature(lens: CmsLens) {
   const body = lens.lenses?.find(item => item.label === '레터')?.paragraphs?.join(' ') ?? '';
   if (!entry.terms.every(term => body.includes(term))) return;
   return {
+    topics: entry.topics,
     summary: entry.summary,
     // 대드론 편은 최초 보도를 단정하는 첫 장면 대신 재밍 원리를 설명하는 3~5컷을 발췌한다.
     sampleStart: entry.story === 'drone' ? 2 : 0,

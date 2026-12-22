@@ -1,143 +1,70 @@
+'use client';
+
 import Image from 'next/image';
-import { displayHeadline } from '@ailens/domain';
 import Link from 'next/link';
-import type { CmsLens, LensCard } from '@/shared/lib/api/cmsPostsApi';
-import type { LatestArticleLink } from '@/shared/lib/api/todayLettersApi';
-import { kstDateTimeLabel } from '@/shared/lib/date/date';
-import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
-import { lensCategorySlug, lensPath } from '@ailens/domain';
-import { categoryForDataLabel, displayCategoryLabel } from '@ailens/domain';
+import { ArrowUpRight, ArrowRight, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { categoryForDataLabel } from '@ailens/domain';
+import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { trackEvent } from '@/shared/lib/tracking/trackEvent';
+import type { ReadingItem } from './readingQueue';
+import './readingQueue.css';
 
-// 기사 하단 구획 — 영문 사이트(en.sedaily.com) 상세의 "More in 카테고리 / Related articles / Most read" 구조를 따라 본문 폭 안에서 더 읽을거리를 제공한다.
-// 서버 컴포넌트라 JS 없이 초기 HTML에 링크가 들어가 크롤러·내부 링크 구조에 도움이 된다.
-//
-// 스타일: 박스·그림자 없이 헤어라인과 타이포 위계만 쓴다. 제목은 세리프(.af-serif), 구역 이름표는 작은 자간 라벨(.af-label).
-
-const SERIF = '"Noto Serif KR", serif';
-
-function dateShort(l: LensCard): string {
-  return kstDateTimeLabel(l.published_at) ?? l.date.replaceAll('-', '.');
-}
-
-export function ArticleFooterStyles() {
+function Artwork({card, wide}: {card: ReadingItem; wide?: boolean}) {
+  const [failed,setFailed] = useState(false);
   return (
-    <style>{`
-      .af-label { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #6b7280; margin: 0 0 14px; }
-      .af-serif { font-family: ${SERIF}; font-weight: 700; color: #111827; letter-spacing: -0.015em;
-        word-break: keep-all; text-wrap: balance; }
-      .af-meta { font-size: 12.5px; color: #9ca3af; margin-top: 6px; }
-      /* 스케치 톤 — 섹션 윗선만 손으로 그은 획, 목록 항목 사이는 선 없이 여백으로(선이 많으면 어지러움, 2026-10-01). */
-      .af-sec { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.6 C 90 1.8, 170 6.6, 280 3.4 S 450 5.8, 560 3.2 S 650 4.6, 698 3.6' fill='none' stroke='%23111827' stroke-opacity='0.32' stroke-width='1.7' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") top / 100% 8px no-repeat; padding-top: 26px; margin-top: 56px; }
-      .af-sec + .af-sec { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.6 C 90 1.8, 170 6.6, 280 3.4 S 450 5.8, 560 3.2 S 650 4.6, 698 3.6' fill='none' stroke='%23111827' stroke-opacity='0.16' stroke-width='1.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") top / 100% 8px no-repeat; margin-top: 40px; }
-      .af-link:hover .af-serif { text-decoration: underline; text-underline-offset: 3px; }
-      .af-more-lead { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 20px; align-items: start;
-        text-decoration: none; padding-bottom: 20px; }
-      .af-more-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
-      .af-more-grid a { display: block; text-decoration: none; padding: 16px 0 12px; background: none; }
-      .af-all { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 8px;
-        font-size: 14px; font-weight: 700; color: #111827; text-decoration: none; }
-      .af-all:hover { text-decoration: underline; text-underline-offset: 3px; }
-      .af-rel { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
-      .af-rel a { display: block; text-decoration: none; padding: 16px 0 12px; background: none; }
-      .af-most a { display: flex; align-items: baseline; gap: 16px; text-decoration: none; padding: 16px 0 12px;
-        background: none; }
-      .af-most-n { flex-shrink: 0; width: 18px; font-size: 15px; font-weight: 800; color: #5b8def;
-        font-variant-numeric: tabular-nums; }
-      .af-tags a { font-size: 14px; color: #5b8def; text-decoration: none; margin-right: 14px; }
-      .af-tags a:hover { text-decoration: underline; text-underline-offset: 3px; }
-      @media (max-width: 640px) {
-        .af-more-lead { grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; }
-        .af-more-grid, .af-rel { grid-template-columns: 1fr; }
-      }
-    `}</style>
+    <span className="rq-art" aria-hidden>
+      {card.photo && !failed
+        ? <Image src={card.photo} alt="" fill sizes={wide ? '(max-width: 640px) 80vw, 334px' : '98px'} onError={() => setFailed(true)} />
+        : <span className="rq-type">LENS</span>}
+    </span>
   );
 }
 
-/** 카테고리·하위 카테고리 해시태그 — 각 카테고리 아카이브로 링크. */
-export function ArticleTags({ lens }: { lens: CmsLens }) {
-  const tags: { label: string; href: string }[] = [];
-  // 9개 분류(옛 이름 포함)에 없는 값이면 목록 주소가 없으므로(/news는 404) 태그를 만들지 않는다.
-  const cat = categoryForDataLabel(lens.category);
-  if (cat) {
-    tags.push({ label: cat.label, href: `/${cat.slug}` });
-    if (lens.subcategory) tags.push({ label: lens.subcategory, href: `/${cat.slug}?sub=${encodeURIComponent(lens.subcategory)}` });
+function Related({items,open}: {items: ReadingItem[]; open: (item:ReadingItem)=>void}) {
+  const row = useRef<HTMLDivElement>(null);
+  const [edges,setEdges] = useState({start:true,end:false});
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    function update() {
+      if (!el) return;
+      const start = el.scrollLeft <= 2;
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+      setEdges(old => old.start === start && old.end === end ? old : {start,end});
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(el);
+    el.addEventListener('scroll', update, {passive:true});
+    update();
+    return () => {observer?.disconnect(); el.removeEventListener('scroll',update);};
+  }, []);
+  function move(direction:number) {
+    const el = row.current;
+    if (!el || el.children.length < 2) return;
+    const step = el.children[1].getBoundingClientRect().left - el.children[0].getBoundingClientRect().left;
+    el.scrollBy({left:direction * step,behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
-  if (tags.length === 0) return null;
   return (
-    <nav aria-label="기사 태그" className="af-tags" style={{ marginTop: 28 }}>
-      {tags.map((t) => (
-        <Link key={t.label} href={t.href}>
-          #{t.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-/** "{카테고리} 더 보기" — 같은 카테고리 최신 글: 큰 1건 + 작은 2건. */
-export function MoreInCategory({ lens, items }: { lens: CmsLens; items: LensCard[] }) {
-  if (items.length === 0 || !lens.category) return null;
-  const [lead, ...rest] = items;
-  const leadPhoto = pickLensPhoto(lead);
-  return (
-    <section className="af-sec" aria-labelledby="af-more">
-      <h2 id="af-more" className="af-label">
-        {displayCategoryLabel(lens.category)} 더 보기
-      </h2>
-      <Link href={lensPath(lead)} className="af-more-lead af-link">
-        <span>
-          <span className="af-serif" style={{ display: 'block', fontSize: 'clamp(19px, 2.6vw, 24px)', lineHeight: 1.35 }}>
-            {displayHeadline(lead.headline)}
-          </span>
-          <span className="af-meta" style={{ display: 'block' }}>
-            {lead.subcategory ?? lead.category} · {dateShort(lead)}
-          </span>
-        </span>
-        {leadPhoto && (
-          <span style={{ position: 'relative', display: 'block', aspectRatio: '3 / 2', background: '#f3f4f6', overflow: 'hidden' }}>
-            <Image src={leadPhoto} alt="" fill sizes="200px" style={{ objectFit: 'cover' }} />
-          </span>
-        )}
-      </Link>
-      {rest.length > 0 && (
-        <div className="af-more-grid">
-          {rest.map((l) => (
-            <Link key={l.id} href={lensPath(l)} className="af-link">
-              <span className="af-serif" style={{ display: 'block', fontSize: 16, lineHeight: 1.4 }}>
-                {displayHeadline(l.headline)}
+    <section aria-labelledby="rq-more" data-own-swipe>
+      <div className="rq-heading">
+        <h2 id="rq-more">이어서 읽기</h2>
+        {!(edges.start && edges.end) && <div className="rq-move">
+          <button type="button" disabled={edges.start} aria-label="앞쪽 추천 보기" onClick={()=>move(-1)}><ChevronLeft size={19}/></button>
+          <button type="button" disabled={edges.end} aria-label="뒤쪽 추천 보기" onClick={()=>move(1)}><ChevronRight size={19}/></button>
+        </div>}
+      </div>
+      <div className="rq-rail" ref={row}>
+        {items.map(card => (
+          <Link className="rq-feature" href={card.href} prefetch={false} key={card.id} onClick={()=>open(card)}>
+            <Artwork card={card} wide />
+            <span className="rq-caption"><strong>{card.title}</strong>
+              <span>
+                <span className="rq-topic">{card.label}</span>
+                {card.label !== card.category && <span>{card.category} · </span>}
+                {card.date.slice(0,5)}
+                <ArrowUpRight size={21} aria-hidden/>
               </span>
-              <span className="af-meta" style={{ display: 'block' }}>
-                {l.subcategory ?? displayCategoryLabel(l.category)} · {dateShort(l)}
-              </span>
-            </Link>
-          ))}
-        </div>
-      )}
-      {categoryForDataLabel(lens.category) && (
-        <Link href={`/${lensCategorySlug(lens.category)}`} className="af-all">
-          {displayCategoryLabel(lens.category)} 전체 보기 <span aria-hidden>→</span>
-        </Link>
-      )}
-    </section>
-  );
-}
-
-/** "관련 기사" — 같은 하위 카테고리 글. */
-export function RelatedArticles({ items }: { items: LensCard[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className="af-sec" aria-labelledby="af-rel">
-      <h2 id="af-rel" className="af-label">
-        관련 기사
-      </h2>
-      <div className="af-rel">
-        {items.map((l) => (
-          <Link key={l.id} href={lensPath(l)} className="af-link">
-            <span className="af-serif" style={{ display: 'block', fontSize: 16, lineHeight: 1.4 }}>
-              {displayHeadline(l.headline)}
-            </span>
-            <span className="af-meta" style={{ display: 'block' }}>
-              {dateShort(l)}
             </span>
           </Link>
         ))}
@@ -146,33 +73,52 @@ export function RelatedArticles({ items }: { items: LensCard[] }) {
   );
 }
 
-/** "최신 기사" — 본문 폭 안에 배치한 최신 글 목록. */
-export function MostRead({ items }: { items: LatestArticleLink[] }) {
-  if (!items || items.length === 0) return null;
+function Latest({items,open}:{items:ReadingItem[];open:(item:ReadingItem)=>void}) {
+  const [filter,setFilter] = useState('');
+  const choices = [...new Set(items.map(card => card.category))];
+  const list = filter ? items.filter(card=>card.category===filter) : items.slice(0,12);
+  const entries = list.map(card=>(
+    <Link className="rq-story" key={card.id} href={card.href} prefetch={false} onClick={()=>open(card)}>
+      <span><span className="rq-meta"><b>{card.category}</b>{card.date}</span><strong>{card.title}</strong></span>
+      <Artwork card={card}/>
+    </Link>
+  ));
   return (
-    <section className="af-sec" aria-labelledby="af-most">
-      <h2 id="af-most" className="af-label">
-        최신 기사
-      </h2>
-      <ol className="af-most" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-        {items.map((c, i) => (
-          <li key={c.letterId}>
-            <Link href={c.href} className="af-link">
-              <span className="af-most-n" aria-hidden>
-                {i + 1}
-              </span>
-              <span style={{ minWidth: 0 }}>
-                <span className="af-serif" style={{ display: 'block', fontSize: 16, lineHeight: 1.4 }}>
-                  {c.title}
-                </span>
-                <span className="af-meta" style={{ display: 'block' }}>
-                  {c.dateLabel}
-                </span>
-              </span>
-            </Link>
-          </li>
+    <section className="rq-fresh" aria-labelledby="rq-latest">
+      <div className="rq-heading">
+        <h2 id="rq-latest">최신 레터</h2>
+        <Link href="/lens" className="rq-all">전체 보기 <ArrowRight size={16} aria-hidden/></Link>
+      </div>
+      {choices.length > 1 && <div data-own-swipe className="rq-options" role="group" aria-label="최신 레터 분야">
+        {['', ...choices].map(label=>(
+          <button key={label} type="button" aria-pressed={filter===label} onClick={()=>{
+            setFilter(label);
+            trackEvent('article_latest_filter',{category:label || 'all'});
+          }}>{label || '전체'}</button>
         ))}
-      </ol>
+      </div>}
+      <div className="rq-list">{entries.slice(0,4)}</div>
+      {entries.length>4 && <details className="rq-extra" key={filter}>
+        <summary><span>레터 {entries.length-4}편 더 보기</span><span>접기</span><ChevronDown size={17}/></summary>
+        <div className="rq-list">{entries.slice(4)}</div>
+      </details>}
     </section>
+  );
+}
+
+export function ReadingQueue({lens,related,latest}: {lens:CmsLens;related:ReadingItem[];latest:ReadingItem[]}) {
+  const category = categoryForDataLabel(lens.category);
+  const select = (section:string) => (item:ReadingItem) => trackEvent('article_recommendation_click',{
+    article_id:lens.id,to_article_id:item.id,category:item.category,section,
+  });
+  return (
+    <div className="rq">
+      {category && <nav className="rq-tags" aria-label="기사 태그">
+        <Link href={`/${category.slug}`}>#{category.label}</Link>
+        {lens.subcategory && <Link href={`/${category.slug}?sub=${encodeURIComponent(lens.subcategory)}`}>#{lens.subcategory}</Link>}
+      </nav>}
+      {related.length>0 && <Related items={related} open={select('related')}/>}
+      {latest.length>0 && <Latest items={latest} open={select('latest')}/>}
+    </div>
   );
 }

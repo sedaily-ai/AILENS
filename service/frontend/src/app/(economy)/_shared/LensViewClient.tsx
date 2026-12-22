@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import { displayHeadline, seoHeadline } from '@ailens/domain';
 import Link from 'next/link';
-import type { CmsLens, LensCard } from '@/shared/lib/api/cmsPostsApi';
+import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import {
@@ -13,7 +13,7 @@ import {
   pickLensPhoto,
   READING_ACCENT,
 } from '@/shared/constants/lensPerspectives';
-import type { LatestArticleLink } from '@/shared/lib/api/todayLettersApi';
+import type { ReadingItem } from './components/article/readingQueue';
 import { ArticlePageShell } from '@/widgets/ArticlePageShell';
 import { GoogleIcon } from '@/shared/ui/icons/SocialShareIcons';
 import { ArticleShareButton } from '@/shared/ui/article/ArticleShareButton';
@@ -37,13 +37,7 @@ import { ArticleSaveButton, ArticleSaveToast, useArticleSaveAction } from './com
 import { ArticleNeighborLinks, ArticleNeighborNav, type ArticleNeighbor } from './components/article/ArticleNeighborNav';
 import './edition.css';
 import { LENS_VIEW_CSS } from './lensViewStyles';
-import {
-  ArticleFooterStyles,
-  ArticleTags,
-  MoreInCategory,
-  MostRead,
-  RelatedArticles,
-} from './components/article/ArticleFooterSections';
+import { ReadingQueue } from './components/article/ArticleFooterSections';
 
 // "오늘의 이슈, 4가지 시선" 상세.
 // 박스 대신 타이포 위계(헤드라인 40 > 질문 32 > 역할명 24 > 리드 18 > 본문 16 > 메타 13)와 헤어라인으로 구조를 만든다.
@@ -55,19 +49,15 @@ import {
 export function LensViewClient({
   slug,
   initialLens = undefined,
-  otherLens = [],
-  relatedLens = [],
+  queue,
   neighbors,
-  initialHotLetters,
   feature,
 }: {
   feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: React.ReactNode };
   slug: string;
   initialLens?: CmsLens | null;
-  otherLens?: LensCard[];
-  relatedLens?: LensCard[];
+  queue: {related: ReadingItem[]; latest: ReadingItem[]};
   neighbors?: { prev: ArticleNeighbor | null; next: ArticleNeighbor | null };
-  initialHotLetters?: LatestArticleLink[];
 }) {
   const { lens, active, count, dir, showDesc, mediaDur, noteDur, tabRefs, select, onTabKeyDown } = useLensFormatTabs(slug, initialLens);
   // 기사 저장 — 레일과 좁은 화면 도구 줄이 같은 상태를 쓰도록 한 번만 만든다(상태 확인 요청도 한 번).
@@ -261,21 +251,9 @@ export function LensViewClient({
           </div>
         )}
 
-        {/* ── 하단 구획 ── 태그 → {카테고리} 더 보기 → 관련 기사 → 최신 기사. */}
-        <div className="lw" style={{ paddingTop: 8, paddingBottom: 40 }}>
-          <ArticleFooterStyles />
+        <div className="lw" id="read-next">
+          <ReadingQueue key={lens.id} lens={lens} related={queue.related} latest={queue.latest} />
           {neighbors && <ArticleNeighborLinks articleId={lens.id} prev={neighbors.prev} next={neighbors.next} />}
-          <ArticleTags lens={lens} />
-          <MoreInCategory lens={lens} items={otherLens} />
-          <RelatedArticles items={relatedLens} />
-          <MostRead items={initialHotLetters ?? []} />
-
-          <div style={{ marginTop: 56, paddingTop: 20, borderTop: '1px solid #e5e7eb' }}>
-            <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', margin: '0 0 4px', lineHeight: 1.5 }}>
-              일상 속의 모든 소식, 신속하고 정확한 전달
-            </p>
-            <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>통찰력 있는 이야기 · 인스타그램 @lens.sedaily</p>
-          </div>
         </div>
       </main>
     </ArticlePageShell>

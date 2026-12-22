@@ -24,7 +24,7 @@ export interface ArticleNeighbor {
 type Neighbors = { prev: ArticleNeighbor | null; next: ArticleNeighbor | null };
 
 const IGNORE_TOUCH = 'audio, video, iframe, input, textarea, select, [data-own-swipe], .aap-script, .aap-wavewrap, [role=slider], [role=tablist]';
-const IGNORE_KEY = 'input, textarea, select, [contenteditable=true], [role=tab], [role=slider], audio, video';
+const IGNORE_KEY = '[data-own-swipe], input, textarea, select, [contenteditable=true], [role=tab], [role=slider], audio, video';
 const EDGE_GUARD = 24;
 const MAX_FOLLOW = 56;
 

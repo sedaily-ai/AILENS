@@ -39,7 +39,8 @@ export function ArticleStickyBar({
       raf = 0;
       const covers = main.querySelector('.fmt-bar');
       setPastCovers(!!covers && covers.getBoundingClientRect().bottom < BAR_HEIGHT);
-      setShow(h1.getBoundingClientRect().bottom < BAR_HEIGHT);
+      const footer = document.getElementById('read-next');
+      setShow(h1.getBoundingClientRect().bottom < BAR_HEIGHT && (!footer || footer.getBoundingClientRect().top > BAR_HEIGHT));
       const m = main.getBoundingClientRect();
       const total = m.height - window.innerHeight;
       const p = total > 0 ? Math.min(1, Math.max(0, -m.top / total)) : 0;
