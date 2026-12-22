@@ -153,3 +153,17 @@ def test_content_subhead_starting_with_label_word_is_not_a_label():
     assert ls.style_problems("[리드] 리드입니다.\n\n◾ 숫자 하나로 보는 판단 기준\n본문입니다.\n") == []
     for head in ("◾ 숫자: 22조", "◾ 📊 숫자 — 22조", "◾ 숫자", "◾ 소식:"):
         assert any("고정 라벨" in x for x in ls.style_problems(f"[리드] 리드입니다.\n\n{head}\n본문입니다.\n")), head
+
+
+def test_missing_information_is_not_a_chapter():
+    for title in ("아직 확인되지 않은 것들", "아직 확정되지 않은 규모와 대책"):
+        assert any("고정 라벨" in p for p in ls.style_problems("◾ " + title))
+    assert not any("고정 라벨" in p for p in ls.style_problems("◾ 국무조정실이 부인한 두 가지"))
+
+
+def test_byline_exclusive_and_poll_use_input_metadata():
+    source = "[원문 기자명] 김태호·김지영\n[원문 제목] [단독]기사"
+    assert len(ls.attribution_problems("[리드] 김태호 기자의 보도입니다.", source)) == 3
+    raw = "[리드] 서울경제 김태호·김지영 기자가 단독 보도했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다"
+    assert ls.attribution_problems(raw, source) == []
+    assert ls.attribution_problems("◾ 투표: 질문\n① 가 ② 나 ③ 다", "본문") == []

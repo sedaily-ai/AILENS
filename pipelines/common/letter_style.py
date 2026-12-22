@@ -103,11 +103,12 @@ def style_problems(raw: str) -> list[str]:
         problems.append("리드 첫 문장이 질문 — 장면이나 숫자로 시작한다")
 
     n = vote_choice_count(raw)
-    if n is not None and n < 3:
-        problems.append(f"투표 선택지 {n}개 — 정확히 3개로 쓰거나 투표 칸을 지운다")
+    if n is not None and n != 3:
+        problems.append(f"투표 선택지 {n}개 — 정확히 3개로 쓴다")
 
     bad_heads = [l for l in _lines(raw) if l.startswith("◾") and not re.match(r"^◾\s*투표", l)
-                 and (_OLD_LABEL_RE.match(l) or _EMOJI_RE.search(l))]
+                 and (_OLD_LABEL_RE.match(l) or _EMOJI_RE.search(l)
+                      or re.match(r"^◾\s*아직\s*(?:확인|확정)되지\s*않은", l))]
     if bad_heads:
         problems.append("소제목에 고정 라벨·이모지: " + " / ".join(h[:30] for h in bad_heads[:3]))
     block_heads = [l for l in _lines(raw) if _BLOCK_NAME_HEAD_RE.match(l)]
@@ -170,3 +171,16 @@ def article_char_count(content: str) -> int:
 
 def is_brief_article(content: str) -> bool:
     return article_sentence_count(content) <= BRIEF_MAX_SENTENCES or article_char_count(content) < BRIEF_MIN_CHARS
+
+def attribution_problems(raw: str, source: str) -> list[str]:
+    """레터 입력에 명시된 취재 정보만 재작성 피드백으로 사용한다."""
+    body = _body_text(raw)
+    issues = []
+    byline = re.search(r"^\[원문 기자명\] (.+)$", source, re.M)
+    if byline and any(name not in body for name in byline[1].split("·")):
+        issues.append("기자명 누락 — 원문 기자명을 본문에 쓴다")
+    if re.search(r"^\[원문 제목\] *\[단독\]", source, re.M) and "단독" not in body:
+        issues.append("단독 보도 누락 — 리드나 첫 본문에 출처와 함께 밝힌다")
+    if vote_choice_count(raw) is None:
+        issues.append("투표 누락 — 기사에 근거한 선택지 3개를 쓴다")
+    return issues

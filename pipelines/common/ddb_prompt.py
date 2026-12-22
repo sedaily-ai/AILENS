@@ -25,6 +25,8 @@ _FILESYSTEM_FALLBACK = (
 
 
 def _read_filesystem(category: str, name: str) -> str:
+    if (category, name) == ("letters", "published"):
+        return (Path(__file__).resolve().parents[1] / "letters" / "published.md").read_text(encoding="utf-8")
     path = _FILESYSTEM_FALLBACK / category / f"{name}.md"
     return path.read_text(encoding="utf-8")
 
@@ -38,7 +40,7 @@ def load_prompt(category: str, name: str = "published") -> str:
     if override:
         print(f"[ddb_prompt] {category}/{name} (시험용 파일 덮어쓰기: {override})")
         return Path(override).read_text(encoding="utf-8")
-    # 컨테이너에는 파일시스템 사본(service/backend/prompts)이 없어 폴백이 실패한다.
+    # 레터만 컨테이너에 파일 사본이 있다.
     # lens-cms-api 일시 장애(시간 초과·404)는 몇 초 뒤 복구되므로 폴백 전에 대기하며 재시도한다.
     last_err: Exception | None = None
     for attempt in range(1, _MAX_ATTEMPTS + 1):
