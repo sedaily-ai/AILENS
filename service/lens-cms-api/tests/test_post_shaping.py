@@ -143,3 +143,20 @@ def test_letter_embedded_visuals_require_the_unchanged_paragraph():
         fields = {"visuals": [dict(kind=kind, items=items, anchor=anchor)]}
         assert shaping._letter_visuals(dict(label="레터", paragraphs=[anchor], **fields)) == fields
         assert not shaping._letter_visuals(dict(label="레터", paragraphs=[anchor + " 정정"], **fields))
+
+
+def test_letter_visuals_survive_public_rendition_lookup():
+    paragraph = "일자리·금융·주거 등 세 분야입니다."
+    cur = MagicMock()
+    row = {"format": "letter", "body_json": [paragraph], "media_url": None}
+    cur.fetchall.return_value = [row]
+    post = _post()
+    for key, value in (("visuals", [{"kind": "topics", "anchor": paragraph, "items": ["일자리", "금융", "주거"]}]),
+                       ("inline_focus", {"anchor": paragraph, "text": "세 분야"})):
+        extra = {"body_inline": {"lenses": [{"label": "레터", key: value}]}}
+        for text in (paragraph, "정정 본문"):
+            row["body_json"] = [text]
+            post["body_inline"]["lenses"] = cms_repo._fetch_lens_items(cur, 1, extra)
+            letter = shaping.shape_lens(post)["lenses"][0]
+            assert letter.get(key) == (value if text == paragraph else None)
+            assert key not in shaping.shape_lens_summary(post)["lenses"][0]
