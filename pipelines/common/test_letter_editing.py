@@ -192,3 +192,43 @@ def test_repeated_prices_and_unsupported_margin():
     assert any("영업이익률" in p for p in issues)
     fixed = raw.replace("영업이익률", "영업이익").replace("- " + values, "- 내년 상승 후 하락합니다.")
     assert not any("같은 가격" in p or "영업이익률" in p for p in attribution_problems(fixed, source))
+
+
+def test_price_order_and_quote_boundaries():
+    from letter_editing import plan_letter
+    source = (
+        "[원문 보도일 (사건일과 구분)] 2026-12-20\n[원문 제목] 가격 전망\n\n"
+        "발표자는 “조사가 끝났다. 자료를 공개한다”고 말했다.\n"
+        "내년 2.36달러까지 오를 가격은 2030년에는 올해보다 낮아진다. 매출은 늘 전망이다. 판매량이 더 크게 늘기 때문이다."
+    )
+    plan = plan_letter(source)
+    assert plan and plan.topic == "가격 전망"
+    assert [(r.paragraph, r.sentence) for r in plan[1:]] == [(2, 2), (2, 1), (2, 3)]
+    assert all(ref.text in source for ref in plan[1:])
+    assert plan_letter(source.replace(" 판매량이", "\n판매량이")) is None
+
+
+def test_rules_use_three_distinct_sentences_not_metadata():
+    from letter_editing import plan_letter
+    source = (
+        "[원문 제목] 개정안 발표\n정부가 회의를 제안했다.\n"
+        "관계자는 “논의 중이다. 곧 공개한다”고 말했다. 개정안은 기간을 7일 이내로 제한한다. 업계가 우려했다."
+    )
+    plan = plan_letter(source)
+    assert plan and plan.lead.sentence == 2 and plan.body.sentence == 3
+    assert plan_letter(source.replace(" 업계가 우려했다.", "\n\n---\n[공용 팩트시트]\n업계가 우려했다.")) is None
+    assert plan_letter(source + " 정부는 보도를 반박했다.") is None
+    assert plan_letter(source + " 서울경제가 조사기관에 의뢰했다.") is None
+    assert plan_letter("[원문 제목] 개정안 발표\n정부가 회의를 제안했다. 개정안은 기간을 제한해 업계가 우려했다.") is None
+    assert "리드 — 2문단 2문장" in editing_note(source, use_plan=True)
+    assert "원문 본문 기준 편집안" not in editing_note(source)
+    assert editing_note("짧은 기사", use_plan=True) == editing_note("짧은 기사")
+
+
+def test_benefits_and_announcement_plans_skip_side_topics():
+    from letter_editing import plan_letter
+    fees = "수수료 경쟁이 시작됐다.\n가사는 수수료를 면제하되 세금은 부과한다.\n나사는 두 비용을 모두 면제한다."
+    assert plan_letter(fees).body.paragraph == 3
+    policy = "[원문 제목] 공공기관 이전 발표\n공공기관 이전을 추진한다.\n심의를 거쳐 발표한다.\n"
+    assert plan_letter(policy + "종사자 지원 방안을 검토한다.").lead.paragraph == 2
+    assert plan_letter(policy + "아울러 별도 지원 방안을 검토한다.") is None

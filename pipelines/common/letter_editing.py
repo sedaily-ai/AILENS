@@ -1,5 +1,6 @@
 """원문 단서로 해당 기사에 필요한 편집 방향 하나를 고른다."""
 import re
+from typing import NamedTuple
 
 from claim_guard import original_article
 
@@ -38,11 +39,15 @@ def commissioned_by_paper(article: str) -> str | None:
     return match[1] if match else None
 
 
+def _paragraphs(article: str) -> list[str]:
+    return [line.strip() for line in article.splitlines()
+            if line.strip() and not line.strip().startswith("[원문 ")]
+
+
 def side_topics(article: str) -> dict[int, str]:
     """추가 안건으로 전환하는 문단의 위치만 반환한다. 원문과 반론은 보존한다."""
     title = re.search(r"^\[원문 제목\] (.+)$", article, re.M)
-    paragraphs = [line.strip() for line in article.splitlines()
-                  if line.strip() and not line.strip().startswith("[원문 ")]
+    paragraphs = _paragraphs(article)
     if not title or len(paragraphs) < 3:
         return {}
     terms = {term for term in re.findall(r"[가-힣A-Za-z]{2,}", title[1])
@@ -75,11 +80,120 @@ def price_turn_years(article: str) -> set[str]:
     return years
 
 
-def editing_note(source: str) -> str:
+class Evidence(NamedTuple):
+    paragraph: int
+    sentence: int
+    text: str
+
+
+class LetterPlan(NamedTuple):
+    topic: str
+    summary: Evidence
+    lead: Evidence
+    body: Evidence
+
+
+# 각 행은 요약, 도입, 첫 본문에 필요한 단서다. 단서가 부족하면 억지로 채우지 않는다.
+_ROLES = {
+    "가격 전망": (
+        (r"매출.{0,60}(?:증가|늘|상승|성장)", "매출 등 결과와 전망 주체만. 가격 수치는 리드에 남긴다"),
+        (r"내년.{0,48}(?:오를|오른 뒤|상승한 뒤).{0,80}20\d{2}년", "내년 상승 후 하락. 같은 기준의 비교값과 단위를 시점별로 나눈다"),
+        (r"(?:판매량|물량).{0,15}(?:늘|증가)", "물량 변화가 어떤 영향을 주는지 원문 범위에서 설명한다"),
+    ),
+    "개정안": (
+        (r"제안|발의|입법예고|입법 예고", "누가 어떤 조치를 제안했는지와 진행 단계"),
+        (r"(?:개정안|규칙|법안).{0,140}(?:허용|제한|이내)", "개정안대로라면 달라질 조건을 한 문장에 하나씩. 날짜와 긴 법령명은 뒤로"),
+        (r"우려|반발|환영|축소될|주장했", "영향받는 당사자의 반응과 그 근거"),
+    ),
+    "혜택": (
+        (r"경쟁|유치|확보|이탈", "혜택을 내건 배경"),
+        (r"면제.{0,48}(?:부과|별도|제외|부담)", "대상과 면제 뒤에도 내는 비용. 같은 문단의 최초 개설 등 자격 조건도 보존"),
+        (r"면제", "추가 면제 조건과 기간. 비대면 여부와 한도 보존"),
+    ),
+    "발표": (
+        (r"추진|강행|방침", "추진 주체와 입장"),
+        (r"(?:심의|의결|절차).{0,70}발표", "누구에게 무슨 일이 생기는지 발표 예정일과 절차"),
+        (r"지원 방안|정착 지원|인센티브|지원책", "실제 지원 대상과 검토·예고 범위"),
+    ),
+}
+
+
+def _evidence(article: str) -> list[Evidence]:
+    excluded = side_topics(article)
+    result = []
+    paragraphs = _paragraphs(article)
+    for number, text in enumerate(paragraphs, 1):
+        if number in excluded:
+            continue
+        # 닫히지 않은 큰따옴표가 있으면 그 문단을 자르지 않는다.
+        start = 0
+        sentences = []
+        quoted = False
+        for match in re.finditer(r'[“”"]|[.!?](?=\s)', text):
+            if match[0] in '“”"':
+                quoted = not quoted
+            elif not quoted:
+                sentences.append(text[start:match.end()].strip())
+                start = match.end()
+        sentences.append(text[start:].strip())
+        for index, sentence in enumerate([text] if quoted else sentences, 1):
+            result.append(Evidence(number, index, sentence))
+    return result
+
+
+def plan_letter(source: str) -> LetterPlan | None:
+    article = source_text(source)
+    if has_denial(article) or commissioned_by_paper(article):
+        return None
+    opening = article.strip()[:450]
+    if price_turn_years(article):
+        topic = "가격 전망"
+    elif re.search(r"수수료|지원금|쿠폰|할인|혜택", opening):
+        topic = "혜택"
+    elif re.search(r"연기됐|늦춰|미뤄|순연|앞당겨", opening):
+        return None
+    elif re.search(r"개정안|시행규칙|제도화", opening):
+        topic = "개정안"
+    elif "발표" in opening:
+        topic = "발표"
+    else:
+        return None
+    candidates = _evidence(article)
+    chosen = []
+    used = set()
+    for pattern, _ in _ROLES[topic]:
+        for ref in candidates:
+            key = re.sub(r"\W", "", ref.text)
+            if key in used or not re.search(pattern, ref.text):
+                continue
+            if topic == "가격 전망" and chosen and ref.paragraph != chosen[0].paragraph:
+                continue
+            if topic == "혜택" and len(chosen) == 2 and ref.paragraph <= chosen[1].paragraph:
+                continue
+            chosen.append(ref)
+            used.add(key)
+            break
+        else:
+            return None
+    return LetterPlan(topic, *chosen)
+
+
+def _plan_note(plan: LetterPlan) -> str:
+    lines = ["원문 본문 기준 편집안. 머리말과 빈 줄은 제외한다. 위치는 출력하지 않는다. "
+             "각 문장의 앞뒤에서 주체·시점·조건을 확인하고 같은 수치나 사례는 한 곳에서만 설명한다."]
+    for label, ref, (_, role) in zip(("요약", "리드", "첫 본문"), plan[1:], _ROLES[plan.topic]):
+        lines.append(f"{label} — {ref.paragraph}문단 {ref.sentence}문장({ref.text[:18]}…) · {role}")
+    return "\n".join(lines)
+
+
+def editing_note(source: str, *, use_plan: bool = False) -> str:
     article = source_text(source)
     # 반박·의뢰는 원문 전체에서 찾되, 뒤에 붙은 별개 안건이 도입을 결정하지 않게 한다.
     opening = article.strip()[:450]
-    if has_denial(article):
+    plan = plan_letter(source) if use_plan else None
+    if plan:
+        angle = _plan_note(plan)
+    elif has_denial(article):
         angle = "누가 무엇을 부인했나? 보도와 반박을 리드와 요약에서 각각 출처와 함께 붙여 쓴다. 부인한 범위와 남은 쟁점을 구분한다."
     elif commissioned_by_paper(article):
         angle = "누구를 어떻게 조사했나? 서울경제가 어느 기관에 의뢰했는지 리드나 본문에 밝힌다. 표본·기간·추정 여부와 비교 대상의 차이를 보여 준다."
@@ -95,7 +209,7 @@ def editing_note(source: str) -> str:
         angle = "무엇과 비교할 때 의미가 있나? 첫 문장에는 서로 다르게 움직이는 지표나 가장 큰 변화 하나만 제시한다. 같은 기준의 비교값에 단위와 전망 주체를 밝히고, 요약에서 결과를 제시했으면 리드는 그 이유부터 쓴다. 소제목에 비교한 지표 이름을 그대로 쓴다. 원문에 없는 인과는 만들지 않는다."
     else:
         angle = "무슨 일이 벌어졌나? 요약에는 추진 주체와 현재 단계를, 첫 문장에는 누구에게 무슨 일이 생기는지 구체적 일정이나 지원 내용으로 쓴다. 회의 이름과 장소, 직함과 긴 인용은 뒤로 보낸다. 예정된 발표와 이미 내린 결정을 구분한다."
-    if price_turn_years(article):
+    if not plan and price_turn_years(article):
         angle += (
             "\n가격 전망은 시점별로 나눈다. 리드 첫 문장은 전망 기관과 내년 가격 상승만, "
             "둘째 문장은 이후 가격과 올해 대비 차이를 쓴다. 요약에는 가격 수치 없이 ‘내년 상승 후 하락’의 방향과 결과만 쓴다. "

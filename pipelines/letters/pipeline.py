@@ -14,7 +14,7 @@ from bedrock_client import call_text
 from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
 from content_rules import build_content_rules
 from content_style import exaggeration_problems
-from letter_editing import editing_note, normalize_letter
+from letter_editing import editing_note, normalize_letter, plan_letter
 from letter_style import attribution_problems, editorial_problems, review_flags, style_problems
 from letter_visuals import GUIDE, split_visuals
 from text_utils import fix_hangul_typos
@@ -49,7 +49,8 @@ def retry_note(feedback: str) -> str:
     )
 
 
-def run_article(name: str, article_path: str, output_root: Path = Path("."), *, visual_out: list | None = None) -> Path:
+def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
+                visual_out: list | None = None, use_plan: bool = False) -> Path:
     out = output_root / name
     out.mkdir(parents=True, exist_ok=True)
     article = Path(article_path).read_text(encoding="utf-8")
@@ -59,7 +60,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *, 
     print(f"{tag} letters 프롬프트 로드")
     guide = ddb_prompt.load_prompt("letters") + "\n" + GUIDE
 
-    base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{build_content_rules()}{editing_note(article)}"
+    base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{build_content_rules()}{editing_note(article, use_plan=use_plan)}"
     feedback: str | None = None
     for attempt in range(1, LETTER_ATTEMPTS + 1):
         print(f"{tag} 레터 생성 중..." + (f" (재작성 {attempt - 1}/{LETTER_ATTEMPTS - 1})" if feedback else ""))
@@ -100,5 +101,15 @@ if __name__ == "__main__":
     parser.add_argument("name", help="출력 폴더명")
     parser.add_argument("article_path", help="기사 원문 텍스트 파일 경로")
     parser.add_argument("--output-root", default="output")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--plan-only", action="store_true", help="모델 호출 없이 편집 근거만 출력")
+    mode.add_argument("--use-plan", action="store_true", help="비교 시험용 편집안을 적용해 생성")
     args = parser.parse_args()
-    run_article(args.name, args.article_path, Path(args.output_root))
+    if args.plan_only:
+        import json
+        plan = plan_letter(Path(args.article_path).read_text(encoding="utf-8"))
+        data = {"topic": plan.topic, **{role: ref._asdict() for role, ref in
+                zip(("summary", "lead", "body"), plan[1:])}} if plan else None
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        sys.exit(0)
+    run_article(args.name, args.article_path, Path(args.output_root), use_plan=args.use_plan)
