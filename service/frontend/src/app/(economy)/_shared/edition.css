@@ -174,3 +174,5 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition .sbar-title {font-family:inherit}
 .edition .fmt:focus-visible {outline:2px solid #0c327d;outline-offset:5px}
 @media(prefers-reduced-motion:no-preference) and (max-width:639px){.edition .fmt:hover .letter-cover {transform:scale(1.4)}}
+
+.edition #story-figure {scroll-margin-top: 82px}

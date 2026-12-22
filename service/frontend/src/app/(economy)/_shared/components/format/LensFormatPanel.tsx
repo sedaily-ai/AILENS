@@ -1,5 +1,7 @@
 'use client';
 
+import type { LetterGraphics } from '../article/figures/bodyFigure';
+
 
 import type { TouchEvent as ReactTouchEvent } from 'react';
 import { displayHeadline } from '@ailens/domain';
@@ -46,7 +48,7 @@ export function LensFormatPanel({
   noteDur,
 }: {
   sampleStart?: number;
-  graphic?: React.ReactNode;
+  graphic?: LetterGraphics;
   lens: CmsLens;
   l: CmsLensItem;
   i: number;

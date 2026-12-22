@@ -1,3 +1,4 @@
+import { bodyFigure } from './figures/bodyFigure';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 
 // 12월 22일 1면 특집. 같은 원문이 다시 발행되거나 근거가 빠진 경우 CMS 기본 지면으로 돌아간다.
@@ -65,7 +66,10 @@ export function letterFeature(lens: CmsLens) {
     mediaNote: entry.story === 'drone'
       ? '이 콘텐츠는 서울경제의 최초 보도를 바탕으로 제작했습니다. 국무조정실은 12월 21일 초안 작성과 공유를 모두 부인했습니다.'
       : undefined,
-    graphic: <Graphic story={entry.story} source={entry.source} />,
+    graphic: {
+      intro: <Graphic story={entry.story} source={entry.source} />,
+      detail: bodyFigure(entry.story, body),
+    },
   };
 }
 

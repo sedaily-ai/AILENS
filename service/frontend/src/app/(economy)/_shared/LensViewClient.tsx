@@ -1,5 +1,7 @@
 'use client';
 
+import type { LetterGraphics } from './components/article/figures/bodyFigure';
+
 import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import { displayHeadline, seoHeadline } from '@ailens/domain';
@@ -53,7 +55,7 @@ export function LensViewClient({
   neighbors,
   feature,
 }: {
-  feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: React.ReactNode };
+  feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: LetterGraphics };
   slug: string;
   initialLens?: CmsLens | null;
   queue: {related: ReadingItem[]; latest: ReadingItem[]};

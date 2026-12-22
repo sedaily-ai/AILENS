@@ -1,5 +1,7 @@
 'use client';
 
+import type { LetterGraphics } from '../article/figures/bodyFigure';
+
 import { ChevronDown } from 'lucide-react';
 import { InlineWebtoon } from './InlineWebtoon';
 import { PostVote, parseVoteChoices } from './PostVote';
@@ -25,7 +27,7 @@ export function LetterReadingBody({
   isNewFormat,
 }: {
   sampleStart?: number;
-  graphic?: React.ReactNode;
+  graphic?: LetterGraphics;
   lens: CmsLens;
   l: CmsLensItem;
   on: boolean;
@@ -155,13 +157,24 @@ export function LetterReadingBody({
             return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
         }
         });
+        const firstHeading = blocks.findIndex(block => block.type === 'sub');
         const secondHeading = blocks.findIndex(block => block.type === 'sub' && block.no === 1);
-        if (secondHeading > 0) rendered.splice(secondHeading, 0, <InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />);
-        if (graphic) {
-          const firstHeading = blocks.findIndex(block => block.type === 'sub');
-          rendered.splice(Math.max(0, firstHeading), 0, <section key="graphic" className="exhibit insight" aria-label="한눈에 보기">{graphic}</section>);
-        }
-        return rendered;
+        const detail = graphic?.detail;
+        const figureIndex = detail
+          ? blocks.findIndex(block => block.type === 'p' && block.text.includes(detail.anchor))
+          : -1;
+        return rendered.flatMap((node, index) => {
+          if (index === firstHeading && graphic) {
+            return [<section key="intro" className="exhibit insight" aria-label="한눈에 보기">{graphic.intro}</section>, node];
+          }
+          if (index === secondHeading && secondHeading > 0) {
+            return [<InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />, node];
+          }
+          if (detail && index === figureIndex) {
+            return [node, <div key="body-figure" id="story-figure">{detail.figure}</div>];
+          }
+          return [node];
+        });
       })()}
     </div>
     {on && <SentenceSelectionPopover letter={{ id: lens.id, headline: lens.headline, publishedAt: lens.date }} glossary={l.keywords} />}
