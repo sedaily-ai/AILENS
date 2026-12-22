@@ -1405,3 +1405,46 @@
   .root .dial .landscape[data-annual] .stage { margin-top:clamp(18px,5vw,30px); }
   .root .dial .landscape[data-annual] .pauseScene { background:#fff3d9cf; border-radius:50%; }
 }
+
+.root .storyPin {
+  position:absolute; z-index:2; top:32%; left:3%; width:23%; height:50%;
+  display:flex; align-items:flex-end; justify-content:center; background:transparent; border:0;
+  color:white; cursor:pointer;
+}
+.storyPin span {
+  display:flex; gap:4px; align-items:center; padding:10px 14px;
+  font-size:14px; font-weight:700; background:#142f36ed;
+  border-radius:24px; box-shadow:0 3px 15px #271b1144;
+}
+.storyPin:is(:hover,:focus-visible) span {background:#922f17}
+.storyDialog {
+  margin:auto; padding:0; border:0; border-radius:16px; text-align:left;
+  width:min(92vw,580px); max-height:90dvh; background:#fff8e9; color:#142f36; overscroll-behavior:contain;
+}
+.storyDialog::backdrop {background:#101d21ab}
+.storyDialog .artwork {aspect-ratio:3/2; background-size:cover}
+.storyDialog section {padding:20px 6% 24px}
+.root .storyDialog button {
+  position:absolute; z-index:1; top:12px; right:12px; width:44px; height:44px; border-radius:50%;
+  display:grid; place-items:center; color:#142f36; background:#fff8e9; border:0;
+}
+.storyDialog h2 {margin:6px 0; font:700 24px/1.4 var(--serif)}
+.storyDialog p {font-size:16px; line-height:1.75; margin:0 0 16px}
+.storyDialog footer {border-top:1px solid #d5cbb8; padding-top:14px; font-size:14px}
+.storyDialog strong {display:block; margin:6px 0}
+.root .storyDialog a {display:inline-block; padding:12px 16px 12px 0; color:#902c15; font-weight:700}
+@media(max-width:720px) {
+  .root .storyPin {left:0; top:0; width:26%; height:var(--print-height); align-items:start; padding:6px 0 0 5px}
+  .storyPin span {font-size:11px; gap:1px; padding:7px 5px; white-space:nowrap}
+  .storyPin svg {width:12px}
+}
+.storyDialog .artwork[data-tram="true"] {
+  position:relative; aspect-ratio:2;
+}
+.artwork[data-tram="true"]::after {
+  content:''; position:absolute; bottom:10%; left:7%; width:24%; aspect-ratio:1120/1400;
+  background:url('/timemachine/seoul-1960-tram.webp') center bottom / contain no-repeat;
+}
+@media(max-width:720px) {
+  .root .storyPin {height:var(--print-height, 110px)}
+}

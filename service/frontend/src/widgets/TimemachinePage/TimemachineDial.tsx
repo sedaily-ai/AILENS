@@ -9,27 +9,36 @@ import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/u
 import { CurationShelf, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
+import { frontArticleHref } from '@/features/news-feed/components/birthday/lib/birthdayFrontPage';
+import scenes from './annualScenes.json';
 import { PageTurn } from './PageTurn';
 import s from './Dial.module.css';
 import controls from './DialControls.module.css';
 
-// 이 판화는 해당 연도에만 쓴다. 다른 연도의 시대 배경 선택에는 영향을 주지 않는다.
-const annualPrints = new Map([
-  [1961, '새벽을 배달하는 자전거'],
-  [1962, '언덕길에 오른 트럭'],
-  [1963, '수박이 나온 장날'],
-  [1964, '극장에 불이 켜질 무렵'],
-  [1965, '기적이 울리는 승강장'],
-]);
+const earlyPrints = [
+  [1961, '새벽을 배달하는 자전거', '새벽 신문을 배달하는 길을 그렸다. 이날 지면 아래에는 은행 건물을 실은 저축 광고가 있다.'],
+  [1962, '언덕길에 오른 트럭', '언덕 위 공사장을 그렸다. 신문 하단의 은행 광고는 서울경제 창간 두 돌을 축하한다.'],
+  [1963, '수박이 나온 장날', '한여름 시장을 그렸다. 같은 날 지면 아래에는 국민은행 광고가 실렸다.'],
+  [1964, '극장에 불이 켜질 무렵', '해 질 무렵의 극장 거리를 상상했다. 그날 신문 하단을 채운 것은 경제학 대사전 광고다.'],
+  [1965, '기적이 울리는 승강장', '기차가 들어오는 여름 승강장을 그렸다. 창간 다섯 돌을 맞은 신문에는 경제 좌담이 실렸다.'],
+] as const;
+
+const sources = new Map<number, typeof scenes[number]>(scenes.map(scene => [scene.year, scene]));
+for (const [year, title, note] of earlyPrints) {
+  sources.set(year, { year, title, note, date: year + '-08-01', source: `창간 ${year - 1960}주년 기념 지면` });
+}
+const printYears = new Set(sources.keys());
+for (const [date, tag, title, note] of curated) {
+  const year = Number(date.slice(0, 4));
+  sources.set(year, { year, date, title, note, source: tag });
+}
 
 /** 다이얼 카드 목록 — 해마다 한 장. 큐레이션된 해(창간·월드컵 등)는 그 날짜와 이름을 쓰고, 나머지는 대표 지면(보통 8월 1일). */
 const issues: readonly (readonly [string, string, string])[] = DIAL_YEAR_DATES.map(([year, rep]) => {
-  const c = curated.find(([day]) => day.startsWith(year + '-'));
-  if (c) return [c[0], c[1], c[2]] as const;
-  const [, m, d] = rep.split('-');
-  return rep.endsWith('-08-01')
-    ? ([rep, `창간 ${year - 1960}주년`, annualPrints.get(year) ?? '8월 1일 지면'] as const)
-    : ([rep, '', `${Number(m)}월 ${Number(d)}일 지면`] as const);
+  const scene = sources.get(year);
+  if (!scene) return [rep, '', '서울경제 1면'] as const;
+  const tag = printYears.has(year) && year > 1965 ? (scene.articleId ? '기사' : '지면') : scene.source;
+  return [scene.date, tag, scene.title] as const;
 });
 /** 배경 시대 사진 — 그 해 사진이 없으면 그 해 이전의 가장 가까운 큐레이션 연도를 쓴다. */
 const eraYears = curated.map(([day]) => Number(day.slice(0, 4)));
@@ -114,7 +123,10 @@ export function TimemachineDial() {
   const [dialDate, dialTag, dialTitle] = issues[index];
   const date = exact ?? dialDate;
   const year = Number(date.slice(0, 4));
-  const annual = annualPrints.has(year);
+  const annual = printYears.has(year);
+  const source = sources.get(year);
+  const sourceDialog = useRef<HTMLDialogElement>(null);
+  const articleUrl = source?.articleId ? frontArticleHref({ news_id: source.articleId, original_link: '' }) : null;
   const era = annual ? year : eraOf(year);
   const print = annual || era === 1960;
   const background = era === 1960 ? 'seoul-1960-street' : 'eras/' + era;
@@ -376,7 +388,7 @@ export function TimemachineDial() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (sheet.current?.open || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (sourceDialog.current?.open || sheet.current?.open || e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
@@ -449,12 +461,12 @@ export function TimemachineDial() {
             {print && <div className={s.street}>
               <i className={s.cloud} />
               {annual ? <i className={s.atmosphere} /> : <i className={s.tram} />}
-              <i className={s.leaf} /><i className={s.leaf} /><i className={s.leaf} />
+              {(!annual || year <= 1965) && <><i className={s.leaf} /><i className={s.leaf} /><i className={s.leaf} /></>}
             </div>}
           </div>
           {print && <button type="button" className={s.pauseScene}
             aria-label={still ? '움직임 켜기' : '움직임 끄기'} onClick={() => setStill(!still)}><span>{still ? '움직임 켜기' : '움직임 끄기'}</span>{still ? <Play size={15}/> : <Pause size={15}/>}</button>}
-          <p className={s.kicker}><strong>{tag === '창간' ? '서울경제 창간호' : tag || '서울경제 1면'}</strong><span>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</span></p>
+          <p className={s.kicker}><strong>{annual ? date.replaceAll('-', '.') : tag === '창간' ? '서울경제 창간호' : tag || '서울경제 1면'}</strong><span>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</span></p>
           <div className={s.year} aria-live="polite">
             <div key={date} className={s.yearText}>
               <b>{date.slice(0, 4)}</b>
@@ -553,8 +565,30 @@ export function TimemachineDial() {
             </button>
             <span aria-hidden="true">좌우로 넘기기</span>
           </div>
+          {source && <button className={s.storyPin} type="button" aria-haspopup="dialog"
+            aria-label={source.title + ' · 배경 이야기'} onClick={() => sourceDialog.current?.showModal()}>
+            <span><Plus size={16} /> 배경 이야기</span>
+          </button>}
           <small className={s.credit}>{print ? 'AI 판화' : 'AI 시대 배경'}</small>
         </div>
+        {source && <dialog className={s.storyDialog} ref={sourceDialog} aria-label="배경 이야기"
+          onClick={event => { if (event.target === event.currentTarget) sourceDialog.current?.close(); }}>
+          <div>
+            <button type="button" aria-label="닫기" onClick={() => sourceDialog.current?.close()}><X size={20}/></button>
+            <div className={s.artwork} data-tram={era === 1960} style={{ backgroundImage: 'url(/timemachine/' + background + '.webp)' }} />
+            <section>
+              <small>{year}년 · AI로 그린 시대 풍경</small>
+              <h2>{source.title}</h2>
+              <p>{source.note}</p>
+              <footer>
+                <time dateTime={source.date}>{source.date.replaceAll('-', '.')} 서울경제 1면</time>
+                <strong>{source.source}</strong>
+                <Link prefetch={false} href={issueLink(source.date)}>지면 보기 →</Link>
+                {articleUrl && <a href={articleUrl} target="_blank" rel="noopener noreferrer">기사 기록 ↗</a>}
+              </footer>
+            </section>
+          </div>
+        </dialog>}
         <div className={s.reader}>
           {date === FIRST_DAY && <p className={s.invitation}>내가 태어난 날, 세상은 어떤 모습이었을까요?</p>}
           <div className={s.dayline}>
