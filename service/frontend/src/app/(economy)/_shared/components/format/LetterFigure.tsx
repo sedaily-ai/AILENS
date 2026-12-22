@@ -10,7 +10,7 @@ export function LetterFigure({ visual }: { visual: LetterVisual }) {
   const Icon = icons[kind];
   return (
     <figure className={styles.figure} data-kind={kind}>
-      <figcaption><Icon size={17} aria-hidden />{visualLabel[kind]}</figcaption>
+      <figcaption><Icon size={17} aria-hidden />{kind === 'timeline' && visual.subject ? visual.subject + ' 추이' : visualLabel[kind]}</figcaption>
       <div className={styles.rows}>
         {items.map((item, i) => {
           if (kind === 'bars') {

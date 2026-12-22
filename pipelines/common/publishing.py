@@ -449,7 +449,9 @@ def publish_article(
         from letter_style import qualifier_problems
 
         visuals = visual_fields(visual_candidates, article["content"], paragraphs)
-        print(f"[{name}] 레터 시각화 {len(visual_candidates)}건 중 {len(visuals.get('visuals', []))}건 반영")
+        kinds = [figure["kind"] for figure in visuals.get("visuals", [])]
+        mode = ",".join(kinds) or ("inline" if "inline_focus" in visuals else "none")
+        print(f"[{name}] 레터 시각화 후보={len(visual_candidates)} 표시={mode}")
         letter_summary_bullets = parse_letter_summary_bullets(letters_raw)
         letter_terms = parse_letter_terms(letters_raw)
         # 정치 기사는 원제 유지. 그 밖에는 검증한 후보를 먼저 쓴다.

@@ -112,3 +112,26 @@ def test_visuals_only_on_matching_letter_detail():
     assert "visuals" not in shaping.shape_lens_summary(post)["lenses"][0]
     letter["paragraphs"] = ["정정 문단"]
     assert "visuals" not in shaping.shape_lens(post)["lenses"][0]
+
+
+def test_inline_focus_is_detail_only_and_dropped_on_edit():
+    post = _post()
+    anchor = "전체 생산능력의 70%를 장기계약으로 채울 계획입니다."
+    focus = {"anchor": anchor, "text": "전체 생산능력의 70%"}
+    item = {"label": "레터", "paragraphs": [anchor], "inline_focus": focus}
+    post["body_inline"]["lenses"] = [item]
+    assert shaping.shape_lens(post)["lenses"][0]["inline_focus"] == focus
+    assert "inline_focus" not in shaping.shape_lens_summary(post)["lenses"][0]
+    item["paragraphs"] = ["수정된 문단"]
+    assert "inline_focus" not in shaping.shape_lens(post)["lenses"][0]
+
+
+def test_visual_subject_must_appear_in_anchor():
+    post = _post()
+    items = ["15일 89억 원", "16일 87억 원", "17일 80억 원"]
+    anchor = "예탁금은 " + ", ".join(items)
+    figure = {"kind": "timeline", "subject": "예탁금", "anchor": anchor, "items": items}
+    post["body_inline"]["lenses"] = [{"label": "레터", "paragraphs": [anchor], "visuals": [figure]}]
+    assert shaping.shape_lens(post)["lenses"][0]["visuals"] == [figure]
+    figure["subject"] = "거래액"
+    assert "subject" not in shaping.shape_lens(post)["lenses"][0]["visuals"][0]

@@ -216,19 +216,34 @@ def _penguin_panel(img: dict) -> dict:
 def _letter_visuals(item: dict) -> dict:
     """편집으로 근거 문단이 바뀐 시각 자료는 내보내지 않는다."""
     candidates = item.get("visuals")
-    if (item.get("format") or item.get("label")) not in ("letter", "레터") or not isinstance(candidates, list):
+    if (item.get("format") or item.get("label")) not in ("letter", "레터"):
+        return {}
+    paragraphs = item.get("paragraphs")
+    if not isinstance(paragraphs, list):
+        return {}
+    focus = item.get("inline_focus")
+    if isinstance(focus, dict) and not candidates:
+        anchor, text = focus.get("anchor"), focus.get("text")
+        if (isinstance(anchor, str) and len(anchor) <= 700 and paragraphs.count(anchor) == 1
+                and isinstance(text, str) and 3 <= len(text) <= 32 and anchor.count(text) == 1):
+            return {"inline_focus": {"anchor": anchor, "text": text}}
+    if not isinstance(candidates, list):
         return {}
     figures = []
     for obj in candidates[:2]:
         if not isinstance(obj, dict) or obj.get("kind") not in ("metric", "bars", "timeline", "compare", "steps"):
             continue
         anchor, items = obj.get("anchor"), obj.get("items")
-        if not isinstance(anchor, str) or not 0 < len(anchor) <= 700 or (item.get("paragraphs") or []).count(anchor) != 1:
+        if not isinstance(anchor, str) or not 0 < len(anchor) <= 700 or paragraphs.count(anchor) != 1:
             continue
         if not isinstance(items, list) or not 1 <= len(items) <= 4:
             continue
         if all(isinstance(t, str) and 3 <= len(t) <= 60 and t in anchor.replace("**", "") for t in items):
-            figures.append({"kind": obj["kind"], "anchor": anchor, "items": items})
+            figure = {"kind": obj["kind"], "anchor": anchor, "items": items}
+            subject = obj.get("subject")
+            if obj["kind"] == "timeline" and isinstance(subject, str) and 3 <= len(subject) <= 18 and subject in anchor:
+                figure["subject"] = subject
+            figures.append(figure)
     return {"visuals": figures} if figures else {}
 
 

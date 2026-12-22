@@ -25,3 +25,14 @@ it('기존 레터와 잘못된 응답은 본문만 남긴다', () => {
     expect(visualFor([{ kind: 'bars', items, anchor }], anchor)).toBeUndefined();
   }
 });
+
+it('일별 금액은 지표명과 연속된 날짜를 확인한다', () => {
+  const items = ['15일 89조 7882억 원', '16일 87조 9927억 원', '17일 87조 3127억 원'];
+  const anchor = '예탁금은 ' + items.join(', ');
+  const visual: LetterVisual = { kind: 'timeline', items, anchor, subject: '예탁금' };
+  expect(visualFor([visual], anchor)).toEqual(visual);
+  expect(visualFor([{ ...visual, subject: '거래액' }], anchor)).toBeUndefined();
+  expect(visualFor([{ ...visual, subject: undefined }], anchor)).toBeUndefined();
+  const gap = anchor.replace('17일', '18일');
+  expect(visualFor([{ ...visual, anchor: gap, items: [...items.slice(0,2), '18일 87조 3127억 원'] }], gap)).toBeUndefined();
+});

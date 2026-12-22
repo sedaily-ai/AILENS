@@ -1,6 +1,7 @@
 'use client';
 
 import { LetterFigure } from './LetterFigure';
+import { focusParts, readingLines } from './readingLines';
 import { visualFor } from './letterVisual';
 import { metricIn } from '../article/storyDesign';
 import type { LetterGraphics } from '../article/figures/bodyFigure';
@@ -69,7 +70,11 @@ export function LetterReadingBody({
         const visuals = blocks.map(block =>
           !graphic && block.type === 'p' ? visualFor(l.visuals, block.text) : undefined
         );
-        const metricIndex = graphic || visuals.some(Boolean) ? -1 : blocks.findIndex(block =>
+        const focus = !graphic && !visuals.some(Boolean) ? l.inline_focus : undefined;
+        const focusIndex = focus ? blocks.findIndex(block =>
+          block.type === 'p' && block.text === focus.anchor && focusParts(block.text, focus.text)
+        ) : -1;
+        const metricIndex = graphic || visuals.some(Boolean) || focusIndex >= 0 ? -1 : blocks.findIndex(block =>
           block.type === 'p' && metricIn(block.text) !== undefined
         );
         const rendered = blocks.map((b, bi) => {
@@ -82,12 +87,21 @@ export function LetterReadingBody({
               {renderInline(metric.before, kw, { seen })}<strong className="metric-value">{metric.value}</strong>{renderInline(metric.after, kw, { seen })}
             </p>;
           }
-          if (isNewFormat && b.text.length >= 80 && !/["“‘*]/.test(b.text)) {
-            const sentences = b.text.split(/(?<=다[.!?])\s+/u);
-            if (sentences.length > 1) {
+          if (isNewFormat || bi === focusIndex) {
+            const sentences = readingLines(b.text);
+            if (sentences.length > 1 || bi === focusIndex) {
+              const renderLine = (line: string) => {
+                const parts = bi === focusIndex && focusParts(line, focus?.text);
+                if (!parts) return renderInline(line, kw, { seen, numbers: bi !== focusIndex && b.type === 'p' });
+                return <>
+                  {renderInline(parts.before, kw, { seen })}
+                  <strong className="reading-focus">{renderInline(parts.text, kw, { seen })}</strong>
+                  {renderInline(parts.after, kw, { seen })}
+                </>;
+              };
               return <p key={bi} className={b.type === 'lead' ? 'lread-lead' : undefined}>
                 {sentences.map((line, i) => <span className="reading-line" key={i}>
-                  {renderInline(line, kw, {seen, numbers: b.type === 'p'})}{' '}
+                  {renderLine(line)}
                 </span>)}
               </p>;
             }

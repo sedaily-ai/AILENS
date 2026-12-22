@@ -93,3 +93,38 @@ def test_unverified_count_is_rejected():
     from claim_guard import unsupported_numeric_claims
 
     assert "3:count" in unsupported_numeric_claims("3차례 연기됐다.", "3년 사이 일정이 바뀌었다.")
+
+
+@pytest.mark.parametrize("kind,proposal,source,paragraph,focus", [
+    ("metric", ["전체 생산능력의 70%를 LTA로"], "전체 생산능력의 70%를 LTA로 채울 계획이다.",
+     "전체 생산능력의 70%를 장기공급계약으로 채울 계획입니다.", "전체 생산능력의 70%"),
+    ("metric", ["상품... 최대 24개월간 일부 이용료 면제"], "대상자에게 최대 24개월간 일부 이용료 면제",
+     "신규 회원에게 최대 24개월간 일부 이용료를 면제합니다.", "최대 24개월간"),
+    ("compare", ["초진 제한", "처방 기간 또한 7일 이내로 제한"], "처방 기간 또한 7일 이내로 제한한다.",
+     "처방 기간도 7일 이내로 제한하는 안입니다.", "7일 이내로 제한"),
+])
+def test_fallback_emphasis_preserves_context(kind, proposal, source, paragraph, focus):
+    data = [{"kind": kind, "items": proposal}]
+    assert visual_fields(data, source, ["◾ 근거", paragraph]) == {"inline_focus": {"anchor": paragraph, "text": focus}}
+    assert not visual_fields(data, "다른 내용", ["◾ 근거", paragraph])
+    assert not visual_fields(data, source, ["◾ 근거", paragraph, paragraph])
+
+
+def test_no_chart_or_emphasis_for_unverified_or_mixed_units():
+    prices = ["기존 가격 3달러", "변경 가격 5달러"]
+    text = ", ".join(prices)
+    assert not visual_fields([{"kind": "bars", "items": prices}], text, ["◾ 가격", text])
+    assert not visual_fields([], text, ["◾ 가격", text])
+
+
+def test_daily_amounts_require_the_same_date_value_pairs_in_both_texts():
+    source = "17일 기준 예탁금은 87조 3127억 원으로 16일(87조 9927억 원)보다 줄었다. 15일 89조 7882억 원이었다."
+    text = "예탁금은 15일 89조 7882억 원, 16일 87조 9927억 원, 17일 87조 3127억 원입니다."
+    data = [{"kind": "metric", "items": ["예탁금은 87조 3127억 원으로 16일(87조 9927억 원)보다 감소"]}]
+    expected = {"kind": "timeline", "anchor": text, "subject": "예탁금",
+                "items": ["15일 89조 7882억 원", "16일 87조 9927억 원", "17일 87조 3127억 원"]}
+    assert visual_fields(data, source, ["◾ 예탁금", text]) == {"visuals": [expected]}
+    for bad in [source.replace("17일", "18일"), source.replace("87조 3127", "87조 3427"),
+                source.replace("17일", "지난달 17일"), source.replace("15일", "거래액은 15일"),
+                source.replace("15일", "15일 약"), source.replace("예탁금", "거래액")]:
+        assert "visuals" not in visual_fields(data, bad, ["◾ 예탁금", text])
