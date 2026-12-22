@@ -59,6 +59,8 @@ FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+# sharp 이미지 처리 후 glibc가 여러 메모리 풀에 빈 공간을 유지하는 현상을 줄인다.
+ENV MALLOC_ARENA_MAX=2
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
