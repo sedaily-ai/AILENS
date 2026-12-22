@@ -20,7 +20,7 @@ GUIDE = """
 한 기사 0~2개. 필요 없으면 LENS_VISUALS: [] 로 끝낸다. 코드 펜스 금지.
 형식 LENS_VISUALS: [{"kind":"metric","items":["대상과 수치가 함께 있는 구절"]}]
 각 items는 같은 본문 소제목 아래 한 문단과 취재 원문 양쪽에 그대로 있는 짧은 연속 구절이다.
-문장 전체를 옮기지 말고 대상과 단위가 붙은 짧은 구절로 고른다. 특히 “이다/입니다” 같은 종결 어미를 뺀다. 각 구절은 3~60자. 원문과 본문에 등장하는 순서대로 서로 겹치지 않게 쓴다. 제목·리드·투표·팩트시트 제외.
+문장 전체를 옮기지 말고 대상과 단위가 붙은 짧은 구절로 고른다. 특히 “이다/입니다” 같은 종결 어미를 뺀다. 각 구절은 3~60자. 원문과 본문에 등장하는 순서대로 서로 겹치지 않게 쓴다. 제목·투표·팩트시트 제외. 첫 후보의 비교·절차·연표는 리드도 허용한다.
 수식어, 부호, 단위, 주체, 비교 기준을 자르거나 수치를 계산하지 않는다. 본문을 그림에 맞춰 복사하지 않는다.
 metric은 대상과 맨 끝 핵심 수치 1개(단위로 끝냄), bars는 동일 기준의 집단별 비율 2~4개(각 구절은 %로 끝남, 증감률 제외),
 timeline은 연도와 사건 2~4개(시간순), compare는 대조되는 두 사실, steps는 순서가 명시된 절차 2~4개.
@@ -90,9 +90,9 @@ def _valid(kind, items) -> bool:
     return True
 
 
-def _place(candidates: list, source: str, paragraphs: list[str]) -> list:
+def _place(candidates: list, source: str, paragraphs: list[str], *, lead=False) -> list:
     figures, used = [], set()
-    section = -1
+    section = 0 if lead else -1
     for paragraph in paragraphs:
         if paragraph.startswith(("◾", "##")):
             if "투표" in paragraph:
@@ -315,4 +315,20 @@ def visual_fields(candidates: list, article: str, paragraphs: list[str]) -> dict
                 if figures:
                     break
     figures = _complete(figures, source, paragraphs)
-    return {"visuals": figures} if figures else _focus(candidates, source, paragraphs)
+    from letter_panels import panel_fields
+    legacy = {"visuals": figures} if figures else _focus(candidates, source, paragraphs)
+    fields = panel_fields(candidates, source, paragraphs, legacy)
+    # 전용 도해가 없는 주제에서도 리드의 절차·연표·대조를 활용한다.
+    if (not paragraphs or not candidates or not isinstance(candidates[0], dict)
+            or candidates[0].get("kind") not in ("steps", "timeline", "compare")
+            or any(p["slot"] == "intro" for p in fields.get("panels", []))
+            or paragraphs[0].startswith(("◾", "##"))
+            or paragraphs.count(paragraphs[0]) != 1
+            or re.search(r"부인|정정|반박|아니|않|취소|철회|[“”\"]", paragraphs[0])):
+        return fields
+    intro = _place(candidates[:1], source, paragraphs[:1], lead=True)
+    if intro:
+        rest = [f for f in fields.get("visuals", []) if f["items"] != intro[0]["items"]]
+        fields.pop("inline_focus", None)
+        fields["visuals"] = intro + rest[:1]
+    return fields

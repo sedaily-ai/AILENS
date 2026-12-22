@@ -160,3 +160,20 @@ def test_letter_visuals_survive_public_rendition_lookup():
             letter = shaping.shape_lens(post)["lenses"][0]
             assert letter.get(key) == (value if text == paragraph else None)
             assert key not in shaping.shape_lens_summary(post)["lenses"][0]
+
+
+def test_panels_expire_when_any_evidence_paragraph_changes():
+    import hashlib
+    import json
+    body = ["칩 배치", "◾ 방식", "가장자리"]
+    panel = dict(kind="wafer", anchor=body[0], title="비교", rows=[], slot="intro")
+    digest = hashlib.sha256(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    extra = {"body_inline": {"lenses": [dict(label="레터", panels=[panel], panel_digest=digest)]}}
+    for paragraphs in (body, body[:2] + ["정정"]):
+        cur = MagicMock()
+        cur.fetchall.return_value = [dict(format="letter", body_json=paragraphs, media_url=None)]
+        items = cms_repo._fetch_lens_items(cur, 1, extra)
+        post = dict(slug="a", body_inline={"lenses": items})
+        item = shaping.shape_lens(post)["lenses"][0]
+        assert item.get("panels") == ([panel] if paragraphs == body else None)
+        assert "panel_digest" not in item

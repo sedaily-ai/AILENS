@@ -80,7 +80,16 @@ export interface LetterVisual {
   items: string[];
 }
 
+export interface LetterPanel {
+  kind: 'amounts' | 'outlook' | 'budget' | 'wafer' | 'rent' | 'status' | 'signal' | 'campus' | 'schedule' | 'limits' | 'conditions';
+  slot: 'intro' | 'body';
+  title: string;
+  anchor: string;
+  rows: [string, string][];
+}
+
 export interface CmsLensItem {
+  panels?: LetterPanel[];
   visuals?: LetterVisual[];
   inline_focus?: { anchor: string; text: string };
   /** 서버 rendition 식별자. 인덱스가 생략된 콘텐츠도 실제 형식을 알 수 있다. */

@@ -449,7 +449,7 @@ def publish_article(
         from letter_style import qualifier_problems
 
         visuals = visual_fields(visual_candidates, article["content"], paragraphs)
-        kinds = [figure["kind"] for figure in visuals.get("visuals", [])]
+        kinds = [figure["kind"] for group in ("panels", "visuals") for figure in visuals.get(group, [])]
         mode = ",".join(kinds) or ("inline" if "inline_focus" in visuals else "none")
         print(f"[{name}] 레터 시각화 후보={len(visual_candidates)} 표시={mode}")
         letter_summary_bullets = parse_letter_summary_bullets(letters_raw)

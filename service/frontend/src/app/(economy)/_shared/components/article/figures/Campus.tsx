@@ -9,7 +9,7 @@ function Tree({x,y}: {x:number;y:number}) {
   </g>;
 }
 
-export function Campus() {
+export function Campus({ generic = false }: { generic?: boolean } = {}) {
   return (
     <figure className={`${styles.figure} ${styles.campus}`}>
       <figcaption>대학도시 안에 들어설 공간</figcaption>
@@ -58,7 +58,7 @@ export function Campus() {
           <text fill="white" fontSize="19" textAnchor="middle" y="7" fontWeight="700">{text}</text>
         </g>)}
       </svg>
-      <p>교육·연구 시설 옆에 기업이 일할 공간과 학생·교직원·입주 기업 직원이 살 공간을 함께 두는 구상입니다.</p>
+      <p>{generic ? "캠퍼스에 기업 연구소와 주거시설을 함께 두는 구상입니다. 그림 속 건물 위치는 예시입니다." : "교육·연구 시설 옆에 기업이 일할 공간과 학생·교직원·입주 기업 직원이 살 공간을 함께 두는 구상입니다."}</p>
       <small>이해를 돕기 위한 개념도입니다.</small>
     </figure>
   );

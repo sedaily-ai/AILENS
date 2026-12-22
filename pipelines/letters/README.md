@@ -1,7 +1,7 @@
 # pipelines/letters — 레터 텍스트 생성
 
-기사 텍스트 1건 → 레터 텍스트 1편. 4포맷 중 가장 단순한 파이프라인 —
-GPT-4o 호출 한 번으로 끝난다.
+기사 텍스트 1건 → 레터 텍스트 1편. Bedrock의 레터 전용 추론 프로필을 사용한다.
+원문 대조나 형식 검사에서 반려되면 한 번 재작성할 수 있다.
 
 ## 셋업
 
@@ -10,14 +10,9 @@ cd pipelines/letters
 pip install -r requirements.txt
 ```
 
-DDB(`sedaily-mbti-admin-prompts-dev`, us-east-1)에서 admin이 저장한
-letters 프롬프트를 읽어오려면 AWS 자격 증명이 필요하다 — 로컬에서는
-`AWS_PROFILE=yeonggwang`. 자격 증명이 없거나 DDB 접근이 실패하면
-`../../service/backend/prompts/letters/published.md` 파일시스템 폴백으로
-계속 동작한다(`pipelines/common/ddb_prompt.py` 참고).
-
-OpenAI 키는 AWS Secrets Manager `sedaily-mbti/openai-api-key`에서 자동으로
-가져온다(마스터DB 뉴스웹툰 파이프라인과 같은 시크릿) — 별도 발급 불필요.
+프롬프트는 CMS에서 조회한다. 조회 실패 시 서비스 폴백 파일을 사용한다.
+레터 전용 사본으로 시험할 때는 저장소 루트 기준 `LENS_PROMPT_FILE_LETTERS=$PWD/pipelines/letters/published.md`를 지정한다.
+서비스 폴백 파일은 리드·투표 형식이 달라 동일한 실험을 재현하지 못한다.
 
 ## 사용법
 
@@ -70,7 +65,7 @@ webtoon/video와 비대칭이었다.
   12월 22일 수동 특집은 편집한 그래픽을 우선한다. 기존 글은 재생성하지 않는다.
 - CMS 상세 응답과 웹을 먼저 적용한 뒤 파이프라인을 적용하면 신규 발행부터 보인다.
   비활성화하려면 발행 경로에서 `visual_fields` 결과를 빈 객체로 두고, 기존 글까지 숨기려면
-  웹의 `visualFor` 호출과 `inline_focus` 표시를 함께 끈다. DB 구조 변경은 없다.
+  웹의 `visualFor` 호출과 `inline_focus`, `panels` 표시를 함께 끈다. DB 구조 변경은 없다.
 
 검수는 입력에 있는 일부 반박 표현, 한정어, 보도일·행사일, 수치 등치 오류를 탐지한다.
 자동 검색이나 문맥 전체의 사실 검증을 수행하지 않는다. 원문에 새 정보가 생기면 별도 확인이 필요하다.
@@ -168,3 +163,12 @@ python3 pipelines/letters/compare_drafts.py /tmp/baseline /tmp/trial --suite exp
 - `topics`는 원문에 같은 순서로 나열된 분야 3~4개, `quote`는 큰따옴표 안의 동일 발언, `context`는 같은 수치 구절. 본문 문장을 한 번만 표시하고 발언 주체와 한정어 유지
 - 둥근 웨이퍼와 사각 패널의 대체 관계가 양쪽에 명시되면 `compare`로 전달해 형상 전환 개념도 표시. 실제 치수·수율 추정 금지
 - 모델 지시 추가와 별개로 서버가 직접 선택. 추가 추론 없음. 한 발언을 나눠 서로 다른 입장처럼 도표화하지 않음
+
+### 도입과 본문 도해 선택 (2026-12-23)
+
+- 작성 전 `common/letter_panels.py`에서 원문에 근거한 질문과 비교 기준 선정. 기존 생성 요청에 포함. 시각화 전용 추가 호출 없음
+- 작성 후 `visual_fields`가 최종 문단과 대조. 도입 한 곳과 본문 한 곳에 `panels` 배치. 기존 `visuals`와 중복 제거 후 합계 최대 세 곳
+- 별도 도해가 없으면 모델의 `overview` 후보에서 동일 지표 뒤에 열거된 2~4개 항목을 검증. 원문과 원고 양쪽의 순서·단위·한정어 검사. 첫 후보가 절차·비교·연표이면 리드도 대조
+- 리드와 원문에 같은 조건이 있으면 발표 전 절차와 시점, 개정안의 장소와 기간 한도, 혜택 대상과 적용 기간을 구분해 표시
+- CMS 상세 응답에서 전체 문단의 `panel_digest` 재계산. 한 문단이라도 바뀌면 모든 새 도해 제외. 기존 본문 강조는 각 근거 문단을 따로 확인
+- 직접 편집한 특집이 우선. 근거가 약하면 도해 생략. 미리 정의된 도해가 모든 주제를 포괄하지 않음
