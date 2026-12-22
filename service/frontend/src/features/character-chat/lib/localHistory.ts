@@ -21,7 +21,9 @@ export function loadConvos(): Record<string, Convo> {
   try {
     const items = JSON.parse(localStorage.getItem('cc-convos') ?? '{}') as Record<string, Convo>;
     return Object.fromEntries(Object.entries(items).filter(([key, c]) =>
-      c && key === convoKey(c.storyId, c.editor) && Array.isArray(c.msgs)
+      c && typeof c.storyId === 'string' && typeof c.editor === 'string'
+      && key === convoKey(c.storyId, c.editor)
+      && (c.headline == null || typeof c.headline === 'string') && Array.isArray(c.msgs)
       && c.msgs.every(m => m && typeof m.text === 'string')));
   } catch { return {}; }
 }
