@@ -27,7 +27,7 @@ const sources = new Map<number, typeof scenes[number]>(scenes.map(scene => [scen
 for (const [year, title, note] of earlyPrints) {
   sources.set(year, { year, title, note, date: year + '-08-01', source: `창간 ${year - 1960}주년 기념 지면` });
 }
-const printYears = new Set(sources.keys());
+const archiveYears = new Set(scenes.map(scene => scene.year));
 for (const [date, tag, title, note] of curated) {
   const year = Number(date.slice(0, 4));
   sources.set(year, { year, date, title, note, source: tag });
@@ -37,7 +37,7 @@ for (const [date, tag, title, note] of curated) {
 const issues: readonly (readonly [string, string, string])[] = DIAL_YEAR_DATES.map(([year, rep]) => {
   const scene = sources.get(year);
   if (!scene) return [rep, '', '서울경제 1면'] as const;
-  const tag = printYears.has(year) && year > 1965 ? (scene.articleId ? '기사' : '지면') : scene.source;
+  const tag = archiveYears.has(year) ? (scene.articleId ? '기사' : '지면') : scene.source;
   return [scene.date, tag, scene.title] as const;
 });
 /** 배경 시대 사진 — 그 해 사진이 없으면 그 해 이전의 가장 가까운 큐레이션 연도를 쓴다. */
@@ -123,13 +123,14 @@ export function TimemachineDial() {
   const [dialDate, dialTag, dialTitle] = issues[index];
   const date = exact ?? dialDate;
   const year = Number(date.slice(0, 4));
-  const annual = printYears.has(year);
+  const annual = year !== 1960 && sources.has(year);
   const source = sources.get(year);
   const sourceDialog = useRef<HTMLDialogElement>(null);
   const articleUrl = source?.articleId ? frontArticleHref({ news_id: source.articleId, original_link: '' }) : null;
   const era = annual ? year : eraOf(year);
   const print = annual || era === 1960;
   const background = era === 1960 ? 'seoul-1960-street' : 'eras/' + era;
+  const artwork = `url(/timemachine/${background}.webp?v=2)`;
   const markReady = useCallback((day: string, src?: string) => {
     setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
     if (src) setLoadedSrc(prev => prev[day] === src ? prev : { ...prev, [day]: src });
@@ -457,7 +458,7 @@ export function TimemachineDial() {
 
       <section className={s.dial} data-still={still} aria-label="연도 다이얼">
         <div className={s.landscape} data-print={print} data-annual={annual ? year : undefined}>
-          <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: 'url(/timemachine/' + background + '.webp)' }}>
+          <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: artwork }}>
             {print && <div className={s.street}>
               <i className={s.cloud} />
               {annual ? <i className={s.atmosphere} /> : <i className={s.tram} />}
@@ -575,7 +576,7 @@ export function TimemachineDial() {
           onClick={event => { if (event.target === event.currentTarget) sourceDialog.current?.close(); }}>
           <div>
             <button type="button" aria-label="닫기" onClick={() => sourceDialog.current?.close()}><X size={20}/></button>
-            <div className={s.artwork} data-tram={era === 1960} style={{ backgroundImage: 'url(/timemachine/' + background + '.webp)' }} />
+            <div className={s.artwork} data-tram={era === 1960} style={{ backgroundImage: artwork }} />
             <section>
               <small>{year}년 · AI로 그린 시대 풍경</small>
               <h2>{source.title}</h2>

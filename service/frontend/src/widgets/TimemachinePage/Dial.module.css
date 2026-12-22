@@ -1448,3 +1448,16 @@
 @media(max-width:720px) {
   .root .storyPin {height:var(--print-height, 110px)}
 }
+@media(min-width:721px) {
+  .landscape[data-annual]::before {
+    content:''; position:absolute; inset:0; z-index:-1;
+    background:radial-gradient(ellipse 25% 35% at 50% 14%,#fff1cffc 12%,#fff1cfbd 50%,transparent 100%);
+  }
+}
+/* 2009년은 손에 든 전화기가 그림의 43% 지점에 있어 왼쪽 신문 바깥으로 옮긴다. */
+@media(min-width:721px) {
+  .landscape[data-annual="2009"] .scene {background-size:136% auto; background-position:right 42%}
+}
+@media(max-width:720px) {
+  .landscape[data-annual="2009"] .scene {background-size:137% auto; background-position:right 47%}
+}

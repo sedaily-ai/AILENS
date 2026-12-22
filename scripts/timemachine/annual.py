@@ -24,7 +24,7 @@ def generate(item):
     target = OUT / f'{year}.webp'
     if target.exists():
         return
-    prompt = STYLE.replace('YEAR', str(year)) + DECADES[(year - 1960) // 10] + '. ' + item['scene']
+    prompt = item['prompt']
     print('start', year, flush=True)
     with NamedTemporaryFile(dir=OUT, suffix='.tmp') as tmp:
         tmp.write(generate_gpt_image_bytes(prompt))
@@ -53,14 +53,20 @@ def main():
             raise SystemExit('Another batch is running in this checkout') from None
     data = json.loads((DIAL / 'annualScenes.json').read_text())
     prompts = json.loads(Path(__file__).with_name('prompts.json').read_text())
-    for item in data:
-        item['scene'] = prompts[str(item['year'])]
+    woodcuts = json.loads(Path(__file__).with_name('woodcuts.json').read_text())
+    for year, text in prompts.items():
+        prompts[year] = STYLE.replace('YEAR', year) + DECADES[(int(year) - 1960) // 10] + '. ' + text
+    for year, text in woodcuts['scenes'].items():
+        prompts[year] = woodcuts['style'].replace('YEAR', year) + woodcuts['texture'] + '. ' + text
     years = set(map(int, re.findall(r"\[(\d{4}),", (DIAL / 'dialYears.ts').read_text())))
     if len(set(s['year'] for s in data)) != len(data) or any(
         s['year'] not in years or date.fromisoformat(s['date']).year != s['year'] for s in data
     ):
         raise ValueError('Check year, source date and duplicates')
-    pending = [s for s in data if not (OUT / f"{s['year']}.webp").exists()]
+    if not set(map(int, prompts)).issubset(years) or any(str(item['year']) not in prompts for item in data):
+        raise ValueError('Check scene prompts against dial years')
+    pending = [dict(year=int(y), prompt=prompt) for y, prompt in prompts.items()
+               if not (OUT / f'{y}.webp').exists()]
     print('missing', [s['year'] for s in pending], flush=True)
     if not args.generate or not pending:
         return
