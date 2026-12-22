@@ -8,10 +8,10 @@ import { wrapWithTerms } from '@/shared/ui/notice/TermTooltip';
 
 type Glossary = Parameters<typeof wrapWithTerms>[1];
 
-export function renderInline(raw: string, kw: Glossary, opts: { numbers?: boolean } = {}) {
+export function renderInline(raw: string, kw: Glossary, opts: { numbers?: boolean; seen?: Set<string> } = {}) {
   return inlineSegments(raw, opts).map((seg, i) => {
-    if (seg.kind === 'bold' || seg.kind === 'number') return <strong key={i}>{seg.kind === 'bold' ? wrapWithTerms(seg.text, kw) : seg.text}</strong>;
-    if (seg.kind === 'italic') return <em key={i}>{wrapWithTerms(seg.text, kw)}</em>;
-    return <Fragment key={i}>{wrapWithTerms(seg.text, kw)}</Fragment>;
+    if (seg.kind === 'bold' || seg.kind === 'number') return <strong key={i}>{seg.kind === 'bold' ? wrapWithTerms(seg.text, kw, opts.seen) : seg.text}</strong>;
+    if (seg.kind === 'italic') return <em key={i}>{wrapWithTerms(seg.text, kw, opts.seen)}</em>;
+    return <Fragment key={i}>{wrapWithTerms(seg.text, kw, opts.seen)}</Fragment>;
   });
 }

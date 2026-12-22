@@ -22,9 +22,11 @@ function hashAngle(term: string): number {
 export function wrapWithTerms(
   text: string,
   glossary: Array<{ term: string; explain: string }>,
+  seen?: Set<string>,
 ): ReactNode {
   if (!glossary.length) return text;
-  const sorted = [...glossary].sort((a, b) => b.term.length - a.term.length);
+  const sorted = glossary.filter(g => g.term.trim()).sort((a, b) => b.term.length - a.term.length);
+  if (!sorted.length) return text;
   const pattern = new RegExp(sorted.map((t) => escapeRegex(t.term)).join('|'), 'g');
   const lookup = new Map(glossary.map((g) => [g.term, g.explain]));
 
@@ -33,6 +35,8 @@ export function wrapWithTerms(
   let match: RegExpExecArray | null;
   let i = 0;
   while ((match = pattern.exec(text)) !== null) {
+    if (seen?.has(match[0])) continue;
+    seen?.add(match[0]);
     if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
     const m = match[0];
     nodes.push(

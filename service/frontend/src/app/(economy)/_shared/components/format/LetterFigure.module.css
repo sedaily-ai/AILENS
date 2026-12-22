@@ -1,0 +1,35 @@
+figure.figure {
+  --accent: #2759cb;
+  margin: 24px 0 30px;
+  padding: clamp(16px, 4vw, 26px);
+  border-radius: 16px;
+  background: linear-gradient(115deg, #f1f6ff, #f8f7ff);
+  color: #1d2e4b;
+  font-size: calc(17px * var(--lens-font-scale, 1));
+  font-weight: 550;
+  line-height: 1.55;
+  letter-spacing: -.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.figure figcaption { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 14px; font-weight: 700; margin-bottom: 16px }
+.rows { display: grid; gap: 16px }
+.figure .rows strong { color: var(--accent); font-weight: 780; font-variant-numeric: tabular-nums }
+.figure[data-kind=metric] strong { display: block; font-size: 2em; letter-spacing: -.04em }
+.bar { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 5px 12px }
+.bar strong { font-size: 1.22em }
+.bar > div { grid-column: 1 / -1; background: #dfe7f7; border-radius: 6px }
+.bar > div > div { background: linear-gradient(90deg, #2759cb, #6995ff); border-radius: inherit; height: 10px }
+.figure[data-kind=timeline] .rows { gap: 0 }
+.figure[data-kind=timeline] .rows > div { position: relative; padding: 0 0 18px 23px }
+.figure[data-kind=timeline] .rows > div:last-child { padding-bottom: 0 }
+.figure[data-kind=timeline] .rows > div:not(:last-child)::before { content: ''; position: absolute; inset: .7em auto -.7em 5px; width: 2px; background: #c2d5ff }
+.figure[data-kind=timeline] .rows > div::after { content: ''; position: absolute; top: .45em; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px white }
+.figure[data-kind=timeline] strong { display: inline-block; margin-right: 12px }
+.figure[data-kind=steps] .rows > div { display: flex; align-items: baseline; gap: 12px }
+.figure[data-kind=steps] strong { text-align: center; min-width: 1.65em; border-radius: 50%; background: white }
+.figure[data-kind=compare] .rows > div { border-left: 3px solid #6795f6; padding-inline-start: 14px }
+.figure[data-kind=compare] .rows > div + div { border-color: #a58ae6 }
+@media(min-width: 540px) {
+  .figure[data-kind=compare] .rows { grid-template-columns: 1fr 1fr }
+}
