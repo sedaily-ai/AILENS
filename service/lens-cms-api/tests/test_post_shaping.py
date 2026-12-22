@@ -99,3 +99,16 @@ def test_article_cards_only_fetch_published_link_fields(monkeypatch):
     assert "status = 'published' AND deleted_at IS NULL" in sql
     assert "LIMIT 1000" in sql and "renditions" not in sql and "SELECT *" not in sql
     assert card["date"] == "2026-12-23" and card["context"] == ""
+
+
+def test_visuals_only_on_matching_letter_detail():
+    post = _post()
+    paragraph = "참여율은 서울은 25%, 부산은 5%입니다."
+    visual = {"kind": "bars", "anchor": paragraph, "items": ["서울은 25%", "부산은 5%"]}
+    letter = {"label": "레터", "paragraphs": [paragraph], "visuals": [{**visual, "ignored": True}, None]}
+    post["body_inline"]["lenses"] = [letter, {**letter, "label": "영상"}]
+    detail = shaping.shape_lens(post)["lenses"]
+    assert detail[0]["visuals"] == [visual] and "visuals" not in detail[1]
+    assert "visuals" not in shaping.shape_lens_summary(post)["lenses"][0]
+    letter["paragraphs"] = ["정정 문단"]
+    assert "visuals" not in shaping.shape_lens(post)["lenses"][0]
