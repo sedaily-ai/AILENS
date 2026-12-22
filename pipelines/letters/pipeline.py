@@ -14,7 +14,8 @@ from bedrock_client import call_text
 from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
 from content_rules import build_content_rules
 from content_style import exaggeration_problems
-from letter_style import attribution_problems, review_flags, style_problems
+from letter_style import attribution_problems, editorial_problems, review_flags, style_problems
+from letter_visuals import GUIDE, split_visuals
 from text_utils import fix_hangul_typos
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -47,7 +48,7 @@ def retry_note(feedback: str) -> str:
     )
 
 
-def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> Path:
+def run_article(name: str, article_path: str, output_root: Path = Path("."), *, visual_out: list | None = None) -> Path:
     out = output_root / name
     out.mkdir(parents=True, exist_ok=True)
     article = Path(article_path).read_text(encoding="utf-8")
@@ -55,7 +56,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
     tag = f"[{name}]"
 
     print(f"{tag} letters 프롬프트 로드")
-    guide = ddb_prompt.load_prompt("letters")
+    guide = ddb_prompt.load_prompt("letters") + "\n" + GUIDE
 
     base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{build_content_rules()}"
     feedback: str | None = None
@@ -64,7 +65,8 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
         # 목표 분량(900~1300자)과 요약·용어 블록을 충분히 담되, 비정상적으로 긴
         # 응답의 토큰 비용을 제한한다. 공용 call_text는 thinking을 끄므로 Sonnet 5에서 6000이면 여유가 있다.
         output = call_text(guide, base_message + (retry_note(feedback) if feedback else ""), model=MODEL, max_tokens=6000)
-        problems = letter_problems(output, article)
+        output, candidates = split_visuals(output)
+        problems = letter_problems(output, article) + editorial_problems(output, article)
         # 문체·화면 검수(2026-12-20 기준선 6-2). 걸리면 다시 쓰게 하되, 마지막 시도에서도 남으면 발행은 막지 않고 로그만 남긴다.
         style = style_problems(output) + attribution_problems(output, article) + exaggeration_problems(output, article)
         if not problems and not style:
@@ -83,6 +85,8 @@ def run_article(name: str, article_path: str, output_root: Path = Path(".")) -> 
         print(f"{tag} 오타 후보 음절: {''.join(rare)}")
     out_path.write_text(output, encoding="utf-8")
 
+    if visual_out is not None:
+        visual_out[:] = candidates
     print(f"{tag} 완료 — {out_path}")
     return out_path
 

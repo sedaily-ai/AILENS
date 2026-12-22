@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from content_style import QUOTE_RE as _QUOTE_RE, text_problems
 
@@ -176,10 +177,64 @@ def attribution_problems(raw: str, source: str) -> list[str]:
     """레터 입력에 명시된 취재 정보만 재작성 피드백으로 사용한다."""
     body = _body_text(raw)
     issues = []
+    if "[핵심 요약]" in raw:
+        from letter_parse import parse_letter_summary_bullets
+        deck = parse_letter_summary_bullets(raw)
+        if len(deck) != 1 or len(re.split(r"(?<=[.!?])\s+", deck[0])) > 2:
+            issues.append("핵심 요약을 불릿 한 줄에 1~2문장으로 쓴다")
     if re.search(r"서울경제(?:신문)?\s+[가-힣]{2,5}(?:[·,]\s*[가-힣]{2,5})*\s+기자(?:가|는|의|\s|$)", raw):
         issues.append("개인 기자명을 빼고 매체명으로 출처를 표시한다")
     if re.search(r"^\[원문 제목\] *\[단독\]", source, re.M) and "단독" not in body:
         issues.append("단독 보도 누락 — 리드나 첫 본문에 출처와 함께 밝힌다")
     if vote_choice_count(raw) is None:
         issues.append("투표 누락 — 기사에 근거한 선택지 3개를 쓴다")
+    return issues
+
+
+def editorial_problems(raw: str, source: str) -> list[str]:
+    """원문에 명시된 표현만 검사한다. 팩트시트와 보도일 메타데이터는 사건 근거가 아니다."""
+    from claim_guard import original_article
+    from letter_parse import parse_letter_summary_bullets, parse_letter_title
+
+    article = original_article(source)
+    lead = lead_text(raw)
+    deck = parse_letter_summary_bullets(raw)
+    title = parse_letter_title(raw) or ""
+    issues = []
+    # 명시적인 작성·공유 부인과 보도 반박만 차단한다. 일반적인 찬반 기사는 제외.
+    denial = re.search(r"(?:보도(?:에 대해|를| 내용을?)\s*(?:공식\s*)?반박했|"
+                       r"(?:작성|공유|배포)[^.!?\n]{0,24}사실이?\s*없다고\s*(?:밝혔|설명했|반박했))", article)
+    if denial:
+        for label, text in (("리드", lead), ("요약", deck[0] if deck else "")):
+            if not re.search(r"부인|반박|사실(?:이|과)?\s*(?:없|아니|달|다르)|적이?\s*없|않았다고", text):
+                issues.append(f"{label}에 원문에 있는 반박과 그 주체를 함께 명시한다")
+    for day, event in re.findall(r"(\d{1,2}일) [^.\n]{1,20}에 따르면 [^.\n]{0,35}최근 [^.\n]{0,35}(간담회|회동|회의)", article):
+        if re.search(rf"(?<!\d){day}(?![^.\n]*(?:따르면|최근))[^.\n]{{0,35}}{event}[을를]?\s*(?:열|갖|개최)", raw):
+            issues.append(f"보도일 {day}을 {event} 날짜로 쓰지 않는다. 원문은 최근이다")
+    for text in (title, lead, *deck):
+        issues.extend(qualifier_problems(text, article))
+    # 수치 두 개가 각각 원문에 있어도 "2.52GW는 25GW에 해당"은 잘못된 관계다.
+    # 목적어의 단위까지 동일하고 직접 등치한 경우만 잡는다. "25GW의 10분의 1"은 허용한다.
+    equivalence = re.compile(
+        r"(?<![\d.,])([\d]+(?:,\d{3})*(?:\.\d+)?) *(GW|MW|조 원|억 원|만 원|%)(?:은|는|이|가) "
+        r"([^.!?\n]{0,70}?)(?<![\d.,])([\d]+(?:,\d{3})*(?:\.\d+)?) *\2(?:에 해당|와 같|과 같)"
+    )
+    for left, unit, between, right in equivalence.findall(raw.replace("**", "")):
+        if re.search(r"합계|가량|반올림|약 |안팎|환산|수준|육박|거의", between):
+            continue
+        if Decimal(left.replace(",", "")) != Decimal(right.replace(",", "")):
+            issues.append(f"{left}{unit}와 {right}{unit}를 같은 값으로 썼다. 원문 비교 기준과 배수를 보존하거나 등치 문장을 뺀다")
+    return list(dict.fromkeys(issues))
+
+
+def qualifier_problems(text: str, article: str) -> list[str]:
+    """생성된 레터와 별도로 선정하는 최종 제목에 동일한 한정어 검사를 적용한다."""
+    issues = []
+    for subject in re.findall(r"한국인\s*추정\s*(계정|계좌)", article):
+        if re.search(rf"한국인\s*{subject}", text):
+            issues.append(f"한국인 추정 {subject}의 추정 표기를 유지한다")
+    dates = re.findall(r"이르면\s*((?:올해|내년|다음 달|이달|[0-9]{4}년) *(?:초|말|상반기|하반기|[0-9]{1,2}월))", article)
+    for date in dates:
+        if date in text and "이르면" not in text:
+            issues.append(f"일정의 한정어 '이르면 {date}'를 제목·리드·요약에도 유지한다")
     return issues
