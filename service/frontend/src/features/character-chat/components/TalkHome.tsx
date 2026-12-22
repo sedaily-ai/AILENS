@@ -2,6 +2,7 @@ import { Bookmark, ChevronRight, Heart, Search, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { EditorPortrait } from '@/entities/editor';
 import { CAST, OPEN_CAST } from '../lib/cast';
+import { ExampleConversations } from './ExampleConversations';
 import { EditorStage } from './EditorStage';
 import { hookOf, portraitOf } from '../lib/editorScript';
 import type { ChatStory, EditorTopics } from '../types';
@@ -42,6 +43,7 @@ export function TalkHome({ stories, topics, saved, likes, onLike, onSave, onProf
           <button className="cc-like" aria-label="펭귄 좋아요" aria-pressed={likes.includes(guide.id)} onClick={() => onLike(guide.id)}><Heart size={18} fill={likes.includes(guide.id) ? 'currentColor' : 'none'} aria-hidden /></button>
         </div>
       )}
+      <ExampleConversations stories={stories} topics={topics} onStart={onStart} />
       <section aria-label="기사로 대화 시작하기">
         <div className="cc-heading cc-news-heading">
           <h2>오늘의 이야기</h2>

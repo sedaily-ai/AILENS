@@ -204,6 +204,23 @@ export const CHARACTER_CHAT_CSS = `
 .cc-find input:focus-visible, .cc-input textarea:focus-visible { outline:none; }
 .cc-find:focus-within { box-shadow:0 2px var(--highlight); }
 .cc-input form:focus-within { box-shadow:0 0 0 2px var(--highlight); }
+.cc-example-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 30px; align-items:start; border-bottom:1px solid var(--line); }
+.cc-example { border-top:1px solid var(--line); min-width:0; }
+.cc-example summary { display:flex; align-items:center; gap:12px; min-height:74px; padding:10px 0; list-style:none; cursor:pointer; }
+.cc-example summary::-webkit-details-marker { display:none; }
+.cc-example summary > span { flex:1; display:grid; gap:4px; }
+.cc-example summary small { font-size:12px; color:#c1bfca; }
+.cc-example summary strong { font-size:15px; line-height:1.4; }
+.cc-example summary svg { flex:none; color:#b8b5bf; }
+.cc-example[open] summary svg { transform:rotate(180deg); }
+.cc-example summary:is(:hover,:focus-visible) strong { text-decoration:underline; text-underline-offset:4px; }
+.cc-example-transcript { padding:0 0 12px 50px; }
+.cc-example-transcript dl { margin:0; font-size:14px; line-height:1.7; }
+.cc-example-transcript dt,.cc-example-transcript dd { display:grid; gap:3px; margin:0 0 12px; }
+.cc-example-transcript dt { color:#f1edf7; font-weight:650; }
+.cc-example-transcript dd { color:#d6d2e0; }
+.cc-example-speaker { font-size:12px; color:#bcb6c7; font-weight:650; }
+.cc-example-transcript button { display:inline-flex; align-items:center; gap:6px; min-height:44px; color:var(--highlight); font-size:13px; text-decoration:underline; text-underline-offset:4px; }
 .cc-news { list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 40px; padding:0; margin:0; }
 .cc-news li { display:flex; align-items:center; }
 .cc-news button:first-child { flex:1; padding:17px 0; display:flex; align-items:center; gap:14px; min-width:0; }
@@ -316,6 +333,9 @@ export const CHARACTER_CHAT_CSS = `
   .cc-options small { display:none; }
   .cc .cc-favs { flex-direction:column; background:transparent; padding:6px 0; min-width:16%; border:0; gap:9px; font-size:12px; }
   .cc-favs svg { width:44px; height:44px; padding:11px; }
+  .cc-example-list { grid-template-columns:minmax(0,1fr); }
+  .cc-example summary { min-height:63px; }
+  .cc-example-transcript { padding-left:0; }
   .cc-guide { padding:9px 0; gap:4px; }
   .cc-guide b { display:block; }
   .cc-guide button:first-child { font-size:13px; gap:8px; }
