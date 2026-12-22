@@ -135,3 +135,11 @@ def test_visual_subject_must_appear_in_anchor():
     assert shaping.shape_lens(post)["lenses"][0]["visuals"] == [figure]
     figure["subject"] = "거래액"
     assert "subject" not in shaping.shape_lens(post)["lenses"][0]["visuals"][0]
+
+
+def test_letter_embedded_visuals_require_the_unchanged_paragraph():
+    for kind, items in (("topics", ["일자리", "주거", "금융"]), ("quote", ["올해부터 지원을 시작합니다"]), ("context", ["성장률은 3.9%"])):
+        anchor = "정부는 “" + "·".join(items) + "”라고 밝혔습니다."
+        fields = {"visuals": [dict(kind=kind, items=items, anchor=anchor)]}
+        assert shaping._letter_visuals(dict(label="레터", paragraphs=[anchor], **fields)) == fields
+        assert not shaping._letter_visuals(dict(label="레터", paragraphs=[anchor + " 정정"], **fields))

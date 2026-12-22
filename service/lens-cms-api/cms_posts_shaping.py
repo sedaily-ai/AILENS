@@ -231,14 +231,14 @@ def _letter_visuals(item: dict) -> dict:
         return {}
     figures = []
     for obj in candidates[:2]:
-        if not isinstance(obj, dict) or obj.get("kind") not in ("metric", "bars", "timeline", "compare", "steps"):
+        if not isinstance(obj, dict) or obj.get("kind") not in ("metric", "bars", "timeline", "compare", "steps", "topics", "context", "quote"):
             continue
         anchor, items = obj.get("anchor"), obj.get("items")
         if not isinstance(anchor, str) or not 0 < len(anchor) <= 700 or paragraphs.count(anchor) != 1:
             continue
         if not isinstance(items, list) or not 1 <= len(items) <= 4:
             continue
-        if all(isinstance(t, str) and 3 <= len(t) <= 60 and t in anchor.replace("**", "") for t in items):
+        if all(isinstance(t, str) and (2 if obj["kind"] == "topics" else 3) <= len(t) <= 60 and t in anchor.replace("**", "") for t in items):
             figure = {"kind": obj["kind"], "anchor": anchor, "items": items}
             subject = obj.get("subject")
             if obj["kind"] == "timeline" and isinstance(subject, str) and 3 <= len(subject) <= 18 and subject in anchor:

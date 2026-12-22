@@ -1,6 +1,9 @@
 import type { LetterVisual } from '@/shared/lib/api/cmsPostTypes';
 
 export const visualLabel = {
+  quote: '직접 발언',
+  topics: '주요 분야',
+  context: '숫자로 읽기',
   metric: '핵심 숫자',
   bars: '비율 비교',
   timeline: '시기별로 보기',
@@ -21,12 +24,16 @@ export function visualFor(candidates: LetterVisual[] | undefined, text: string) 
     if (!items.length || items.length > 4 || new Set(items).size !== items.length) return false;
     let rest = text.replaceAll('**', '');
     for (const item of items) {
-      if (typeof item !== 'string' || item.length < 3 || item.length > 60) return false;
+      if (typeof item !== 'string' || item.length < (v.kind === 'topics' ? 2 : 3) || item.length > 60) return false;
       const index = rest.indexOf(item);
       if (index < 0) return false;
       rest = rest.slice(index + item.length);
     }
     switch (v.kind) {
+      case 'topics': return items.length >= 3 && items.every(v => /^[가-힣A-Za-z]{2,10}$/.test(v)) && text.includes(items.join('·'));
+      case 'quote': return items.length === 1 && items[0].length >= 12 &&
+        (text.includes('“' + items[0] + '”') || text.includes('"' + items[0] + '"'));
+      case 'context': return items.length === 1 && /\d(?:[.,]\d+)* *(?:%|원|달러|개월|GW|조|억|만)/.test(items[0]);
       case 'metric': return items.length === 1 && quantity.test(items[0]);
       case 'bars': return items.length >= 2 && items.every(item => percent.test(item));
       case 'timeline': {

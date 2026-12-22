@@ -109,6 +109,9 @@ def _place(candidates: list, source: str, paragraphs: list[str]) -> list:
                 continue
             if not _ordered(paragraph.replace("**", ""), items) or not _ordered(source, items):
                 continue
+            # 발언 일부를 떼어 상반된 두 입장처럼 보여 주지 않는다.
+            if any(item in q[0] for q in _QUOTED.finditer(paragraph) for item in items):
+                continue
             if any(f["items"] == items for f in figures):
                 continue
             figures.append({"kind": kind, "anchor": paragraph, "items": items})
@@ -229,6 +232,72 @@ def _daily(candidates: list, source: str, paragraphs: list[str]) -> list:
     return []
 
 
+# 모델이 제시한 도표가 없어도 원문과 같은 구절을 찾아 본문 안에서만 강조한다.
+# 기간이나 조건을 떼어 별도 통계로 만들지 않는다.
+_GROUP = re.compile(r"(?<![가-힣A-Za-z0-9·])(?:[가-힣A-Za-z]{2,10}·){2,3}[가-힣A-Za-z]{2,10}(?= (?:등|분야|사업|관련|산업|부문))")
+_QUOTED = re.compile(r'“[^“”]+”|"[^"]+"')
+_QUOTE = re.compile(r'“([^“”"\n]{12,58})”|"([^“”"\n]{12,58})"')
+_FACT = re.compile(r"(?<!\S)(?:[가-힣]{2,10} ){1,2}" + _FOCUS_VALUE.pattern)
+_SHAPES = re.compile(r"(?:원형|둥근) 웨이퍼 대신 사각(?:형)? 패널")
+
+
+def _automatic(source: str, paragraph: str):
+    if '*' in paragraph or re.search(r'부인|반박|정정|사실이 아니', paragraph):
+        return
+    # 형상 비교는 실제 치수·생산량을 추정하지 않는 개념도다.
+    shape = _SHAPES.search(paragraph)
+    if shape and _ordered(source, [shape[0]]) and _ordered(paragraph, [shape[0]]):
+        return "compare", shape[0].split(" 대신 ")
+    for group in _GROUP.finditer(paragraph):
+        if (len(set(group[0].split("·"))) == len(group[0].split("·"))
+                and any(m[0] == group[0] for m in _GROUP.finditer(source))
+                and paragraph.count(group[0]) == 1):
+            return "topics", group[0].split("·")
+    for quote in _QUOTE.finditer(paragraph):
+        text = quote[1] or quote[2]
+        if paragraph.count(text) == 1 and any(q[1] == text or q[2] == text for q in _QUOTE.finditer(source)):
+            return "quote", [text]
+    if len(paragraph) < 45 or not paragraph.endswith("."):
+        return
+    for fact in _FACT.finditer(paragraph):
+        text = fact[0]
+        if any(text in q[0] for q in _QUOTED.finditer(paragraph)):
+            continue
+        if text.endswith("일") or paragraph.count(text) != 1 or re.search(r'아니|않|취소|철회', paragraph):
+            continue
+        if _ordered(source, [text]) and _ordered(paragraph, [text]):
+            return "context", [text]
+
+
+def _complete(figures: list, source: str, paragraphs: list[str]) -> list:
+    """문단을 유지하고 서로 다른 소제목에 최대 두 자료를 배치한다."""
+    if len(figures) >= 2:
+        return figures[:2]
+    sections = []
+    for paragraph in paragraphs:
+        if paragraph.startswith(("◾", "##")):
+            if "투표" in paragraph:
+                break
+            sections.append([])
+        elif sections and 0 < len(paragraph) <= 700 and paragraphs.count(paragraph) == 1:
+            sections[-1].append(paragraph)
+    for section in sections:
+        if any(f["anchor"] in section for f in figures):
+            continue
+        for paragraph in section:
+            choice = _automatic(source, paragraph)
+            if not choice:
+                continue
+            kind, items = choice
+            if any(f["items"] == items or (kind == f["kind"] and kind in ("quote", "topics")) for f in figures):
+                continue
+            figures.append({"kind": kind, "items": items, "anchor": paragraph})
+            break
+        if len(figures) == 2:
+            break
+    return sorted(figures, key=lambda f: paragraphs.index(f["anchor"]))
+
+
 def visual_fields(candidates: list, article: str, paragraphs: list[str]) -> dict:
     """저장할 문단 전체를 고정한다. 편집 후 일치하지 않는 그림은 표시하지 않는다."""
     source = original_article(article)
@@ -245,4 +314,5 @@ def visual_fields(candidates: list, article: str, paragraphs: list[str]) -> dict
                 figures = _place(metrics, source, paragraphs)[:1]
                 if figures:
                     break
+    figures = _complete(figures, source, paragraphs)
     return {"visuals": figures} if figures else _focus(candidates, source, paragraphs)

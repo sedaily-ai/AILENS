@@ -1,6 +1,6 @@
 'use client';
 
-import { LetterFigure } from './LetterFigure';
+import { renderEvidenceLine, LetterFigure } from './LetterFigure';
 import { focusParts, readingLines } from './readingLines';
 import { visualFor } from './letterVisual';
 import { metricIn } from '../article/storyDesign';
@@ -70,6 +70,7 @@ export function LetterReadingBody({
         const visuals = blocks.map(block =>
           !graphic && block.type === 'p' ? visualFor(l.visuals, block.text) : undefined
         );
+        const embedded = visuals.map(v => v && ['quote', 'context', 'topics'].includes(v.kind) ? v : undefined);
         const focus = !graphic && !visuals.some(Boolean) ? l.inline_focus : undefined;
         const focusIndex = focus ? blocks.findIndex(block =>
           block.type === 'p' && block.text === focus.anchor && focusParts(block.text, focus.text)
@@ -87,10 +88,14 @@ export function LetterReadingBody({
               {renderInline(metric.before, kw, { seen })}<strong className="metric-value">{metric.value}</strong>{renderInline(metric.after, kw, { seen })}
             </p>;
           }
-          if (isNewFormat || bi === focusIndex) {
+          if (isNewFormat || bi === focusIndex || embedded[bi]) {
             const sentences = readingLines(b.text);
-            if (sentences.length > 1 || bi === focusIndex) {
+            if (sentences.length > 1 || bi === focusIndex || embedded[bi]) {
               const renderLine = (line: string) => {
+                const evidence = embedded[bi];
+                if (evidence && line.includes(evidence.items.join('·'))) {
+                  return renderEvidenceLine({ visual: evidence, line, render: value => renderInline(value, kw, { seen }) });
+                }
                 const parts = bi === focusIndex && focusParts(line, focus?.text);
                 if (!parts) return renderInline(line, kw, { seen, numbers: bi !== focusIndex && b.type === 'p' });
                 return <>
@@ -219,7 +224,7 @@ export function LetterReadingBody({
             return [<InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />, node];
           }
           const visual = visuals[index];
-          if (visual) return [node, <LetterFigure key={`visual-${index}`} visual={visual} />];
+          if (visual && !embedded[index]) return [node, <LetterFigure key={`visual-${index}`} visual={visual} />];
           if (detail && index === figureIndex) {
             return [node, <div key="body-figure" id="story-figure">{detail.figure}</div>];
           }

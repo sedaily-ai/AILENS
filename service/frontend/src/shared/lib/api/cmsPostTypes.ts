@@ -75,7 +75,7 @@ export interface CmsVideo {
  */
 export interface LetterVisual {
   subject?: string;
-  kind: 'bars' | 'metric' | 'timeline' | 'compare' | 'steps';
+  kind: 'bars' | 'metric' | 'timeline' | 'compare' | 'steps' | 'topics' | 'quote' | 'context';
   anchor: string;
   items: string[];
 }

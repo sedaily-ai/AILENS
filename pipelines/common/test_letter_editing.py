@@ -241,3 +241,13 @@ def test_non_face_to_face_qualification_for_open_synonyms():
     for sentence in ("나무증권에서 처음 비대면 계좌를 열거나 휴면 고객이면 대상입니다.",
                      "나무증권에서 혜택을 제공하고 가증권은 계좌를 개설한 고객에게 지급합니다."):
         assert not any("비대면" in p for p in attribution_problems("[리드] " + sentence, source))
+
+
+def test_nested_quote_typography_preserves_all_words():
+    from letter_editing import quote_problems
+
+    article = "관계자는 “기업 ‘가나다’가 지난해 수출한 금액은 22억 달러”라고 말했다."
+    raw = """관계자는 "기업 '가나다'가 지난해 수출한 금액은 22억 달러"라고 말했습니다."""
+    assert not quote_problems(raw, article)
+    for changed in (raw.replace("22억", "23억"), raw.replace("지난해 ", ""), raw.replace("'", "")):
+        assert quote_problems(changed, article)

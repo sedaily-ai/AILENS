@@ -42,8 +42,12 @@ def letter_problems(output: str, article: str) -> list[str]:
 
 
 def retry_note(feedback: str) -> str:
+    quote_retry = ""
+    if "원문 직접 인용과 불일치" in feedback:
+        quote_retry = ("- 이번에는 제목과 본문에서 직접 인용을 생략하고 출처와 발언 주체를 명시한 간접화법으로 쓴다. "
+                       "부인·추정·조건과 시점을 그대로 유지하고 모든 서술을 습니다체로 쓴다.\n")
     return (
-        "\n\n---\n[직전 레터가 반려된 이유 — 아래만 고쳐 처음부터 다시 쓴다]\n" + feedback[:1000] + "\n"
+        "\n\n---\n[직전 레터가 반려된 이유 — 아래만 고쳐 처음부터 다시 쓴다]\n" + feedback[:1000] + "\n" + quote_retry +
         "- 원문에 없는 수치로 걸린 숫자는 원문 표기 그대로 되돌리거나 문장에서 뺀다"
         "(조·억·만 단위를 소수로 합치기, 반올림, 원문에 없는 비율·합계·배수 계산 금지).\n"
         "- 여야 표현은 원문에 쓰인 표현만 쓴다.\n"

@@ -36,3 +36,19 @@ it('일별 금액은 지표명과 연속된 날짜를 확인한다', () => {
   const gap = anchor.replace('17일', '18일');
   expect(visualFor([{ ...visual, anchor: gap, items: [...items.slice(0,2), '18일 87조 3127억 원'] }], gap)).toBeUndefined();
 });
+
+it('본문 구절은 정정되거나 인용·열거 구조가 달라지면 표시하지 않는다', () => {
+  const cases: LetterVisual[] = [
+    { kind: 'topics', anchor: '일자리·금융·주거 등', items: ['일자리', '금융', '주거'] },
+    { kind: 'quote', anchor: '장관은 “올해부터 지원을 시작합니다”라고 했다.', items: ['올해부터 지원을 시작합니다'] },
+    { kind: 'context', anchor: '성장률은 3.9%입니다.', items: ['성장률은 3.9%'] },
+  ];
+  for (const v of cases) {
+    expect(visualFor([v], v.anchor)).toEqual(v);
+    expect(visualFor([v], v.anchor + ' 정정')).toBeUndefined();
+  }
+  for (const v of cases.slice(0, 2)) {
+    const anchor = v.items.join(' ');
+    expect(visualFor([{ ...v, anchor }], anchor)).toBeUndefined();
+  }
+});

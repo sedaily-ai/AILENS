@@ -128,3 +128,35 @@ def test_daily_amounts_require_the_same_date_value_pairs_in_both_texts():
                 source.replace("17일", "지난달 17일"), source.replace("15일", "거래액은 15일"),
                 source.replace("15일", "15일 약"), source.replace("예탁금", "거래액")]:
         assert "visuals" not in visual_fields(data, bad, ["◾ 예탁금", text])
+
+
+def test_auto_visuals_without_model_hints_respect_sections_and_poll():
+    funding = "정부는 일자리·서민금융·주거 등 세 분야를 지원합니다."
+    quote = '장관은 "다음 달부터 지원 신청을 받겠습니다"라고 말했습니다.'
+    shape = "둥근 웨이퍼 대신 사각 패널을 사용합니다."
+    body = [quote, "◾ 지원", funding, shape, "◾ 일정", quote, "◾ 투표: 질문", shape]
+    source = funding + quote + shape
+    assert visual_fields([], source, body)["visuals"] == [
+        dict(kind="topics", items=["일자리", "서민금융", "주거"], anchor=funding)]
+    body = ["◾ 지원", funding, shape, "◾ 일정", quote, "◾ 기판", shape + " 설명"]
+    assert [v["kind"] for v in visual_fields([], source, body)["visuals"]] == ["topics", "quote"]
+    assert not visual_fields([], "다른 내용", body)
+    assert not visual_fields([], source, ["◾ 투표: 선택", funding])
+
+
+def test_auto_diagram_and_attribution():
+    shape = "둥근 웨이퍼 대신 사각 패널을 사용합니다."
+    assert visual_fields([], shape, ["◾ 모양", shape])["visuals"][0]["items"] == ["둥근 웨이퍼", "사각 패널"]
+    items = ["보도에서 물량이 줄었다고 했지만", "제가 본 통계에서는 물량이 늘었습니다"]
+    body = '장관은 "' + ' '.join(items) + '"라고 설명했습니다.'
+    result = visual_fields([dict(kind="compare", items=items)], body, ["◾ 발언", body])
+    assert result["visuals"] == [dict(kind="quote", anchor=body, items=[' '.join(items)])]
+    assert not visual_fields([], body.replace("늘었", "줄었"), ["◾ 발언", body])
+
+
+def test_auto_context_needs_matching_phrase_and_complete_sentence():
+    body = "정부가 내년 경제 전망을 내놓았습니다. 경상성장률은 8.7%로 내다봤고, 소비자물가도 전망했습니다."
+    result = visual_fields([], body, ["◾ 지표", body])
+    assert result["visuals"][0] == dict(kind="context", anchor=body, items=["경상성장률은 8.7%"])
+    for source in (body.replace("8.7%", "18.7%"), body.replace("8.7%", "8.7%포인트"), "다른 지표"):
+        assert not visual_fields([], source, ["◾ 지표", body])

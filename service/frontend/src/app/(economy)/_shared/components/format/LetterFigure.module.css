@@ -33,3 +33,29 @@ figure.figure {
 @media(min-width: 540px) {
   .figure[data-kind=compare] .rows { grid-template-columns: 1fr 1fr }
 }
+.evidence {
+  display: block;
+  padding: 18px 22px;
+  margin: 20px 0;
+  background: #eef5ff;
+  border-left: 3px solid #3260c7;
+  border-radius: 0 14px 14px 0;
+  overflow-wrap: anywhere;
+}
+.evidence svg { display: block; color: #325ac0; margin-bottom: 8px }
+.evidence strong { color: #1949a6; font-weight: 750 }
+.evidence[data-kind=quote] { background: #f6f2fc; border-color: #8163c8 }
+.evidence[data-kind=quote] strong, .evidence[data-kind=quote] svg { color: #553891 }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; max-width: 100%; vertical-align: middle }
+.chips strong { border-radius: 8px; background: #fff; padding: 2px 9px; box-shadow: 0 1px 3px #14326f16 }
+.switches { display: flex; padding: 4px; background: #dfe9ff; border-radius: 12px }
+.switches button { flex: 1; border: 0; border-radius: 9px; min-height: 44px; font: inherit; color: #35559a; cursor: pointer }
+.switches button[aria-pressed=true] { background: #fff; box-shadow: 0 2px 5px #14326f24; font-weight: 700 }
+.substrate {
+  width: min(72%, 210px); aspect-ratio: 1; margin: 26px auto;
+  background: linear-gradient(#ffffff80 1px,transparent 1px),linear-gradient(90deg,#ffffff80 1px,transparent 1px),linear-gradient(135deg,#214ab0,#76cfdf 60%,#7452c1);
+  background-size: 20% 20%,20% 20%,100% 100%;
+  border: 4px solid #fcfdff; box-shadow: 0 4px 0 #abc1ec,0 12px 22px #245bbb24;
+}
+.substrate[data-round=true] { border-radius: 50% }
+@media (prefers-reduced-motion:no-preference) { .substrate { transition: border-radius .32s ease } }

@@ -309,7 +309,9 @@ def normalize_letter(raw: str, source: str) -> str:
 def quote_problems(raw: str, article: str) -> list[str]:
     """큰따옴표 안을 이어 붙이거나 바꿔 쓴 긴 발언을 검출한다."""
     def quotes(text):
-        return [re.sub(r"\s+", "", m[1]) for m in re.finditer(r'[“"]([^“”"]+)[”"]', text)]
+        # 발언 안의 작은따옴표 모양만 통일한다. 삭제나 단어 교체는 여전히 불일치다.
+        marks = str.maketrans({"‘": "'", "’": "'"})
+        return [re.sub(r"\s+", "", m[1].translate(marks)) for m in re.finditer(r'[“"]([^“”"]+)[”"]', text)]
 
     originals = quotes(article)
     for q in quotes(raw):
