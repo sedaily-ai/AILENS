@@ -168,7 +168,16 @@ def _lens_extra_by_label(admin_extra: Optional[Dict[str, Any]]) -> Dict[str, Dic
 def _images_with_caption_flags(images: list, source_images: list) -> list:
     """정규화 테이블에 없는 표시 옵션은 같은 URL의 admin_extra에서 복원한다."""
     text_urls = {img.get("url") for img in source_images if isinstance(img, dict) and img.get("text_caption") is True}
-    return [{**img, **({"text_caption": True} if img.get("url") in text_urls else {})} for img in images]
+    panels = [{**img, **({"text_caption": True} if img.get("url") in text_urls else {})} for img in images]
+    # 첫 컷의 퀴즈와 효과음은 발행 당시의 8컷 순서에만 대응한다.
+    if (len(panels) == len(source_images) == 8
+            and all(isinstance(src, dict) and src.get("url") == img.get("url")
+                    and src.get("caption") == img.get("caption") and img.get("text_caption")
+                    for src, img in zip(source_images, panels))):
+        episode = source_images[0].get("penguin")
+        if isinstance(episode, dict):
+            panels[0]["penguin"] = episode
+    return panels
 
 
 def _fetch_lens_items(cur, pub_id: int, admin_extra: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
@@ -220,6 +229,34 @@ def _apply_admin_extra(post: Dict[str, Any], admin_extra: Optional[Dict[str, Any
     post["body_inline"]["photo_image_url"] = extra_body.get("photo_image_url")
     post["display_order"] = extra.get("display_order")
     post["editor_id"] = extra.get("editor_id")
+
+
+def list_lens_cards() -> List[Dict[str, Any]]:
+    """기사 링크와 지면 달력에만 쓰는 최신순 목록. 본문·렌디션과 비공개 메타데이터는 읽어오지 않는다."""
+    with get_cursor() as cur:
+        cur.execute("""
+            SELECT slug AS id, title AS headline, subtitle AS context, published_at,
+                   cover_image_url,
+                   admin_extra #>> '{body_inline,category}' AS category,
+                   admin_extra #>> '{body_inline,subcategory}' AS subcategory,
+                   admin_extra #>> '{body_inline,paper_section}' AS paper_section,
+                   admin_extra #>> '{body_inline,photo_image_url}' AS photo_image_url
+            FROM publications
+            WHERE status = 'published' AND deleted_at IS NULL
+            ORDER BY published_at DESC
+            LIMIT 1000
+        """)
+        rows = cur.fetchall()
+    return [
+        {
+            **dict(row),
+            "headline": row["headline"] or "",
+            "context": row["context"] or "",
+            "date": row["published_at"].astimezone(_KST).date().isoformat() if row["published_at"] else "",
+            "published_at": row["published_at"].isoformat() if row["published_at"] else None,
+        }
+        for row in rows
+    ]
 
 
 def list_published_posts(channel: str, date: Optional[str], limit: int = 20) -> List[Dict[str, Any]]:

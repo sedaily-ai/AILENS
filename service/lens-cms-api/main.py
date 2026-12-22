@@ -51,12 +51,27 @@ _LIST_CACHE_TTL = 5.0
 _LIST_CACHE_MAX_KEYS = 64
 _list_cache: Dict[tuple, tuple] = {}
 _list_cache_lock = threading.Lock()
+_cards_lock = threading.Lock()
 _list_key_locks: Dict[tuple, threading.Lock] = {}
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/v2/posts/cards/latest")
+def latest_lens_cards():
+    # 단건 slug 주소와 겹치지 않도록 두 세그먼트를 쓴다. 기존 목록 쓰기 무효화를 공유한다.
+    key = ("lens-cards",)
+    with _cards_lock:
+        body = _list_cache_get(key)
+        if body is None:
+            cards = posts_client.list_lens_cards()
+            body = json.dumps({"cards": cards}, ensure_ascii=False, separators=(",", ":")).encode()
+            if cards:
+                _list_cache_put(key, body)
+    return Response(content=body, media_type="application/json", headers={"Cache-Control": _CACHE_CONTROL})
 
 
 @app.get("/api/v2/posts/{slug}")
