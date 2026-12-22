@@ -87,8 +87,6 @@ def _parse_item(item: ET.Element) -> dict | None:
     content_text = _strip_html(content_el.text or "") if content_el is not None else ""
     image_el = item.find("image")
     url_el = item.find("url")
-    # author에는 이메일이 포함된다. 기자명만 추출하고 나머지는 생성 입력에서 제외한다.
-    names = re.findall(r"(?:^|[,·/])\s*([가-힣]{2,5})\s+기자", item.findtext("author", ""))
     sub_title_el = item.find("subTitle")
     paper_el = item.find("paper")
     paper_number = None
@@ -109,7 +107,6 @@ def _parse_item(item: ET.Element) -> dict | None:
         # `url`에는 `?ref=` 같은 쿼리스트링이 붙어 중복 방지 비교에 쓸 수 없다.
         "key": (item.find("key").text or "").strip() if item.find("key") is not None else "",
         "title": title_el.text.strip(),
-        "byline": "·".join(dict.fromkeys(names)),
         "report_date": item.findtext("date", "").strip(),
         "sub_title": _strip_html(sub_title_el.text or "") if sub_title_el is not None else "",
         "top_category": top_category,

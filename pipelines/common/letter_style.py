@@ -176,9 +176,8 @@ def attribution_problems(raw: str, source: str) -> list[str]:
     """레터 입력에 명시된 취재 정보만 재작성 피드백으로 사용한다."""
     body = _body_text(raw)
     issues = []
-    byline = re.search(r"^\[원문 기자명\] (.+)$", source, re.M)
-    if byline and any(name not in body for name in byline[1].split("·")):
-        issues.append("기자명 누락 — 원문 기자명을 본문에 쓴다")
+    if re.search(r"서울경제(?:신문)?\s+[가-힣]{2,5}(?:[·,]\s*[가-힣]{2,5})*\s+기자(?:가|는|의|\s|$)", raw):
+        issues.append("개인 기자명을 빼고 매체명으로 출처를 표시한다")
     if re.search(r"^\[원문 제목\] *\[단독\]", source, re.M) and "단독" not in body:
         issues.append("단독 보도 누락 — 리드나 첫 본문에 출처와 함께 밝힌다")
     if vote_choice_count(raw) is None:

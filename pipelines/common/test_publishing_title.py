@@ -42,5 +42,5 @@ def test_compose_article_text_puts_headline_numbers_on_source_side():
 def test_letter_source_distinguishes_report_date():
     article = {"byline": "박형윤", "report_date": "2026-12-21"}
     text = pu.letter_source(article, "최근 간담회")
-    assert text == "[원문 기자명] 박형윤\n[원문 보도일 (사건일과 구분)] 2026-12-21\n최근 간담회"
+    assert text == "[원문 보도일 (사건일과 구분)] 2026-12-21\n최근 간담회"
     assert pu.letter_source({}, "본문") == "본문"

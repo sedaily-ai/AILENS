@@ -161,9 +161,11 @@ def test_missing_information_is_not_a_chapter():
     assert not any("고정 라벨" in p for p in ls.style_problems("◾ 국무조정실이 부인한 두 가지"))
 
 
-def test_byline_exclusive_and_poll_use_input_metadata():
-    source = "[원문 기자명] 김태호·김지영\n[원문 제목] [단독]기사"
-    assert len(ls.attribution_problems("[리드] 김태호 기자의 보도입니다.", source)) == 3
-    raw = "[리드] 서울경제 김태호·김지영 기자가 단독 보도했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다"
+def test_source_without_personal_byline():
+    source = "[원문 제목] [단독]기사"
+    raw = "[리드] 서울경제가 단독 보도했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다"
     assert ls.attribution_problems(raw, source) == []
+    assert len(ls.attribution_problems("서울경제 김태호 기자의 보도입니다.", source)) == 3
+    named = raw.replace("서울경제가", "서울경제 김태호·김지영 기자가")
+    assert len(ls.attribution_problems(named, source)) == 1
     assert ls.attribution_problems("◾ 투표: 질문\n① 가 ② 나 ③ 다", "본문") == []

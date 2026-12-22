@@ -91,8 +91,8 @@ WEBTOON_SCRIPT_ATTEMPTS = 3
 
 def letter_source(article: dict, text: str) -> str:
     """다른 포맷의 입력과 분리하고 기사 날짜를 사건일로 오인하지 않게 한다."""
-    fields = (("기자명", article.get("byline")), ("보도일 (사건일과 구분)", article.get("report_date")))
-    return "".join(f"[원문 {key}] {value}\n" for key, value in fields if value) + text
+    date = article.get("report_date")
+    return f"[원문 보도일 (사건일과 구분)] {date}\n{text}" if date else text
 
 
 def compose_article_text(article: dict, facts: str = "") -> str:
