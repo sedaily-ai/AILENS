@@ -106,7 +106,8 @@ export function ArticleChapterNav({
       `}</style>
       <div className="chn-host" style={{ ['--chn-accent' as string]: accent }}>
         <nav className="chn" data-visible={visible} aria-label="이 글의 구간" aria-hidden={!visible}>
-          <p className="chn-label">이 글의 구간</p>
+          <details>
+          <summary tabIndex={visible ? 0 : -1}>목차 <span>{active + 1} / {chapters.length}</span></summary>
           <ol className="chn-list">
             {chapters.map((c, i) => (
               <li key={c.id}>
@@ -117,7 +118,11 @@ export function ArticleChapterNav({
                   aria-current={i === active ? 'location' : undefined}
                   tabIndex={visible ? 0 : -1}
                   title={c.full}
-                  onClick={() => jump(c.id)}
+                  onClick={event => {
+                    const panel = event.currentTarget.closest('details');
+                    if (panel) panel.open = false;
+                    jump(c.id);
+                  }}
                   style={{ ['--chn-rot' as string]: `${ROT[i % ROT.length]}deg` }}
                 >
                   <span className="chn-t">
@@ -133,9 +138,7 @@ export function ArticleChapterNav({
               </li>
             ))}
           </ol>
-          <p className="chn-count">
-            {active + 1} / {chapters.length}
-          </p>
+          </details>
         </nav>
       </div>
     </>

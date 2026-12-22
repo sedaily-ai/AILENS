@@ -32,3 +32,9 @@
   .pair span {grid-column:2}
   .scale {padding:17px}
 }
+.grid>div {background:#f3f6fa!important;border-radius:8px}
+.grid svg {filter:grayscale(.78);width:min(72%,90px)}
+.pair {border-top:1px solid #dce3ef}
+.pair svg {color:#556d8d}
+.pair strong {font-size:1.1em}
+.scale {background:#f3f6fa;border-radius:8px}

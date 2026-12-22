@@ -37,7 +37,7 @@ import { ArticleToTop } from './components/article/ArticleToTop';
 import { ArticleToolRail } from './components/article/ArticleToolRail';
 import { ArticleSaveButton, ArticleSaveToast, useArticleSaveAction } from './components/article/ArticleSaveButton';
 import { ArticleNeighborLinks, ArticleNeighborNav, type ArticleNeighbor } from './components/article/ArticleNeighborNav';
-import { FileText, Network, Info } from 'lucide-react';
+import { FileText, Info, SlidersHorizontal } from 'lucide-react';
 import './edition.css';
 import { LENS_VIEW_CSS } from './lensViewStyles';
 import { ReadingQueue } from './components/article/ArticleFooterSections';
@@ -131,11 +131,11 @@ export function LensViewClient({
         <ArticleStickyBar
           shortcuts={count > 1 && <nav className="compact-formats" aria-label="형식 바로가기">
             {lenses.map((item,i) => {
-              const {icon: Icon, short} = lensPerspectiveFor(item,i);
+              const {short} = lensPerspectiveFor(item,i);
               return <button key={i} type="button" aria-pressed={active === i} onClick={() => {
                 select(i);
                 tabRefs.current[i]?.focus({preventScroll:true});
-              }}><Icon size={16} aria-hidden/>{short}</button>;
+              }}>{short}</button>;
             })}
           </nav>}
           category={lens.category ? displayCategoryLabel(lens.category) : null}
@@ -147,7 +147,9 @@ export function LensViewClient({
         {/* 왼쪽 도구 레일(≥1100px) — 듣기·글자 크기·저장·공유·인쇄. */}
         {/* 웹툰 탭에서는 그림에 집중하도록 저장·공유만 남긴다(레일은 본문 칸 바깥이라 그림과 겹치지 않는다). */}
         <div className="rail-host">
-          <nav className="rail" aria-label="기사 도구">
+          <details className="rail">
+            <summary><SlidersHorizontal size={18} aria-hidden/>읽기 도구</summary>
+            <nav aria-label="기사 도구">
             <ArticleToolRail
               save={save}
               compact={activeFormat === 'webtoon'}
@@ -158,7 +160,8 @@ export function LensViewClient({
               onListen={podcastIdx >= 0 ? () => select(podcastIdx, 'panel') : undefined}
             />
             {policies}
-          </nav>
+            </nav>
+          </details>
         </div>
         <ArticleSaveToast save={save} />
 
@@ -181,7 +184,7 @@ export function LensViewClient({
           </header>
           <div className="edition-credit">
             {sourceLink}
-            {queue.latest.length > 0 && <a className="map-shortcut" href="#letter-map"><Network size={15} aria-hidden/>최신 레터</a>}
+            {queue.latest.length > 0 && <a className="map-shortcut" href="#letter-map">최신 레터 ↓</a>}
             <details className="tools-inline">
               <summary>읽기 설정 · 공유</summary>
               <div>
@@ -239,7 +242,7 @@ export function LensViewClient({
             ))}
 
             <footer className="article-end">
-              {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도를 바탕으로 제작했습니다. 이후 반영된 내용은 레터에서 확인할 수 있습니다.</p>}
+              {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도 기준이며, 후속 내용은 레터에 반영했습니다.</p>}
               <AiDisclaimer compact sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />
             </footer>
           </div>

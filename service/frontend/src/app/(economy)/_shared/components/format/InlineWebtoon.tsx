@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight, PanelsTopLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { lensFormatFor, lensTabId } from '@/shared/constants/lensPerspectives';
 
@@ -24,9 +24,9 @@ export function InlineWebtoon({ lens, start = 0 }: { lens: CmsLens; start?: numb
   }
 
   return (
-    <aside data-own-swipe id="toon-preview" className="cut-sample" aria-label="웹툰 미리보기">
+    <details data-own-swipe id="toon-preview" className="cut-sample">
+      <summary>웹툰으로 3컷 미리보기 <ChevronDown size={17} aria-hidden/></summary>
       <div className="cut-tools">
-        <strong><PanelsTopLeft size={20} aria-hidden/>웹툰 미리보기</strong>
         <button className="open-cuts" type="button" onClick={() => {
           const target = document.getElementById(lensTabId(tab));
           target?.click();
@@ -84,6 +84,6 @@ export function InlineWebtoon({ lens, start = 0 }: { lens: CmsLens; start?: numb
         <span aria-live="polite" className="sr-only">미리보기 {total}컷 중 {index + 1}번째</span>
         <button type="button" disabled={index === total - 1} aria-label="다음 컷" onClick={() => go(index + 1)}><ChevronRight size={22}/></button>
       </div>
-    </aside>
+    </details>
   );
 }

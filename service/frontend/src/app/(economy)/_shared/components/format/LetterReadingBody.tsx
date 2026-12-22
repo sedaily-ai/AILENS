@@ -71,10 +71,9 @@ export function LetterReadingBody({
           if (beat) return <div key={bi}>{beat.content}</div>;
           if (bi === metricIndex) {
             const metric = metricIn(b.text);
-            if (metric) return <div className="data-scene auto-metric" key={bi}>
-              <strong aria-hidden="true">{metric.value}</strong>
-              <span className="metric-context">{metric.before}<mark>{metric.value}</mark>{metric.after}</span>
-            </div>;
+            if (metric) return <p key={bi}>
+              {renderInline(metric.before, kw)}<strong className="metric-value">{metric.value}</strong>{renderInline(metric.after, kw)}
+            </p>;
           }
           if (isNewFormat && b.text.length >= 80 && !/["“‘*]/.test(b.text)) {
             const sentences = b.text.split(/(?<=다[.!?])\s+/u);

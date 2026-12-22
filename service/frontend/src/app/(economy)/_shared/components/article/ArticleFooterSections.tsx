@@ -112,7 +112,7 @@ function LetterMap({items, open}: {items: ReadingItem[]; open: Open}) {
 }
 
 function Latest({items,open}:{items:ReadingItem[];open: Open}) {
-  const [map,setMap] = useState(true);
+  const [map,setMap] = useState(false);
   const [filter,setFilter] = useState('');
   const choices = [...new Set(items.map(card => card.category))];
   const list = filter ? items.filter(card=>card.category===filter) : items.slice(0,12);
@@ -122,6 +122,7 @@ function Latest({items,open}:{items:ReadingItem[];open: Open}) {
       <Artwork card={card}/>
     </Link>
   ));
+  const limit = map || filter ? 8 : 4;
   return (
     <section id="letter-map" className="rq-fresh" aria-labelledby="rq-latest">
       <div className="rq-heading">
@@ -140,10 +141,10 @@ function Latest({items,open}:{items:ReadingItem[];open: Open}) {
           }}>{label || '전체'}</button>
         ))}
       </div>}
-      {map ? <LetterMap items={list.slice(0,8)} open={open}/> : <div className="rq-list">{entries.slice(0,8)}</div>}
-      {entries.length>8 && <details className="rq-extra" key={filter + String(map)}>
-        <summary><span>레터 {entries.length-8}편 더 보기</span><span>접기</span><ChevronDown size={17}/></summary>
-        <div className="rq-list">{entries.slice(8)}</div>
+      {map ? <LetterMap items={list.slice(0,8)} open={open}/> : <div className="rq-list">{entries.slice(0,limit)}</div>}
+      {entries.length>limit && <details className="rq-extra" key={filter + String(map)}>
+        <summary><span>레터 {entries.length-limit}편 더 보기</span><span>접기</span><ChevronDown size={17}/></summary>
+        <div className="rq-list">{entries.slice(limit)}</div>
       </details>}
     </section>
   );
@@ -161,16 +162,16 @@ export function ReadingQueue({lens,related,latest}: {lens:CmsLens;related:Readin
   };
   return (
     <div className="rq">
-      {category && <nav className="rq-tags" aria-label="기사 태그">
-        <Link href={`/${category.slug}`}>#{category.label}</Link>
-        {lens.subcategory && <Link href={`/${category.slug}?sub=${encodeURIComponent(lens.subcategory)}`}>#{lens.subcategory}</Link>}
-      </nav>}
       <NextPaths paths={paths} open={select('paths')}/>
       {related.length > 1 && <details className="rq-extra rq-archive">
         <summary><span>관련 레터 모아보기</span><span>접기</span><ChevronDown size={17}/></summary>
         <Related items={related} open={select('related')}/>
       </details>}
       {latest.length>0 && <Latest items={latest} open={select('latest')}/>}
+      {category && <nav className="rq-tags" aria-label="기사 태그">
+        <Link href={`/${category.slug}`}>#{category.label}</Link>
+        {lens.subcategory && <Link href={`/${category.slug}?sub=${encodeURIComponent(lens.subcategory)}`}>#{lens.subcategory}</Link>}
+      </nav>}
       {stream}
     </div>
   );

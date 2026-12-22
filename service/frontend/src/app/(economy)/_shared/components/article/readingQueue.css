@@ -164,3 +164,23 @@
  .lens-paths.rv-in .path-fan a:nth-child(3) {animation-delay:.14s}
  @keyframes paths-arrive {from {transform:translateY(12px);opacity:.3}}
 }
+
+.rq .path-fan {gap:18px}
+.rq .path-fan a {background:none;border-radius:0;--tone:#365788}
+.rq .path-fan .path-art {border-radius:7px;overflow:hidden}
+.rq .path-info {padding:12px 0;gap:7px}
+.rq .path-reason svg,.rq .path-meta svg {display:none}
+.rq .path-reason {font-size:13px}
+.rq .path-info strong {font-weight:650;font-size:16px;line-height:1.55}
+.rq .rq-extra summary {background:white;border-bottom:1px solid #e2e6ed;border-radius:0;color:#50617b;font-size:14px}
+.rq .rq-options {gap:16px}
+.rq .rq-options button {padding:0 2px;border-radius:0;background:none;font-weight:500}
+.rq .rq-options button[aria-pressed=true] {color:#172338;box-shadow:inset 0 -2px currentColor;font-weight:750}
+.rq .rq-cluster {--node:#375687;--edge:#b3c1d9}
+.rq .rq-story strong {font-weight:600}
+.rq .rq-story .rq-art {border-radius:6px}
+@container(max-width:570px){
+ .rq .path-fan a {gap:15px;align-items:center}
+ .rq .path-fan .path-art {aspect-ratio:1}
+ .rq .path-info {padding:0}
+}
