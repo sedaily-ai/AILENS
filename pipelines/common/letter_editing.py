@@ -59,3 +59,36 @@ def editing_note(source: str) -> str:
         "마지막 새 사실이나 온전한 인용에서 끝낸다. ‘다음 확인할 지표는’ 같은 고정 결말, "
         "같은 내용의 재요약, 근거 없는 확인 시점 예측을 붙이지 않는다."
     )
+
+
+def normalize_letter(raw: str, source: str) -> str:
+    """확정된 자료 날짜와 두 문장의 줄바꿈만 정리한다."""
+    from datetime import date
+
+    header = re.match(r"^\[원문 보도일 \(사건일과 구분\)\] (\d{4}-\d{2}-\d{2}) *$", source, re.M)
+    if header:
+        try:
+            day = date.fromisoformat(header[1])
+        except ValueError:
+            pass
+        else:
+            raw = re.sub(
+                r"^([-–—]{1,3} *자료 *[:：] *서울경제(?:신문)?\()\d{4}년 *\d{1,2}월 *\d{1,2}일\)",
+                lambda m: f"{m[1]}{day.year}년 {day.month}월 {day.day}일)", raw, flags=re.M,
+            )
+    pair = re.search(r"^\[핵심 요약\] *\n- ([^\n]+[.!?]) *\n- ([^\n]+[.!?]) *(?=\s*(?:\[|\x60{3}|\Z))", raw, re.M)
+    if pair and not any(re.search(r"[.!?]\s+", s) for s in pair.groups()):
+        raw = raw[:pair.start()] + f"[핵심 요약]\n- {pair[1]} {pair[2]}" + raw[pair.end():]
+    return raw
+
+
+def quote_problems(raw: str, article: str) -> list[str]:
+    """큰따옴표 안을 이어 붙이거나 바꿔 쓴 긴 발언을 검출한다."""
+    def quotes(text):
+        return [re.sub(r"\s+", "", m[1]) for m in re.finditer(r'[“"]([^“”"]+)[”"]', text)]
+
+    originals = quotes(article)
+    for q in quotes(raw):
+        if len(q) >= 12 and not any(q in original for original in originals):
+            return [f"원문 직접 인용과 불일치({q[:24]}) — 원문 발언을 그대로 쓰거나 따옴표 없이 간접화법으로 바꾼다"]
+    return []

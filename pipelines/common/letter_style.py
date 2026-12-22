@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
-from letter_editing import commissioned_by_paper, denial_actor, has_denial, source_text
+from letter_editing import commissioned_by_paper, denial_actor, has_denial, quote_problems, source_text
 from content_style import QUOTE_RE as _QUOTE_RE, text_problems
 
 # 금지 표현·인용·내부 용어 검사는 4포맷 공통 모듈(content_style, 2026-12-21)로 옮겼다. 여기서는 레터 고유 형식과 말투만 본다.
@@ -216,7 +216,7 @@ def editorial_problems(raw: str, source: str) -> list[str]:
     lead = lead_text(raw)
     deck = parse_letter_summary_bullets(raw)
     title = parse_letter_title(raw) or ""
-    issues = []
+    issues = quote_problems(raw, article)
     # 명시적인 작성·공유 부인과 보도 반박만 차단한다. 일반적인 찬반 기사는 제외.
     if has_denial(article):
         for label, text in (("리드", lead), ("요약", deck[0] if deck else "")):

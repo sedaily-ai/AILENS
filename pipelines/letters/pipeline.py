@@ -14,7 +14,7 @@ from bedrock_client import call_text
 from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
 from content_rules import build_content_rules
 from content_style import exaggeration_problems
-from letter_editing import editing_note
+from letter_editing import editing_note, normalize_letter
 from letter_style import attribution_problems, editorial_problems, review_flags, style_problems
 from letter_visuals import GUIDE, split_visuals
 from text_utils import fix_hangul_typos
@@ -57,9 +57,9 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *, 
     tag = f"[{name}]"
 
     print(f"{tag} letters 프롬프트 로드")
-    guide = ddb_prompt.load_prompt("letters") + "\n" + GUIDE + editing_note(article)
+    guide = ddb_prompt.load_prompt("letters") + "\n" + GUIDE
 
-    base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{build_content_rules()}"
+    base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{build_content_rules()}{editing_note(article)}"
     feedback: str | None = None
     for attempt in range(1, LETTER_ATTEMPTS + 1):
         print(f"{tag} 레터 생성 중..." + (f" (재작성 {attempt - 1}/{LETTER_ATTEMPTS - 1})" if feedback else ""))
@@ -67,6 +67,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *, 
         # 응답의 토큰 비용을 제한한다. 공용 call_text는 thinking을 끄므로 Sonnet 5에서 6000이면 여유가 있다.
         output = call_text(guide, base_message + (retry_note(feedback) if feedback else ""), model=MODEL, max_tokens=6000)
         output, candidates = split_visuals(output)
+        output = normalize_letter(output, article)
         problems = letter_problems(output, article) + editorial_problems(output, article)
         # 문체·화면 검수(2026-12-20 기준선 6-2). 걸리면 다시 쓰게 하되, 마지막 시도에서도 남으면 발행은 막지 않고 로그만 남긴다.
         style = style_problems(output) + attribution_problems(output, article) + exaggeration_problems(output, article)

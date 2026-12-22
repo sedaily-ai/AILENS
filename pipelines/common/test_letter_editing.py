@@ -59,7 +59,7 @@ def test_retry_has_editing_note_and_stops_after_two_calls(tmp_path, monkeypatch)
     source.write_text("착공이 미뤄졌다.")
     assert pipeline.run_article("test", str(source), tmp_path).exists()
     assert len(calls) == 2
-    assert "종전 일정" in calls[0][0] and "고정 결말을 빼고" in calls[1][1]
+    assert "종전 일정" not in calls[0][0] and "종전 일정" in calls[0][1] and "고정 결말을 빼고" in calls[1][1]
     calls.clear()
     source.write_text("정부는 보도를 반박했다.")
     with pytest.raises(ValueError, match="반박"):
@@ -73,3 +73,24 @@ def test_missing_denial_actor_is_reviewed_separately():
     raw = "[리드] 보도를 반박했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다\n[핵심 요약]\n- 국무조정실은 보도를 반박했습니다."
     assert attribution_problems(raw, source) == ["리드에 원문 반박 주체(국무조정실)를 명시한다"]
     assert not editorial_problems(raw, source)
+
+
+def test_quote_preserves_condition_and_ignores_fact_sheet():
+    source = '관계자는 “수요도 견고해 신제품 출시에 맞춰 사업도 개선될 여지가 크다”고 말했다.'
+    shortened = '"수요도 견고해 사업도 개선될 여지가 크다"고 말했습니다.'
+    assert editorial_problems(shortened, source + "\n\n---\n[공용 팩트시트]\n" + shortened)
+    assert not editorial_problems('"신제품 출시에 맞춰 사업도 개선될 여지가 크다"고 말했습니다.', source)
+    assert not editorial_problems("수요도 견고해 사업이 개선될 여지가 있다고 말했습니다.", source)
+
+
+def test_normalize_deck_and_report_date():
+    from letter_editing import normalize_letter
+    source = "[원문 보도일 (사건일과 구분)] 2026-12-20\n본문"
+    raw = "2025년 12월 20일\n-- 자료: 서울경제신문(2025년 12월 20일)\n[핵심 요약]\n- 가입니다.\n- 나입니다."
+    result = normalize_letter(raw, source)
+    assert result.startswith("2025년 12월 20일\n-- 자료: 서울경제신문(2026년 12월 20일)")
+    assert result.endswith("- 가입니다. 나입니다.")
+    assert normalize_letter(result, source) == result
+    for extra in ["\n- 다입니다.", "\n\n- 다입니다."]:
+        assert normalize_letter(raw + extra, "") == raw + extra
+    assert normalize_letter(raw, "본문").startswith("2025년 12월 20일\n-- 자료: 서울경제신문(2025년")
