@@ -9,6 +9,8 @@ import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import type { ReadingItem } from './readingQueue';
 import { useReadingRelay } from './ReadingRelay';
+import { nextPaths } from './storyDesign';
+import { NextPaths } from './NextPaths';
 import './readingQueue.css';
 
 type Open = (event: MouseEvent<HTMLAnchorElement>, item: ReadingItem) => void;
@@ -149,6 +151,7 @@ function Latest({items,open}:{items:ReadingItem[];open: Open}) {
 
 export function ReadingQueue({lens,related,latest}: {lens:CmsLens;related:ReadingItem[];latest:ReadingItem[]}) {
   const category = categoryForDataLabel(lens.category);
+  const paths = nextPaths(related,latest,category?.label || lens.category);
   const {append,stream} = useReadingRelay(lens.id);
   const select = (section:string): Open => (event,item) => {
     void append(event,item);
@@ -162,7 +165,11 @@ export function ReadingQueue({lens,related,latest}: {lens:CmsLens;related:Readin
         <Link href={`/${category.slug}`}>#{category.label}</Link>
         {lens.subcategory && <Link href={`/${category.slug}?sub=${encodeURIComponent(lens.subcategory)}`}>#{lens.subcategory}</Link>}
       </nav>}
-      {related.length>0 && <Related items={related} open={select('related')}/>}
+      <NextPaths paths={paths} open={select('paths')}/>
+      {related.length > 1 && <details className="rq-extra rq-archive">
+        <summary><span>관련 레터 모아보기</span><span>접기</span><ChevronDown size={17}/></summary>
+        <Related items={related} open={select('related')}/>
+      </details>}
       {latest.length>0 && <Latest items={latest} open={select('latest')}/>}
       {stream}
     </div>

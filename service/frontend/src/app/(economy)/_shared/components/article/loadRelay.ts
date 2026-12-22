@@ -1,6 +1,8 @@
 'use server';
 
 import { fetchLensCards, loadArticle, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { categoryForDataLabel } from '@ailens/domain';
+import { nextPaths } from './storyDesign';
 import { readingQueue } from './readingQueue';
 
 // 공개 목록에 있는 글만 조회하고 릴레이에 불필요한 대본과 미디어는 보내지 않는다.
@@ -17,6 +19,6 @@ export async function loadRelay(id: string, seen: string[]) {
     lenses:[{label:item.label, question:item.question, bullets:item.bullets, paragraphs:item.paragraphs, keywords:item.keywords}],
   };
   const {related, latest} = readingQueue(cards, post, seen);
-  const picks = [...related.slice(0,2), ...latest, ...related.slice(2)].slice(0,4);
+  const picks = nextPaths(related, latest, categoryForDataLabel(post.category)?.label || post.category);
   return {lens,picks};
 }

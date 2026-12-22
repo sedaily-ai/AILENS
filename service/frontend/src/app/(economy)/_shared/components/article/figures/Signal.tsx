@@ -39,7 +39,7 @@ export function Signal() {
           <circle cx="3" cy="-11" r="4" fill="#ff9e68"/>
           <path d="M-28 43H31" stroke="#192947" strokeWidth="5"/>
         </g>
-        <g transform="translate(244 71)">
+        <g className={styles.flight}><g transform="translate(244 71)">
           <g fill="#bde3ff" stroke="#091734" strokeWidth="3">
             <path d="M-54 -6H-40L0 5 40 -6H54V3L19 13H-19L-54 3Z"/>
             <rect x="-23" y="-4" width="46" height="23" rx="10" fill="#f5fbff"/>
@@ -51,6 +51,7 @@ export function Signal() {
             <ellipse cx={x} cy="-17" rx="27" ry="3" fill="#7ddaff"/>
           </g>)}
         </g>
+        </g>
         <g transform="translate(442 164) rotate(10)">
           <rect x="-26" y="-45" width="52" height="90" rx="10" fill="#07152d" stroke="#c8e6ff" strokeWidth="3"/>
           <rect x="-20" y="-35" width="40" height="69" rx="4" fill="#284b77"/>
@@ -59,6 +60,9 @@ export function Signal() {
             {[0,1,2,3].map(i=><path key={i} d={`M${i*7-11} 10v-${6+i*6}`}/>)}
           </g>
           <path className={styles.lost} d="M-11 -11L11 11M-11 11L11 -11" stroke="#ff996b" strokeWidth="6"/>
+        </g>
+        <g className={styles.ripples} fill="none" strokeWidth="2.5">
+          {[0,1,2].map(i=><circle key={i} cx="65" cy="104" r="80" style={{animationDelay:i*.28+'s'}}/>)}
         </g>
         <g fill="none" strokeDasharray="7 8" strokeWidth="3" className={styles.lines}>
           <path d="M149 30Q110 63 157 112M336 29Q382 64 336 109M389 140Q362 166 388 190"/>

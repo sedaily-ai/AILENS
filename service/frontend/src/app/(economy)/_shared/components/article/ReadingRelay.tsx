@@ -2,7 +2,8 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ArrowDown, ArrowUpRight } from 'lucide-react';
+import { NextPaths } from './NextPaths';
+import { ArrowUpRight } from 'lucide-react';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { LetterReadingBody } from '../format/LetterReadingBody';
 import { parseLetterBlocks } from '../format/lensBlocks';
@@ -101,15 +102,8 @@ export function useReadingRelay(root: string) {
     {entries.map((entry,i) => (
       <section className="relay-entry" tabIndex={-1} id={'relay-' + (i+1)} key={entry.card.id}>
         <RelayBody entry={entry}/>
-        <nav aria-label="다음 레터 선택">
-          <strong>계속 읽기</strong>
-          {entry.data.picks.filter(card=>!seen.has(card.id)).map(card=>(
-            <a href={card.href} key={card.id} onClick={event=>append(event,card)}>
-              <span>{card.category}</span>{card.title}<ArrowDown size={17}/>
-            </a>
-          ))}
-          <a href="#letter-map">최신 레터로 돌아가기 ↑</a>
-        </nav>
+        <NextPaths paths={entry.data.picks.filter(({card})=>!seen.has(card.id))} open={append}/>
+        <a className="relay-back" href="#letter-map">최신 레터로 돌아가기 ↑</a>
       </section>
     ))}
     {(pending || failed) && <div className="relay-status" role="status">

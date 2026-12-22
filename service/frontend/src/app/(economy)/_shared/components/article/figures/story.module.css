@@ -49,3 +49,17 @@
   .switch {display:none}
   .signal .explanation span {display:block!important}
 }
+.ripples {opacity:0;stroke:#ffbc85}
+@media(prefers-reduced-motion:no-preference){
+  :global(.rv-in) .signal .flight {animation:hoverDrone 2.4s ease-in-out 2}
+  :global(.rv-in) .signal .lines {animation:radio 1.1s linear 4}
+  .signal:has(input[value=jam]:checked) .ripples {opacity:1}
+  .signal:has(input[value=jam]:checked) .ripples circle {opacity:0;transform-origin:65px 104px;animation:broadcast 1.7s ease-out 2}
+  .signal:has(input[value=jam]:checked) .flight {animation:none}
+  @keyframes hoverDrone {50% {transform:translateY(6px)}}
+  @keyframes radio {to {stroke-dashoffset:-30}}
+  @keyframes broadcast {from {opacity:.85;transform:scale(.1)} to {opacity:0;transform:scale(5)}}
+  :global(.rv-in) .wind svg {animation:rise .8s ease-out}
+  :global(.rv-in) .scale i[data-fill=true] {animation:rise .65s ease-out}
+  @keyframes rise {from {transform:translateY(12px);opacity:.25}}
+}

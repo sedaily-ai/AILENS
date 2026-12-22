@@ -1,5 +1,6 @@
 'use client';
 
+import { metricIn } from '../article/storyDesign';
 import type { LetterGraphics } from '../article/figures/bodyFigure';
 
 import { ChevronDown } from 'lucide-react';
@@ -61,10 +62,20 @@ export function LetterReadingBody({
           if (b.type === 'p' || b.type === 'lead') return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
           return null;
         };
+        const metricIndex = graphic ? -1 : blocks.findIndex(block =>
+          block.type === 'p' && metricIn(block.text) !== undefined
+        );
         const rendered = blocks.map((b, bi) => {
         if (b.type === 'p' || b.type === 'lead') {
           const beat = graphic?.beats?.find(item => item.text === b.text);
           if (beat) return <div key={bi}>{beat.content}</div>;
+          if (bi === metricIndex) {
+            const metric = metricIn(b.text);
+            if (metric) return <div className="data-scene auto-metric" key={bi}>
+              <strong aria-hidden="true">{metric.value}</strong>
+              <span className="metric-context">{metric.before}<mark>{metric.value}</mark>{metric.after}</span>
+            </div>;
+          }
           if (isNewFormat && b.text.length >= 80 && !/["“‘*]/.test(b.text)) {
             const sentences = b.text.split(/(?<=다[.!?])\s+/u);
             if (sentences.length > 1) {

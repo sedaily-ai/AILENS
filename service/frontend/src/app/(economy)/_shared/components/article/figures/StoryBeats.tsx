@@ -78,6 +78,14 @@ const beats = {
     ]} note="서울경제 보도 기준 · 국무조정실은 초안 작성·공유 부인"/>],
   ],
   futures: [
+    ["올해 하이퍼리퀴드에서 무기한 선물을 거래한 한국인 추정 계정 5388개 가운데 약 70%가 손실을 봤습니다. 투자금이 3000만 원에 못 미치는 계정만 따로 보면 손실을 본 비율은 74%로 높아집니다.", <figure key="loss" className="data-scene loss-scene">
+      <figcaption>하이퍼리퀴드 · 무기한 선물</figcaption>
+      <div className="big-metric"><span>약</span>70<span>%</span></div>
+      <strong>한국인 추정 계정 5,388개 중 손실을 본 비율</strong>
+      <div className="loss-grid" aria-hidden>{Array.from({length:100},(_,i)=><i key={i} style={{animationDelay:(i%20)*28+'ms'}}/>)}</div>
+      <div>투자금 3,000만 원 미만 계정에서는 <b>74%</b>가 손실을 봤습니다.</div>
+      <small>타이거리서치 분석 · 2026. 1. 1. ~ 12. 20.</small>
+    </figure>],
     ["조사 기간은 2026년 1월 1일부터 12월 20일까지입니다. 이 기간 한국인으로 추정되는 계정들이 사고판 무기한 선물의 거래대금을 모두 더한 값이 약 40조 원입니다. 손실 비율 70%의 기준은 거래대금이 아니라 조사 대상 계정 수입니다.", <Pair key="volume" items={[
       [CircleDollarSign,'약 40조 원','한국인 추정 계정이 사고판 무기한 선물의 누적 거래대금'],
       [Users,'약 70%','조사 대상 계정 중 손실을 본 계정의 비율'],
