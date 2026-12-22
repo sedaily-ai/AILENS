@@ -558,7 +558,7 @@ function ResultBody({
       {original && <RelatedEditions date={issueDate} onPick={pickDate} />}
       <footer className={archive.returnBar}>
         <Link href={dialUrl}><ArrowLeft size={16}/> 다른 날짜 고르기</Link>
-        <Link href={MEMORY_PATHS.collections}>주제로 읽는 시간 →</Link>
+        <Link href={MEMORY_PATHS.collections}>컬렉션 보기 →</Link>
       </footer>
       <dialog ref={dialog} className={styles.editor} aria-label="나만의 1면 편집" onClose={() => setEditing(false)}>
         <button className={styles.closeEditor} aria-label="편집 닫기" onClick={() => dialog.current?.close()}>

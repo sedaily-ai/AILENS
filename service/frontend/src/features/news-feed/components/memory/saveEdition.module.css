@@ -1,0 +1,3 @@
+.control {display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;color:#604d36}
+.control :is(button,a) {display:inline-flex;align-items:center;gap:5px;min-height:44px;font:600 14px/1.5 Pretendard,sans-serif;color:inherit;text-decoration:none}
+.control :is(button,a):hover {text-decoration:underline;text-underline-offset:4px}

@@ -1,0 +1,43 @@
+.freight, .ticket, .photos {
+  --ink: #095749;
+  margin: 30px 0 38px;
+  border-radius: 16px;
+  color: var(--ink);
+  font: 600 16px/1.5 Pretendard, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  accent-color: var(--ink);
+}
+.freight, .photos, .bill, .stub { padding: clamp(16px, 4vw, 28px); }
+.freight { background: #e4f6ee; }
+.freight strong, .ticket strong, .photos strong { display: block; font-size: clamp(19px, 3vw, 23px); line-height: 1.3; letter-spacing: -.04em; }
+.freight small, .bill small, .photos small { display: block; font-size: 14px; color: #46555d; font-weight: 500; }
+.truck { width: 100%; margin: 14px 0 0; }
+.total, .bill label { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+.freight input, .bill input[type=range] { width: 100%; height: 36px; margin: 0; cursor: pointer; }
+.actions { display: flex; gap: 5px; margin: 6px 0 14px; }
+.actions button, .bill button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.actions button { flex: 1; color: var(--ink); background: #ffffffbd; border-radius: 8px; }
+.actions button[aria-pressed=true] { background: var(--ink); color: white; }
+.actions button:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+.ticket { --ink: #163f85; background: #eff4fd; overflow: hidden; }
+.stub { background: #193e78; color: white; position: relative; padding-right: 25%; }
+.stub span { font-size: 13px; color: #d7e7ff; display: block; margin-bottom: 5px; }
+.stub i { position: absolute; right: 6%; top: 23%; height: 54%; width: 15%; background: repeating-linear-gradient(90deg,#fff 0 2px,transparent 2px 5px,#fff 5px 6px,transparent 6px 8px,#fff 8px 13px,transparent 13px 15px); transform: rotate(-4deg); }
+.bill { border-top: 2px dashed #91a9cd; padding-bottom: 8px; }
+.bill label { margin-top: 14px; cursor: pointer; }
+.bill label span { display: flex; align-items: center; gap: 7px; }
+.bill input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
+.bill .total { border-top: 1px dashed #91a9cd; margin: 20px 0 6px; padding-top: 14px; }
+.bill button { gap: 6px; color: var(--ink); }
+.photos { --ink: #263e51; background: #f5f1e8; }
+.pair { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+.pair > div { flex: 1; min-width: 0; max-width: 255px; }
+.pair[data-focus=true] > div { max-width: 360px; }
+.photos .actions { margin-top: 16px; }
+.pair button { width: 100%; display: block; padding: 5px; background: #fff; box-shadow: 0 3px 8px #6141231a; cursor: pointer; }
+.pair span { display: block; position: relative; overflow: hidden; margin: auto; }
+.pair img { position: absolute; max-width: none; height: auto; }
+.pair b { display: block; padding: 8px 0 3px; font-size: 14px; color: #263e51; }
+.pair a { display: flex; justify-content: center; align-items: center; min-height: 44px; color: var(--ink); font-size: 13px; gap: 3px; }
+.pair a:hover { text-decoration: underline; }

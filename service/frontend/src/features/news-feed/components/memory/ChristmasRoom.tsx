@@ -59,7 +59,7 @@ export function ChristmasRoom({ born }: { born: number | null }) {
 
   return <main className={s.page}>
     <header className={s.header}>
-      <Link href="/timemachine/collections"><ArrowLeft size={17}/> 컬렉션</Link>
+      <a href="#stories"><ArrowLeft size={17}/> 글 읽기</a>
       <Link href="/timemachine">서울경제</Link>
       <Link href="/timemachine/my">내 보관함</Link>
     </header>

@@ -163,7 +163,7 @@ export function CurationArt({ interest, label, mark }: { interest: InterestId; l
   const art = ART[interest];
   return <span className={a.cover} style={{ background: art.bg, color: art.dark ? '#f3ecdf' : K }}>
     <svg viewBox="0 0 300 300" aria-hidden="true">{art.draw}</svg>
-    <span className={a.label}>{label}</span>
-    <span className={a.mark}>{mark}</span>
+    {label && <span className={a.label}>{label}</span>}
+    {mark && <span className={a.mark}>{mark}</span>}
   </span>;
 }

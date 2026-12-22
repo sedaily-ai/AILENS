@@ -296,12 +296,6 @@
 .shelf a{
   color: inherit;
 }
-.shelfKicker{
-  margin: 0;
-  font: 12px / 1.4 ui-monospace, monospace;
-  letter-spacing: 0.14em;
-  color: #9a6b35;
-}
 .shelfHead{
   display: flex;
   justify-content: space-between;
@@ -313,7 +307,7 @@
 }
 .shelfHead h2{
   margin: 0;
-  font: 900 clamp(28px, 3.5vw, 56px) var(--serif);
+  font: 900 clamp(28px, 2.6vw, 40px) var(--serif);
   letter-spacing: -0.05em;
 }
 .shelfHead a{
@@ -338,10 +332,6 @@
   }
 }
 
-.count{
-  margin-left: 6px;
-  color: var(--gold);
-}
 .dial{
   position: relative;
   display: flex;
@@ -913,11 +903,6 @@
   margin-left: 6px;
 }
 
-/* 컬렉션 아래에 이어 붙는 내 보관함 구역: 위 여백이 겹쳐 벌어지지 않게 */
-.shelf + .shelf{
-  padding-top: 0;
-}
-
 /* 날짜 이동 줄: ‹ [년 월 일] › 와 한 줄 컨트롤 */
 .dateRow{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:26px; }
 .dateRow .find{ margin:0; }
@@ -1024,7 +1009,7 @@
 .root .controls .step:hover,.root .controls .draw button:hover,.root .controls .draw .saved { color:#fff; background:#18363a; }
 .root .controls .draw .open { background:#ab311e; color:white; border-radius:0; }
 .root .controls .draw .open:hover { background:#762112; color:white; }
-.root .dial + .shelf { background:#f5efe3; padding-top:44px; border-top:1px solid #42372944; }
+.root .dial + .shelf { background:linear-gradient(#fff3d9, #f5efe3 clamp(90px, 10vw, 160px)); padding-top:44px; border-top:1px solid #42372944; }
 .dial .notice,.dial .error { color:#942710; }
 @media(max-width:720px) {
   .head { padding:16px 4vw; gap:5px; }
@@ -1125,56 +1110,14 @@
   position:fixed; z-index:999; pointer-events:none; object-fit:cover; object-position:top;
   box-shadow:0 14px 34px #35190566; border:3px solid #fff3da; transform-origin:center;
 }
-.root .pocket {
-  --paper:70px;
-  display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
-  position:sticky; z-index:26; bottom:22px; align-self:flex-end; margin:22px 3vw 0 0;
-  width:140px; height:136px; color:#312214; isolation:isolate;
-}
-.bundle {
-  position:relative; display:block; width:var(--paper); aspect-ratio:3/4;
-  background:repeating-linear-gradient(#f5dfb9 0 5%,#c7ac81 5% 6%);
-  border:2px solid #fff6de; box-shadow:0 3px 11px #47200b35;
-}
-.bundle:empty::after { content:'+'; position:absolute; inset:0; display:grid; place-items:center; font:32px Georgia; background:#fff5daaa; }
-.root .pocket .bundle img {
-  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top;
-  background:#fff3da; border:2px solid #fff6de; box-shadow:0 3px 9px #37160045;
-  transform-origin:center 94%; transform:translateX(calc(var(--spread)*9%)) rotate(var(--tilt));
-  transition:transform .36s cubic-bezier(.22,.74,.23,1);
-}
-.pocket::before,.pocket::after {
-  content:''; position:absolute; bottom:17px; width:85%; height:42%; border-radius:2px;
-}
-.pocket::before { background:#73402b; z-index:-1; transform:rotate(-3deg); }
-.pocket::after {
-  z-index:8; background:linear-gradient(125deg,#d99755,#ae5b2a);
-  clip-path:polygon(0 0,32% 0,39% 13%,100% 13%,100% 100%,0 100%);
-}
-.pocketLabel {
-  position:relative; z-index:9; display:flex; gap:6px; align-items:center; margin-top:-11px;
-  padding:6px 10px; background:#fff3d9; box-shadow:0 2px 7px #41190630; font-size:13px; font-weight:700;
-}
-.pocketLabel b { color:#a3321b; font:700 15px Georgia,serif; }
-.root .pocket:is(:hover,:focus-visible) .bundle img {
-  transform:translate(calc(var(--spread)*24%),-23%) rotate(calc(var(--spread)*11deg));
-}
-.root .zoom .pocket { position:absolute; bottom:20px; right:12px; margin:0; }
 @media(min-width:1190px){
   .dial .scrub { width:min(calc(100% - 390px),1150px); }
 }
 @media(max-width:1189px){
-  .root .pocket { --paper:52px; width:106px; height:100px; bottom:12px; }
   .dial .scrub { width:86%; }
-  .root .dial .pocket { position:relative; bottom:auto; }
 }
 @media(min-width:721px) and (max-width:1189px) {
-  .root .dial .pocket { position:sticky; bottom:14px; }
   .root .dial .controls, .root .dial .scrub { width:calc(100% - 310px); }
-}
-@media(max-width:1189px){
-  .root .dial .pocket:focus-visible { outline:2px solid #842d17; }
-  .pocketLabel { font-size:12px; padding:4px 7px; }
 }
 @media(max-width:720px){
   .street { left:12%; transform:translate(-12%,-64%); }
@@ -1187,7 +1130,6 @@
   .landscape .stage { margin-top:10px; }
   .landscape .credit { margin-top:2px; }
   .root .pauseScene { top:auto; bottom:12px; font-size:10px; padding:5px; }
-  .root .pocket { margin:10px 6vw 0 0; }
   .dial .scrub { margin-block:6px; }
   .root .dial .controls { row-gap:5px; }
   .root .dial { --w:min(44vw,22svh); }
@@ -1195,7 +1137,6 @@
   .root .controls .draw > * { padding:0 7px; }
 }
 @media(prefers-reduced-motion:reduce){
-  .root .pocket .bundle img { transition:none; }
   .pauseScene { display:none; }
 }
 
@@ -1248,7 +1189,7 @@
   & .head nav {font-size:14px;font-weight:600}
   & .head .brand small {font-size:12px}
   & .dial {--w:min(52vw,25svh,245px);padding-bottom:12px;background:linear-gradient(#fff3d9 74%,#f5efe3 100%)}
-  & .dial > .pocket, & .dial > .scrub, & [data-wide-controls], & .pauseScene span, & .flipGuide>svg, & .flipGuide span {display:none}
+  & .dial > .scrub, & [data-wide-controls], & .pauseScene span, & .flipGuide>svg, & .flipGuide span {display:none}
   & .dial .landscape {padding:clamp(12px,2.4svh,24px) 0 0}
   & .landscape .kicker {font:700 12px/1.5 'Pretendard',sans-serif;letter-spacing:.075em}
   & .landscape .yearText b {font-size:clamp(50px,8svh,76px);line-height:1.06}
@@ -1287,7 +1228,6 @@
   & .dateSheet section button {justify-content:start;border-bottom:1px solid #9c633637;font-size:13px;word-break:keep-all;text-align:left}
   & .dateSheet b {font:700 16px Georgia;color:#97341e}
   & .dial+.shelf {padding-top:18px}
-  & .shelf .shelfKicker {display:none}
   & .shelf .shelfHead h2 {font-size:clamp(21px,5.8vw,26px)}
   & .shelf .shelfHead a {display:flex;align-items:center;min-height:44px;font-size:13px;gap:4px}
  }

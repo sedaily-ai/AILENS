@@ -1,5 +1,6 @@
 'use client';
 
+import { IssueCollection } from './IssueCollection';
 import { CollectionIndex } from './CurationShelf';
 import index from './collectionIndex.module.css';
 import { useEffect, useRef, useState } from 'react';
@@ -37,15 +38,8 @@ export function MemoryCollections() {
   const [open, setOpen] = useState<Open | null>(null);
   return <div>
     <InkFilter />
-    <header className={index.cover}>
-      <Link href="/timemachine/topic/cur-christmas">
-        <span className={index.kicker}>겨울 특집　1965 — 2025</span>
-        <h1>우리가 기억하는<br/>크리스마스</h1>
-        <p>신문 한 장이 5원이던 겨울부터<br/>일곱 번의 크리스마스이브를 펼쳐 보세요.</p>
-        <span className={index.read}>첫 번째 겨울로 <ArrowRight size={18}/></span>
-      </Link>
-    </header>
-    <CollectionIndex />
+    <IssueCollection>
+    <div id="topics" tabIndex={-1}><CollectionIndex /></div>
     <details className={index.examples}>
       <summary>독자의 하루 컬렉션 <small>예시</small></summary>
     <ul className={styles.deckGrid}>
@@ -64,6 +58,7 @@ export function MemoryCollections() {
       </li>)}
     </ul>
     </details>
+    </IssueCollection>
     {open && open.kind === 'seed' && <Drawer open={open} level={open.seed.level} onClose={() => setOpen(null)} />}
   </div>;
 }

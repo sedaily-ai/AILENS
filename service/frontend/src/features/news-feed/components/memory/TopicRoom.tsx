@@ -1,9 +1,9 @@
 'use client';
 import { PaperMuseum } from './PaperMuseum';
-import { useEffect, useRef, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowLeft, Check, Plus } from 'lucide-react';
-import { newspaperPreviewUrl } from '../birthday/lib/birthdayNewspaper';
+import { ArrowUpRight, ArrowLeft, Check, Plus } from 'lucide-react';
+import { TopicStories } from './TopicStories';
 import { CurationArt, CurationArtDefs } from './CurationArt';
 import { curations, type Curation } from './data/curations';
 import { useCurationProfile } from './lib/curationProfile';
@@ -11,37 +11,33 @@ import { useDrawer } from './lib/memoryStore';
 import { DramaRoom } from './DramaRoom';
 import { VenueRoom } from './VenueRoom';
 import { ChristmasRoom } from './ChristmasRoom';
+import { SnackStories } from './SnackStories';
 import r from './topicRoom.module.css';
 
 const dot = (iso: string) => iso.replaceAll('-', '.');
-/** 시대감 — 지면 연대에 따라 방의 종이색이 천천히 바뀐다(오래될수록 누렇게). */
-const eraTone = (iso: string) => { const y = Number(iso.slice(0, 4)); return y < 1980 ? '#ece0c8' : y < 2000 ? '#efe7d8' : '#f3efe7'; };
-const KIND = { change: '시대 순', yearly: '해마다 같은 날' } as const;
+function subscribeToHash(update: () => void) {
+  window.addEventListener('hashchange', update);
+  return () => window.removeEventListener('hashchange', update);
+}
 
-/** 주제의 방 — 주제 하나의 지면을 긴 스크롤로 한 장씩 넘겨 보는 화면. */
+const sceneLabels: Record<string, string> = {
+  movies: '극장 들어가기',
+  baseball: '야구장 들어가기',
+  drama: '거실 TV 켜기',
+  christmas: '크리스마스이브 둘러보기',
+};
+
 export function TopicRoom({ id }: { id: string }) {
   const item = curations.find(entry => entry.id === id);
   const profile = useCurationProfile();
   const { items, save, remove } = useDrawer();
-  const [active, setActive] = useState(0);
-  const chapters = useRef<(HTMLElement | null)[]>([]);
-
-  useEffect(() => {
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(entry => { if (entry.isIntersecting) setActive(Number((entry.target as HTMLElement).dataset.i)); });
-    }, { rootMargin: '-45% 0px -45% 0px' });
-    chapters.current.forEach(el => el && io.observe(el));
-    return () => io.disconnect();
-  }, [id]);
-
+  const scene = useSyncExternalStore(subscribeToHash, () => window.location.hash === '#scene', () => false);
   if (!item) return <main className={r.missing}><p>찾는 주제가 없어요.</p><Link href="/timemachine">타임머신으로 돌아가기</Link></main>;
 
   const born = profile?.born ?? null;
-  if (item.id === 'cur-drama') return <DramaRoom item={item} born={born} />;
-  if (item.interest === 'movies' || item.interest === 'baseball') return <VenueRoom key={id} item={item} born={born} />;
-  if (id === 'cur-christmas') return <ChristmasRoom born={born} />;
-  const first = item.days[0];
-  const last = item.days[item.days.length - 1];
+  if (scene && item.id === 'cur-drama') return <DramaRoom item={item} born={born} />;
+  if (scene && (item.interest === 'movies' || item.interest === 'baseball')) return <VenueRoom key={id} item={item} born={born} />;
+  if (scene && id === 'cur-christmas') return <ChristmasRoom born={born} />;
   const title = born && item.kind === 'yearly' ? `${born}년생의 ${item.title.replace(/는 어땠을까$/, '')}` : item.title;
   const others = curations.filter(entry => entry.id !== item.id && !entry.team && (entry.interest === item.interest || entry.category === item.category)).slice(0, 3);
   const more = others.length < 3 ? [...others, ...curations.filter(entry => entry.id !== item.id && !entry.team && !others.includes(entry)).slice(0, 3 - others.length)] : others;
@@ -52,57 +48,38 @@ export function TopicRoom({ id }: { id: string }) {
     save({ date: day, original: true, headline: `${item.title} · ${dot(day)}`, story: '', visibility: 'private', createdAt: new Date().toISOString(), photo: null });
   };
   const savedCount = item.days.filter(day => saved(day)).length;
-  const jump = (i: number) => chapters.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-  return <main className={r.root} style={{ '--tone': eraTone(item.days[active] ?? first) } as React.CSSProperties}>
+  const Stories = item.id === 'cur-snack' ? SnackStories : TopicStories;
+  return <main className={r.root} id="scene">
     <CurationArtDefs />
-    <div className={r.progress} aria-hidden="true"><i style={{ width: `${((active + 1) / item.days.length) * 100}%` }} /></div>
     <header className={r.bar}>
       <Link href="/timemachine" className={r.back}><ArrowLeft size={16} /> 타임머신</Link>
       <span className={r.barTitle}>{title}</span>
       <Link href="/timemachine/collections" className={r.barLink}>다른 주제</Link>
     </header>
 
-    <section className={r.hero}>
-      <div className={r.heroArt}><CurationArt interest={item.interest} label={`${KIND[item.kind]} · ${item.days.length}장`} mark={`${first.slice(0, 4)}→${last.slice(0, 4)}`} /></div>
-      <div className={r.heroText}>
-        <span className={r.kicker}>서울경제 큐레이션 · {first.slice(0, 4)}–{last.slice(0, 4)}</span>
-        <h1>{title}</h1>
-        <p className={r.blurb}>{item.blurb}</p>
-        {item.insight && <blockquote className={r.quote}>{item.insight}</blockquote>}
-        <a href="#museum" className={r.down}><ArrowDown size={16} /> 지면박물관과 그날의 신문 보기</a>
-      </div>
-    </section>
-
+    <Stories item={item} key={id}>
+      {sceneLabels[item.interest] && <a href="#scene" className={r.visit}>{sceneLabels[item.interest]} <ArrowUpRight size={17} /></a>}
+      <details id={item.id === 'cur-snack' ? 'snack-papers' : 'papers'} className={r.papers}>
+        <summary>함께 볼 신문 {item.days.length}장</summary>
+        {item.days.map((day, i) => {
+          const isSaved = Boolean(saved(day));
+          const age = born ? Number(day.slice(0, 4)) - born : null;
+          return <div key={day}>
+            <Link href={`/timemachine/result#date=${day}`} prefetch={false}>
+              <time dateTime={day}>{dot(day)}</time>
+              {age !== null && (age >= 0 ? ` · 당시 ${age}살` : ` · 태어나기 ${-age}년 전`)}
+              <span>{item.notes?.[i]}</span>
+            </Link>
+            <button type="button" aria-pressed={isSaved} aria-label={`${dot(day)} 지면 보관`} onClick={() => toggle(day)}>
+              {isSaved ? <Check size={16} /> : <Plus size={16} />}{isSaved ? '담음' : '담기'}
+            </button>
+          </div>;
+        })}
+      </details>
+    </Stories>
     <PaperMuseum topic={id} />
-    <nav className={r.rail} aria-label="지면 연도">
-      {item.days.map((day, i) => <button key={day} type="button" aria-current={i === active} onClick={() => jump(i)}><i />{day.slice(0, 4)}</button>)}
-    </nav>
-
-    {item.days.map((day, i) => {
-      const age = born ? Number(day.slice(0, 4)) - born : null;
-      const isSaved = Boolean(saved(day));
-      return <section key={day} ref={el => { chapters.current[i] = el; }} data-i={i} className={r.chapter} aria-label={`${dot(day)} 지면`}>
-        <div className={r.copy}>
-          <span className={r.count}>{String(i + 1).padStart(2, '0')} / {String(item.days.length).padStart(2, '0')}</span>
-          <time className={r.date} dateTime={day}>{dot(day)}</time>
-          {age !== null && <span className={r.age}>{age >= 0 ? `그때 당신은 ${age}살` : `당신이 태어나기 ${-age}년 전`}</span>}
-          <p className={r.note}>{item.notes?.[i] ?? `${dot(day)}의 서울경제 1면`}</p>
-          <div className={r.actions}>
-            <button type="button" className={isSaved ? r.saved : r.save} onClick={() => toggle(day)}>{isSaved ? <><Check size={15} /> 담았어요</> : <><Plus size={15} /> 보관함에 담기</>}</button>
-            <Link href={`/timemachine/result#date=${day}`} className={r.read}>그날 기사 보기</Link>
-          </div>
-        </div>
-        <Link href={`/timemachine/result#date=${day}`} className={r.paper} aria-label={`${dot(day)} 지면 크게 보기`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={newspaperPreviewUrl(day)} alt={`${dot(day)} 서울경제 1면`} loading={i < 2 ? 'eager' : 'lazy'} />
-          <i className={r.grain} aria-hidden="true" />
-        </Link>
-      </section>;
-    })}
 
     <section className={r.end}>
-      <span className={r.kicker}>이 주제를 다 넘겼어요</span>
       <h2>{savedCount ? `${savedCount}장을 당신의 보관함에 담았어요` : '마음에 남는 날이 있었나요?'}</h2>
       <p>담은 지면에는 그날의 기억을 한 줄 남길 수 있어요.</p>
       <div className={r.endActions}>
@@ -116,7 +93,7 @@ export function TopicRoom({ id }: { id: string }) {
           <strong>{entry.title}</strong>
         </Link></li>)}
       </ul>
-      <p className={r.fine}>날짜와 설명은 편집팀이 확인하고 있어요</p>
+      <p className={r.fine}>연도별 신문의 날짜와 설명은 편집팀이 확인하고 있어요.</p>
     </section>
   </main>;
 }
