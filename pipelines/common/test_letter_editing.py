@@ -232,3 +232,12 @@ def test_benefits_and_announcement_plans_skip_side_topics():
     policy = "[원문 제목] 공공기관 이전 발표\n공공기관 이전을 추진한다.\n심의를 거쳐 발표한다.\n"
     assert plan_letter(policy + "종사자 지원 방안을 검토한다.").lead.paragraph == 2
     assert plan_letter(policy + "아울러 별도 지원 방안을 검토한다.") is None
+
+
+def test_non_face_to_face_qualification_for_open_synonyms():
+    source = "나무증권에서 비대면 계좌를 처음 개설하거나 휴면 고객이면 대상이다."
+    raw = "[리드] 가증권은 비대면 계좌를 개설하고, 나무증권에서 처음 계좌를 열거나 휴면 고객이면 대상입니다."
+    assert any("나무증권의 비대면" in p for p in attribution_problems(raw, source))
+    for sentence in ("나무증권에서 처음 비대면 계좌를 열거나 휴면 고객이면 대상입니다.",
+                     "나무증권에서 혜택을 제공하고 가증권은 계좌를 개설한 고객에게 지급합니다."):
+        assert not any("비대면" in p for p in attribution_problems("[리드] " + sentence, source))

@@ -70,3 +70,24 @@ def test_new_error_not_hidden_by_equal_total(tmp_path):
     assert result.returncode == 1, result.stderr
     rows = json.loads((tmp_path / "report/comparison.json").read_text())["runs"][-1]["articles"]
     assert rows["a"]["new_errors"] and rows["b"]["resolved_errors"]
+
+
+def test_fixed_article_suites(tmp_path):
+    from publishing import compose_article_text, letter_source
+
+    fixture = SCRIPT.parents[1] / "video/eval/ai-lens-video-golden-set-v1.jsonl"
+    for line in fixture.read_text().splitlines():
+        case = json.loads(line)
+        article = dict(title=case["headline"], content=case["source_text"], report_date=case["published_at"][:10])
+        for folder in ("old", "new"):
+            write(tmp_path / folder, key=case["id"], source=letter_source(article, compose_article_text(article)))
+    for name, count in (("core", 2), ("expanded", 4)):
+        result = run(tmp_path, "--suite", name)
+        assert result.returncode == 0, result.stderr
+        report = json.loads((tmp_path / "report/comparison.json").read_text())
+        assert len(report["cases"]) == count
+        assert report["cases"].keys() == report["source_sha256"].keys()
+    for folder in ("old", "new"):
+        (tmp_path / folder / "vid-20261220-01-policy.txt").write_text(SOURCE)
+    result = run(tmp_path, "--suite", "expanded")
+    assert result.returncode == 2 and "원문 불일치" in result.stderr

@@ -141,3 +141,13 @@ python3 pipelines/letters/compare_drafts.py /tmp/baseline /tmp/trial --out /tmp/
 - 요약과 도입, 도입과 첫 본문의 표현 중복은 세 글자 집합의 교집합/합집합 비율이다. 짧은 문장이나 낮은 중복률이 무조건 좋은 것은 아니다. 재미와 의미 중복은 나란히 읽고 판단한다.
 - 기본은 비교표 작성이다. `--fail-on-new-error`는 직전 대비 새 발행 차단 사유가 하나라도 있으면 결과 저장 후 종료 코드 1을 반환한다. 입력 누락·불일치는 2다. 추가 실험은 새 폴더를 끝에 붙여 비교한다.
 - 순차 실행한 로그를 결과 폴더 옆에 같은 이름으로 저장하면(예: `/tmp/trial.log`) 선택 기사별 재시도 포함 호출 수, 토큰, 소요 시간도 집계한다. 병렬 로그를 섞지 않는다. 소요 시간은 run_article 진입부터 파일 저장까지다. 청구액을 추정하지 않는다.
+
+### 분야별 고정 표본
+
+`--suite core`는 기존 산업·사회 2편, `--suite expanded`는 정치·금융을 더한 4편이다. 서로 다른 표본의 평균은 비교하지 않는다. 영상 평가 자료의 ID와 원문·보도일만 재사용한다. 레터에 필요한 편집 질문은 분야별로 별도 표시하며 자동 판정에 쓰지 않는다. 분야명은 이번 평가용 분류다.
+
+```sh
+python3 pipelines/letters/compare_drafts.py /tmp/baseline /tmp/trial --suite expanded --out /tmp/letter-review-four
+```
+
+선택된 각 ID의 입력은 `pipelines/video/eval/ai-lens-video-golden-set-v1.jsonl` 레코드의 headline, source_text, published_at 앞 10자를 각각 title, content, report_date로 두고 `letter_source(article, compose_article_text(article))`로 만든다. 두 결과 폴더에 같은 오입력이 담겨도 고정 원문과 다르면 거부한다.

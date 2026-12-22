@@ -239,12 +239,21 @@ def attribution_problems(raw: str, source: str) -> list[str]:
                 issues.append(f"원문 {number}번 문단의 추가 안건이 결말에 섞였다. 중심 사건과 관계없는 내용만 빼고 반론과 조건은 지킨다")
                 break
     # 같은 회사의 계좌 개설 방식이 빠지면 혜택 대상이 확대돼 보일 수 있다.
-    for company, account in re.findall(
-        r"([가-힣A-Za-z0-9]{1,16}증권)(?:은|는|이|가|에서) [^.!?\n]{0,55}?비대면 (종합계좌|계좌)를? ?(?:처음 |새로 )?개설", article
-    ):
-        if re.search(rf"{re.escape(company)}(?:은|는|이|가|에서) (?![^.!?\n]{{0,80}}비대면)"
-                     rf"[^.!?\n]{{0,55}}?{account}를? ?(?:처음 |새로 )?개설", prose):
-            issues.append(f"{company}의 비대면 {account} 개설 조건이 빠졌는지 확인하고 원문대로 쓴다")
+    # 같은 문장에 여러 회사가 나와도 다른 회사의 조건을 가져오지 않는다.
+    def company_clauses(text):
+        parts = re.split(r"([가-힣A-Za-z0-9]{1,16}증권)(?:은|는|이|가|에서)\s+", text)
+        for company, tail in zip(parts[1::2], parts[2::2]):
+            yield company, re.split(r"[.!?\n]", tail, 1)[0][:80]
+
+    conditions = set()
+    for company, clause in company_clauses(article):
+        match = re.search(r"비대면 (종합계좌|계좌)를? ?(?:처음 |새로 )?개설", clause)
+        if match:
+            conditions.add((company, match[1]))
+    for company, clause in company_clauses(prose):
+        match = re.search(r"(종합계좌|계좌)를?\s*(?:(?:처음|새로)\s*)?(?:개설|열(?:거나|면|어|고|었|기|때)|연\s*고객)", clause)
+        if match and (company, match[1]) in conditions and "비대면" not in clause:
+            issues.append(f"{company}의 비대면 {match[1]} 개설 조건이 빠졌는지 확인하고 원문대로 쓴다")
     if "개정안" in article and "현행" not in article:
         poll = re.search(r"^◾ *투표[^\n]*(?:\n[ \t]*①[^\n]*)?", raw, re.M)
         if poll and "현행" in poll[0]:

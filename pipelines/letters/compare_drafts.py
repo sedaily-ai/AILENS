@@ -13,6 +13,57 @@ from letter_revision import overlap_locations, sections
 from letter_style import lead_text, review_flags
 
 
+CORE = {
+    "vid-20261220-02-market-dram": (
+        "산업 · D램 가격", "내년 상승과 이후 하락이 구분되나요? 매출 전망과 단가의 기준 연도가 맞나요?"),
+    "vid-20261215-04-life-telemedicine": (
+        "사회 · 비대면 진료", "개정안에 따른 제한임이 분명한가요? 발언 공개일을 회의 제안일로 옮기지 않았나요?"),
+}
+EXPANDED = {
+    **CORE,
+    "vid-20261220-01-policy": (
+        "정치 · 공공기관 지방 이전", "23일은 계획 발표 예정일입니다. 이전 기관이나 지역이 이미 확정된 것처럼 쓰지 않았나요?"),
+    "vid-20261220-03-market-deposit": (
+        "금융 · 증권사 혜택", "키움증권의 최초 개설 조건과 남는 비용이 보이나요? NH투자증권의 최대 기간과 구분했나요?"),
+}
+SUITES = {"core": CORE, "expanded": EXPANDED}
+
+
+def verify_suite(report, name):
+    from publishing import compose_article_text, letter_source
+
+    path = Path(__file__).resolve().parents[1] / "video/eval/ai-lens-video-golden-set-v1.jsonl"
+    cases = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        item = json.loads(line)
+        key = item["id"]
+        if key not in SUITES[name]:
+            continue
+        article = dict(title=item["headline"], content=item["source_text"], report_date=item["published_at"][:10])
+        source = letter_source(article, compose_article_text(article))
+        if key in cases or hashlib.sha256(source.encode()).hexdigest() != report["source_sha256"][key]:
+            raise ValueError(f"{key} 고정 표본 중복 또는 원문 불일치")
+        label, question = SUITES[name][key]
+        cases[key] = dict(label=label, question=question, source_url=item["source_url"])
+    if cases.keys() != SUITES[name].keys():
+        raise ValueError("고정 표본 누락")
+    report.update(suite=name, cases=cases)
+
+
+def case_table(report):
+    before, after = report["runs"][-2:]
+    out = ['<h2>분야별 변화</h2><aside>마지막 두 단계의 비교입니다. 분야별 한 편이며 편집 질문은 사람이 확인합니다.</aside>',
+           '<div><table><tr><th>기사</th><th>첫 문장</th><th>요약·도입 중복</th><th>도입·본문 중복</th><th>경고 건수</th></tr>']
+    for key, case in report["cases"].items():
+        a, b = before["articles"][key], after["articles"][key]
+        cells = [escape(case["label"])]
+        for metric, unit in (("first_chars", "자"), ("deck_lead", "%"), ("lead_body", "%")):
+            cells.append(f"{a[metric]} → {b[metric]}{unit}")
+        cells.append(f'{len(a["warnings"])} → {len(b["warnings"])}')
+        out.append("<tr>" + "".join(f"<td>{v}</td>" for v in cells) + "</tr>")
+    return "".join(out) + "</table></div>"
+
+
 def shared(a, b):
     def grams(s):
         text = re.sub("[^가-힣a-z0-9]", "", s.lower())
@@ -37,7 +88,7 @@ def measure(raw, source):
             warnings.append(f"본문 {a}·{b}문단 반복 후보")
     return dict(first_chars=len(first), summary_chars=len(deck), deck_lead=shared(deck, lead),
                 lead_body=shared(lead, blocks[0][1]), errors=errors, warnings=warnings,
-                summary=deck, lead=lead, first_body=blocks[0][1], ending=blocks[-1][1].splitlines()[-1])
+                summary=deck, lead=lead, sections=blocks, first_body=blocks[0][1], ending=blocks[-1][1].splitlines()[-1])
 
 
 def read_usage(folder):
@@ -144,8 +195,13 @@ p{margin:3px 0 15px}aside{color:#59697f;font-size:14px}em{font-style:normal;colo
             cells.append("—" if None in values else f"{sum(values):,}" + ("ms" if field == "elapsed_ms" else ""))
         out.append("<tr>" + "".join(f"<td>{v}</td>" for v in cells) + "</tr>")
     out.append('</table></div><aside>선택한 원고의 재시도 포함 합계입니다. 한 편이라도 기록이 없으면 — 로 표시합니다. 토큰은 요금과 다릅니다. 청구 비용은 미측정입니다.</aside>')
+    if "cases" in report:
+        out.append(case_table(report))
     for key, row in runs[-1]["articles"].items():
-        out.append(f'<h2>{escape(key)}</h2>')
+        case = report.get("cases", {}).get(key)
+        out.append(f'<h2>{escape(case["label"] if case else key)}</h2>')
+        if case:
+            out.append(f'<p>{escape(case["question"])} <a href="{escape(case["source_url"])}">원문 ↗</a></p>')
         for field, label in (("errors", "차단"), ("warnings", "경고")):
             for prefix, status in (("new_", "새로 감지"), ("resolved_", "이번에 미감지")):
                 for msg in row[prefix + field]:
@@ -156,6 +212,11 @@ p{margin:3px 0 15px}aside{color:#59697f;font-size:14px}em{font-style:normal;colo
             out.append(f'<article><h3>{escape(run["name"])}</h3>')
             for k, label in (("summary", "요약"), ("lead", "도입"), ("first_body", "첫 본문"), ("ending", "마지막 문단")):
                 out.append(f'<b>{label}</b><p>{escape(r[k])}</p>')
+            if case:
+                out.append("<details><summary>본문 전체 확인</summary>")
+                for heading, text in r["sections"]:
+                    out.append(f"<b>{escape(heading)}</b><p>{escape(text)}</p>")
+                out.append("</details>")
             for msg in r["errors"] + r["warnings"]:
                 out.append(f'<p><em>{escape(msg)}</em></p>')
             out.append('</article>')
@@ -166,14 +227,18 @@ p{margin:3px 0 15px}aside{color:#59697f;font-size:14px}em{font-style:normal;colo
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", nargs="+", type=Path)
-    parser.add_argument("--id", action="append")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--id", action="append")
+    selection.add_argument("--suite", choices=SUITES)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--fail-on-new-error", action="store_true")
     args = parser.parse_args()
     if len(args.folders) < 2:
         parser.error("두 단계 이상을 지정하세요")
     try:
-        report = compare(args.folders, args.id)
+        report = compare(args.folders, SUITES.get(args.suite, args.id))
+        if args.suite:
+            verify_suite(report, args.suite)
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / "comparison.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         path = args.out / "comparison.html"
