@@ -328,6 +328,39 @@ export async function fetchAllVideos(): Promise<CmsVideo[]> {
 export type LensCard = Pick<CmsLens, 'id' | 'headline' | 'context' | 'date' | 'published_at' |
   'category' | 'subcategory' | 'paper_section' | 'photo_image_url' | 'cover_image_url'>;
 
+export interface CmsCategoryPage {
+  items: LensCard[];
+  featured: LensCard[];
+  rail: LensCard[];
+  subcategories: string[];
+  total: number;
+  page: number;
+}
+
+/** 공개 분류용 CMS 경로는 쿼리를 전달한다. 임의 기간은 서버의 공유 캐시에 쌓지 않는다. */
+export async function fetchCategoryCards(slug: string, page: number, size: number, sub: string,
+  period: { from: string; to: string } | null): Promise<CmsCategoryPage> {
+  const params = new URLSearchParams({ slug, page: String(page), size: String(size) });
+  if (sub !== 'all') params.set('sub', sub);
+  if (period) {
+    params.set('start', period.from);
+    params.set('end', period.to);
+  }
+  const url = `${CMS_API_URL}/api/v2/posts/cards/category?${params}`;
+  return cached(url, async () => {
+    const res = await fetch(url, period ? { cache: 'no-store' } : cacheOpts('posts:lens'));
+    if (!res.ok) throw new Error(`CMS category HTTP ${res.status}`);
+    const data = await res.json() as CmsCategoryPage;
+    if (!Array.isArray(data?.items) || !Array.isArray(data.featured) || !Array.isArray(data.rail)
+      || !Array.isArray(data.subcategories) || !Number.isSafeInteger(data.total) || data.total < 0
+      || data.page !== Math.min(page, Math.max(1, Math.ceil(data.total / size)))
+      || data.items.length !== Math.min(size, Math.max(0, data.total - (data.page - 1) * size))) {
+      throw new Error('Invalid CMS category page');
+    }
+    return data;
+  });
+}
+
 export async function fetchLensCards(): Promise<LensCard[]> {
   return cached('lens:cards', async () => {
     try {

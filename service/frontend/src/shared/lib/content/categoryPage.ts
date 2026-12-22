@@ -1,4 +1,4 @@
-import { econSubcategoriesFor, type EconCategoryConfig } from '@ailens/domain';
+import { econSubcategoriesFor } from '@ailens/domain';
 import type { ArchiveItem } from './archiveItems';
 import type { DateRange } from '@/shared/ui/list/DateRangeFilter';
 
@@ -29,28 +29,12 @@ export function parseCategoryPage(slug: string, parts: string[]): CategoryPageQu
   return { page: Number(n), pageSize: Number(size), activeSub, dateRange };
 }
 
-export function buildCategoryPage(config: EconCategoryConfig, all: ArchiveItem[], query: CategoryPageQuery) {
-  const { activeSub, dateRange, pageSize, page } = query;
-  const subTabValues = econSubcategoriesFor(config.slug).filter(sub =>
-    sub === activeSub || all.some(it => it.subcategory === sub));
-  const bySub = activeSub === 'all' ? all : all.filter(it => it.subcategory === activeSub);
-  const filtered = dateRange ? bySub.filter(it => it.date >= dateRange.from && it.date <= dateRange.to) : bySub;
-
-  // 상단에 실제 표시하는 기사만 모든 페이지에서 제외한다. 사진이 2~3건이면 대표 1건만 노출한다.
-  const photos = activeSub === 'all' && !dateRange ? filtered.filter(it => it.avatarUrl && it.href).slice(0, 4) : [];
-  const featured = photos.length === 4 ? photos : photos.slice(0, 1);
-  const used = new Set(featured.map(it => it.key));
-  const list = filtered.filter(it => !used.has(it.key));
-  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const railItems = bySub.filter(it => it.href).slice(0, 10).map(it => ({
-    key: it.key, href: it.href!, title: it.title, thumb: it.avatarUrl, label: it.category ?? config.label,
-  }));
-  return {
-    items: list.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    featured: currentPage === 1 ? featured : [],
-    railItems, subTabValues, currentPage, totalPages, totalCount: list.length,
-  };
-}
-
-export type CategoryPageData = ReturnType<typeof buildCategoryPage>;
+export type CategoryPageData = {
+  items: ArchiveItem[];
+  featured: ArchiveItem[];
+  railItems: { key: string; href: string; title: string; thumb: string | null; label: string }[];
+  subTabValues: string[];
+  currentPage: number;
+  totalPages: number;
+  totalCount: number;
+};

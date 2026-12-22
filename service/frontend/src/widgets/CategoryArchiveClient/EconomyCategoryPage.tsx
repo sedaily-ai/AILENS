@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
-import { fetchCategoryItems } from '@/shared/lib/content/categoryItems';
-import { buildCategoryPage } from '@/shared/lib/content/categoryPage';
+import { fetchCategoryPage } from '@/shared/lib/content/categoryItems';
 import { buildCategoryMetadata, buildCategoryPageNMetadata, buildCategoryJsonLd } from '@/shared/lib/seo/meta/buildCategoryPageMeta';
 import { CategoryArchiveClient } from './CategoryArchiveClient';
 import { ECON_CATEGORIES } from '@ailens/domain';
 import type { HeaderTabKey } from '@/shared/lib/headerTabs';
 
-// 카테고리 아카이브(증시/부동산/산업/금융·정책/국제/문화)는 fetch→filter→JSON-LD→렌더 로직이 같고 slug만 다르다.
+// 카테고리 아카이브(증시/부동산/산업/금융·정책/국제/문화)는 페이지 조회→JSON-LD→렌더 로직이 같고 slug만 다르다.
 // 각 page.tsx는 slug 하나만 넘기는 얇은 wrapper이고 본문은 여기서 공유한다.
 function configFor(slug: string) {
   const config = ECON_CATEGORIES.find((c) => c.slug === slug);
@@ -22,8 +21,7 @@ export function buildEconomyCategoryMetadata(slug: string, page = 1): Metadata {
 
 export async function EconomyCategoryPage({ slug, page = 1 }: { slug: string; page?: number }) {
   const config = configFor(slug);
-  const items = await fetchCategoryItems(config);
-  const initialData = buildCategoryPage(config, items, { page, pageSize: 20, activeSub: 'all', dateRange: null });
+  const initialData = await fetchCategoryPage(config, { page, pageSize: 20, activeSub: 'all', dateRange: null });
   const jsonLd = buildCategoryJsonLd(config, [...initialData.featured, ...initialData.items], page);
   return (
     <>
@@ -55,5 +53,5 @@ export async function EconomyCategoryPage({ slug, page = 1 }: { slug: string; pa
  */
 export function clampCategoryPage(raw: string): number {
   const parsed = parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed > 1 ? parsed : 1;
+  return Number.isSafeInteger(parsed) && parsed > 1 ? parsed : 1;
 }
