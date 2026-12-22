@@ -2,8 +2,8 @@ import { articleBody } from '@/shared/lib/seo/lens/articleBody';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { fetchLensCards, loadArticle, type CmsLens, type LensCard } from '@/shared/lib/api/cmsPostsApi';
-import { latestArticleLinks } from '@/shared/lib/api/todayLettersApi';
+import { fetchLensCards, loadArticle, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { readingQueue } from './components/article/readingQueue';
 import { buildPageTitle } from '@/shared/lib/seo/meta/buildPageTitle';
 import { buildSeoDescription } from '@/shared/lib/seo/meta/sanitizeDescription';
 import { clampModifiedIso } from '@/shared/lib/date/date';
@@ -11,8 +11,8 @@ import { lensPath } from '@ailens/domain';
 import { seoHeadline } from '@ailens/domain';
 import { categoryForDataLabel, displayCategoryLabel } from '@ailens/domain';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
+import { letterFeature } from './components/article/letterFeatures';
 import { LensViewClient } from './LensViewClient';
-import type { ArticleNeighbor } from './components/article/ArticleNeighborNav';
 import { resolveShareImages, type ShareImages } from '@/shared/lib/seo/share/shareImage';
 import { buildLensVideoObject } from '@/shared/lib/seo/lens/lensVideoObject';
 
@@ -26,40 +26,6 @@ type RouteParams = { year: string; month: string; day: string; slug: string };
 
 // 같은 서버 렌더의 metadata와 본문이 단건 응답과 오류 판정을 공유한다.
 const findLens = cache(loadArticle);
-
-// 하단 "{카테고리} 더 보기"(같은 카테고리 최신 3건)와 "관련 기사"(같은 하위 카테고리 최대 4건,
-// 앞 3건과 겹치지 않게)를 한 번에 뽑는다 — 이미 받아온 전체 목록에서 거르므로 추가 API 호출 없음.
-// 카테고리가 없는 글(미분류)은 카테고리 무관 최신으로 폴백.
-function findOtherLens(
-  cards: LensCard[],
-  slug: string,
-  current: CmsLens | null,
-): { more: LensCard[]; related: LensCard[] } {
-  const items = cards.filter((l) => l.id !== slug);
-  if (!current?.category) return { more: items.slice(0, 3), related: [] };
-  const currentSlug = categoryForDataLabel(current.category)?.slug;
-  const sameCat = items.filter((l) => (currentSlug ? categoryForDataLabel(l.category)?.slug === currentSlug : l.category === current.category));
-  const more = sameCat.slice(0, 3);
-  const taken = new Set(more.map((l) => l.id));
-  const related = current.subcategory
-    ? sameCat.filter((l) => l.subcategory === current.subcategory && !taken.has(l.id)).slice(0, 4)
-    : [];
-  return { more, related };
-}
-
-// 이전/다음 기사 — 같은 카테고리 안에서 발행 시각 순. "이전"=더 오래된 글, "다음"=더 최근 글.
-// 카테고리가 없는 글은 전체 목록 기준. 이미 받아온 전체 목록에서 고르므로 추가 API 호출은 없다.
-function findNeighbors(cards: LensCard[], slug: string, current: CmsLens | null): { prev: ArticleNeighbor | null; next: ArticleNeighbor | null } {
-  if (!current) return { prev: null, next: null };
-  const currentSlug = categoryForDataLabel(current.category)?.slug;
-  // CMS가 이미 발행 시각 내림차순으로 정렬한다.
-  const pool = cards.filter((l) => (current.category ? (currentSlug ? categoryForDataLabel(l.category)?.slug === currentSlug : l.category === current.category) : true));
-  const i = pool.findIndex((l) => l.id === slug);
-  if (i < 0) return { prev: null, next: null };
-  const pick = (l: LensCard | undefined): ArticleNeighbor | null =>
-    l ? { id: l.id, date: l.date, category: l.category ?? null, headline: l.headline } : null;
-  return { prev: pick(pool[i + 1]), next: pick(pool[i - 1]) };
-}
 
 /** 검색·공유용 대표 이미지. 후보는 기사 원 사진(운영 CDN) → 카드/웹툰 컷 순이며 RSS(buildRssFeed)와 같은 우선순위다.
  *  cover_image_url만 쓰면 웹툰 컷이 들어가 검색·공유 미리보기가 만화 컷이 된다.
@@ -137,7 +103,7 @@ function buildJsonLd(lens: CmsLens, shareImages: ShareImages) {
         inLanguage: 'ko-KR',
         author: {
           '@type': 'Organization',
-          name: 'AI LENS 편집팀',
+          name: 'AI LENS',
           description:
             '서울경제신문 기자들이 취재한 원본 기사를 바탕으로 AI가 레터·웹툰·팟캐스트·영상을 자동으로 만들어 발행하고, 편집팀이 발행 후 점검해 오류를 바로잡습니다.',
           url: `${SITE_URL}/about`,
@@ -225,7 +191,7 @@ export async function buildLensArticleMetadata(
     title,
     description,
     keywords: articleKeywords(lens),
-    authors: [{ name: 'AI LENS 편집팀', url: `${SITE_URL}/about` }],
+    authors: [{ name: 'AI LENS', url: `${SITE_URL}/about` }],
     category: displayCategoryLabel(lens.category) || '경제',
     alternates: { canonical: url, languages: { 'ko-KR': url } },
     openGraph: {
@@ -235,7 +201,7 @@ export async function buildLensArticleMetadata(
       type: 'article',
       publishedTime: lens.published_at || `${lens.date}T07:00:00+09:00`,
       modifiedTime: clampModifiedIso(lens.updated_at, lens.published_at || `${lens.date}T07:00:00+09:00`),
-      authors: ['AI LENS 편집팀'],
+      authors: ['AI LENS'],
       section: displayCategoryLabel(lens.category) || '경제',
       tags: articleKeywords(lens),
       // 잰 크기만 선언한다. 측정에 실패한 이미지엔 값을 박지 않는다.
@@ -255,7 +221,7 @@ export async function buildLensArticleMetadata(
       'og:updated_time': clampModifiedIso(lens.updated_at, lens.published_at || `${lens.date}T07:00:00+09:00`),
       'article:publisher': 'https://www.facebook.com/seouleconomydaily/',
       'DC.title': headline,
-      'DC.creator': 'AI LENS 편집팀',
+      'DC.creator': 'AI LENS',
       'DC.subject': articleKeywords(lens).join(', '),
       'DC.description': description,
       'DC.date': lens.published_at || `${lens.date}T07:00:00+09:00`,
@@ -295,9 +261,8 @@ export async function LensArticlePageContent(
   // 링크 목록과 공유 사진 확인은 서로 기다릴 필요가 없다.
   const [cards, shareImages] = await Promise.all([fetchLensCards(), pickShareImages(lens)]);
   const tList = performance.now();
-  const { more: otherLens, related: relatedLens } = findOtherLens(cards, slug, lens);
-  const hotLetters = latestArticleLinks(cards);
-  const neighbors = findNeighbors(cards, slug, lens);
+  const feature = letterFeature(lens);
+  const queue = readingQueue(cards, lens, [], feature?.topics);
   const jsonLd = buildJsonLd(lens, shareImages);
   const tEnd = performance.now();
   console.log(`[detail-timing] ${JSON.stringify({
@@ -315,7 +280,7 @@ export async function LensArticlePageContent(
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
-      <LensViewClient slug={slug} initialLens={lens} otherLens={otherLens} relatedLens={relatedLens} neighbors={neighbors} initialHotLetters={hotLetters} />
+      <LensViewClient feature={feature} slug={slug} initialLens={lens} queue={queue} />
     </>
   );
 }

@@ -1,6 +1,10 @@
 'use client';
 
+import { metricIn } from '../article/storyDesign';
+import type { LetterGraphics } from '../article/figures/bodyFigure';
+
 import { ChevronDown } from 'lucide-react';
+import { InlineWebtoon } from './InlineWebtoon';
 import { PostVote, parseVoteChoices } from './PostVote';
 import { renderInline } from './renderInline';
 import type { CSSProperties } from 'react';
@@ -15,12 +19,18 @@ const splitSentences = (text: string) => text.split(/(?<=[.!?다요죠])\s+(?=[�
 
 /** 레터 형식의 본문(읽기 폭 상한·1분 요약·소제목 번호·비교/투표 박스·사인오프). LensFormatPanel.tsx 에서 분리(리팩토링 5단계, 내용 불변). */
 export function LetterReadingBody({
+  relay,
+  sampleStart,
+  graphic,
   lens,
   l,
   on,
   letterBlocks,
   isNewFormat,
 }: {
+  relay?: boolean;
+  sampleStart?: number;
+  graphic?: LetterGraphics;
   lens: CmsLens;
   l: CmsLensItem;
   on: boolean;
@@ -28,7 +38,7 @@ export function LetterReadingBody({
   isNewFormat: boolean;
 }) {
   return (
-  <article data-letter-body>
+  <article data-letter-body={relay ? undefined : true}>
     <div className="lread" data-tpl={isNewFormat ? 'v2' : undefined} style={{ ['--lc' as string]: READING_ACCENT } as CSSProperties}>
       {/* 본문 블록 렌더 — parseLetterBlocks가 소제목·목록·인용·구분선을 읽어 풀어 주므로 프롬프트 출력 형식이 바뀌어도 기호가 그대로 노출되지 않는다.
           소제목 id는 오른쪽 구간 목차의 앵커이다. */}
@@ -52,7 +62,30 @@ export function LetterReadingBody({
           if (b.type === 'p' || b.type === 'lead') return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
           return null;
         };
+        const metricIndex = graphic ? -1 : blocks.findIndex(block =>
+          block.type === 'p' && metricIn(block.text) !== undefined
+        );
         const rendered = blocks.map((b, bi) => {
+        if (b.type === 'p' || b.type === 'lead') {
+          const beat = graphic?.beats?.find(item => item.text === b.text);
+          if (beat) return <div key={bi}>{beat.content}</div>;
+          if (bi === metricIndex) {
+            const metric = metricIn(b.text);
+            if (metric) return <p key={bi}>
+              {renderInline(metric.before, kw)}<strong className="metric-value">{metric.value}</strong>{renderInline(metric.after, kw)}
+            </p>;
+          }
+          if (isNewFormat && b.text.length >= 80 && !/["“‘*]/.test(b.text)) {
+            const sentences = b.text.split(/(?<=다[.!?])\s+/u);
+            if (sentences.length > 1) {
+              return <p key={bi} className={b.type === 'lead' ? 'lread-lead' : undefined}>
+                {sentences.map((line, i) => <span className="reading-line" key={i}>
+                  {renderInline(line, kw, {numbers: b.type === 'p'})}{' '}
+                </span>)}
+              </p>;
+            }
+          }
+        }
         switch (b.type) {
           case 'compare':
             return (
@@ -96,7 +129,7 @@ export function LetterReadingBody({
                 filled = parseVoteChoices([b.question.slice(mark)]);
                 voteTitle = [b.head, b.question.slice(0, mark).trim()].filter(Boolean).join(' ');
               }
-              return filled.length >= 3 ? <PostVote key={bi} slug={lens.id} title={voteTitle} choices={filled} /> : null;
+              return filled.length >= 3 ? <PostVote relay={relay} key={bi} slug={lens.id} title={voteTitle} choices={filled} /> : null;
             }
             return (
               <div key={bi} className={`lread-box lread-box-${b.kind}`}>
@@ -113,7 +146,7 @@ export function LetterReadingBody({
             );
           case 'sub':
             return (
-              <h3 key={bi} id={chapterId(b.no)} className="lread-sub" data-badge={BADGE_HEAD.test(b.head) && b.question ? String(b.no % 4) : undefined}>
+              <h3 key={bi} id={relay ? undefined : chapterId(b.no)} className="lread-sub" data-badge={BADGE_HEAD.test(b.head) && b.question ? String(b.no % 4) : undefined}>
                 <span className="ch-no">
                   {String(b.no + 1).padStart(2, '0')}
                   <i>/ {String(chTotal).padStart(2, '0')}</i>
@@ -150,16 +183,25 @@ export function LetterReadingBody({
             return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
         }
         });
-        return rendered;
+        const firstHeading = blocks.findIndex(block => block.type === 'sub');
+        const secondHeading = blocks.findIndex(block => block.type === 'sub' && block.no === 1);
+        const detail = graphic?.detail;
+        const figureIndex = detail
+          ? blocks.findIndex(block => block.type === 'p' && block.text.includes(detail.anchor))
+          : -1;
+        return rendered.flatMap((node, index) => {
+          if (index === firstHeading && graphic) {
+            return [<section key="intro" className="exhibit insight" aria-label="한눈에 보기">{graphic.intro}</section>, node];
+          }
+          if (!relay && index === secondHeading && secondHeading > 0) {
+            return [<InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />, node];
+          }
+          if (detail && index === figureIndex) {
+            return [node, <div key="body-figure" id="story-figure">{detail.figure}</div>];
+          }
+          return [node];
+        });
       })()}
-      {/* 레터 사인오프 — 얇은 룰 + 형식 색 마크 + 발신인 라벨로 뉴스레터 서명처럼 마무리한다. */}
-      <div className="lread-sign">
-        <p className="lread-thanks">끝까지 읽어주셔서 고마워요.</p>
-        <p className="lread-from">
-          <span className="lread-sign-mark" style={{ background: READING_ACCENT }} aria-hidden />
-          <span className="lread-sign-name">AI LENS 편집팀</span>
-        </p>
-      </div>
     </div>
     {on && <SentenceSelectionPopover letter={{ id: lens.id, headline: lens.headline, publishedAt: lens.date }} glossary={l.keywords} />}
   </article>

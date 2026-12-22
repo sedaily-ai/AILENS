@@ -32,7 +32,7 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
     if (!scrollRequest) return;
     const raf = requestAnimationFrame(() => {
       const panel = document.getElementById(lensPanelId(scrollRequest.index));
-      const el = scrollRequest.target === 'panel' ? panel : document.getElementById('lens-desc') ?? panel;
+      const el = scrollRequest.target === 'panel' ? panel : document.querySelector('.edition .fmt-bar') ?? document.getElementById('lens-desc') ?? panel;
       if (!el || panel?.hidden) return;
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
@@ -92,7 +92,6 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
     setScrollRequest({ index: i, target: scrollTarget });
   }, [lens]);
 
-  // 좌우 스와이프는 이전/다음 기사 이동(ArticleNeighborNav)이 쓴다. 형식 전환은 상단 탭과 패널 하단 버튼(FormatStepNav)이 맡는다.
 
   const onTabKeyDown = useCallback(
     (e: ReactKeyboardEvent, i: number) => {

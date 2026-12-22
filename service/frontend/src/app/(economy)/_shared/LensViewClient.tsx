@@ -1,10 +1,12 @@
 'use client';
 
+import type { LetterGraphics } from './components/article/figures/bodyFigure';
+
 import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import { displayHeadline, seoHeadline } from '@ailens/domain';
 import Link from 'next/link';
-import type { CmsLens, LensCard } from '@/shared/lib/api/cmsPostsApi';
+import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import {
@@ -13,7 +15,7 @@ import {
   pickLensPhoto,
   READING_ACCENT,
 } from '@/shared/constants/lensPerspectives';
-import type { LatestArticleLink } from '@/shared/lib/api/todayLettersApi';
+import type { ReadingItem } from './components/article/readingQueue';
 import { ArticlePageShell } from '@/widgets/ArticlePageShell';
 import { GoogleIcon } from '@/shared/ui/icons/SocialShareIcons';
 import { ArticleShareButton } from '@/shared/ui/article/ArticleShareButton';
@@ -34,15 +36,10 @@ import { ArticleStickyBar } from './components/article/ArticleStickyBar';
 import { ArticleToTop } from './components/article/ArticleToTop';
 import { ArticleToolRail } from './components/article/ArticleToolRail';
 import { ArticleSaveButton, ArticleSaveToast, useArticleSaveAction } from './components/article/ArticleSaveButton';
-import { ArticleNeighborLinks, ArticleNeighborNav, type ArticleNeighbor } from './components/article/ArticleNeighborNav';
+import { FileText, Info, SlidersHorizontal } from 'lucide-react';
+import './edition.css';
 import { LENS_VIEW_CSS } from './lensViewStyles';
-import {
-  ArticleFooterStyles,
-  ArticleTags,
-  MoreInCategory,
-  MostRead,
-  RelatedArticles,
-} from './components/article/ArticleFooterSections';
+import { ReadingQueue } from './components/article/ArticleFooterSections';
 
 // "오늘의 이슈, 4가지 시선" 상세.
 // 박스 대신 타이포 위계(헤드라인 40 > 질문 32 > 역할명 24 > 리드 18 > 본문 16 > 메타 13)와 헤어라인으로 구조를 만든다.
@@ -54,17 +51,13 @@ import {
 export function LensViewClient({
   slug,
   initialLens = undefined,
-  otherLens = [],
-  relatedLens = [],
-  neighbors,
-  initialHotLetters,
+  queue,
+  feature,
 }: {
+  feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: LetterGraphics };
   slug: string;
   initialLens?: CmsLens | null;
-  otherLens?: LensCard[];
-  relatedLens?: LensCard[];
-  neighbors?: { prev: ArticleNeighbor | null; next: ArticleNeighbor | null };
-  initialHotLetters?: LatestArticleLink[];
+  queue: ReadingItem | null;
 }) {
   const { lens, active, count, dir, showDesc, mediaDur, noteDur, tabRefs, select, onTabKeyDown } = useLensFormatTabs(slug, initialLens);
   // 기사 저장 — 레일과 좁은 화면 도구 줄이 같은 상태를 쓰도록 한 번만 만든다(상태 확인 요청도 한 번).
@@ -88,10 +81,17 @@ export function LensViewClient({
   }
 
   const photo = pickLensPhoto(lens);
+  const policies = <div className="reading-tools">
+    <a href={`https://www.google.com/preferences/source?q=${new URL(SITE_URL).host}`} target="_blank" rel="noopener noreferrer" aria-label="구글 검색에서 AI LENS를 선호 출처로 추가" title="구글 검색에서 AI LENS를 선호 출처로 추가"><GoogleIcon className="size-5"/>선호 출처</a>
+    <Link href="/terms#content-disclaimer"><FileText size={19}/>이용 정책</Link>
+    <Link href="/about"><Info size={19}/>LENS 소개</Link>
+  </div>;
+  const summary = feature?.summary || coreSummaryBullets(lens)[0] || lens.context?.replace(/^[■▪◼][ \t]*/gm, '');
   const lenses = lens.lenses ?? [];
   const activeFormat = lensFormatFor(lenses[active], active);
   // 레일 "듣기" — 팟캐스트 시선 탭으로 이동(없으면 항목 숨김).
-  // 원문 링크 — 사진이 있으면 캡션 줄 오른쪽, 없으면 단독 줄.
+  // 원문 링크는 사진 유무와 관계없이 기사 머리에 둔다.
+  const showSummary = summary && summary !== lens.headline;
   const sourceLink = lens.source_url ? (
     <a
       href={lens.source_url}
@@ -101,7 +101,7 @@ export function LensViewClient({
       style={{ minHeight: 28, fontSize: 13 }}
       onClick={() => trackEvent('source_link_click', { article_id: lens.id, format: activeFormat, ...(lens.category ? { category: lens.category } : {}) })}
     >
-      기사 원문 보기
+      {lens.context?.includes('[단독]') ? '서울경제 단독 보도' : '기사 원문 보기'}
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M7 17 17 7" />
         <path d="M8 7h9v9" />
@@ -124,19 +124,29 @@ export function LensViewClient({
       {/* <style> 내부 주석은 CSS 문자열이라 SSR 응답에 그대로 실리므로 한 줄 힌트만 둔다. 설계 근거는 이 파일과 components/의 JSX 주석에 있다. */}
       <style>{LENS_VIEW_CSS}</style>
 
-      <main id="main-content" className="art-main">
+      <main id="main-content" className="art-main edition">
         <ArticleToTop />
         <ArticleStickyBar
+          shortcuts={count > 1 && <nav className="compact-formats" aria-label="형식 바로가기">
+            {lenses.map((item,i) => {
+              const {short} = lensPerspectiveFor(item,i);
+              return <button key={i} type="button" aria-pressed={active === i} onClick={() => {
+                select(i);
+                tabRefs.current[i]?.focus({preventScroll:true});
+              }}>{short}</button>;
+            })}
+          </nav>}
           category={lens.category ? displayCategoryLabel(lens.category) : null}
           categoryHref={categoryForDataLabel(lens.category) ? `/${lensCategorySlug(lens.category)}` : null}
           title={lens.headline}
         />
-        {neighbors && <ArticleNeighborNav articleId={lens.id} prev={neighbors.prev} next={neighbors.next} />}
         <ArticleReveal />
         {/* 왼쪽 도구 레일(≥1100px) — 듣기·글자 크기·저장·공유·인쇄. */}
         {/* 웹툰 탭에서는 그림에 집중하도록 저장·공유만 남긴다(레일은 본문 칸 바깥이라 그림과 겹치지 않는다). */}
         <div className="rail-host">
-          <nav className="rail" aria-label="기사 도구">
+          <details className="rail">
+            <summary><SlidersHorizontal size={18} aria-hidden/>읽기 도구</summary>
+            <nav aria-label="기사 도구">
             <ArticleToolRail
               save={save}
               compact={activeFormat === 'webtoon'}
@@ -146,7 +156,9 @@ export function LensViewClient({
               storageKey="lens-font-size"
               onListen={podcastIdx >= 0 ? () => select(podcastIdx, 'panel') : undefined}
             />
-          </nav>
+            {policies}
+            </nav>
+          </details>
         </div>
         <ArticleSaveToast save={save} />
 
@@ -156,128 +168,71 @@ export function LensViewClient({
           accent={READING_ACCENT}
         />
 
-        {/* ── 기사 머리 ── 카테고리 아이브로우 → 세리프 헤드라인 → 부제 → 바이라인/발행시각 → 헤어라인 */}
-        <div className="lw" style={{ paddingTop: 'clamp(8px, 2vw, 16px)' }}>
-          <p className="eyebrow">
-            {categoryForDataLabel(lens.category) ? <Link href={`/${lensCategorySlug(lens.category)}`}>{displayCategoryLabel(lens.category)}</Link> : lens.category}
-            {lens.subcategory && <> · {lens.subcategory}</>}
-            <span className="badge">4가지 시선</span>
-          </p>
-          <h1
-            id="art-h1"
-            data-speakable="headline"
-            style={{
-              fontFamily: '"Noto Serif KR", serif',
-              fontSize: 'clamp(28px, 4vw, 40px)',
-              fontWeight: 700,
-              color: '#111827',
-              letterSpacing: '-0.04em',
-              lineHeight: 1.35,
-              marginBottom: 14,
-              textWrap: 'balance',
-              wordBreak: 'keep-all',
-            }}
-          >
-            {displayHeadline(lens.headline).replaceAll('·', '\u2060·\u2060')}
-          </h1>
-          {lens.context && (
-            <p
-              data-speakable="summary"
-              style={{ fontSize: 'calc(18px * var(--lens-font-scale, 1))', lineHeight: 1.65, color: '#374151', margin: '0 0 18px', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}
-            >
-              {lens.context.replace(/^[■▪◼][ \t]*/gm, '')}
-            </p>
-          )}
-          <div className="flex items-center justify-between flex-wrap" style={{ gap: 10, paddingBottom: 16 }}>
-            <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>
-              <strong style={{ color: '#111827', fontWeight: 700 }}>AI LENS 편집팀</strong>
-              <span aria-hidden> · </span>
-              입력 <time dateTime={lens.published_at ?? lens.date}>{kstDateTimeLabel(lens.published_at) ?? lens.date.replaceAll('-', '.')}</time>
-            </p>
-            <a
-              href={`https://www.google.com/preferences/source?q=${new URL(SITE_URL).host}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pill"
-            >
-              <GoogleIcon className="w-3.5 h-3.5" />
-              구글 검색 선호 출처로 추가
-            </a>
-          </div>
-
-          <div className="rule" />
-
-          {/* 좁은 화면(<1100px) 도구 줄 — 넓은 화면에서는 왼쪽 레일로 대체. */}
-          <div
-            className="tools-inline flex items-center justify-between flex-wrap"
-            style={{ marginTop: 14, gap: 12, paddingBottom: 14 }}
-          >
-            <div className="flex items-center" style={{ gap: 4 }}>
-              <ArticleSaveButton save={save} />
-              <ArticleShareButton title={seoHeadline(lens.headline)} url={`${SITE_URL}${lensPath(lens)}`} />
+        <div className="lw">
+          <header className="edition-head">
+            <div className="edition-credit">
+              {lens.category && <b>{categoryForDataLabel(lens.category)
+                ? <Link href={`/${lensCategorySlug(lens.category)}`}>{displayCategoryLabel(lens.category)}</Link>
+                : lens.category}</b>}
+              <time dateTime={lens.published_at ?? lens.date}>{kstDateTimeLabel(lens.published_at) ?? lens.date.replaceAll('-', '.')}</time>
+              {!showSummary && sourceLink}
+              <details className="tools-inline">
+                <summary>읽기 설정 · 공유</summary>
+                <div>
+                  <ArticleSaveButton save={save} />
+                  <ArticleShareButton title={seoHeadline(lens.headline)} url={`${SITE_URL}${lensPath(lens)}`} />
+                  <ArticleFontSizeControl cssVar="--lens-font-scale" storageKey="lens-font-size" />
+                  <ArticlePrintButton />
+                  {policies}
+                </div>
+              </details>
             </div>
-            <div className="flex items-center border border-gray-200 rounded" style={{ padding: 2 }}>
-              <ArticleFontSizeControl cssVar="--lens-font-scale" storageKey="lens-font-size" />
-              <div style={{ width: 1, alignSelf: 'stretch', background: '#e5e7eb' }} aria-hidden />
-              <ArticlePrintButton />
-            </div>
-          </div>
-        </div>
-
-        {photo && (
-          <div className="lw" style={{ paddingTop: 20 }}>
-            <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', overflow: 'hidden', background: '#f6f7f9', lineHeight: 0 }}>
-              <Image
-                src={photo}
-                alt={seoHeadline(lens.headline)}
-                fill
-                sizes="(min-width: 760px) 720px, 100vw"
-                priority
-                style={{ objectFit: 'cover', objectPosition: 'center' }}
-              />
-            </div>
-            <div className="flex items-center justify-between" style={{ gap: 12, marginTop: 8 }}>
-              <p style={{ fontSize: 11.5, color: '#9ca3af', margin: 0 }}>
-                {lens.source_url ? (
-                  <>
-                    사진 ·{' '}
-                    <a href={lens.source_url} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 2 }}>
-                      서울경제
-                    </a>
-                  </>
-                ) : (
-                  '사진 · 서울경제'
-                )}
-              </p>
-              {sourceLink}
-            </div>
-          </div>
-        )}
-
-        {/* ── 리드 + 원문 링크 + 30초 핵심 ──
-            "30초 핵심" 카드는 count > 0 게이트 밖(리드와 같은 .lw 블록)에 둔다. 원문 링크가 게이트 안에 있으면 lenses가 빈 글에서 원문 링크가 사라진다.
-            카드 자체는 coreSummaryBullets()가 lenses를 읽으므로 lenses가 비면 그려지지 않는다. */}
-        <div className="lw" style={{ paddingTop: 'clamp(20px, 3.4vw, 28px)' }}>
-        <div>
-          {!photo && sourceLink && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{sourceLink}</div>}
-
-          {/* 한 줄 덱 — 2026-12-20 레터 점검 기준선(3-5): 핵심 요약 카드(3~4문장)가 본문 문장을 그대로 복제해 읽을 이유를 지웠다.
-              카드를 없애고 사실 한 문장만 둔다. 새 프롬프트는 [핵심 요약]에 덱 한 문장만 쓰고, 옛 글은 첫 문장만 보인다. */}
-          {coreSummaryBullets(lens).length > 0 && (
-            <p data-speakable="summary" className="deck">
-              {renderInline(coreSummaryBullets(lens)[0], [], { numbers: true })}
-            </p>
-          )}
-        </div>
+            <h1 id="art-h1" data-speakable="headline">{displayHeadline(lens.headline).replaceAll('·', '\u2060·\u2060')}</h1>
+            {showSummary && (
+              <section className="lens-brief">
+                <div className="brief-title">
+                  <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="brief-light" x2="1" y2="1">
+                          <stop stopColor="#127bff" />
+                          <stop offset="1" stopColor="#9143ee" />
+                        </linearGradient>
+                      </defs>
+                      <path fill="url(#brief-light)" d="M9.5 3.5Q11 12 18 13.5Q11 15 9.5 23Q8 15 1 13.5Q8 12 9.5 3.5Z" />
+                      <path fill="#8855ed" d="M18 0Q18.8 4.2 23 5Q18.8 5.8 18 10Q17.2 5.8 13 5Q17.2 4.2 18 0Z" />
+                    </svg>
+                    LENS 요약
+                  </h2>
+                  {sourceLink}
+                </div>
+                <p data-speakable="summary">{renderInline(summary, [], { numbers: true })}</p>
+              </section>
+            )}
+          </header>
         </div>
 
         {count > 0 && (
-          <div className="lw" style={{ paddingTop: 32 }}>
+          <div className="lw" style={{ paddingTop: 16 }}>
           <div>
             <FormatPicker lens={lens} lenses={lenses} active={active} mediaDur={mediaDur} select={select} onTabKeyDown={onTabKeyDown} tabRefs={tabRefs} />
 
+            {activeFormat === 'letter' && photo && (
+              <section id="lens-desc" className="exhibit" aria-label="기사 한눈에 보기">
+                {photo && (
+                  <a className="press-photo" href={photo} target="_blank" rel="noreferrer" aria-label="서울경제 사진 크게 보기">
+                    <Image src={photo} alt={seoHeadline(lens.headline)} fill sizes="(max-width: 752px) 100vw, 696px" priority />
+                    <span>사진 서울경제 ↗</span>
+                  </a>
+                )}
+              </section>
+            )}
+
             {/* 형식 설명 — 탭을 누르면 나타나 다음 탭을 고르기 전까지 유지한다. 자동 소멸시키면 본문이 당겨져 화면이 흔들린다. */}
-            {showDesc && (
+            {feature?.mediaNote && activeFormat !== 'letter' && (
+              <p className="edition-update">{feature.mediaNote}</p>
+            )}
+            {showDesc && !feature?.mediaNote && activeFormat !== 'letter' && (
               <p key={active} id="lens-desc" role="status" className="fmt-toast" style={{ '--c': activeP.color } as CSSProperties}>
                 <ActiveIcon size={16} aria-hidden style={{ flexShrink: 0, marginTop: 2, color: activeP.color }} />
                 <span>{activeP.content}</span>
@@ -294,39 +249,22 @@ export function LensViewClient({
                 active={active}
                 photo={photo}
                 dir={dir}
+                sampleStart={feature?.sampleStart}
+                graphic={feature?.graphic}
                 noteDur={noteDur}
               />
             ))}
 
-            {/* 구획 마감 — 네 시선이 같은 기사에서 나왔음을 출처 한 줄로 닫는다. */}
-            <div style={{ marginTop: 32 }}>
-              <div className="rule" />
-              <p style={{ marginTop: 32, fontSize: 14, color: '#4b5563', lineHeight: 1.65, wordBreak: 'keep-all' }}>
-                네 형식 모두 같은 기사를 바탕으로 만들었어요. 위에서 형식을 바꿔도 다루는 사실은 같습니다.
-              </p>
-            </div>
-
-            {/* AI 생성 콘텐츠 고지 */}
-            <AiDisclaimer sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />
+            <footer className="article-end">
+              {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도 기준이며, 후속 내용은 레터에 반영했습니다.</p>}
+              <AiDisclaimer compact sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />
+            </footer>
           </div>
           </div>
         )}
 
-        {/* ── 하단 구획 ── 태그 → {카테고리} 더 보기 → 관련 기사 → 최신 기사. */}
-        <div className="lw" style={{ paddingTop: 8, paddingBottom: 40 }}>
-          <ArticleFooterStyles />
-          {neighbors && <ArticleNeighborLinks articleId={lens.id} prev={neighbors.prev} next={neighbors.next} />}
-          <ArticleTags lens={lens} />
-          <MoreInCategory lens={lens} items={otherLens} />
-          <RelatedArticles items={relatedLens} />
-          <MostRead items={initialHotLetters ?? []} />
-
-          <div style={{ marginTop: 56, paddingTop: 20, borderTop: '1px solid #e5e7eb' }}>
-            <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', margin: '0 0 4px', lineHeight: 1.5 }}>
-              일상 속의 모든 소식, 신속하고 정확한 전달
-            </p>
-            <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>통찰력 있는 이야기 · 인스타그램 @lens.sedaily</p>
-          </div>
+        <div className="lw" id="read-next">
+          {queue && <ReadingQueue key={lens.id} articleId={lens.id} card={queue} />}
         </div>
       </main>
     </ArticlePageShell>

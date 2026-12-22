@@ -39,7 +39,6 @@ export function CardnewsCarousel({
     [total],
   );
 
-  // ⚠️ stopPropagation 필수 — 패널 전체의 가로 스와이프(이전/다음 기사 이동, ArticleNeighborNav)가 컷 넘김 스와이프와 겹친다.
   // 컨테이너의 data-own-swipe(아래)와 함께 두 겹으로 막는다.
   const onTouchStart = (e: ReactTouchEvent) => {
     e.stopPropagation();

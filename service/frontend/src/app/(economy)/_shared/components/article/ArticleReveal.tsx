@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-// 스크롤 리빌 — 아직 화면 아래에 있는 소제목·하단 구획이 보이는 순간 은은하게 나타난다(투명 + 10px 아래 → 제자리, .5초).
+// 스크롤 리빌 — 본문 개념도만 화면에 들어올 때 나타난다(투명 + 10px 아래 → 제자리, .5초).
 // 첫 화면의 제목과 덱은 로드 즉시 읽을 수 있게 표시한다.
 //
 // 원칙:
@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 //  · 모션 줄이기 설정이면 아무것도 하지 않는다. 인쇄 시엔 전부 보이게.
 //  · 탭 전환으로 나중에 보이는 요소(웹툰·팟캐스트 패널)는 대상이 아니다 — 처음 렌더 시점의 요소만.
 
-const SELECTOR = '.lread > .lread-sub, .af-sec';
+const SELECTOR = '#story-figure';
 
 export function ArticleReveal() {
   useEffect(() => {
