@@ -1,0 +1,61 @@
+"""원문 단서로 해당 기사에 필요한 편집 방향 하나를 고른다."""
+import re
+
+from claim_guard import original_article
+
+
+def source_text(source: str) -> str:
+    return re.sub(r"^\[원문 보도일[^\]]*\].*$", "", original_article(source), flags=re.M)
+
+
+# 설명자료의 직접인용과 간접인용 모두 처리한다.
+_DENIAL = re.compile(
+    r"보도(?:에 대해|를| 내용(?:을)?)\s*(?:공식\s*)?반박했|"
+    r"(?:작성|공유|배포)[^.!?\n]{0,28}사실이?\s*없다(?:[”\"](?:고|며|라고)|고)\s*(?:밝혔|설명했|반박했)"
+)
+_COMMISSION = re.compile(
+    r"서울경제(?:신문)?(?:가|이|는|은)\s+(?:[가-힣A-Za-z·]+ +){0,4}?"
+    r"([가-힣A-Za-z0-9·]{2,24})에(?:게)?\s*(?:분석|조사)?(?:을|를)?\s*의뢰(?:해|한|했|하)"
+)
+
+
+def has_denial(article: str) -> bool:
+    return bool(_DENIAL.search(article))
+
+
+def denial_actor(article: str) -> str | None:
+    """반박 문장에 명시된 기관 한 곳만 검토 대상으로 삼는다."""
+    denial = _DENIAL.search(article)
+    if not denial:
+        return None
+    prefix = re.split(r"[.!?\n]", article[:denial.start()])[-1]
+    actors = re.findall(r"(?:^|\s)(정부|[가-힣]{2,16}(?:위원회|부|처|청|실|공사|은행))(?:은|는|이|가)\s", prefix)
+    return actors[0] if len(actors) == 1 else None
+
+
+def commissioned_by_paper(article: str) -> str | None:
+    match = _COMMISSION.search(article)
+    return match[1] if match else None
+
+
+def editing_note(source: str) -> str:
+    article = source_text(source)
+    if has_denial(article):
+        angle = "누가 무엇을 부인했나? 보도와 반박을 리드와 요약에서 각각 출처와 함께 붙여 쓴다. 부인한 범위와 남은 쟁점을 구분한다."
+    elif commissioned_by_paper(article):
+        angle = "누구를 어떻게 조사했나? 서울경제가 어느 기관에 의뢰했는지 리드나 본문에 밝힌다. 표본·기간·추정 여부와 비교 대상의 차이를 보여 준다."
+    elif re.search(r"연기됐|늦춰|미뤄|순연|앞당겨", article):
+        angle = "어느 일정이 바뀌었나? 같은 대상의 종전 일정과 새 일정을 붙여 보여 준다. 착공과 준공, 계획과 확정을 구분한다."
+    elif re.search(r"적용 대상|대상으로|이내|허용|제한|시행규칙|면제", article):
+        angle = "누구에게 어떻게 적용되나? 실제 대상과 적용 조건을 먼저 보여 주고 예외나 비용이 있으면 이어 쓴다. 제안과 시행을 구분한다."
+    elif len(re.findall(r"\d+(?:\.\d+)?\s*(?:%|억 원|조 원|달러|GW)", article)) >= 2:
+        angle = "무엇과 비교할 때 의미가 있나? 수치 하나로 시작해 같은 기준의 비교값과 그 차이를 설명할 근거를 잇는다. 원문에 없는 인과는 만들지 않는다."
+    else:
+        angle = "무슨 일이 벌어졌나? 구체적인 행동이나 발언으로 시작하고 그 배경을 뒤에 놓는다. 예정된 발표와 이미 내린 결정을 구분한다."
+    return (
+        "\n[이번 기사 편집 방향 — 내부 참고용, 앞선 구성 지침보다 우선]\n"
+        + angle + "\n질문이나 편집 지시는 출력하지 않는다. 원문 근거가 없는 요소는 생략한다. "
+        "요약은 핵심 결과, 리드는 그 결과를 이해할 구체적 사실로 역할을 나눈다. "
+        "마지막 새 사실이나 온전한 인용에서 끝낸다. ‘다음 확인할 지표는’ 같은 고정 결말, "
+        "같은 내용의 재요약, 근거 없는 확인 시점 예측을 붙이지 않는다."
+    )

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
+from letter_editing import commissioned_by_paper, denial_actor, has_denial, source_text
 from content_style import QUOTE_RE as _QUOTE_RE, text_problems
 
 # 금지 표현·인용·내부 용어 검사는 4포맷 공통 모듈(content_style, 2026-12-21)로 옮겼다. 여기서는 레터 고유 형식과 말투만 본다.
@@ -95,13 +96,17 @@ def style_problems(raw: str) -> list[str]:
         problems.append(f"해요체 종결 {len(haeyo)}곳 — 직접인용 밖은 습니다체 하나로 쓴다")
 
     handa = _HANDA_END_RE.findall(unquoted)
-    if len(handa) >= 2:
+    if len(handa) >= 2 or _HANDA_END_RE.search(_QUOTE_RE.sub("", lead_text(raw))):
         problems.append(f"한다체 종결 {len(handa)}곳 — 직접인용 밖은 습니다체 하나로 쓴다")
 
     lead = lead_text(raw)
     first = re.split(r"(?<=[.?!])\s+", lead, maxsplit=1)[0] if lead else ""
     if first.rstrip().endswith("?"):
         problems.append("리드 첫 문장이 질문 — 장면이나 숫자로 시작한다")
+
+    prose = re.split(r"^◾\s*투표", body, maxsplit=1, flags=re.M)[0]
+    if re.search(r"(?:^|[.!?]\s+|\n)다음(?:에)?\s*확인(?:할)?\s*(?:지표는|지점은|숫자는|것은)", _QUOTE_RE.sub("", prose)):
+        problems.append("고정 결말을 빼고 원문에 있는 마지막 새 사실이나 인용에서 끝낸다")
 
     n = vote_choice_count(raw)
     if n is not None and n != 3:
@@ -177,15 +182,27 @@ def attribution_problems(raw: str, source: str) -> list[str]:
     """레터 입력에 명시된 취재 정보만 재작성 피드백으로 사용한다."""
     body = _body_text(raw)
     issues = []
+    from letter_parse import parse_letter_summary_bullets
+    deck = parse_letter_summary_bullets(raw)
     if "[핵심 요약]" in raw:
-        from letter_parse import parse_letter_summary_bullets
-        deck = parse_letter_summary_bullets(raw)
         if len(deck) != 1 or len(re.split(r"(?<=[.!?])\s+", deck[0])) > 2:
             issues.append("핵심 요약을 불릿 한 줄에 1~2문장으로 쓴다")
     if re.search(r"서울경제(?:신문)?\s+[가-힣]{2,5}(?:[·,]\s*[가-힣]{2,5})*\s+기자(?:가|는|의|\s|$)", raw):
         issues.append("개인 기자명을 빼고 매체명으로 출처를 표시한다")
     if re.search(r"^\[원문 제목\] *\[단독\]", source, re.M) and "단독" not in body:
         issues.append("단독 보도 누락 — 리드나 첫 본문에 출처와 함께 밝힌다")
+    article = source_text(source)
+    actor = denial_actor(article)
+    if actor:
+        for label, text in (("리드", lead_text(raw)), ("요약", " ".join(deck))):
+            if text and actor not in text:
+                issues.append(f"{label}에 원문 반박 주체({actor})를 명시한다")
+    agency = commissioned_by_paper(article)
+    if agency:
+        prose = re.split(r"^◾\s*투표", body, maxsplit=1, flags=re.M)[0]
+        if not any("서울경제" in sentence and agency in sentence and "의뢰" in sentence
+                   for sentence in re.split(r"[.!?]\s+|\n", prose)):
+            issues.append(f"조사 출처 누락 — 서울경제가 {agency}에 의뢰한 사실을 같은 문장에 쓴다")
     if vote_choice_count(raw) is None:
         issues.append("투표 누락 — 기사에 근거한 선택지 3개를 쓴다")
     return issues
@@ -193,20 +210,18 @@ def attribution_problems(raw: str, source: str) -> list[str]:
 
 def editorial_problems(raw: str, source: str) -> list[str]:
     """원문에 명시된 표현만 검사한다. 팩트시트와 보도일 메타데이터는 사건 근거가 아니다."""
-    from claim_guard import original_article
     from letter_parse import parse_letter_summary_bullets, parse_letter_title
 
-    article = original_article(source)
+    article = source_text(source)
     lead = lead_text(raw)
     deck = parse_letter_summary_bullets(raw)
     title = parse_letter_title(raw) or ""
     issues = []
     # 명시적인 작성·공유 부인과 보도 반박만 차단한다. 일반적인 찬반 기사는 제외.
-    denial = re.search(r"(?:보도(?:에 대해|를| 내용을?)\s*(?:공식\s*)?반박했|"
-                       r"(?:작성|공유|배포)[^.!?\n]{0,24}사실이?\s*없다고\s*(?:밝혔|설명했|반박했))", article)
-    if denial:
+    if has_denial(article):
         for label, text in (("리드", lead), ("요약", deck[0] if deck else "")):
-            if not re.search(r"부인|반박|사실(?:이|과)?\s*(?:없|아니|달|다르)|적이?\s*없|않았다고", text):
+            if not re.search(r"부인|반박|사실(?:이|과)?\s*(?:없|아니|달|다르)|적이?\s*없|"
+                             r"(?:작성|공유|배포)[^.!?\n]{0,25}않았다고", text):
                 issues.append(f"{label}에 원문에 있는 반박과 그 주체를 함께 명시한다")
     for day, event in re.findall(r"(\d{1,2}일) [^.\n]{1,20}에 따르면 [^.\n]{0,35}최근 [^.\n]{0,35}(간담회|회동|회의)", article):
         if re.search(rf"(?<!\d){day}(?![^.\n]*(?:따르면|최근))[^.\n]{{0,35}}{event}[을를]?\s*(?:열|갖|개최)", raw):
