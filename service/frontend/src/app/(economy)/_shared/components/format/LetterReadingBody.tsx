@@ -1,6 +1,6 @@
 'use client';
 
-import { validPanel } from './letterPanel';
+import { validPanel } from '@/shared/lib/content/letterPanel';
 import { LetterPanelView } from './LetterPanelView';
 import { renderEvidenceLine, LetterFigure } from './LetterFigure';
 import { focusParts, readingLines } from './readingLines';
