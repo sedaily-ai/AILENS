@@ -25,5 +25,7 @@ export function toStories(posts: CmsLens[], limit = 8): ChatStory[] {
     photo: p.photo_image_url ?? p.cover_image_url ?? null,
     bullets: (p.lenses ?? []).filter((f) => f.label === '레터' || f.label === '웹툰').flatMap((f) => f.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean).slice(0, 12),
     mainEditor: editorForCategory(p.category, n),
+    date: p.date,
+    hasAudio: p.lenses?.some(item => item.format === 'podcast' || item.label === '팟캐스트') ?? false,
   }));
 }

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { EditorPortrait } from '@/entities/editor';
 import { josa } from '@/shared/lib/content/josa';
@@ -49,8 +50,8 @@ interface Props {
 
 export function ExampleConversations({ stories, topics, onStart }: Props) {
   return (
-    <section aria-label="예시 대화" className="cc-examples">
-      <div className="cc-heading"><h2>예시 대화</h2></div>
+    <details className="cc-example-more">
+      <summary>예시 대화 더 보기 <ChevronDown size={16} aria-hidden /></summary>
       <div className="cc-example-list">
         {EXAMPLES.map(({ editor, title, turns }) => {
           const member = castOf(editor);
@@ -58,12 +59,13 @@ export function ExampleConversations({ stories, topics, onStart }: Props) {
           const name = editorName(member);
           const article = stories.find(story => story.id === topics[editor]?.storyId);
           return (
-            <details key={editor} name="cc-example-conversations" className="cc-example">
+            <details key={editor} name="cc-example-conversations" className="cc-example"
+              style={{ '--example-accent': designs[editor]?.accent } as CSSProperties}>
               <summary>
                 <EditorPortrait className="cc-face" editorId={editor} active={false}
                   src={portraitOf(editor) ?? member.image} size={38} />
                 <span>
-                  <small style={{ color: designs[editor]?.accent }}>{name} · {member.nickname}</small>
+                  <small>{name} · {member.nickname}</small>
                   <strong>{title}</strong>
                 </span>
                 <ChevronDown size={17} aria-hidden />
@@ -73,7 +75,7 @@ export function ExampleConversations({ stories, topics, onStart }: Props) {
                   {turns.map(([question, answer]) => (
                     <div key={question}>
                       <dt><span className="cc-example-speaker">독자</span>{question}</dt>
-                      <dd><span className="cc-example-speaker" style={{ color: designs[editor]?.accent }}>{name}</span>{answer}</dd>
+                      <dd><span className="cc-example-speaker cc-example-editor">{name}</span>{answer}</dd>
                     </div>
                   ))}
                 </dl>
@@ -87,6 +89,6 @@ export function ExampleConversations({ stories, topics, onStart }: Props) {
           );
         })}
       </div>
-    </section>
+    </details>
   );
 }

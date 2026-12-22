@@ -768,3 +768,125 @@ def test_story_evidence_falls_back_to_edition_title(monkeypatch):
     card = lens_chat.story_evidence("", "D램 평균판매가격 2.36달러")
     assert card and card["link"] == "u-dram" and card["note"]
     assert lens_chat.story_evidence("", "") is None
+
+
+@pytest.fixture()
+def editor_chat(monkeypatch):
+    calls = []
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda *_, **__: [])
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({}))
+    monkeypatch.setattr(lens_chat, "plan_queries", lambda *_: pytest.fail("editor talk must not call the planner"))
+    monkeypatch.setattr(lens_chat.lens_agent, "wants_agent", lambda *_: pytest.fail("editor talk must skip agent routing"))
+
+    def invoke(model_id, system, messages, max_tokens, **options):
+        calls.append((messages, max_tokens, options["kind"]))
+        return output[0]
+
+    output = ["지원 한도는 40만 원이에요.\n근거: 1"]
+    monkeypatch.setattr(lens_chat.lens_bedrock, "invoke", invoke)
+    return calls, output
+
+
+def test_editor_uses_only_question_keywords_and_skips_a_call_without_evidence(editor_chat, monkeypatch):
+    calls, _ = editor_chat
+    searched = []
+    monkeypatch.setattr(lens_chat, "_search", lambda keyword, **_: searched.append(keyword) or [])
+    history = [{"role": "user", "content": "이사비 알려줘"}, {"role": "assistant", "content": "이사비 답변"}]
+    previous = [{"title": "이사비 지원", "date": "12.22", "note": "40만 원", "link": "old-link"}]
+    question = "그럼 이사비 알려줘"
+    reply = lens_chat.generate_lens_reply(
+        question + " (준서 말투로 답해 주세요)", history, previous, editor_question=question,
+    )
+    assert "이사비" in searched and "준서" not in searched
+    assert reply["notice"] == lens_chat.NO_EVIDENCE_NOTICE
+    assert not calls and not reply["evidence"]
+
+
+_SUPPORT = {"title": "청년 이사비 지원 모집", "date": "12.22", "note": "지원 한도는 40만 원이다. 신청 기간은 12월 22일부터다.", "link": "support-link"}
+
+
+def test_editor_uses_one_generation_then_caches_the_answer(editor_chat):
+    calls, _ = editor_chat
+    question = "이사비 한도가 얼마예요?"
+    message = question + " (준서 말투로 답해 주세요)"
+    first = lens_chat.generate_lens_reply(message, pinned=_SUPPORT, editor_question=question)
+    second = lens_chat.generate_lens_reply(message, pinned=_SUPPORT, editor_question=question)
+    assert first == second and first["evidence"] == [_SUPPORT]
+    assert len(calls) == 1
+    messages, tokens, kind = calls[0]
+    assert message in messages[-1]["content"] and kind == "editor-talk" and tokens == 350
+
+
+@pytest.mark.parametrize(
+    "model_text, result",
+    [
+        ("지원 한도는 10만 원이에요.\n근거: 1", "unverified"),
+        ("지원 한도는 0만 원이에요.\n근거: 1", "unverified"),
+        ("지원 한도는 100만 원이에요.\n근거: 없음", "uncited"),
+        ("지원 한도는 100만 원이에요.\n근거: 1, 9", "uncited"),
+        ("\n근거: 1", "uncited"),
+        ("12월 22일부터 신청할 수 있어요.\n근거: 1", "grounded"),
+    ],
+)
+def test_editor_checks_output_without_retry(editor_chat, model_text, result):
+    calls, output = editor_chat
+    output[0] = model_text
+    question = "이사비 어떻게 돼요?"
+    hist = [{"role": "user", "content": "지원 한도가 10만 원인가요?"}, {"role": "assistant", "content": "한도는 10만 원이에요."}]
+    reply = lens_chat.generate_lens_reply(question, hist, pinned=_SUPPORT, editor_question=question)
+    assert len(calls) == 1
+    if result == "uncited":
+        assert reply["text"] == lens_chat.NO_EVIDENCE_TEXT and not reply["evidence"]
+    elif result == "unverified":
+        assert "수치를 확인하기 어려워요" in reply["text"]
+        assert reply["evidence"] == [_SUPPORT]
+    else:
+        assert reply["text"] == "12월 22일부터 신청할 수 있어요."
+        assert reply["evidence"] == [_SUPPORT]
+
+
+def test_editor_cache_does_not_share_answers_between_different_numbers(editor_chat):
+    calls, _ = editor_chat
+    for number in ["12.5", "125"]:
+        question = f"이사비 {number}만 원이 맞아요?"
+        lens_chat.generate_lens_reply(question, pinned=_SUPPORT, editor_question=question)
+    assert len(calls) == 2
+
+
+def test_editor_does_not_add_uncited_pinned_article(editor_chat, monkeypatch):
+    calls, output = editor_chat
+    output[0] = "환율은 1344.4원에 마감했어요.\n근거: 2"
+    monkeypatch.setattr(lens_chat, "_search", fake_search_factory({"환율": [FX]}))
+    reply = lens_chat.generate_lens_reply("환율 알려줘", pinned=_SUPPORT, editor_question="환율 알려줘")
+    assert len(calls) == 1
+    assert [card["link"] for card in reply["evidence"]] == ["u-fx"]
+
+
+def test_editor_omits_other_cities_when_a_question_names_one(editor_chat, monkeypatch):
+    calls, _ = editor_chat
+    home = dict(_SUPPORT, title="해온시 청년 이사비 지원 모집")
+    other = dict(_SUPPORT, title="솔빛군 청년 이사비 80만 원", link="other-link")
+    monkeypatch.setattr(lens_chat, "edition_evidence", lambda *_, **__: [home, other])
+    question = "해온시 청년 이사비는 얼마예요?"
+    reply = lens_chat.generate_lens_reply(question, editor_question=question)
+    assert len(calls) == 1 and "솔빛군" not in calls[0][0][-1]["content"]
+    assert reply["evidence"] == [home]
+
+    question = "달온시 이사비는 얼마예요?"
+    reply = lens_chat.generate_lens_reply(question, editor_question=question)
+    assert len(calls) == 1 and not reply["evidence"]
+
+
+@pytest.mark.parametrize("clause, kept", [
+    ("80만 원이라는 금액은 확인되지 않아요.", True),
+    ("80만 원이라는 금액은 신청하면 받을 수 있어요.", False),
+    ("90만 원이라는 금액은 확인되지 않아요.", False),
+    ("80만 원이라는 금액은 확인되지 않아요. 80만 원까지 신청할 수 있어요.", False),
+])
+def test_editor_can_correct_an_unverified_amount_mentioned_by_the_reader(editor_chat, clause, kept):
+    calls, output = editor_chat
+    output[0] = f"최대 40만 원이에요. {clause}\n근거: 1"
+    question = "이사비 80만 원이 맞나요?"
+    reply = lens_chat.generate_lens_reply(question, pinned=_SUPPORT, editor_question=question)
+    assert len(calls) == 1
+    assert (clause in reply["text"]) is kept
