@@ -1,41 +1,56 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ECON_CATEGORIES } from '@ailens/domain';
 import { buildCategoryJsonLd } from '@/shared/lib/seo/meta/buildCategoryPageMeta';
-import type { ArchiveItem } from './archiveItems';
-import { buildCategoryPage, categoryPagePath, parseCategoryPage } from './categoryPage';
+import { fetchCategoryPage } from './categoryItems';
+import { categoryPagePath, parseCategoryPage } from './categoryPage';
+
+vi.mock('@/shared/config/apiClient', () => ({ CMS_API_URL: 'https://cms.test' }));
+afterEach(() => { vi.unstubAllGlobals(); });
 
 const config = ECON_CATEGORIES.find(c => c.slug === 'markets')!;
 const query = { page: 1, pageSize: 20, activeSub: 'all', dateRange: null };
-const items: ArchiveItem[] = Array.from({ length: 48 }, (_, i) => ({
-  key: String(i), kind: 'lens', title: String(i), href: '/news/' + i, excerpt: '', accent: '',
-  date: i < 25 ? '2026-12-20' : '2026-12-19', avatarUrl: i % 2 ? '/img' : null,
-  subcategory: i < 40 ? '국내증시' : '해외증시',
+const cards = Array.from({ length: 20 }, (_, i) => ({
+  id: String(i), headline: '기사 ' + i, category: '증시', date: '2026-12-20', context: '',
 }));
+const data = { items: cards, featured: [], rail: cards.slice(0, 10),
+  subcategories: ['국내증시', '해외증시'], page: 60, total: 1205 };
 
-it('첫 쪽의 대표·카드를 다음 쪽에서 제외하고 하위 탭과 최신 글은 전체 기준을 유지한다', () => {
-  const pages = [1, 2, 3].map(page => buildCategoryPage(config, items, { ...query, page }));
-  expect(pages.map(p => p.items.length)).toEqual([20, 20, 4]);
-  expect(pages.map(p => p.featured.length)).toEqual([4, 0, 0]);
-  expect(new Set(pages.flatMap(p => [...p.featured, ...p.items].map(i => i.key))).size).toBe(48);
-  expect(pages[0].subTabValues).toEqual(['국내증시', '해외증시']);
-  expect(pages[2].railItems).toEqual(pages[0].railItems);
-  const ld = buildCategoryJsonLd(config, pages[1].items, 2);
-  expect(ld.url).toMatch(/\/markets\/page\/2$/);
-  expect(ld.mainEntity.itemListElement.map(i => i.name)).toEqual(pages[1].items.map(i => i.title));
+it('60쪽 요청 한 번으로 현재 쪽과 전체 개수를 복원하고 같은 쪽을 검색 데이터에 싣는다', async () => {
+  const request = vi.fn().mockResolvedValue(Response.json(data));
+  vi.stubGlobal('fetch', request);
+  const result = await fetchCategoryPage(config, { ...query, page: 60 });
+  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith('https://cms.test/api/v2/posts/cards/category?slug=markets&page=60&size=20',
+    { cache: 'force-cache', next: { tags: ['posts:lens'], revalidate: 300 } });
+  expect(result).toMatchObject({ currentPage: 60, totalPages: 61, totalCount: 1205, featured: [] });
+  expect(result.items).toHaveLength(20);
+  expect(result.subTabValues).toEqual(['국내증시', '해외증시']);
+  expect(result.railItems).toHaveLength(10);
+  const ld = buildCategoryJsonLd(config, result.items, 60);
+  expect(ld.url).toMatch(/\/markets\/page\/60$/);
+  expect(ld.mainEntity.itemListElement.map(i => i.name)).toEqual(result.items.map(i => i.title));
 });
 
-it('사진이 2~3건이면 상단에서 표시하지 않은 사진 기사도 목록에 남긴다', () => {
-  const data = buildCategoryPage(config, items.slice(0, 6), query);
-  expect(data.featured).toHaveLength(1);
-  expect(data.totalCount).toBe(5);
+it('하위 탭과 기간을 인코딩하고 빈 기간에도 최신 글을 유지한다', async () => {
+  const request = vi.fn().mockResolvedValue(Response.json({ ...data, page: 1, items: [], total: 0 }));
+  vi.stubGlobal('fetch', request);
+  const result = await fetchCategoryPage(config, { ...query, activeSub: 'IB&Deal', pageSize: 50,
+    dateRange: { from: '2026-12-19', to: '2026-12-19' } });
+  expect(request).toHaveBeenCalledWith(
+    'https://cms.test/api/v2/posts/cards/category?slug=markets&page=1&size=50&sub=IB%26Deal&start=2026-12-19&end=2026-12-19',
+    { cache: 'no-store' });
+  expect(result.items).toEqual([]);
+  expect(result.railItems).toHaveLength(10);
+  expect(result.subTabValues).toContain('IB&Deal');
 });
 
-it('하위 분류와 기간을 먼저 적용하고 페이지 범위를 조정한다', () => {
-  const options = { ...query, page: 3, pageSize: 50, dateRange: { from: '2026-12-19', to: '2026-12-19' } };
-  const result = buildCategoryPage(config, items, { ...options, activeSub: '국내증시' });
-  expect(result).toMatchObject({ currentPage: 1, totalCount: 15, featured: [] });
-  expect(result.items).toEqual(items.slice(25, 40));
-  expect(buildCategoryPage(config, items, { ...options, activeSub: '정책' }).items).toEqual([]);
+it('CMS 오류와 불완전한 쪽을 빈 결과로 보내거나 전체 목록으로 대체하지 않는다', async () => {
+  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ ...data, page: 1, items: [] }));
+  vi.stubGlobal('fetch', request);
+  await expect(fetchCategoryPage(config, query)).rejects.toThrow('503');
+  await expect(fetchCategoryPage(config, query)).rejects.toThrow('Invalid CMS');
+  expect(request).toHaveBeenCalledTimes(2);
 });
 
 it('공유 캐시 경로를 왕복하고 허용 목록 밖의 조건은 거절한다', () => {
