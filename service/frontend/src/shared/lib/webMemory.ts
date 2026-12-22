@@ -61,5 +61,9 @@ export function startWebMemoryLog() {
   }
 
   void sample();
-  setInterval(sample, 60_000).unref();
+  // 브라우저의 숫자 타이머와 Node의 핸들이 함께 선언된 환경에서도 동작한다.
+  function unrefTimer(timer: NodeJS.Timeout | number) {
+    if (typeof timer !== 'number') timer.unref();
+  }
+  unrefTimer(setInterval(sample, 60_000));
 }

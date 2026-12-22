@@ -78,7 +78,7 @@ export function Ticket({ item, index, born, open }: { item: Curation; index: num
 export function VenueHeader() {
   return (
     <header className={s.header}>
-      <Link href="/timemachine/collections"><ArrowLeft size={17} /> 컬렉션</Link>
+      <a href="#stories"><ArrowLeft size={17} /> 글 읽기</a>
       <Link href="/timemachine" className={s.brand}>서울경제</Link>
       <Link href="/timemachine/my">내 보관함</Link>
     </header>
@@ -174,7 +174,7 @@ export function VenueRoom({ item, born }: { item: Curation; born: number | null 
             onClick={() => show(i)}>{date.slice(0, 4)}</button>)}
         </div>}
         <Ticket key={day} item={item} born={born} index={index} open={open} />
-        <Link className={s.switch} href={`/timemachine/topic/${cinema ? 'cur-baseball' : 'cur-movies'}`}>
+        <Link className={s.switch} href={`/timemachine/topic/${cinema ? 'cur-baseball' : 'cur-movies'}#scene`}>
           {cinema ? '야구장으로 가기' : '극장으로 가기'} <ArrowUpRight size={16} />
         </Link>
       </section>

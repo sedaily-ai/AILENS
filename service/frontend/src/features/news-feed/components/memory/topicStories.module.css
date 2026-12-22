@@ -1,0 +1,38 @@
+.art {
+  position: relative; display: grid; place-items: center; width: 27%;
+  container-type: inline-size; flex: none; aspect-ratio: 1; margin: 0 3%;
+  transform: rotate(8deg); filter: drop-shadow(1px 5px 2px #071a231f);
+}
+.stamp {
+  position: absolute; inset: 0; display: grid; justify-items: center; align-content: center;
+  gap: 4cqw; background: #fffdf6;
+  mask: linear-gradient(black,black) center / 90% 90% no-repeat, radial-gradient(4cqw at center,#0000 80%,#000) -5cqw -5cqw / 10cqw 10cqw;
+}
+.stamp::before {
+  content: ''; position: absolute; inset: 7%; background: currentColor; opacity: .1;
+}
+.stamp::after {
+  content: ''; position: absolute; inset: 9%; border: 1.3cqw solid currentColor;
+}
+.stamp svg { width: 50cqw; height: 50cqw; transform: rotate(-12deg); fill: #ffcc68; }
+.stamp b { font: 800 13cqw/1 Georgia,serif; letter-spacing: .08em; }
+li .art { width: 84%; transform: rotate(-5deg); }
+li .stamp b { display: none; }
+li .stamp svg { width: 58cqw; height: 58cqw; }
+@media (max-width:600px) { .art { width: 24%; margin-inline: 5%; } }
+.crop { display: block; width: 100%; margin: auto; cursor: zoom-in; }
+.crop span { display: grid; place-items: center; overflow: hidden; position: relative; }
+.crop img { position: absolute; max-width: none; height: auto; }
+.crop svg { position: absolute; bottom: 8px; right: 8px; background: #142420d9; border-radius: 8px; color: white; padding: 7px; }
+figcaption .article, .links a { display: inline-flex; align-items: center; gap: 4px; color: #096957; font: 650 14px/1.5 Pretendard, sans-serif; }
+figcaption .article { margin-left: 12px; }
+.links { display: grid; gap: 6px; }
+.links a { background: #f2f6f5; padding: 12px 16px; border-radius: 10px; }
+.links:empty { display: none; }
+.links a:hover, figcaption .article:hover { text-decoration: underline; }
+
+.feature { margin-top: 2.4em; }
+.feature h3 { font-size: clamp(21px, 3vw, 25px); font-weight: 800; line-height: 1.4; letter-spacing: -.04em; word-break: keep-all; color: #17212b; }
+.feature h3::before { content: ''; display: block; width: 32px; height: 3px; background: #096957; margin-bottom: 14px; }
+.feature .article { display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 14px; padding: 5px 0; color: #096957; font-size: 14px; font-weight: 600; }
+.feature .article:hover { text-decoration: underline; }

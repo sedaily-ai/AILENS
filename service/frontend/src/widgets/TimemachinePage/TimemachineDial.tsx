@@ -6,14 +6,13 @@ import { ChevronDown, Pause, Play, ArrowLeft, ArrowRight, Check, ChevronLeft, Ch
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
-import { CurationShelf, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
+import { CurationShelf, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
 import { frontArticleHref } from '@/features/news-feed/components/birthday/lib/birthdayFrontPage';
 import { sources, archiveYears, sceneImage } from '@/features/news-feed/components/memory/data/dialStories';
 import { DateReels, InkIcon } from './InkControls';
 import { drawDate, scrollTarget } from '@/features/news-feed/components/memory/data/paperCalendar';
-import { RelatedEditions } from '@/features/news-feed/components/memory/RelatedEditions';
 import { PageTurn } from './PageTurn';
 import s from './Dial.module.css';
 import controls from './DialControls.module.css';
@@ -86,8 +85,8 @@ export function TimemachineDial() {
   const applyId = useRef(0);
   const typing = useRef<number | null>(null);
   const timers = useRef<number[]>([]);
-  const vault = useRef<HTMLSpanElement>(null);
-  const zoomVault = useRef<HTMLSpanElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const zoomSave = useRef<HTMLButtonElement>(null);
   const zoomPaper = useRef<HTMLImageElement>(null);
   const flight = useRef<Animation | null>(null);
   const [landing, setLanding] = useState<string | null>(null);
@@ -187,7 +186,7 @@ export function TimemachineDial() {
     };
   }, []);
 
-  /** 담기/빼기 — 담으면 카드 사본이 보관함으로 날아간다(모션 줄이기면 생략). */
+  /** 담기/빼기 — 담으면 카드 사본이 저장 버튼으로 날아간다(모션 줄이기면 생략). */
   function toggleSave() {
     if (drawingRef.current) return;
     const day = exact ?? issues[index][0];
@@ -215,14 +214,14 @@ export function TimemachineDial() {
     setFull(false);
     const source = zoom ? zoomPaper.current : stage.current?.querySelector<HTMLImageElement>('[data-center] img');
     const folder = mobileFolder.current;
-    const target = zoom ? zoomVault.current : folder?.offsetWidth ? folder : vault.current;
+    const target = zoom ? zoomSave.current : folder?.offsetWidth ? folder : saveButton.current;
     if (!source || !target || still || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const from = source.getBoundingClientRect();
     const to = target.getBoundingClientRect();
     if (!from.width || !to.width || to.bottom < 0) return;
-    // 낮은 화면에서는 담는 동안 보관함까지 필요한 거리만 따라 내려간다.
-    const pocketBottom = target.parentElement?.getBoundingClientRect().bottom ?? to.bottom;
-    const reveal = zoom ? 0 : Math.max(0, pocketBottom + 12 - window.innerHeight);
+    // 낮은 화면에서는 담는 동안 저장 버튼까지 필요한 거리만 따라 내려간다.
+    const buttonBottom = target.closest('button')?.getBoundingClientRect().bottom ?? to.bottom;
+    const reveal = zoom ? 0 : Math.max(0, buttonBottom + 12 - window.innerHeight);
     if (reveal) window.scrollBy({ top: reveal, behavior: 'smooth' });
     const el = document.createElement('img');
     el.src = source.currentSrc || source.src;
@@ -235,7 +234,7 @@ export function TimemachineDial() {
     document.body.appendChild(el);
     const dx = to.left + to.width / 2 - (from.left + from.width / 2);
     const dy = to.top + to.height / 2 - (from.top + from.height / 2) - reveal;
-    const scale = to.width / from.width;
+    const scale = Math.min(to.width, 36) / from.width;
     setLanding(added.id);
     const fly = el.animate([
       { transform: 'translate(0,0) scale(1) rotate(0deg)' },
@@ -250,29 +249,6 @@ export function TimemachineDial() {
         setLanding(null);
       }
     };
-  }
-
-  function paperStack(inZoom = false) {
-    const stack = mine.slice(0, 6);
-    return (
-      <Link href="/timemachine/my" className={s.pocket} aria-label={`내 보관함, 지면 ${mine.length}장 보기`}>
-        <span className={s.bundle} ref={inZoom ? zoomVault : vault} aria-hidden="true">
-          {stack.map((item, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={item.id} src={newspaperThumbUrl(item.date)} alt="" draggable={false}
-              style={{
-                '--spread': (stack.length - 1) / 2 - i, '--tilt': [4, -6, 10, -13, 16, -18][i] + 'deg',
-                zIndex: 6 - i, visibility: landing === item.id ? 'hidden' : 'visible',
-              } as CSSProperties}
-              onError={e => {
-                const img = e.currentTarget;
-                if (img.getAttribute('src') !== newspaperImageUrl(item.date)) img.src = newspaperImageUrl(item.date);
-              }} />
-          ))}
-        </span>
-        <span className={s.pocketLabel}>내 보관함 <b aria-live="polite">{mine.length}</b></span>
-      </Link>
-    );
   }
 
   // 크게 보기가 열려 있을 때 Esc 로 닫는다.
@@ -469,7 +445,7 @@ export function TimemachineDial() {
         </Link>
         <nav>
           <Link href="/timemachine/collections">컬렉션</Link>
-          <Link href="/timemachine/my"><span ref={vault}>내 보관함</span>{items.length > 0 && <b className={s.count}>{items.length}</b>}</Link>
+          <Link href="/timemachine/my">내 보관함</Link>
         </nav>
       </header>
 
@@ -792,7 +768,7 @@ export function TimemachineDial() {
               <InkIcon name="dice"/>
               {drawing ? '고르는 중…' : '날짜 뽑기'}
             </button>
-            <button type="button" onClick={toggleSave} disabled={drawing} className={controls.action} title={savedItem ? "보관함에서 빼기" : "내 보관함에 담기"} aria-pressed={!!savedItem}>
+            <button type="button" onClick={toggleSave} ref={saveButton} disabled={drawing} className={controls.action} title={savedItem ? "저장 취소" : "지면 저장"} aria-pressed={!!savedItem}>
               <InkIcon name="save"/>
               {savedItem ? '저장됨' : '저장'}
             </button>
@@ -808,28 +784,14 @@ export function TimemachineDial() {
 
       </section>
 
-      <RelatedEditions date={date} />
-      <section className={s.shelf}>
-        <p id="curation" className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 CURATION</p>
+      <section id="curation" className={s.shelf}>
         <div className={s.shelfHead}>
-          <h2>주제로 읽는 시간</h2>
+          <h2>컬렉션</h2>
           <Link href="/timemachine/collections">
-            모든 컬렉션 보기 <ArrowRight />
+            전체 보기 <ArrowRight />
           </Link>
         </div>
         <CurationShelf />
-      </section>
-      <section className={s.shelf} id="vault">
-        <p className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 MY VAULT</p>
-        <div className={s.shelfHead}>
-          <h2>내 보관함</h2>
-          <Link href="/timemachine/my">
-            내 보관함 전체 보기 <ArrowRight />
-          </Link>
-        </div>
-        <div className={memoryRootClass} style={{ background: 'transparent', minHeight: 0 }}>
-          <MyVaultPreview />
-        </div>
       </section>
       {zoom && (
         <div className={s.zoom} role="dialog" aria-modal="true" aria-label={date + ' 지면 크게 보기'} onClick={() => setZoom(false)}>
@@ -838,7 +800,7 @@ export function TimemachineDial() {
               {date.replaceAll('-', '.')} <span>{title}</span>
             </strong>
             <div>
-              <button type="button" onClick={toggleSave} className={s.zoomSave}>
+              <button type="button" onClick={toggleSave} ref={zoomSave} className={s.zoomSave}>
                 {savedItem ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
                 {savedItem ? '저장됨' : '저장'}
               </button>
@@ -863,7 +825,6 @@ export function TimemachineDial() {
               if (el.getAttribute('src') !== newspaperImageUrl(date)) el.src = newspaperImageUrl(date);
             }}
           />
-          {paperStack(true)}
           <button type="button" className={s.zoomPrev} aria-label="이전 지면" disabled={index === 0} onClick={(e) => { e.stopPropagation(); go(-1); }}>
             <ChevronLeft />
           </button>

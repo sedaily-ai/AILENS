@@ -1,0 +1,73 @@
+.special {
+  --red: #b33a21;
+  --line: #162d3833;
+  color: #162d38;
+  font: 16px/1.55 Pretendard, "Apple SD Gothic Neo", sans-serif;
+  letter-spacing: -.035em;
+  word-break: keep-all;
+}
+.special:focus { outline: none; }
+.special :is(a, button) { letter-spacing: inherit; text-decoration: none; }
+.special :is(h1,h2) { font-family: var(--serif); font-weight: 900; letter-spacing: -.065em; text-wrap: balance; }
+.special a:hover, .special .under:hover { color: var(--red); }
+.special .bar, .special .next {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.special .scroll { overflow:auto; max-height:78dvh; }
+.special .dialog {padding:0;margin:auto;color:inherit}
+
+.special .crop { display:block; position:relative; overflow:hidden }
+.special .crop img { position:absolute; height:auto; max-width:none }
+.special .kicker { color:var(--red); font-size:14px; font-weight:800 }
+.special h1 { font-size:clamp(34px,4.15vw,57px); line-height:1.16; margin:14px 0 19px }
+.special .cta { background:var(--red); color:white; display:inline-flex; padding:13px 21px; min-height:49px; align-items:center; justify-content:space-between; gap:28px; font-weight:750; border-radius:4px }
+.special .cta:hover { color:white; background:#902c18 }
+.special .under { font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:5px; padding:10px 0 }
+.special .read { max-width:660px; margin:28px auto 72px }
+.special .read .bar { font-weight:700; border-bottom:1px solid var(--line); padding:0 0 12px; font-size:15px }
+.special .read h1 { font-size:clamp(30px,4vw,42px); margin:30px 0 21px; line-height:1.28 }
+.special .read > p { font-size:19px; line-height:1.9; margin:22px 0 }
+.special .read figure { margin:24px 0 }
+.special .read figure>button { display:block; width:100%; background:var(--tone); padding:22px }
+.special .read .crop { max-width:470px; margin:auto; border:6px solid white; box-shadow:0 6px 13px #0002 }
+.special .read .next { border-top:2px solid #162d38; margin:30px 0 16px; padding-top:20px }
+.special .next h3 { font-size:21px; line-height:1.45; letter-spacing:-.05em; max-width:430px; margin-top:6px }
+.special .next .cta { flex:none; gap:12px }
+.special .dialog { border:0; background:#fffef9; width:min(96vw,950px); max-height:94dvh; padding:0; overscroll-behavior:contain }
+.special .dialog::backdrop { background:#0c1c29cf }
+.special .dialog .bar { position:sticky; top:0; left:0; background:#fffef9; padding:9px 16px; font-size:15px; font-weight:bold }
+.special .dialog button { padding:8px }
+.special .dialog img { display:block; width:100% }
+.special .dialog img.big { max-width:none; width:1450px }
+@media (max-width:800px) {
+.special h1 { font-size:clamp(31px,8.4vw,42px); margin:7px 0 10px }
+.special .cta { font-size:15px; padding:11px 15px; gap:13px; min-height:46px }
+.special .read > p { font-size:18px; line-height:1.78 }
+.special .read .bar { font-size:13px }
+.special .next { align-items:start; flex-direction:column }
+.special .read .next .cta { width:100% }
+}
+.special .read figcaption { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px; color:#42545b; font-size:14px; padding-top:6px; }
+.special .next h3 { font-weight:750; }
+.special .read .bar a { padding:10px 0; }
+.special .read .crop { max-height:none; }
+.special .followUp { display:grid; gap:7px; padding:22px 0; margin-top:32px; border-top:2px solid currentColor }
+.special .followUp strong { font:700 clamp(19px,3vw,23px)/1.5 var(--serif); text-wrap:balance }
+.special .followUp + .next { border-top:1px solid var(--line); margin-top:0 }
+.special .followUp + .next h3 { font-size:17px }
+.special .followUp + .next .cta { background:transparent; color:inherit; padding:8px 0; min-height:44px; text-decoration:underline; text-underline-offset:4px }
+.special .read figcaption > span:first-child { flex-basis:100% }
+.special .folio button { min-height:44px; margin:-8px 0 }
+
+.special .clipping { border-block:1px solid var(--line); margin-bottom:10px }
+.special .clipping summary { font-size:15px; font-weight:650; padding:12px 0; cursor:pointer }
+.special .clipping .crop { margin:0 auto 16px; border:none; box-shadow:none }
+
+.special .chapter { margin-top:44px }
+.special .chapter > h2 { font-size:clamp(23px, 3vw, 29px); line-height:1.4; margin:0 0 20px }
+.special .chapter > button { width:100% }
+.special .references { border-top:1px solid var(--line); margin:32px 0 8px; font-size:15px }
+.special .references summary { padding:15px 0; font-weight:700; cursor:pointer }
+.special .references :is(button,a) { display:block; padding:10px 0; text-align:left; text-decoration:underline; text-underline-offset:4px }
+.special .read .original > button { background:transparent; padding:0 }
+.special .read .original .crop { max-width:330px; border:none; box-shadow:none }
+.special .read .original[data-price] .crop { max-width:202px }
+.special .chapter > :is(section,figure) + h2 { margin-top:44px }

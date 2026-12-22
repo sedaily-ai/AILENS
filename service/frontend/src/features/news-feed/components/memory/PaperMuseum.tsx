@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Expand, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { newspaperImageUrl, newspaperPreviewUrl } from '../birthday/lib/newspaperUrls';
+import { editionUrl } from './lib/editionUrl';
+import { newspaperImageUrl } from '../birthday/lib/newspaperUrls';
 import { frontArticleHref } from '../birthday/lib/birthdayFrontPage';
 import { exhibits, type Exhibit } from './data/exhibits';
 import s from './paperMuseum.module.css';
@@ -15,10 +16,10 @@ function PaperScan({ entry, original = false }: { entry: Exhibit; original?: boo
   // WebKit에서 위로 잘라 낸 지면이 로드 전 높이 0이 되면 지연 로딩이 시작되지 않는다.
   // 초기 비율만 예약하고 로드 후에는 각 원본의 비율을 따른다.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={source === 'full' ? newspaperImageUrl(entry.date) : newspaperPreviewUrl(entry.date, 1280)}
+  return <img src={source === 'full' ? newspaperImageUrl(entry.date) : editionUrl(entry.date)}
     alt={original ? entry.date + ' 서울경제 1면' : ''} loading={original ? 'eager' : 'lazy'}
     style={original ? undefined : { aspectRatio: 'auto 1 / 1.4', width: 100 / w + '%', left: -100 * x / w + '%', top: -100 * y / h + '%' }}
-    onError={() => setSource(source === 'preview' ? 'full' : 'missing')} />;
+    onError={() => setSource(source === 'preview' ? 'full' : original && source === 'full' ? 'local' : 'missing')} />;
 }
 
 function ExhibitViewer({ entry, close }: { entry: Exhibit; close: () => void }) {
@@ -59,8 +60,8 @@ export function PaperMuseum({ topic }: { topic: string }) {
   const [selected, setSelected] = useState<Exhibit | null>(null);
   const items = exhibits.filter(entry => entry.key === topic);
   if (!items.length) return null;
-  return <section id="museum" aria-label="지면박물관" className={s.museum}>
-    <div className={s.mast}><h2>지면박물관</h2><span>서울경제 1면 소장 자료　{items.length}점</span></div>
+  return <section id="museum" aria-label="기사 속 신문" className={s.museum}>
+    <div className={s.mast}><h2>기사 속 신문</h2><span>서울경제 1면 · {items.length}건</span></div>
     <div className={s.grid}>
       {items.map(entry => {
         const [, , w, h] = entry.box;
