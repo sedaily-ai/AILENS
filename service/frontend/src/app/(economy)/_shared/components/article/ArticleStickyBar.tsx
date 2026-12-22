@@ -12,14 +12,17 @@ import { displayHeadline } from '@ailens/domain';
 const BAR_HEIGHT = 57;
 
 export function ArticleStickyBar({
+  shortcuts,
   category,
   categoryHref,
   title,
 }: {
+  shortcuts?: React.ReactNode;
   category: string | null;
   categoryHref: string | null;
   title: string;
 }) {
+  const [pastCovers, setPastCovers] = useState(false);
   const [show, setShow] = useState(false);
   const progressRef = useRef<HTMLDivElement>(null);
   // 챕터별 칸 진행 — 레터 본문에 소제목이 2개 이상일 때만, 연속 선 대신 챕터 수만큼 칸을 나눠 읽은 만큼 채운다.
@@ -34,6 +37,8 @@ export function ArticleStickyBar({
     let raf = 0;
     const update = () => {
       raf = 0;
+      const covers = main.querySelector('.fmt-bar');
+      setPastCovers(!!covers && covers.getBoundingClientRect().bottom < BAR_HEIGHT);
       setShow(h1.getBoundingClientRect().bottom < BAR_HEIGHT);
       const m = main.getBoundingClientRect();
       const total = m.height - window.innerHeight;
@@ -100,6 +105,7 @@ export function ArticleStickyBar({
       `}</style>
       <div className="sbar" data-show={show} data-segs={segCount > 0} aria-hidden={!show}>
         <div className="sbar-in">
+          {show && pastCovers && shortcuts ? shortcuts : <>
           {category &&
             (categoryHref ? (
               <Link href={categoryHref} className="sbar-cat" tabIndex={show ? 0 : -1}>
@@ -117,6 +123,7 @@ export function ArticleStickyBar({
           >
             {displayHeadline(title)}
           </button>
+          </>}
         </div>
         {segCount > 0 && (
           <div className="sbar-segs" aria-hidden>

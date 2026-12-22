@@ -32,7 +32,7 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
     if (!scrollRequest) return;
     const raf = requestAnimationFrame(() => {
       const panel = document.getElementById(lensPanelId(scrollRequest.index));
-      const el = scrollRequest.target === 'panel' ? panel : document.getElementById('lens-desc') ?? panel;
+      const el = scrollRequest.target === 'panel' ? panel : document.querySelector('.edition .fmt-bar') ?? document.getElementById('lens-desc') ?? panel;
       if (!el || panel?.hidden) return;
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });

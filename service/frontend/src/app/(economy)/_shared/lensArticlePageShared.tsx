@@ -11,6 +11,7 @@ import { lensPath } from '@ailens/domain';
 import { seoHeadline } from '@ailens/domain';
 import { categoryForDataLabel, displayCategoryLabel } from '@ailens/domain';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
+import { letterFeature } from './components/article/letterFeatures';
 import { LensViewClient } from './LensViewClient';
 import type { ArticleNeighbor } from './components/article/ArticleNeighborNav';
 import { resolveShareImages, type ShareImages } from '@/shared/lib/seo/share/shareImage';
@@ -137,7 +138,7 @@ function buildJsonLd(lens: CmsLens, shareImages: ShareImages) {
         inLanguage: 'ko-KR',
         author: {
           '@type': 'Organization',
-          name: 'AI LENS 편집팀',
+          name: 'AI LENS',
           description:
             '서울경제신문 기자들이 취재한 원본 기사를 바탕으로 AI가 레터·웹툰·팟캐스트·영상을 자동으로 만들어 발행하고, 편집팀이 발행 후 점검해 오류를 바로잡습니다.',
           url: `${SITE_URL}/about`,
@@ -225,7 +226,7 @@ export async function buildLensArticleMetadata(
     title,
     description,
     keywords: articleKeywords(lens),
-    authors: [{ name: 'AI LENS 편집팀', url: `${SITE_URL}/about` }],
+    authors: [{ name: 'AI LENS', url: `${SITE_URL}/about` }],
     category: displayCategoryLabel(lens.category) || '경제',
     alternates: { canonical: url, languages: { 'ko-KR': url } },
     openGraph: {
@@ -235,7 +236,7 @@ export async function buildLensArticleMetadata(
       type: 'article',
       publishedTime: lens.published_at || `${lens.date}T07:00:00+09:00`,
       modifiedTime: clampModifiedIso(lens.updated_at, lens.published_at || `${lens.date}T07:00:00+09:00`),
-      authors: ['AI LENS 편집팀'],
+      authors: ['AI LENS'],
       section: displayCategoryLabel(lens.category) || '경제',
       tags: articleKeywords(lens),
       // 잰 크기만 선언한다. 측정에 실패한 이미지엔 값을 박지 않는다.
@@ -255,7 +256,7 @@ export async function buildLensArticleMetadata(
       'og:updated_time': clampModifiedIso(lens.updated_at, lens.published_at || `${lens.date}T07:00:00+09:00`),
       'article:publisher': 'https://www.facebook.com/seouleconomydaily/',
       'DC.title': headline,
-      'DC.creator': 'AI LENS 편집팀',
+      'DC.creator': 'AI LENS',
       'DC.subject': articleKeywords(lens).join(', '),
       'DC.description': description,
       'DC.date': lens.published_at || `${lens.date}T07:00:00+09:00`,
@@ -315,7 +316,7 @@ export async function LensArticlePageContent(
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
-      <LensViewClient slug={slug} initialLens={lens} otherLens={otherLens} relatedLens={relatedLens} neighbors={neighbors} initialHotLetters={hotLetters} />
+      <LensViewClient feature={letterFeature(lens)} slug={slug} initialLens={lens} otherLens={otherLens} relatedLens={relatedLens} neighbors={neighbors} initialHotLetters={hotLetters} />
     </>
   );
 }

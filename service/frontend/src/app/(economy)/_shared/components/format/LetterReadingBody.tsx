@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
+import { InlineWebtoon } from './InlineWebtoon';
 import { PostVote, parseVoteChoices } from './PostVote';
 import { renderInline } from './renderInline';
 import type { CSSProperties } from 'react';
@@ -15,12 +16,16 @@ const splitSentences = (text: string) => text.split(/(?<=[.!?다요죠])\s+(?=[�
 
 /** 레터 형식의 본문(읽기 폭 상한·1분 요약·소제목 번호·비교/투표 박스·사인오프). LensFormatPanel.tsx 에서 분리(리팩토링 5단계, 내용 불변). */
 export function LetterReadingBody({
+  sampleStart,
+  graphic,
   lens,
   l,
   on,
   letterBlocks,
   isNewFormat,
 }: {
+  sampleStart?: number;
+  graphic?: React.ReactNode;
   lens: CmsLens;
   l: CmsLensItem;
   on: boolean;
@@ -150,16 +155,14 @@ export function LetterReadingBody({
             return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
         }
         });
+        const secondHeading = blocks.findIndex(block => block.type === 'sub' && block.no === 1);
+        if (secondHeading > 0) rendered.splice(secondHeading, 0, <InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />);
+        if (graphic) {
+          const firstHeading = blocks.findIndex(block => block.type === 'sub');
+          rendered.splice(Math.max(0, firstHeading), 0, <section key="graphic" className="exhibit insight" aria-label="한눈에 보기">{graphic}</section>);
+        }
         return rendered;
       })()}
-      {/* 레터 사인오프 — 얇은 룰 + 형식 색 마크 + 발신인 라벨로 뉴스레터 서명처럼 마무리한다. */}
-      <div className="lread-sign">
-        <p className="lread-thanks">끝까지 읽어주셔서 고마워요.</p>
-        <p className="lread-from">
-          <span className="lread-sign-mark" style={{ background: READING_ACCENT }} aria-hidden />
-          <span className="lread-sign-name">AI LENS 편집팀</span>
-        </p>
-      </div>
     </div>
     {on && <SentenceSelectionPopover letter={{ id: lens.id, headline: lens.headline, publishedAt: lens.date }} glossary={l.keywords} />}
   </article>

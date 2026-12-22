@@ -251,13 +251,6 @@ export const LENS_VIEW_CSS = `
         .lread-compare-col p:last-child { margin-bottom: 0; }
         .lread-compare-a { background: #f0fdf4; } .lread-compare-a .lread-box-title { color: #15803d; }
         .lread-compare-b { background: #fef2f2; } .lread-compare-b .lread-box-title { color: #b91c1c; }
-        /* 편지 마무리 — 따뜻한 한 줄 + 발신인. 위쪽 룰 없이 여백만. */
-        .lread-sign { margin-top: 24px; text-align: center; }
-        .lread-thanks { margin: 0 0 14px; font-size: calc(17px * var(--lens-font-scale, 1)); line-height: 1.7; color: #374151; font-weight: 500; }
-        .lread-from { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; }
-        .lread-sign-mark { flex-shrink: 0; width: 30px; height: 7px; border-radius: 0; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.6 C 90 1.8, 170 6.6, 280 3.4 S 450 5.8, 560 3.2 S 650 4.6, 698 3.6' fill='none' stroke='%23111827' stroke-opacity='1' stroke-width='2.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.6 C 90 1.8, 170 6.6, 280 3.4 S 450 5.8, 560 3.2 S 650 4.6, 698 3.6' fill='none' stroke='%23111827' stroke-opacity='1' stroke-width='2.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
-        .lread-sign-name { font-size: 13px; font-weight: 800; letter-spacing: 0.06em; color: #6b7280; }
-
         .hang { display: flex; flex-direction: column; gap: 20px;
           list-style: none; padding: 0; margin: 0; }
         .hang > li { display: flex; align-items: baseline; gap: 14px; word-break: keep-all;
