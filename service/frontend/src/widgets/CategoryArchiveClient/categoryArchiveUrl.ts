@@ -1,10 +1,6 @@
-import type { DateRange } from '@/shared/ui/list/DateRangeFilter';
+import { CATEGORY_SIZES, validDate, type CategoryPageQuery } from '@/shared/lib/content/categoryPage';
 
-export type CategoryArchiveState = { activeSub: string; dateRange: DateRange | null; pageSize: number; page: number };
-
-function validDate(value: string | null): value is string {
-  return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
-}
+export type CategoryArchiveState = CategoryPageQuery;
 
 export function readCategoryArchiveState(location: string, basePath: string, subcategories: readonly string[]): CategoryArchiveState {
   const url = new URL(location, 'https://archive.invalid');
@@ -16,7 +12,7 @@ export function readCategoryArchiveState(location: string, basePath: string, sub
   return {
     activeSub: sub && subcategories.includes(sub) ? sub : 'all',
     dateRange: validDate(from) && validDate(to) && from <= to ? { from, to } : null,
-    pageSize: [20, 50, 100].includes(size) ? size : 20,
+    pageSize: CATEGORY_SIZES.includes(size) ? size : 20,
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
   };
 }

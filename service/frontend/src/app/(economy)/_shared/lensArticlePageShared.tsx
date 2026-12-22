@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { fetchLensCards, loadArticle, type CmsLens, type LensCard } from '@/shared/lib/api/cmsPostsApi';
-import { fetchFollowingLetters } from '@/shared/lib/api/todayLettersApi';
+import { latestArticleLinks } from '@/shared/lib/api/todayLettersApi';
 import { buildPageTitle } from '@/shared/lib/seo/meta/buildPageTitle';
 import { buildSeoDescription } from '@/shared/lib/seo/meta/sanitizeDescription';
 import { clampModifiedIso } from '@/shared/lib/date/date';
@@ -278,7 +278,7 @@ export async function LensArticlePageContent(
   // 단계별 렌더 시간(ms)을 한 줄로 남긴다(CloudWatch /ecs/sedaily-lens-frontend에서 "[detail-timing]"으로 검색).
   // 캐시가 없어 서버가 새로 그릴 때만 이 함수가 돈다 — 캐시된 응답 시간은 여기 안 잡힌다.
   const t0 = performance.now();
-  const [lens, hotLetters] = await Promise.all([findLens(slug), fetchFollowingLetters(10)]);
+  const lens = await findLens(slug);
   const tMain = performance.now();
   if (!lens) notFound();
 
@@ -296,13 +296,14 @@ export async function LensArticlePageContent(
   const [cards, shareImages] = await Promise.all([fetchLensCards(), pickShareImages(lens)]);
   const tList = performance.now();
   const { more: otherLens, related: relatedLens } = findOtherLens(cards, slug, lens);
+  const hotLetters = latestArticleLinks(cards);
   const neighbors = findNeighbors(cards, slug, lens);
   const jsonLd = buildJsonLd(lens, shareImages);
   const tEnd = performance.now();
   console.log(`[detail-timing] ${JSON.stringify({
     slug,
     cards: cards.length,
-    lensAndLetters: Math.round(tMain - t0),
+    article: Math.round(tMain - t0),
     cardsAndImages: Math.round(tList - tMain),
     total: Math.round(tEnd - t0),
   })}`);

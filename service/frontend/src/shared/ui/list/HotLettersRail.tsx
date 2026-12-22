@@ -18,7 +18,7 @@ export interface RailItem {
 const HOT_LETTERS_LIMIT = 10;
 
 export function HotLettersRail({ initialItems, items, heading = '최신 글', limit = HOT_LETTERS_LIMIT }: { initialItems?: TodayLetterCardLike[]; items?: RailItem[]; heading?: string; limit?: number }) {
-  const hotLetters = useServerSeededList<TodayLetterCardLike[], never[]>(initialItems, [], () => fetchFollowingLetters(HOT_LETTERS_LIMIT));
+  const hotLetters = useServerSeededList<TodayLetterCardLike[], never[]>(initialItems, [], () => items !== undefined ? Promise.resolve([]) : fetchFollowingLetters(HOT_LETTERS_LIMIT));
 
   const rows: RailItem[] =
     items !== undefined

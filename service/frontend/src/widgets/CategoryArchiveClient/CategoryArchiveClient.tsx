@@ -8,21 +8,14 @@ import { SearchOverlay } from '@/shared/ui/search/SearchOverlay';
 import { ArchiveList } from '@/shared/ui/list/ArchiveList';
 import { ListPagination } from '@/shared/ui/list/ListPagination';
 import { CategoryLead, CategoryCards } from '@/shared/ui/list/CategoryLead';
-import type { RailItem } from '@/shared/ui/list/HotLettersRail';
 import { DateRangeFilter } from '@/shared/ui/list/DateRangeFilter';
 import { kstTodayStr } from '@/shared/lib/date/date';
 import { HomeSideBar } from '@/widgets/HomeSideBar';
 import { buildHeaderTabs, type HeaderTabKey } from '@/shared/lib/headerTabs';
-import type { ArchiveItem } from '@/shared/lib/content/archiveItems';
-import { usePageSizePagination } from '@/shared/hooks/usePageSizePagination';
+import { categoryPagePath, CATEGORY_SIZES, type CategoryPageData } from '@/shared/lib/content/categoryPage';
 import type { EconCategoryConfig } from '@ailens/domain';
 import { econSubcategoriesFor } from '@ailens/domain';
 import { categoryArchiveHref, readCategoryArchiveState, type CategoryArchiveState } from './categoryArchiveUrl';
-import type { TodayLetterCardLike } from '@/shared/lib/api/todayLettersApi';
-
-// 카테고리 아카이브 페이지 크기. video(24)·listen(30)과 같은 급의 목록이지만 ArchiveList는 사진 없이 텍스트 행만 그려 한 화면에 더 들어가도 부담이 적어 20으로 잡는다.
-const CATEGORY_PAGE_SIZE = 20;
-
 const URL_CHANGE = 'ailens:category-url';
 const locationSnapshot = () => window.location.pathname + window.location.search + window.location.hash;
 function subscribeLocation(onChange: () => void) {
@@ -38,25 +31,25 @@ function dateHeaderText(iso: string): string {
   const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
   return y && m && d ? `${y}년 ${m}월 ${d}일` : iso;
 }
-const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
 export function CategoryArchiveClient({
   config,
   tabKey,
-  initialItems,
-  initialHotLetters,
+  initialData,
   initialPage = 1,
 }: {
   config: EconCategoryConfig;
   tabKey: HeaderTabKey;
-  initialItems: ArchiveItem[];
-  // 홈(app/page.tsx)과 같은 서버 프리페치 패턴. 없으면 HotLettersRail이 클라이언트 fetch 완료 전까지 비어 인기글 섹션이 없는 것처럼 보이므로 첫 페인트부터 채운다.
-  initialHotLetters?: TodayLetterCardLike[];
+  initialData: CategoryPageData;
   /** /{category}/page/[n] 라우트가 넘기는 초기 페이지. */
   initialPage?: number;
 }) {
   const [showSearch, setShowSearch] = useState(false);
-  const [items, setItems] = useState<ArchiveItem[]>(initialItems);
+  const [result, setResult] = useState({ data: initialData, path: categoryPagePath(config.slug, {
+    page: initialPage, activeSub: 'all', pageSize: 20, dateRange: null,
+  }) });
+  const [failedPath, setFailedPath] = useState('');
+  const [retry, setRetry] = useState(0);
   const basePath = `/${config.slug}`;
   // 서버 HTML은 기존 기본 목록을 유지하고, hydration 뒤에는 URL을 단일 상태로 사용한다.
   const location = useSyncExternalStore(subscribeLocation, locationSnapshot, () => initialPage > 1 ? `${basePath}/page/${initialPage}` : basePath);
@@ -71,50 +64,31 @@ export function CategoryArchiveClient({
     window.dispatchEvent(new Event(URL_CHANGE));
   };
 
+  const path = categoryPagePath(config.slug, state);
   useEffect(() => {
     const controller = new AbortController();
-    // 이미 그린 SSR 목록을 유지한 채 현재 분류만 갱신한다.
-    void fetch(`/api/public/categories/${config.slug}`, { signal: controller.signal })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (!controller.signal.aborted && Array.isArray(data?.items) && data.items.length) setItems(data.items);
+    void fetch(path, { signal: controller.signal })
+      .then(async res => {
+        if (!res.ok) throw new Error(String(res.status));
+        const data: CategoryPageData = await res.json();
+        if (!Array.isArray(data.items)) throw new Error('Missing category items');
+        if (!controller.signal.aborted) {
+          setResult({ data, path });
+          setFailedPath('');
+        }
       })
-      .catch(() => { /* 연결 실패나 이동 시 서버가 그린 목록을 유지한다. */ });
+      .catch(() => {
+        if (!controller.signal.aborted) setFailedPath(path);
+      });
     return () => controller.abort();
-  }, [config.slug]);
+  }, [path, retry]);
 
-  const subTabValues = econSubcategoriesFor(config.slug).filter((sub) =>
-    sub === activeSub || items.some((it) => it.subcategory === sub),
-  );
-  const bySub = activeSub === 'all' ? items : items.filter((it) => it.subcategory === activeSub);
-  const filteredItems = dateRange ? bySub.filter((it) => it.date >= dateRange.from && it.date <= dateRange.to) : bySub;
-
-  // 영문판(en.sedaily.com) 섹션 홈과 같은 구조: [제목·하위 탭] → [편집형 상단: 큰 헤드라인+사진 / 보조 3건] → [카드 3건 + 날짜별 목록 | 우측 레일].
-  // 편집형 상단·카드는 "전체" 탭이고 기간 필터가 없을 때만 보인다(하위 탭·기간을 고르면 목록만). 사진이 있는 최신 7건을 쓰고 아래 목록에서는 겹치지 않게 뺀다.
-  const editorial = activeSub === 'all' && !dateRange;
-  // 히어로 1건 + 카드 3건 = 4건. 사진 있는 최신 글에서 고른다.
-  const featured = editorial ? filteredItems.filter((it) => it.avatarUrl && it.href).slice(0, 4) : [];
-  const showLead = featured.length >= 1;
-  const showCards = featured.length >= 4;
-  const used = new Set(showLead ? featured.map((it) => it.key) : []);
-  const listItems = showLead ? filteredItems.filter((it) => !used.has(it.key)) : filteredItems;
-
-  const {
-    pageItems, currentPage, totalPages, pageHref, isCustomSize, pageSize, onPageChange, onPageSizeChange,
-  } = usePageSizePagination(listItems, CATEGORY_PAGE_SIZE, basePath, initialPage, {
-    pageSize: state.pageSize,
-    page: state.page,
-    onPageChange: (page) => updateLocation({ page }),
-    onPageSizeChange: (pageSize) => updateLocation({ pageSize, page: 1 }),
-    pageHref: (page) => hrefFor({ page }),
-  });
-  const firstPage = currentPage === 1;
-  const leadMode = showLead && firstPage;
-  // 하위 탭 또는 URL에 적용된 기간이 있으면 날짜 줄을 보여 주고, 하위 탭이 없으면 항상 표시한다.
+  const { items: pageItems, featured, railItems, subTabValues, currentPage, totalPages, totalCount } = result.data;
+  const { pageSize } = state;
+  const showLead = featured.length > 0;
+  const showCards = featured.length === 4;
   const showDateRow = !!dateRange || activeSub !== 'all' || subTabValues.length === 0;
   const headDate = pageItems[0]?.date ?? '';
-  // 우측 레일 "{분류} 최신 글": 지금 보는 분류(하위 탭 포함)의 글 10건. 조회수 집계가 없어 최신 글을 쓴다.
-  const railItems: RailItem[] = bySub.filter((it) => it.href).slice(0, 10).map((it) => ({ key: it.key, href: it.href as string, title: it.title, thumb: it.avatarUrl, label: it.category ?? config.label }));
   const railHeading = `${activeSub === 'all' ? config.label : activeSub} 최신 글`;
 
   const dateRow = (
@@ -170,14 +144,19 @@ export function CategoryArchiveClient({
           </div>
         )}
 
-        {showLead && firstPage && <CategoryLead lead={featured[0]} />}
+        {showLead && <CategoryLead lead={featured[0]} />}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]" style={{ columnGap: 40, paddingTop: leadMode ? 24 : 24 }}>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]" style={{ columnGap: 40, paddingTop: 24 }}>
           <main style={{ padding: '0 0 80px' }}>
             {/* 날짜 줄은 하위 탭에서만 보인다("전체(홈)"에서는 어색하고 영문판 편집형 홈에도 날짜 버튼이 없다). */}
-            {showDateRow && !(showCards && firstPage) && dateRow}
-            {showCards && firstPage && <CategoryCards items={featured.slice(1, 4)} />}
-            {showDateRow && showCards && firstPage && dateRow}
+            {showCards && <CategoryCards items={featured.slice(1, 4)} />}
+            {showDateRow && dateRow}
+            {failedPath === path ? (
+              <p role="status">목록을 갱신하지 못해 이전 목록을 표시하고 있어요. <button type="button" onClick={() => {
+                setFailedPath('');
+                setRetry(n => n + 1);
+              }}>다시 시도</button></p>
+            ) : result.path !== path && <p role="status">목록을 불러오고 있어요.</p>}
             <ArchiveList
               items={pageItems}
               skipFirstDate={showDateRow ? headDate : undefined}
@@ -186,18 +165,18 @@ export function CategoryArchiveClient({
             <ListPagination
               currentPage={currentPage}
               totalPages={totalPages}
-              pageHref={pageHref}
-              isCustomSize={isCustomSize}
-              onPageChange={onPageChange}
+              pageHref={page => hrefFor({ page })}
+              isCustomSize={pageSize !== 20}
+              onPageChange={page => updateLocation({ page })}
               pageSize={pageSize}
-              pageSizeOptions={PAGE_SIZE_OPTIONS}
-              onPageSizeChange={onPageSizeChange}
+              pageSizeOptions={CATEGORY_SIZES}
+              onPageSizeChange={pageSize => updateLocation({ pageSize, page: 1 })}
               accentColor="#1f2937"
-              totalCount={listItems.length}
+              totalCount={totalCount}
             />
           </main>
 
-          <HomeSideBar className="hidden lg:block" initialHotLetters={initialHotLetters} railHeading={railHeading} railItems={railItems} />
+          <HomeSideBar className="hidden lg:block" railHeading={railHeading} railItems={railItems} />
         </div>
       </div>
     </div>

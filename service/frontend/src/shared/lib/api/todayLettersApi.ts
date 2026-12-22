@@ -3,7 +3,7 @@
  *
  * 날짜별 레터 조회 fetchTodayLetters는 2026-10-20 기능 다이어트에서 지웠다(호출하는 곳이 없었다). 레터 목록은 fetchCmsPosts('letters', …)를 쓴다.
  */
-import { fetchLensPosts, type CmsLens } from './cmsPostsApi';
+import { fetchLensPosts, type CmsLens, type LensCard } from './cmsPostsApi';
 import { displayHeadline, headlineSection } from '@ailens/domain';
 import { letterHref } from '@ailens/domain';
 import { lensPath } from '@ailens/domain';
@@ -188,6 +188,22 @@ export function toLensLetterCard(lens: CmsLens): TodayLetterCardLike {
   };
 }
 
+export type LatestArticleLink = Pick<TodayLetterCardLike, 'letterId' | 'href' | 'title' | 'dateLabel'>;
+
+function latestCategorized<T extends LensCard>(posts: T[], limit: number): T[] {
+  return posts.slice(0, 100).filter(p => p.category || headlineSection(p.headline)).slice(0, limit);
+}
+
+// 상세 하단은 제목과 날짜만 표시한다. 이미 받은 추천 카드에서 골라 별도 본문 목록 요청을 생략한다.
+export function latestArticleLinks(cards: LensCard[]): LatestArticleLink[] {
+  return latestCategorized(cards, 10).map(card => ({
+    letterId: card.id,
+    href: lensPath(card),
+    title: displayHeadline(card.headline),
+    dateLabel: formatDateLabel(card.date),
+  }));
+}
+
 // 최신 레터 카드 목록. 현재 HotLettersRail("요즘 가장 많이 읽힌 글")이 쓴다. 이름은 홈 "이슈 톡톡"(FollowingFeed) 시절의 것이다.
 const FOLLOWING_MAX_DISPLAY = 4;
 
@@ -197,7 +213,7 @@ export async function fetchFollowingLetters(limit: number = FOLLOWING_MAX_DISPLA
   try {
     // 분류(증시·산업 등)가 있는 글만 홈과 같은 최신 100건 캐시에서 고른다(레일 라벨이 항상 붙고 요청도 추가되지 않는다).
     const posts = await fetchLensPosts(100);
-    return posts.filter((p) => p.category || headlineSection(p.headline)).slice(0, limit).map(toLensLetterCard);
+    return latestCategorized(posts, limit).map(toLensLetterCard);
   } catch {
     return [];
   }

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { fetchCategoryItems } from '@/shared/lib/content/categoryItems';
-import { fetchFollowingLetters } from '@/shared/lib/api/todayLettersApi';
+import { buildCategoryPage } from '@/shared/lib/content/categoryPage';
 import { buildCategoryMetadata, buildCategoryPageNMetadata, buildCategoryJsonLd } from '@/shared/lib/seo/meta/buildCategoryPageMeta';
 import { CategoryArchiveClient } from './CategoryArchiveClient';
 import { ECON_CATEGORIES } from '@ailens/domain';
@@ -22,9 +22,9 @@ export function buildEconomyCategoryMetadata(slug: string, page = 1): Metadata {
 
 export async function EconomyCategoryPage({ slug, page = 1 }: { slug: string; page?: number }) {
   const config = configFor(slug);
-  // 우측 사이드바 "요즘 가장 많이 읽힌 글" 서버 프리페치. app/page.tsx(홈)와 같은 이유로, 클라이언트 fetch만 쓰면 첫 페인트에 섹션이 보이지 않는다.
-  const [items, hotLetters] = await Promise.all([fetchCategoryItems(config), fetchFollowingLetters(10)]);
-  const jsonLd = buildCategoryJsonLd(config, items);
+  const items = await fetchCategoryItems(config);
+  const initialData = buildCategoryPage(config, items, { page, pageSize: 20, activeSub: 'all', dateRange: null });
+  const jsonLd = buildCategoryJsonLd(config, [...initialData.featured, ...initialData.items], page);
   return (
     <>
       <script
@@ -34,8 +34,8 @@ export async function EconomyCategoryPage({ slug, page = 1 }: { slug: string; pa
       <CategoryArchiveClient
         config={config}
         tabKey={slug as HeaderTabKey}
-        initialItems={items}
-        initialHotLetters={hotLetters}
+        key={`${slug}/${page}`}
+        initialData={initialData}
         initialPage={page}
       />
     </>
