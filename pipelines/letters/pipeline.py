@@ -6,6 +6,7 @@ Bedrock Claude를 1회 호출해 레터 텍스트 파일 하나를 만든다. S3
 sonnet-46 letters profile을 재사용한다.
 """
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
@@ -68,6 +69,7 @@ def revise_once(output: str, article: str, revision: letter_revision.Revision) -
 
 def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
                 visual_out: list | None = None, use_plan: bool = False, local_edit: bool = False) -> Path:
+    started = time.monotonic()
     out = output_root / name
     out.mkdir(parents=True, exist_ok=True)
     article = Path(article_path).read_text(encoding="utf-8")
@@ -121,7 +123,8 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
 
     if visual_out is not None:
         visual_out[:] = candidates
-    print(f"{tag} 완료 — {out_path}")
+    elapsed_ms = round((time.monotonic() - started) * 1000)
+    print(f"{tag} 완료 — {out_path} · 소요 {elapsed_ms}ms")
     return out_path
 
 
