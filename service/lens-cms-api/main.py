@@ -140,6 +140,7 @@ async def _invalidate_list_cache_on_write(request, call_next):
 
 
 # 라우트 모듈(분리 전 main.py 순서 유지: 같은 모듈 안에서는 선언 순서가 매칭 우선순위다)
+import routes_categories
 import routes_admin_posts
 import routes_pipeline_state
 import routes_letters
@@ -155,6 +156,7 @@ import routes_onboarding
 import routes_lens_chat
 import routes_editor_reactions
 
+app.include_router(routes_categories.category_router(_list_cache_get, _list_cache_put))
 app.include_router(routes_admin_posts.router)
 app.include_router(routes_pipeline_state.router)
 app.include_router(routes_letters.router)

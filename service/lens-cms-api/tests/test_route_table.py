@@ -28,8 +28,8 @@ def test_route_count_includes_account_storage():
     # 158 → 162: 저장한 기사(v1.57) /internal/personal/lens/article-bookmarks 목록·상태·저장·해제 4개가 생겼다.
     # 162 → 155: 기능 다이어트 2차(2026-10-20)로 레터 테스트 메일 1개, 알림 설정·동의 GET·PUT 4개, 웹 푸시 기기 등록·해제 2개가 빠졌다.
     # 155 → 147: 알림 워커 제거(2026-10-20 기능 다이어트)로 /notifications/due GET·POST, context·inputs·candidates·plans·claim·send-claim 8개가 빠졌다.
-    # 열람 기록 전체 삭제와 공개 기사 카드 조회 추가.
-    assert len([r for r in main.app.routes if hasattr(r, "methods")]) == 154
+    # 열람 기록 전체 삭제와 공개 기사 카드·분류 페이지 조회 추가.
+    assert len([r for r in main.app.routes if hasattr(r, "methods")]) == 155
 
 
 def test_feature_diet_2_routes_are_gone():
@@ -108,3 +108,29 @@ def test_latest_cards_are_separate_and_reuse_the_list_cache(monkeypatch):
     assert load.call_count == 2
     main._list_cache.clear()
     assert main.latest_lens_cards().body == b'{"cards":[{"id":"b"}]}'
+
+
+def test_category_page_parameters_and_public_cache(monkeypatch):
+    from datetime import date
+    from fastapi.testclient import TestClient
+    import cms_category_repo
+    url = "/api/v2/posts/cards/category"
+    assert _endpoint("GET", url) == "category_cards"
+    monkeypatch.setattr(main, "_list_cache", {})
+    load = MagicMock(return_value={"items": [], "page": 1, "rail": [{"id": "test"}]})
+    monkeypatch.setattr(cms_category_repo, "category_page", load)
+    client = TestClient(main.app)
+    for args in ["slug=invalid", "slug=markets&page=0", "slug=markets&size=200",
+                 "slug=markets&start=2026-10-20", "slug=markets&start=2026-10-20&end=2026-10-19"]:
+        assert client.get(url + "?" + args).status_code in (404, 422)
+    load.assert_not_called()
+    for _ in range(2):
+        res = client.get(url, params={"slug": "markets", "size": 50})
+        assert res.status_code == 200 and res.headers["cache-control"] == "no-store"
+    load.assert_called_once_with("시그널", None, None, None, 1, 50)
+    client.get(url, params={"slug": "markets", "size": 50, "sub": "IB&Deal"})
+    assert load.call_count == 2
+    for _ in range(2):
+        client.get(url, params={"slug": "finance", "start": "2026-12-01", "end": "2026-12-22"})
+    assert load.call_count == 4
+    load.assert_called_with("금융", None, date(2026, 12, 1), date(2026, 12, 22), 1, 20)
