@@ -50,16 +50,18 @@ def retry_note(feedback: str) -> str:
     )
 
 
-def check_draft(output: str, article: str) -> tuple[list[str], list[str]]:
+def check_draft(output: str, article: str, *, local_edit: bool = False) -> tuple[list[str], list[str]]:
     problems = letter_problems(output, article) + editorial_problems(output, article)
     style = style_problems(output) + attribution_problems(output, article) + exaggeration_problems(output, article)
+    if local_edit and not problems:
+        style.extend(letter_revision.extra_issues(output, article, style))
     return problems, style
 
 
 def revise_once(output: str, article: str, revision: letter_revision.Revision) -> str | None:
     response = call_text(letter_revision.GUIDE, revision.message, model=MODEL, max_tokens=500)
     patched = letter_revision.apply_revision(output, revision, response)
-    if not patched or any(check_draft(patched, article)):
+    if not patched or any(check_draft(patched, article, local_edit=True)):
         return None
     return patched
 
@@ -84,7 +86,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
         output = call_text(guide, base_message + (retry_note(feedback) if feedback else ""), model=MODEL, max_tokens=6000)
         output, candidates = split_visuals(output)
         output = normalize_letter(output, article)
-        problems, style = check_draft(output, article)
+        problems, style = check_draft(output, article, local_edit=local_edit)
         if not problems and not style:
             break
         if local_edit and not problems and attempt < LETTER_ATTEMPTS:
@@ -104,6 +106,10 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
             break
         print(f"{tag} 레터 반려 — {' / '.join(problems + style)}")
         feedback = "\n".join(problems + style)
+    if local_edit:
+        for first, second in letter_revision.overlap_locations(output, article):
+            if first:
+                print(f"{tag} 본문 {first}·{second}문단 표현 반복 후보(사람 확인 필요)")
     for flag in review_flags(output):
         print(f"{tag} {flag}")
     output, rare = fix_hangul_typos(output)  # 남은 후보는 publishing._make_letter가 재생성으로 처리

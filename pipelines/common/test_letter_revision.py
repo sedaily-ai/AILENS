@@ -82,3 +82,47 @@ def test_hard_error_still_rewrites(pipe, tmp_path):
     with pytest.raises(ValueError):
         pipe.run_article("draft", str(source), tmp_path, local_edit=True)
     assert len(calls) == 2 and GUIDE not in calls
+
+
+def test_lead_overlap_with_later_section_only_in_experiment(pipe):
+    from letter_revision import BODY_REPEAT, overlap_locations
+
+    lead = "개정안이 시행될 경우 서비스가 축소될 것이라며 비대면 진료 스타트업들이 우려하고 있습니다."
+    later = "비대면 진료 스타트업들은 개정안이 시행될 경우 서비스가 축소될 것이라고 주장하고 있습니다."
+    raw = f"[리드] {lead}\n◾ 적용 조건\n기간을 제한합니다.\n◾ 업계 반응\n{later}\n◾ 투표: 질문\n① 가 ② 나 ③ 다"
+    assert overlap_locations(raw, SOURCE) == [(0, 2)]
+    assert not any(pipe.check_draft(raw, SOURCE))
+    assert pipe.check_draft(raw, SOURCE, local_edit=True) == ([], [BODY_REPEAT])
+    rev = prepare_revision(raw, SOURCE, [BODY_REPEAT])
+    assert later in rev.message and "투표" not in rev.message
+    pipe.call_text = lambda *a, **kw: json.dumps([lead])
+    assert pipe.revise_once(raw, SOURCE, rev) is None
+
+
+def test_distinct_numbers_and_non_prose_are_not_repetition():
+    from letter_revision import overlap_locations
+
+    raw = f"[리드] {LEAD}\n◾ 비교\n올해 10%로 {LEAD}\n내년 20%로 {LEAD}\n◾ 투표: {LEAD}\n[용어]\n{LEAD}"
+    assert not overlap_locations(raw, SOURCE)
+    raw = raw.replace("내년 20%", "올해 10%")
+    assert overlap_locations(raw, SOURCE) == [(1, 2)]
+    assert not overlap_locations(raw, "정부는 보도를 반박했다.")
+    assert not overlap_locations(raw, "서울경제가 타이거리서치에 의뢰했다.")
+
+
+def test_price_scope_and_repair(pipe):
+    from letter_revision import PRICE_SCOPE, vague_headings
+
+    title = "장기공급계약 확대로 가격 안정화"
+    detail = "현물가격이 떨어져도 계약 가격은 변화가 없습니다."
+    raw = f"◾ {title}\n{detail}\n◾ 투표: 질문\n① 가 ② 나 ③ 다"
+    assert not vague_headings(raw.replace("현물가격", "수요"))
+    assert not vague_headings(raw.replace("계약 가격", "판매량"))
+    assert pipe.check_draft(raw, SOURCE, local_edit=True) == ([], [PRICE_SCOPE])
+    rev = prepare_revision(raw, SOURCE, [PRICE_SCOPE])
+    for bad in ("공급 계약 확대의 영향", "장기 계약으로 가격 안정화", "현물가 하락에도 가격 안정"):
+        pipe.call_text = lambda *a, **kw: json.dumps([bad])
+        assert pipe.revise_once(raw, SOURCE, rev) is None
+    good = "현물가 하락에도 계약가격은 안정세"
+    pipe.call_text = lambda *a, **kw: json.dumps([good])
+    assert pipe.revise_once(raw, SOURCE, rev) == raw.replace(title, good)
