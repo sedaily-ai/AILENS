@@ -123,7 +123,7 @@ export function useReadingRelay(root: string) {
     {entries.map((entry,i) => (
       <section className="relay-entry" tabIndex={-1} id={'relay-' + (i+1)} key={entry.card.id}>
         <RelayBody entry={entry}/>
-        <NextPaths prepare={prepare} expanded={expanded[i+1] || ''} articleId={entry.card.id} paths={entry.data.picks} latest={entry.data.latest} open={append}/>
+        <NextPaths prepare={prepare} expanded={expanded[i+1] || ''} articleId={entry.card.id} card={entry.data.next} open={append}/>
       </section>
     ))}
     {(pending || failed) && <div className="relay-status" role="status">

@@ -26,7 +26,6 @@ function item(card: LensCard, topic?: string): ReadingItem {
 export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'headline'|'category'|'subcategory'|'lenses'>, skip: string[], editorialTopics: readonly string[] = []) {
   const ids = new Set([current.id, ...skip]);
   const titles = new Set([displayHeadline(current.headline)]);
-  const category = categoryForDataLabel(current.category)?.label || current.category;
   const topics = new Set<string>(editorialTopics);
   for (const lens of current.lenses ?? []) {
     for (const {term} of lens.keywords ?? []) {
@@ -42,31 +41,16 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
     return true;
   });
   const keys = Array.from(topics);
-  const matched = keys.map(() => [] as LensCard[]);
-  const sameSection: LensCard[] = [];
-
+  // 같은 주제라면 최신순을 유지하고, 명시한 주제 순서가 앞선 글을 우선한다.
+  let priority = keys.length;
+  let best: LensCard | undefined;
   for (const card of candidates) {
     const topic = keys.findIndex(term => card.headline.includes(term));
-    if (topic >= 0) {
-      if (matched[topic].length < 3) matched[topic].push(card);
-    } else if (category && (categoryForDataLabel(card.category)?.label || card.category) === category) {
-      if (current.subcategory && current.subcategory === card.subcategory && sameSection.length < 3) sameSection.push(card);
+    if (topic >= 0 && topic < priority) {
+      best = card;
+      priority = topic;
+      if (topic === 0) break;
     }
   }
-  // 주제 일치가 없을 때만 같은 세부 분야를 쓴다. 최신 글은 별도 탭으로 둔다.
-  const byTopic = matched.flatMap((group, i) => group.map(card => item(card, keys[i])));
-  const related = byTopic.length ? byTopic.slice(0, 3) : sameSection.map(card => item(card));
-  // 전체는 발행순 12건. 상위 12건이 한 분야에 몰려도 다른 분야별 최신 4건까지 탐색할 수 있다.
-  const taken = new Set(related.map(card => card.id));
-  const latest: ReadingItem[] = [];
-  const counts = new Map<string, number>();
-  for (const card of candidates.slice(0, 100)) {
-    if (taken.has(card.id)) continue;
-    const label = categoryForDataLabel(card.category)?.label || card.category || '뉴스';
-    const seen = counts.get(label) ?? 0;
-    if (latest.length >= 12 && (seen >= 4 || !categoryForDataLabel(card.category))) continue;
-    latest.push(item(card));
-    counts.set(label, seen + 1);
-  }
-  return {related, latest};
+  return best ? item(best,keys[priority]) : null;
 }

@@ -57,7 +57,7 @@ export function LensViewClient({
   feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: LetterGraphics };
   slug: string;
   initialLens?: CmsLens | null;
-  queue: {related: ReadingItem[]; latest: ReadingItem[]};
+  queue: ReadingItem | null;
 }) {
   const { lens, active, count, dir, showDesc, mediaDur, noteDur, tabRefs, select, onTabKeyDown } = useLensFormatTabs(slug, initialLens);
   // 기사 저장 — 레일과 좁은 화면 도구 줄이 같은 상태를 쓰도록 한 번만 만든다(상태 확인 요청도 한 번).
@@ -180,7 +180,7 @@ export function LensViewClient({
           </header>
           <div className="edition-credit">
             {sourceLink}
-            {(queue.latest.length > 0 || queue.related.length > 0) && <a className="map-shortcut" href="#letter-map">이어서 읽기 ↓</a>}
+            {queue && <a className="map-shortcut" href="#read-next">이어서 읽기 ↓</a>}
             <details className="tools-inline">
               <summary>읽기 설정 · 공유</summary>
               <div>
@@ -246,7 +246,7 @@ export function LensViewClient({
         )}
 
         <div className="lw" id="read-next">
-          <ReadingQueue key={lens.id} lens={lens} related={queue.related} latest={queue.latest} />
+          {queue && <ReadingQueue key={lens.id} articleId={lens.id} card={queue} />}
         </div>
       </main>
     </ArticlePageShell>
