@@ -131,3 +131,32 @@ def test_podcast_gives_up_after_two_attempts_with_old_message(tmp_path, monkeypa
     with pytest.raises(ValueError, match="팟캐스트 대본에 취재 원문에 없는 고위험 수치가 있습니다: 11.6854:krw_jo"):
         mod.run_article("n", _article(tmp_path), tmp_path, resume=False)
     assert not (tmp_path / "n" / "팟캐스트.mp3").exists()  # 떨어진 대본은 음성 합성 비용을 쓰지 않는다
+
+
+def test_visual_trailer_is_optional_and_never_enters_text(tmp_path, monkeypatch):
+    mod, calls = _letters(monkeypatch, [GOOD_LETTER + '\nLENS_VISUALS: [{"kind":"metric","items":["투자 규모는 11조 6854억 원"]}]'])
+    visuals = []
+    out = mod.run_article("n", _article(tmp_path), tmp_path, visual_out=visuals)
+    assert len(calls.messages) == 1
+    assert out.read_text() == GOOD_LETTER
+    assert visuals[0]["kind"] == "metric"
+
+
+def test_editorial_error_blocks_publication_after_retry(tmp_path, monkeypatch):
+    wrong = GOOD_LETTER + "\n[핵심 요약]\n- 2.52GW는 정부 목표 25GW에 해당합니다."
+    mod, calls = _letters(monkeypatch, [wrong, wrong])
+    path = tmp_path / "source.txt"
+    path.write_text(ARTICLE + " 설비용량은 2.52GW, 정부 목표는 25GW다.")
+    with pytest.raises(ValueError, match="같은 값"):
+        mod.run_article("n", str(path), tmp_path)
+    assert len(calls.messages) == 2 and "같은 값" in calls.messages[1]
+    assert not (tmp_path / "n" / "레터.md").exists()
+
+
+def test_only_accepted_attempt_supplies_visuals(tmp_path, monkeypatch):
+    draft = BAD_LETTER + '\nLENS_VISUALS: [{"kind":"metric","items":["틀린 후보"]}]'
+    mod, _ = _letters(monkeypatch, [draft, GOOD_LETTER + "\nLENS_VISUALS: ["])
+    candidates = [{"kind": "old"}]
+    path = mod.run_article("n", _article(tmp_path), tmp_path, visual_out=candidates)
+    assert path.read_text() == GOOD_LETTER
+    assert candidates == []

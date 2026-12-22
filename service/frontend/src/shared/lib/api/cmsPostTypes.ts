@@ -73,7 +73,16 @@ export interface CmsVideo {
  * lens 채널 응답. "오늘의 이슈, 4가지 시선": 하루 하나의 이슈를 4개 고정 렌즈로 훑는 포맷이다
  * (backend cms_posts_public.py _shape_lens 와 1:1).
  */
+export interface LetterVisual {
+  subject?: string;
+  kind: 'bars' | 'metric' | 'timeline' | 'compare' | 'steps' | 'topics' | 'quote' | 'context';
+  anchor: string;
+  items: string[];
+}
+
 export interface CmsLensItem {
+  visuals?: LetterVisual[];
+  inline_focus?: { anchor: string; text: string };
   /** 서버 rendition 식별자. 인덱스가 생략된 콘텐츠도 실제 형식을 알 수 있다. */
   format?: 'letter' | 'webtoon' | 'podcast' | 'video';
   label: string;

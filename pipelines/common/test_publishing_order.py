@@ -15,6 +15,7 @@ import publishing as pu
 class _Recorder:
     def __init__(self):
         self.events: list[str] = []
+        self.payload = None
         self._lock = threading.Lock()
 
     def add(self, name: str) -> None:
@@ -23,12 +24,17 @@ class _Recorder:
 
 
 def _fake_modules(monkeypatch, rec: _Recorder):
+    def create_post(data, created_by):
+        rec.payload = data
+        rec.add("create_post")
+        return {"id": 1, "slug": "slug"}
+
     mods = {
         "facts_extract": {"extract_facts": lambda content, today: ""},
         "s3_utils": {"upload_media": lambda s3, path, key, bucket: f"https://media/{key}"},
         "config": {"CMS_MEDIA_BUCKET": "bucket"},
         "lens_cms_client": {
-            "create_post": lambda data, created_by: rec.add("create_post") or {"id": 1, "slug": "slug"},
+            "create_post": create_post,
             "set_status": lambda pid, status: None,
         },
         "headline": {"generate": lambda *a, **k: None},
@@ -37,7 +43,7 @@ def _fake_modules(monkeypatch, rec: _Recorder):
     for name, attrs in mods.items():
         monkeypatch.setitem(sys.modules, name, types.SimpleNamespace(**attrs))
     monkeypatch.setattr(pu, "_warm_up_clients", lambda: None)
-    monkeypatch.setattr(pu, "parse_letters", lambda raw: ["문단"] * pu.MIN_LETTER_PARAGRAPHS)
+    monkeypatch.setattr(pu, "parse_letters", lambda raw: ["◾ 설비", "설비 투자액은 12억 원입니다."] + ["문단"] * pu.MIN_LETTER_PARAGRAPHS)
     monkeypatch.setattr(pu, "measured_duration", lambda path: 1)
 
 
@@ -45,11 +51,12 @@ def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False
     rec = _Recorder()
     _fake_modules(monkeypatch, rec)
 
-    def letter_run(name, article_path, out_dir):
+    def letter_run(name, article_path, out_dir, *, visual_out):
         if letter_fails:
             raise ValueError("레터 검사 실패")
         p = Path(out_dir) / "레터.md"
         p.write_text("[제목] 제목\n\n[리드] 리드", encoding="utf-8")
+        visual_out.append({"kind": "metric", "items": ["설비 투자액은 12억 원"]})
         rec.add("letter_done")
         return p
 
@@ -73,7 +80,7 @@ def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False
     monkeypatch.setattr(pu, "generate_video", video)
 
     # 단신(3문장 이하 또는 250자 미만)은 레터 대상에서 빠지므로(2026-12-20) 원문을 15문장으로 둔다.
-    article = {"content": "회사가 올해 설비 투자를 크게 늘리겠다고 밝혔다. " * 15, "title": "제목", "sub_title": "부제", "photo_url": None}
+    article = {"content": "설비 투자액은 12억 원이다. " + "회사가 올해 설비 투자를 크게 늘리겠다고 밝혔다. " * 15, "title": "제목", "sub_title": "부제", "photo_url": None}
     kwargs = dict(
         name="n1", source_url="https://www.sedaily.com/article/1", paper_section="전체", display_order=1,
         log_prefix="test", letters_mod=types.SimpleNamespace(run_article=letter_run),
@@ -99,3 +106,6 @@ def test_media_stage_starts_after_both_text_formats(tmp_path, monkeypatch):
     first_media = min(ev.index("webtoon_start"), ev.index("video_start"))
     assert ev.index("letter_done") < first_media and ev.index("podcast_done") < first_media
     assert ev[-1] == "create_post"
+    items = rec.payload["body_inline"]["lenses"]
+    assert items[0]["visuals"][0]["anchor"] == "설비 투자액은 12억 원입니다."
+    assert all("visuals" not in item for item in items[1:])

@@ -99,3 +99,64 @@ def test_article_cards_only_fetch_published_link_fields(monkeypatch):
     assert "status = 'published' AND deleted_at IS NULL" in sql
     assert "LIMIT 1000" in sql and "renditions" not in sql and "SELECT *" not in sql
     assert card["date"] == "2026-12-23" and card["context"] == ""
+
+
+def test_visuals_only_on_matching_letter_detail():
+    post = _post()
+    paragraph = "참여율은 서울은 25%, 부산은 5%입니다."
+    visual = {"kind": "bars", "anchor": paragraph, "items": ["서울은 25%", "부산은 5%"]}
+    letter = {"label": "레터", "paragraphs": [paragraph], "visuals": [{**visual, "ignored": True}, None]}
+    post["body_inline"]["lenses"] = [letter, {**letter, "label": "영상"}]
+    detail = shaping.shape_lens(post)["lenses"]
+    assert detail[0]["visuals"] == [visual] and "visuals" not in detail[1]
+    assert "visuals" not in shaping.shape_lens_summary(post)["lenses"][0]
+    letter["paragraphs"] = ["정정 문단"]
+    assert "visuals" not in shaping.shape_lens(post)["lenses"][0]
+
+
+def test_inline_focus_is_detail_only_and_dropped_on_edit():
+    post = _post()
+    anchor = "전체 생산능력의 70%를 장기계약으로 채울 계획입니다."
+    focus = {"anchor": anchor, "text": "전체 생산능력의 70%"}
+    item = {"label": "레터", "paragraphs": [anchor], "inline_focus": focus}
+    post["body_inline"]["lenses"] = [item]
+    assert shaping.shape_lens(post)["lenses"][0]["inline_focus"] == focus
+    assert "inline_focus" not in shaping.shape_lens_summary(post)["lenses"][0]
+    item["paragraphs"] = ["수정된 문단"]
+    assert "inline_focus" not in shaping.shape_lens(post)["lenses"][0]
+
+
+def test_visual_subject_must_appear_in_anchor():
+    post = _post()
+    items = ["15일 89억 원", "16일 87억 원", "17일 80억 원"]
+    anchor = "예탁금은 " + ", ".join(items)
+    figure = {"kind": "timeline", "subject": "예탁금", "anchor": anchor, "items": items}
+    post["body_inline"]["lenses"] = [{"label": "레터", "paragraphs": [anchor], "visuals": [figure]}]
+    assert shaping.shape_lens(post)["lenses"][0]["visuals"] == [figure]
+    figure["subject"] = "거래액"
+    assert "subject" not in shaping.shape_lens(post)["lenses"][0]["visuals"][0]
+
+
+def test_letter_embedded_visuals_require_the_unchanged_paragraph():
+    for kind, items in (("topics", ["일자리", "주거", "금융"]), ("quote", ["올해부터 지원을 시작합니다"]), ("context", ["성장률은 3.9%"])):
+        anchor = "정부는 “" + "·".join(items) + "”라고 밝혔습니다."
+        fields = {"visuals": [dict(kind=kind, items=items, anchor=anchor)]}
+        assert shaping._letter_visuals(dict(label="레터", paragraphs=[anchor], **fields)) == fields
+        assert not shaping._letter_visuals(dict(label="레터", paragraphs=[anchor + " 정정"], **fields))
+
+
+def test_letter_visuals_survive_public_rendition_lookup():
+    paragraph = "일자리·금융·주거 등 세 분야입니다."
+    cur = MagicMock()
+    row = {"format": "letter", "body_json": [paragraph], "media_url": None}
+    cur.fetchall.return_value = [row]
+    post = _post()
+    for key, value in (("visuals", [{"kind": "topics", "anchor": paragraph, "items": ["일자리", "금융", "주거"]}]),
+                       ("inline_focus", {"anchor": paragraph, "text": "세 분야"})):
+        extra = {"body_inline": {"lenses": [{"label": "레터", key: value}]}}
+        for text in (paragraph, "정정 본문"):
+            row["body_json"] = [text]
+            post["body_inline"]["lenses"] = cms_repo._fetch_lens_items(cur, 1, extra)
+            letter = shaping.shape_lens(post)["lenses"][0]
+            assert letter.get(key) == (value if text == paragraph else None)
+            assert key not in shaping.shape_lens_summary(post)["lenses"][0]

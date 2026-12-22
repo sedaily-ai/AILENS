@@ -329,6 +329,8 @@ def publish_article(
 
     article_path = out_dir / f"{name}_article.txt"
 
+    visual_candidates: list = []
+
     def _make_letter() -> tuple[str, list[str]]:
         """레터 생성 + 본문 품질 검사. 생성 응답이 잘리거나 파싱에서 본문이 유실되면 리드 한 줄만
         있는 레터가 발행되므로, 문단이 적으면 최대 MAX_LETTER_RETRIES번 재생성하고 그래도 부족하면
@@ -338,7 +340,7 @@ def publish_article(
 
         letter_input = out_dir / f"{name}_letter_input.txt"
         letter_input.write_text(letter_source(article, article_text), encoding="utf-8")
-        letters_path = letters_mod.run_article(name, str(letter_input), out_dir)
+        letters_path = letters_mod.run_article(name, str(letter_input), out_dir, visual_out=visual_candidates)
         letters_raw = letters_path.read_text(encoding="utf-8")
         paragraphs = parse_letters(letters_raw)
         rare = find_rare_hangul(letters_raw)
@@ -348,7 +350,7 @@ def publish_article(
             reason = (f"본문 {len(paragraphs)}문단(최소 {MIN_LETTER_PARAGRAPHS})" if len(paragraphs) < MIN_LETTER_PARAGRAPHS
                       else f"오타 후보 음절 {''.join(rare)}")
             print(f"[{log_prefix}] {name} 레터 {reason} — 재생성 {_attempt}/{MAX_LETTER_RETRIES}")
-            letters_path = letters_mod.run_article(name, str(letter_input), out_dir)
+            letters_path = letters_mod.run_article(name, str(letter_input), out_dir, visual_out=visual_candidates)
             letters_raw = letters_path.read_text(encoding="utf-8")
             paragraphs = parse_letters(letters_raw)
             rare = find_rare_hangul(letters_raw)
@@ -442,6 +444,14 @@ def publish_article(
                  webtoon_script: dict, webtoon_bullets: list[str], webtoon_images: list[dict],
                  video: dict | None) -> str:
         """생성이 끝난 4포맷을 S3에 올리고 lens 글 하나로 발행한다."""
+        from claim_guard import original_article
+        from letter_visuals import visual_fields
+        from letter_style import qualifier_problems
+
+        visuals = visual_fields(visual_candidates, article["content"], paragraphs)
+        kinds = [figure["kind"] for figure in visuals.get("visuals", [])]
+        mode = ",".join(kinds) or ("inline" if "inline_focus" in visuals else "none")
+        print(f"[{name}] 레터 시각화 후보={len(visual_candidates)} 표시={mode}")
         letter_summary_bullets = parse_letter_summary_bullets(letters_raw)
         letter_terms = parse_letter_terms(letters_raw)
         # 정치 기사는 원제 유지. 그 밖에는 검증한 후보를 먼저 쓴다.
@@ -452,6 +462,8 @@ def publish_article(
             letter_title = picked["title"] if picked else None
         except Exception as e:  # noqa: BLE001 — 제목 생성이 발행을 막으면 안 된다
             print(f"[{log_prefix}] 제목 생성 실패 — 폴백: {e}")
+        if letter_title and qualifier_problems(letter_title, original_article(article_text)):
+            letter_title = None
         if not letter_title and (article.get("top_category") or "") not in ("정치",):
             letter_title = parse_letter_title(letters_raw) or extract_title_from_lead(paragraphs)
         letter_title = letter_title or article["title"]
@@ -484,7 +496,7 @@ def publish_article(
             status = "published_no_video"
 
         lenses = [
-            {"label": "레터", "question": letter_title, "bullets": letter_summary_bullets, "paragraphs": paragraphs,
+            {"label": "레터", **visuals, "question": letter_title, "bullets": letter_summary_bullets, "paragraphs": paragraphs,
              "images": [], "video_url": None, "media_url": None, "keywords": letter_terms},
             {"label": "웹툰", "question": webtoon_script.get("core_question") or letter_title, "bullets": webtoon_bullets,
              "paragraphs": [], "images": webtoon_images, "video_url": None, "media_url": None,

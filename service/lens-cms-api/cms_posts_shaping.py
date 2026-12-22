@@ -213,6 +213,40 @@ def _penguin_panel(img: dict) -> dict:
                         "quiz": {k: q[k] for k in ("question", "choices", "correct", "answer")}}}
 
 
+def _letter_visuals(item: dict) -> dict:
+    """편집으로 근거 문단이 바뀐 시각 자료는 내보내지 않는다."""
+    candidates = item.get("visuals")
+    if (item.get("format") or item.get("label")) not in ("letter", "레터"):
+        return {}
+    paragraphs = item.get("paragraphs")
+    if not isinstance(paragraphs, list):
+        return {}
+    focus = item.get("inline_focus")
+    if isinstance(focus, dict) and not candidates:
+        anchor, text = focus.get("anchor"), focus.get("text")
+        if (isinstance(anchor, str) and len(anchor) <= 700 and paragraphs.count(anchor) == 1
+                and isinstance(text, str) and 3 <= len(text) <= 32 and anchor.count(text) == 1):
+            return {"inline_focus": {"anchor": anchor, "text": text}}
+    if not isinstance(candidates, list):
+        return {}
+    figures = []
+    for obj in candidates[:2]:
+        if not isinstance(obj, dict) or obj.get("kind") not in ("metric", "bars", "timeline", "compare", "steps", "topics", "context", "quote"):
+            continue
+        anchor, items = obj.get("anchor"), obj.get("items")
+        if not isinstance(anchor, str) or not 0 < len(anchor) <= 700 or paragraphs.count(anchor) != 1:
+            continue
+        if not isinstance(items, list) or not 1 <= len(items) <= 4:
+            continue
+        if all(isinstance(t, str) and (2 if obj["kind"] == "topics" else 3) <= len(t) <= 60 and t in anchor.replace("**", "") for t in items):
+            figure = {"kind": obj["kind"], "anchor": anchor, "items": items}
+            subject = obj.get("subject")
+            if obj["kind"] == "timeline" and isinstance(subject, str) and 3 <= len(subject) <= 18 and subject in anchor:
+                figure["subject"] = subject
+            figures.append(figure)
+    return {"visuals": figures} if figures else {}
+
+
 def shape_lens(post: Dict[str, Any]) -> Dict[str, Any]:
     """"오늘의 이슈, 4가지 시선" 슬롯 — 2026-08-19부터 실제로는 4개 출력
     포맷(레터/웹툰/팟캐스트/영상, admin/frontend LensMode.tsx 참조)을 담는
@@ -234,6 +268,7 @@ def shape_lens(post: Dict[str, Any]) -> Dict[str, Any]:
             # "레터" 포맷 전용 문단 산문(2026-08-19) — 나머지 세 포맷은
             # bullets만 쓰므로 대개 빈 배열.
             "paragraphs": [x for x in (item.get("paragraphs") or []) if x],
+            **_letter_visuals(item),
             # "웹툰" 포맷 전용 컷(이미지+캡션, 2026-08-19) — webtoon 채널
             # 글의 body_inline.images와 같은 모양({url, caption}), 저장
             # 위치만 이 슬롯.

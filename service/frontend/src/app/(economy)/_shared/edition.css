@@ -365,3 +365,12 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
     55% {transform:scale(1.12) rotate(8deg)}
   }
 }
+
+.edition .lread .reading-focus {
+  color: #214eb1;
+  font-weight: 750;
+  text-decoration: none;
+  background: linear-gradient(transparent 70%, #e2ebff 70%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

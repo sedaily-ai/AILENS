@@ -1,5 +1,8 @@
 'use client';
 
+import { renderEvidenceLine, LetterFigure } from './LetterFigure';
+import { focusParts, readingLines } from './readingLines';
+import { visualFor } from './letterVisual';
 import { metricIn } from '../article/storyDesign';
 import type { LetterGraphics } from '../article/figures/bodyFigure';
 
@@ -46,23 +49,33 @@ export function LetterReadingBody({
         const blocks = letterBlocks ?? [];
         const chTotal = blocks.filter((x) => x.type === 'sub').length;
         const kw = l.keywords ?? [];
+        // 렌더마다 새로 시작한다. 다른 기사나 탭 재방문에 이전 표시가 섞이지 않는다.
+        const seen = new Set<string>();
         // 요약 박스는 두지 않는다 — 요약 문장은 본문을 복제해 읽을 이유를 지운다(2026-12-20 레터 점검 기준선 3-5). 상단 한 줄 덱만 남긴다.
-        const renderPlain = (b: LetterBlock, bi: number) => {
+        const renderPlain = (b: LetterBlock, bi: number, seenTerms: Set<string>) => {
           if (b.type === 'ul' || b.type === 'ol') {
             const Tag = b.type;
             return (
               <Tag key={bi}>
                 {b.items.map((it, ii) => (
-                  <li key={ii}>{renderInline(it, kw, { numbers: true })}</li>
+                  <li key={ii}>{renderInline(it, kw, { numbers: true, seen: seenTerms })}</li>
                 ))}
               </Tag>
             );
           }
-          if (b.type === 'quote') return <blockquote key={bi}>{renderInline(b.text, kw)}</blockquote>;
-          if (b.type === 'p' || b.type === 'lead') return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
+          if (b.type === 'quote') return <blockquote key={bi}>{renderInline(b.text, kw, { seen })}</blockquote>;
+          if (b.type === 'p' || b.type === 'lead') return <p key={bi}>{renderInline(b.text, kw, { numbers: true, seen: seenTerms })}</p>;
           return null;
         };
-        const metricIndex = graphic ? -1 : blocks.findIndex(block =>
+        const visuals = blocks.map(block =>
+          !graphic && block.type === 'p' ? visualFor(l.visuals, block.text) : undefined
+        );
+        const embedded = visuals.map(v => v && ['quote', 'context', 'topics'].includes(v.kind) ? v : undefined);
+        const focus = !graphic && !visuals.some(Boolean) ? l.inline_focus : undefined;
+        const focusIndex = focus ? blocks.findIndex(block =>
+          block.type === 'p' && block.text === focus.anchor && focusParts(block.text, focus.text)
+        ) : -1;
+        const metricIndex = graphic || visuals.some(Boolean) || focusIndex >= 0 ? -1 : blocks.findIndex(block =>
           block.type === 'p' && metricIn(block.text) !== undefined
         );
         const rendered = blocks.map((b, bi) => {
@@ -72,15 +85,28 @@ export function LetterReadingBody({
           if (bi === metricIndex) {
             const metric = metricIn(b.text);
             if (metric) return <p key={bi}>
-              {renderInline(metric.before, kw)}<strong className="metric-value">{metric.value}</strong>{renderInline(metric.after, kw)}
+              {renderInline(metric.before, kw, { seen })}<strong className="metric-value">{metric.value}</strong>{renderInline(metric.after, kw, { seen })}
             </p>;
           }
-          if (isNewFormat && b.text.length >= 80 && !/["“‘*]/.test(b.text)) {
-            const sentences = b.text.split(/(?<=다[.!?])\s+/u);
-            if (sentences.length > 1) {
+          if (isNewFormat || bi === focusIndex || embedded[bi]) {
+            const sentences = readingLines(b.text);
+            if (sentences.length > 1 || bi === focusIndex || embedded[bi]) {
+              const renderLine = (line: string) => {
+                const evidence = embedded[bi];
+                if (evidence && line.includes(evidence.items.join('·'))) {
+                  return renderEvidenceLine({ visual: evidence, line, render: value => renderInline(value, kw, { seen }) });
+                }
+                const parts = bi === focusIndex && focusParts(line, focus?.text);
+                if (!parts) return renderInline(line, kw, { seen, numbers: bi !== focusIndex && b.type === 'p' });
+                return <>
+                  {renderInline(parts.before, kw, { seen })}
+                  <strong className="reading-focus">{renderInline(parts.text, kw, { seen })}</strong>
+                  {renderInline(parts.after, kw, { seen })}
+                </>;
+              };
               return <p key={bi} className={b.type === 'lead' ? 'lread-lead' : undefined}>
                 {sentences.map((line, i) => <span className="reading-line" key={i}>
-                  {renderInline(line, kw, {numbers: b.type === 'p'})}{' '}
+                  {renderLine(line)}
                 </span>)}
               </p>;
             }
@@ -90,32 +116,33 @@ export function LetterReadingBody({
           case 'compare':
             return (
               <div key={bi} className="lread-compare">
-                {b.intro && <p>{renderInline(b.intro, kw)}</p>}
+                {b.intro && <p>{renderInline(b.intro, kw, { seen })}</p>}
                 <div className="lread-compare-cols">
                   <div className="lread-compare-col lread-compare-a">
                     <div className="lread-box-title">{b.a.label}</div>
                     {splitSentences(b.a.text).map((t, ti) => (
-                      <p key={ti}>{renderInline(t, kw, { numbers: true })}</p>
+                      <p key={ti}>{renderInline(t, kw, { numbers: true, seen })}</p>
                     ))}
                   </div>
                   <div className="lread-compare-col lread-compare-b">
                     <div className="lread-box-title">{b.b.label}</div>
                     {splitSentences(b.b.text).map((t, ti) => (
-                      <p key={ti}>{renderInline(t, kw, { numbers: true })}</p>
+                      <p key={ti}>{renderInline(t, kw, { numbers: true, seen })}</p>
                     ))}
                   </div>
                 </div>
-                {b.outro && <p>{renderInline(b.outro, kw)}</p>}
+                {b.outro && <p>{renderInline(b.outro, kw, { seen })}</p>}
               </div>
             );
           case 'box': {
             const choices = b.kind === 'vote' ? parseVoteChoices(b.children.flatMap((c) => (c.type === 'p' ? [c.text] : []))) : null;
             const title = [b.head, b.question].filter(Boolean).join(b.kind === 'vote' ? ' ' : ': ');
             if (b.kind === 'more') {
+              const extraTerms = new Set(seen);
               return (
                 <details key={bi} className="lread-more">
                   <summary><span>{title}</span><ChevronDown size={18} aria-hidden /></summary>
-                  <div className="lread-more-content">{b.children.map(renderPlain)}</div>
+                  <div className="lread-more-content">{b.children.map((child, i) => renderPlain(child, i, extraTerms))}</div>
                 </details>
               );
             }
@@ -134,14 +161,14 @@ export function LetterReadingBody({
             return (
               <div key={bi} className={`lread-box lread-box-${b.kind}`}>
                 <div className="lread-box-title">{title}</div>
-                {b.children.map(renderPlain)}
+                {b.children.map((child, i) => renderPlain(child, i, seen))}
               </div>
             );
           }
           case 'lead':
             return (
               <p key={bi} className="lread-lead">
-                {renderInline(b.text, kw)}
+                {renderInline(b.text, kw, { seen })}
               </p>
             );
           case 'sub':
@@ -151,15 +178,15 @@ export function LetterReadingBody({
                   {String(b.no + 1).padStart(2, '0')}
                   <i>/ {String(chTotal).padStart(2, '0')}</i>
                 </span>
-                <span className="ch-t">{renderInline(b.head, kw)}</span>
-                {b.question && <span className="ch-q">{renderInline(b.question, kw)}</span>}
+                <span className="ch-t">{renderInline(b.head, [])}</span>
+                {b.question && <span className="ch-q">{renderInline(b.question, [])}</span>}
               </h3>
             );
           case 'ul':
             return (
               <ul key={bi}>
                 {b.items.map((it, ii) => (
-                  <li key={ii}>{renderInline(it, kw, { numbers: true })}</li>
+                  <li key={ii}>{renderInline(it, kw, { numbers: true, seen })}</li>
                 ))}
               </ul>
             );
@@ -167,12 +194,12 @@ export function LetterReadingBody({
             return (
               <ol key={bi}>
                 {b.items.map((it, ii) => (
-                  <li key={ii}>{renderInline(it, kw, { numbers: true })}</li>
+                  <li key={ii}>{renderInline(it, kw, { numbers: true, seen })}</li>
                 ))}
               </ol>
             );
           case 'quote':
-            return <blockquote key={bi}>{renderInline(b.text, kw)}</blockquote>;
+            return <blockquote key={bi}>{renderInline(b.text, kw, { seen })}</blockquote>;
           case 'hr':
             return (
               <div key={bi} className="lread-hr" aria-hidden>
@@ -180,7 +207,7 @@ export function LetterReadingBody({
               </div>
             );
           default:
-            return <p key={bi}>{renderInline(b.text, kw, { numbers: true })}</p>;
+            return <p key={bi}>{renderInline(b.text, kw, { numbers: true, seen })}</p>;
         }
         });
         const firstHeading = blocks.findIndex(block => block.type === 'sub');
@@ -196,6 +223,8 @@ export function LetterReadingBody({
           if (!relay && index === secondHeading && secondHeading > 0) {
             return [<InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />, node];
           }
+          const visual = visuals[index];
+          if (visual && !embedded[index]) return [node, <LetterFigure key={`visual-${index}`} visual={visual} />];
           if (detail && index === figureIndex) {
             return [node, <div key="body-figure" id="story-figure">{detail.figure}</div>];
           }

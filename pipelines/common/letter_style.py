@@ -9,7 +9,9 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
+from letter_editing import commissioned_by_paper, denial_actor, has_denial, price_turn_years, quote_problems, side_topics, source_text
 from content_style import QUOTE_RE as _QUOTE_RE, text_problems
 
 # 금지 표현·인용·내부 용어 검사는 4포맷 공통 모듈(content_style, 2026-12-21)로 옮겼다. 여기서는 레터 고유 형식과 말투만 본다.
@@ -81,6 +83,14 @@ def vote_choice_count(raw: str) -> int | None:
     return None
 
 
+REPEATED_LEAD = "요약과 리드 문장이 겹친다. 출처와 조건을 지키고 리드에는 새 사례나 근거를 둔다"
+HEADING_STYLE = "소제목 한다체 — 소제목 끝의 동사를 빼고 비교 지표나 사건을 나타내는 명사구로 바꾼다: "
+
+
+def informal_headings(raw: str) -> list[str]:
+    return [line for line in _lines(raw) if _HANDA_HEAD_RE.match(line)]
+
+
 def style_problems(raw: str) -> list[str]:
     """다시 쓰게 할 문체·화면 문제. 비어 있으면 통과."""
     problems: list[str] = []
@@ -94,13 +104,17 @@ def style_problems(raw: str) -> list[str]:
         problems.append(f"해요체 종결 {len(haeyo)}곳 — 직접인용 밖은 습니다체 하나로 쓴다")
 
     handa = _HANDA_END_RE.findall(unquoted)
-    if len(handa) >= 2:
+    if len(handa) >= 2 or _HANDA_END_RE.search(_QUOTE_RE.sub("", lead_text(raw))):
         problems.append(f"한다체 종결 {len(handa)}곳 — 직접인용 밖은 습니다체 하나로 쓴다")
 
     lead = lead_text(raw)
     first = re.split(r"(?<=[.?!])\s+", lead, maxsplit=1)[0] if lead else ""
     if first.rstrip().endswith("?"):
         problems.append("리드 첫 문장이 질문 — 장면이나 숫자로 시작한다")
+
+    prose = re.split(r"^◾\s*투표", body, maxsplit=1, flags=re.M)[0]
+    if re.search(r"(?:^|[.!?]\s+|\n)다음(?:에)?\s*확인(?:할)?\s*(?:지표는|지점은|숫자는|것은)", _QUOTE_RE.sub("", prose)):
+        problems.append("고정 결말을 빼고 원문에 있는 마지막 새 사실이나 인용에서 끝낸다")
 
     n = vote_choice_count(raw)
     if n is not None and n != 3:
@@ -120,9 +134,9 @@ def style_problems(raw: str) -> list[str]:
         problems.append("[제목]이 두 줄 이상 — 제목 한 줄만 쓰고 덱은 [핵심 요약]에 쓴다")
 
     problems.extend(p for p in text_problems(body) if not p.startswith("금지 표현"))
-    handa_heads = [l for l in _lines(raw) if _HANDA_HEAD_RE.match(l)]
+    handa_heads = informal_headings(raw)
     if handa_heads:
-        problems.append("소제목 한다체 — 소제목도 습니다체나 명사로 끝낸다: " + " / ".join(h[:30] for h in handa_heads[:3]))
+        problems.append(HEADING_STYLE + " / ".join(h[:30] for h in handa_heads[:3]))
     return problems
 
 
@@ -172,14 +186,149 @@ def article_char_count(content: str) -> int:
 def is_brief_article(content: str) -> bool:
     return article_sentence_count(content) <= BRIEF_MAX_SENTENCES or article_char_count(content) < BRIEF_MIN_CHARS
 
+
+def repeats_sentence(previous: str, following: str) -> bool:
+    """앞 구간의 긴 문장을 어미 정도만 바꿔 다시 썼는지 검사한다."""
+    def triples(sentence: str) -> set[str]:
+        words = re.sub(r"[^가-힣a-z0-9]", "", sentence.lower())
+        return {words[i:i + 3] for i in range(len(words) - 2)}
+
+    before = [triples(sentence) for sentence in _SENT_SPLIT_RE.split(previous)]
+    for sentence in _SENT_SPLIT_RE.split(following):
+        current = triples(sentence)
+        if len(current) >= 25 and any(
+            len(old & current) >= 0.8 * max(len(old), len(current)) for old in before
+        ):
+            return True
+    return False
+
+
 def attribution_problems(raw: str, source: str) -> list[str]:
     """레터 입력에 명시된 취재 정보만 재작성 피드백으로 사용한다."""
     body = _body_text(raw)
     issues = []
+    from letter_parse import parse_letter_summary_bullets
+    deck = parse_letter_summary_bullets(raw)
+    if "[핵심 요약]" in raw:
+        if len(deck) != 1 or len(re.split(r"(?<=[.!?])\s+", deck[0])) > 2:
+            issues.append("핵심 요약을 불릿 한 줄에 1~2문장으로 쓴다")
     if re.search(r"서울경제(?:신문)?\s+[가-힣]{2,5}(?:[·,]\s*[가-힣]{2,5})*\s+기자(?:가|는|의|\s|$)", raw):
         issues.append("개인 기자명을 빼고 매체명으로 출처를 표시한다")
     if re.search(r"^\[원문 제목\] *\[단독\]", source, re.M) and "단독" not in body:
         issues.append("단독 보도 누락 — 리드나 첫 본문에 출처와 함께 밝힌다")
+    article = source_text(source)
+    if "[리드" in raw and "[핵심 요약]" in raw and not _title_block(raw):
+        issues.append("제목은 [제목] 뒤에 한 줄로 쓰고 개정안과 확정 사항을 구분한다")
+    prose = re.split(r"^◾\s*투표", body, maxsplit=1, flags=re.M)[0]
+    sections = re.split(r"^(?:◾|##)\s*", prose, flags=re.M)[1:]
+    if not has_denial(article):
+        lead = lead_text(raw)
+        if repeats_sentence(" ".join(deck), lead):
+            issues.append(REPEATED_LEAD)
+        if sections and repeats_sentence(lead, sections[0].partition("\n")[2]):
+            issues.append("리드와 첫 본문 문장이 겹친다. 첫 본문은 같은 사건의 다른 조건이나 반응으로 잇는다")
+    for section in sections:
+        heading, _, detail = section.partition("\n")
+        if (re.search(r"수익성|이익률", heading) and re.search(r"판매가격|판매가|단가", detail)
+                and not re.search(r"이익|수익|마진", detail)):
+            issues.append("소제목의 수익성·이익률을 뒷받침하는 근거가 없다. 실제 비교한 가격 지표로 쓴다")
+    if sections:
+        for number, line in side_topics(article).items():
+            if any(phrase in sections[-1] for phrase in re.findall(r"[가-힣A-Za-z]+(?: [가-힣A-Za-z]+){3}", line)
+                   if len(phrase) >= 12 and article.count(phrase) == 1):
+                issues.append(f"원문 {number}번 문단의 추가 안건이 결말에 섞였다. 중심 사건과 관계없는 내용만 빼고 반론과 조건은 지킨다")
+                break
+    # 같은 회사의 계좌 개설 방식이 빠지면 혜택 대상이 확대돼 보일 수 있다.
+    # 같은 문장에 여러 회사가 나와도 다른 회사의 조건을 가져오지 않는다.
+    def company_clauses(text):
+        parts = re.split(r"([가-힣A-Za-z0-9]{1,16}증권)(?:은|는|이|가|에서)\s+", text)
+        for company, tail in zip(parts[1::2], parts[2::2]):
+            yield company, re.split(r"[.!?\n]", tail, 1)[0][:80]
+
+    conditions = set()
+    for company, clause in company_clauses(article):
+        match = re.search(r"비대면 (종합계좌|계좌)를? ?(?:처음 |새로 )?개설", clause)
+        if match:
+            conditions.add((company, match[1]))
+    for company, clause in company_clauses(prose):
+        match = re.search(r"(종합계좌|계좌)를?\s*(?:(?:처음|새로)\s*)?(?:개설|열(?:거나|면|어|고|었|기|때)|연\s*고객)", clause)
+        if match and (company, match[1]) in conditions and "비대면" not in clause:
+            issues.append(f"{company}의 비대면 {match[1]} 개설 조건이 빠졌는지 확인하고 원문대로 쓴다")
+    if "개정안" in article and "현행" not in article:
+        poll = re.search(r"^◾ *투표[^\n]*(?:\n[ \t]*①[^\n]*)?", raw, re.M)
+        if poll and "현행" in poll[0]:
+            issues.append("투표에서 개정안을 현행 제도로 표현했다. 개정안의 조건을 가정해 질문과 선택지를 쓴다")
+    if "영업이익률" in prose and "영업이익률" not in article and re.search(r"영업이익[이가은는] (?:현재 )?[0-9~., ]+%", article):
+        issues.append("원문의 영업이익을 영업이익률로 바꾸지 않는다. 지표가 불분명한 수치는 생략한다")
+    turns = price_turn_years(article)
+    if turns and not has_denial(article):
+        prices = re.compile(r"\d[\d,]*(?:\.\d+)? *(?:달러|원|엔)")
+        shared = set(prices.findall(" ".join(deck))) & set(prices.findall(lead_text(raw)))
+        if len(shared) >= 3:
+            issues.append("요약과 리드에 같은 가격이 세 개 이상 반복된다. 요약에는 변화 방향과 결과를, 리드에는 시점별 가격을 둔다")
+    for year in sorted(turns):
+        for text in [*_title_block(raw), lead_text(raw), *deck]:
+            if (re.search(rf"가격.{{0,20}}{year}까지.{{0,12}}(?:하락|내려|떨어|낮아)", text)
+                    and not re.search(r"오른|오를|오르|올랐|올라|정점|상승|고점|반등", text)):
+                issues.append(f"가격 전망에서 내년 상승이 빠졌다. {year}까지 하락과 {year}에 올해보다 낮아진다는 비교를 구분한다")
+                break
+    actor = denial_actor(article)
+    if actor:
+        for label, text in (("리드", lead_text(raw)), ("요약", " ".join(deck))):
+            if text and actor not in text:
+                issues.append(f"{label}에 원문 반박 주체({actor})를 명시한다")
+    agency = commissioned_by_paper(article)
+    if agency:
+        if not any("서울경제" in sentence and agency in sentence and "의뢰" in sentence
+                   for sentence in re.split(r"[.!?]\s+|\n", prose)):
+            issues.append(f"조사 출처 누락 — 서울경제가 {agency}에 의뢰한 사실을 같은 문장에 쓴다")
     if vote_choice_count(raw) is None:
         issues.append("투표 누락 — 기사에 근거한 선택지 3개를 쓴다")
+    return issues
+
+
+def editorial_problems(raw: str, source: str) -> list[str]:
+    """원문에 명시된 표현만 검사한다. 팩트시트와 보도일 메타데이터는 사건 근거가 아니다."""
+    from letter_parse import parse_letter_summary_bullets, parse_letter_title
+
+    article = source_text(source)
+    lead = lead_text(raw)
+    deck = parse_letter_summary_bullets(raw)
+    title = parse_letter_title(raw) or ""
+    issues = quote_problems(raw, article)
+    # 명시적인 작성·공유 부인과 보도 반박만 차단한다. 일반적인 찬반 기사는 제외.
+    if has_denial(article):
+        for label, text in (("리드", lead), ("요약", deck[0] if deck else "")):
+            if not re.search(r"부인|반박|사실(?:이|과)?\s*(?:없|아니|달|다르)|적이?\s*없|"
+                             r"(?:작성|공유|배포)[^.!?\n]{0,25}않았다고", text):
+                issues.append(f"{label}에 원문에 있는 반박과 그 주체를 함께 명시한다")
+    for day, event in re.findall(r"(\d{1,2}일) [^.\n]{1,20}에 따르면 [^.\n]{0,35}최근 [^.\n]{0,35}(간담회|회동|회의)", article):
+        if re.search(rf"(?<!\d){day}(?![^.\n]*(?:따르면|최근))[^.\n]{{0,35}}{event}[을를]?\s*(?:열|갖|개최)", raw):
+            issues.append(f"보도일 {day}을 {event} 날짜로 쓰지 않는다. 원문은 최근이다")
+    for text in (title, lead, *deck):
+        issues.extend(qualifier_problems(text, article))
+    # 수치 두 개가 각각 원문에 있어도 "2.52GW는 25GW에 해당"은 잘못된 관계다.
+    # 목적어의 단위까지 동일하고 직접 등치한 경우만 잡는다. "25GW의 10분의 1"은 허용한다.
+    equivalence = re.compile(
+        r"(?<![\d.,])([\d]+(?:,\d{3})*(?:\.\d+)?) *(GW|MW|조 원|억 원|만 원|%)(?:은|는|이|가) "
+        r"([^.!?\n]{0,70}?)(?<![\d.,])([\d]+(?:,\d{3})*(?:\.\d+)?) *\2(?:에 해당|와 같|과 같)"
+    )
+    for left, unit, between, right in equivalence.findall(raw.replace("**", "")):
+        if re.search(r"합계|가량|반올림|약 |안팎|환산|수준|육박|거의", between):
+            continue
+        if Decimal(left.replace(",", "")) != Decimal(right.replace(",", "")):
+            issues.append(f"{left}{unit}와 {right}{unit}를 같은 값으로 썼다. 원문 비교 기준과 배수를 보존하거나 등치 문장을 뺀다")
+    return list(dict.fromkeys(issues))
+
+
+def qualifier_problems(text: str, article: str) -> list[str]:
+    """생성된 레터와 별도로 선정하는 최종 제목에 동일한 한정어 검사를 적용한다."""
+    issues = []
+    for subject in re.findall(r"한국인\s*추정\s*(계정|계좌)", article):
+        if re.search(rf"한국인\s*{subject}", text):
+            issues.append(f"한국인 추정 {subject}의 추정 표기를 유지한다")
+    dates = re.findall(r"이르면\s*((?:올해|내년|다음 달|이달|[0-9]{4}년) *(?:초|말|상반기|하반기|[0-9]{1,2}월))", article)
+    for date in dates:
+        if date in text and "이르면" not in text:
+            issues.append(f"일정의 한정어 '이르면 {date}'를 제목·리드·요약에도 유지한다")
     return issues
