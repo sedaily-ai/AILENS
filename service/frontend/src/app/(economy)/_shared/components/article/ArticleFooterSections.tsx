@@ -11,7 +11,7 @@ import './readingQueue.css';
 
 export function ReadingQueue({lens,related,latest}: {lens:CmsLens;related:ReadingItem[];latest:ReadingItem[]}) {
   const category = categoryForDataLabel(lens.category);
-  const paths = nextPaths(related,latest,category?.label || lens.category);
+  const paths = nextPaths(related);
   const {append,stream} = useReadingRelay(lens.id);
   return (
     <div className="rq">

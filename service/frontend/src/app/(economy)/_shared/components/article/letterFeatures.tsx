@@ -6,7 +6,7 @@ import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 const features = [
   {
     "story": "drone",
-    "topics": ['드론', '원전'],
+    "topics": ['드론', '재밍', '전파 교란', '전파교란', '무인기'],
     "source": "https://www.sedaily.com/article/20129368",
     "terms": [
       "공유",
@@ -53,13 +53,24 @@ const features = [
   }
 ] as const;
 
-export function letterFeature(lens: CmsLens) {
+function featureSource(lens: CmsLens) {
   if (lens.date !== '2026-12-22') return;
   const entry = features.find(item => item.source === lens.source_url);
   if (!entry) return;
   const paragraphs = lens.lenses?.find(item => item.label === '레터')?.paragraphs ?? [];
   const body = paragraphs.join(' ');
   if (!entry.terms.every(term => body.includes(term))) return;
+  return {entry, body, paragraphs};
+}
+
+export function letterTopics(lens: CmsLens) {
+  return featureSource(lens)?.entry.topics;
+}
+
+export function letterFeature(lens: CmsLens) {
+  const source = featureSource(lens);
+  if (!source) return;
+  const {entry, body, paragraphs} = source;
   return {
     topics: entry.topics,
     summary: entry.summary,

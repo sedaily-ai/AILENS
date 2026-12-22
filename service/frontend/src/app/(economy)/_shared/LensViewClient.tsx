@@ -36,7 +36,6 @@ import { ArticleStickyBar } from './components/article/ArticleStickyBar';
 import { ArticleToTop } from './components/article/ArticleToTop';
 import { ArticleToolRail } from './components/article/ArticleToolRail';
 import { ArticleSaveButton, ArticleSaveToast, useArticleSaveAction } from './components/article/ArticleSaveButton';
-import { ArticleNeighborLinks, ArticleNeighborNav, type ArticleNeighbor } from './components/article/ArticleNeighborNav';
 import { FileText, Info, SlidersHorizontal } from 'lucide-react';
 import './edition.css';
 import { LENS_VIEW_CSS } from './lensViewStyles';
@@ -53,14 +52,12 @@ export function LensViewClient({
   slug,
   initialLens = undefined,
   queue,
-  neighbors,
   feature,
 }: {
   feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: LetterGraphics };
   slug: string;
   initialLens?: CmsLens | null;
   queue: {related: ReadingItem[]; latest: ReadingItem[]};
-  neighbors?: { prev: ArticleNeighbor | null; next: ArticleNeighbor | null };
 }) {
   const { lens, active, count, dir, showDesc, mediaDur, noteDur, tabRefs, select, onTabKeyDown } = useLensFormatTabs(slug, initialLens);
   // 기사 저장 — 레일과 좁은 화면 도구 줄이 같은 상태를 쓰도록 한 번만 만든다(상태 확인 요청도 한 번).
@@ -142,7 +139,6 @@ export function LensViewClient({
           categoryHref={categoryForDataLabel(lens.category) ? `/${lensCategorySlug(lens.category)}` : null}
           title={lens.headline}
         />
-        {neighbors && <ArticleNeighborNav articleId={lens.id} prev={neighbors.prev} next={neighbors.next} />}
         <ArticleReveal />
         {/* 왼쪽 도구 레일(≥1100px) — 듣기·글자 크기·저장·공유·인쇄. */}
         {/* 웹툰 탭에서는 그림에 집중하도록 저장·공유만 남긴다(레일은 본문 칸 바깥이라 그림과 겹치지 않는다). */}
@@ -251,7 +247,6 @@ export function LensViewClient({
 
         <div className="lw" id="read-next">
           <ReadingQueue key={lens.id} lens={lens} related={queue.related} latest={queue.latest} />
-          {neighbors && <ArticleNeighborLinks articleId={lens.id} prev={neighbors.prev} next={neighbors.next} />}
         </div>
       </main>
     </ArticlePageShell>

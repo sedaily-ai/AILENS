@@ -25,9 +25,6 @@
 .rq-extra:not([open]) summary span:nth-child(2),.rq-extra[open] summary span:first-child {display:none}
 .rq-extra[open] summary svg {transform:rotate(180deg)}
 .rq :is(a,button,summary):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
-.edition #read-next .anl {background:transparent;padding:6px 0}
-.edition #read-next .anl-dir {color:#526077}
-.edition #read-next .anl-title {font-size:14px;color:#363f51}
 @media(hover:hover){
  .rq-story:hover strong,.rq .rq-all:hover {color:var(--accent)}
 }
@@ -160,4 +157,8 @@
 @container(max-width:330px){
  .rq-views button {font-size:13px}
  .rq-views {gap:8px}
+}
+@container(min-width:571px){
+ .rq .path-fan a:only-child {flex-direction:row;align-items:center;gap:20px}
+ .rq .path-fan a:only-child .path-art {flex:0 0 32%}
 }

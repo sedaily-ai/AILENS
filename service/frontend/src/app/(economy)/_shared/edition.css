@@ -209,7 +209,7 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .rail .reading-tools {flex-direction:column;gap:10px}
 .edition-credit details.tools-inline>div {flex-wrap:wrap;width:min(300px,90vw);gap:12px;justify-content:space-around;border-radius:14px}
 .tools-inline .reading-tools {width:100%}
-.edition[data-in-relay] :is(.sbar,.chn-host,.an-edge,.rail>*:not(.reading-tools)) {display:none}
+.edition[data-in-relay] :is(.sbar,.chn-host,.rail>*:not(.reading-tools)) {display:none}
 .edition .data-scene {
  position:relative;isolation:isolate;overflow:hidden;margin:36px 0;border-radius:22px;
  padding:clamp(24px,5vw,44px);background:radial-gradient(ellipse at 100% 10%,#274a93,transparent 60%),#0d1933;
@@ -271,7 +271,6 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition .reader-poll .pl-row {border-radius:9px;min-height:54px;--c:var(--blue)}
 .edition .format-links {border-block:1px solid var(--hair);gap:0}
 .edition .format-links button {border:0;font-weight:550;font-size:14px;border-radius:0;color:#455269}
-.edition .an-edge:not(:hover):not(:focus-visible) {opacity:.15}
 .edition .rail>summary,.edition .chn summary {list-style:none;cursor:pointer;color:#637085;font-size:13px;letter-spacing:-.01em}
 .edition .rail>summary {display:grid;justify-items:center;gap:7px;padding:10px 2px}
 .edition .rail>nav {display:grid;justify-items:center;gap:8px}

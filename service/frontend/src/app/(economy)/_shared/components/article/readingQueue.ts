@@ -44,21 +44,18 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
   const keys = Array.from(topics);
   const matched = keys.map(() => [] as LensCard[]);
   const sameSection: LensCard[] = [];
-  const sameCategory: LensCard[] = [];
+
   for (const card of candidates) {
     const topic = keys.findIndex(term => card.headline.includes(term));
     if (topic >= 0) {
-      if (matched[topic].length < 4) matched[topic].push(card);
+      if (matched[topic].length < 3) matched[topic].push(card);
     } else if (category && (categoryForDataLabel(card.category)?.label || card.category) === category) {
-      const group = current.subcategory && current.subcategory === card.subcategory ? sameSection : sameCategory;
-      if (group.length < 4) group.push(card);
+      if (current.subcategory && current.subcategory === card.subcategory && sameSection.length < 3) sameSection.push(card);
     }
   }
-  const related = matched.flatMap((group, i) => group.map(card => item(card, keys[i]))).slice(0, 4);
-  for (const card of [...sameSection, ...sameCategory]) {
-    if (related.length >= 4) break;
-    related.push(item(card));
-  }
+  // 주제 일치가 없을 때만 같은 세부 분야를 쓴다. 최신 글은 별도 탭으로 둔다.
+  const byTopic = matched.flatMap((group, i) => group.map(card => item(card, keys[i])));
+  const related = byTopic.length ? byTopic.slice(0, 3) : sameSection.map(card => item(card));
   // 전체는 발행순 12건. 상위 12건이 한 분야에 몰려도 다른 분야별 최신 4건까지 탐색할 수 있다.
   const taken = new Set(related.map(card => card.id));
   const latest: ReadingItem[] = [];

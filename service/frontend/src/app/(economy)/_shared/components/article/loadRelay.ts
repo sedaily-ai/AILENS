@@ -1,7 +1,7 @@
 'use server';
 
 import { fetchLensCards, loadArticle, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
-import { categoryForDataLabel } from '@ailens/domain';
+import { letterTopics } from './letterFeatures';
 import { nextPaths } from './storyDesign';
 import { readingQueue } from './readingQueue';
 
@@ -18,7 +18,7 @@ export async function loadRelay(id: string, seen: string[]) {
     editor_id:'', context:'', cover_image_url:null,
     lenses:[{label:item.label, question:item.question, bullets:item.bullets, paragraphs:item.paragraphs, keywords:item.keywords}],
   };
-  const {related, latest} = readingQueue(cards, post, seen);
-  const picks = nextPaths(related, latest, categoryForDataLabel(post.category)?.label || post.category);
+  const {related, latest} = readingQueue(cards, post, seen, letterTopics(post));
+  const picks = nextPaths(related);
   return {lens,picks,latest};
 }

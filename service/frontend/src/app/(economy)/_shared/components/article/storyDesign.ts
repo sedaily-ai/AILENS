@@ -10,21 +10,6 @@ export function metricIn(text: string) {
   return {before:text.slice(0,hit.index), value:hit[0], after:text.slice(hit.index+hit[0].length)};
 }
 
-export function nextPaths(related: ReadingItem[], latest: ReadingItem[], category?: string | null) {
-  const result: {card: ReadingItem; reason: string}[] = [];
-  function add(card: ReadingItem | undefined, reason: string) {
-    if (card) result.push({card,reason});
-  }
-  const first = related[0];
-  add(first, first && first.label !== first.category ? first.label + ' 더 읽기' : '같은 분야');
-  const fresh = latest[0];
-  const other = related.slice(1).find(item=>item.category !== category && item.label !== first?.label)
-    ?? latest.slice(1).find(item=>item.category !== category && item.category !== fresh?.category);
-  add(other, '다른 분야');
-  add(fresh, '최신 소식');
-  for (const card of [...related, ...latest]) {
-    if (result.length === 3) break;
-    if (!result.some(item => item.card.id === card.id)) add(card, card.label);
-  }
-  return result;
+export function nextPaths(related: ReadingItem[]) {
+  return related.slice(0, 3).map(card => ({card, reason: card.label + ' 더 읽기'}));
 }
