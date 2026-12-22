@@ -173,3 +173,15 @@ def test_flow_replaces_generic_angle_without_losing_exceptions():
     assert "다른 업체의 이름" not in editing_note(source)
     for suffix in (" 정부는 보도를 반박했다.", " 서울경제가 타이거리서치에 의뢰했다."):
         assert editing_note(source + suffix, local_edit=True) == editing_note(source + suffix)
+
+
+def test_local_edit_keeps_proposal_and_announcement_in_separate_slots():
+    from letter_editing import editing_note
+
+    policy = "정부가 이전을 추진한다. 심의를 거쳐 이전 계획을 발표할 예정이다. 정착 지원책을 검토한다."
+    for source, phrase in ((policy, "발표 예고와 날짜는 요약에서 뺀다"),
+                           (SOURCE, "공개일은 본문에서 발언에만 붙인다")):
+        note = editing_note(source, local_edit=True)
+        assert phrase in note and "[리드] 마지막 연결 문장" in note
+        assert phrase not in editing_note(source)
+        assert phrase not in editing_note(source, use_plan=True)
