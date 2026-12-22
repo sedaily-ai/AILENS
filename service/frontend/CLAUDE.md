@@ -6,14 +6,15 @@
 - Tailwind CSS v4
 - 상태 관리: React Context (AuthContext)
 - 데이터 페칭: useEffect + fetch (라이브러리 미사용)
-- 테스트: 없음 (리팩토링 시 동작 보존 최우선)
+- 테스트는 Vitest로 실행한다.
 
 ## 명령어
-- 린트: `npx next lint`
+- 작업 중에는 이 폴더에서 `bash scripts/check.sh src/수정파일.tsx`로 관련 파일을 확인한다.
+- 전체 검사는 `bash scripts/check.sh`로 실행한다.
 - 타입 체크: `npx tsc --noEmit`
 - 빌드: `npm run build`
 - 순수 함수 테스트: `npm run test:lens-blocks`(레터 본문 파서)
-- 수정 후 반드시 빌드 확인할 것
+- 배포할 버전은 main Docker 빌드에서 검사한다. 작업 중 로컬 빌드의 기준은 루트 CLAUDE.md를 따른다.
 
 ## 아키텍처: Feature-Sliced Design (FSD)
 
@@ -92,7 +93,7 @@ features/[feature-name]/
 2. 다른 feature 폴더 파일 절대 수정하지 않음
 3. shared/ 수정 필요 시 먼저 설명하고 승인 받기
 4. app/ 폴더는 page.tsx re-export만 수정 가능
-5. 수정 후 반드시 `npx tsc --noEmit` 실행하여 타입 에러 확인
+5. PR에서 전체 타입 검사를 통과해야 한다.
 
 ### 절대 하지 말 것
 - feature 간 직접 import
@@ -100,11 +101,11 @@ features/[feature-name]/
 - index.ts 거치지 않는 deep import
 - 기존 동작을 변경하는 리팩토링 (구조만 바꿀 것)
 
-## 리팩토링 안전 규칙 (테스트 없음 주의)
-- 현재 테스트 코드가 없으므로 동작 보존이 최우선
+## 리팩토링 안전 규칙
+- 변경 전후 동작을 비교할 테스트를 실행한다.
 - 리팩토링 = 구조 변경만, 로직 변경 없음
 - 한 번에 하나의 작업만 (파일 이동 OR 컴포넌트 분리, 둘 다 동시에 X)
-- 변경 후 반드시 빌드(`npm run build`) 성공 확인
+- 빌드 및 서버 렌더링 변경은 로컬에서도 빌드 성공을 확인한다.
 - 의심스러우면 멈추고 물어볼 것
 
 ## 코드 스타일

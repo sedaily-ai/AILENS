@@ -1,14 +1,3 @@
-# 사이트 프론트(service/frontend) 운영 배포.
-# 사람이 PC에서 돌리던 service/frontend/deploy.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
-# 배포 방법은 deploy.sh 한 곳에만 둔다(사전 확인·태그 확인·롤링·CloudFront 무효화·스모크 테스트 포함).
-# AWS 로그인은 IAM 역할 lens-frontend-deploy-gha (OIDC, AILENS main 브랜치만 허용).
-#
-# 언제 도나
-# - main 에 프론트 관련 파일이 바뀐 커밋이 들어오면(PR 병합) 자동 배포
-# - Actions 화면의 Run workflow 버튼으로 수동 배포(다시 배포할 때)
-#
-# 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
-# 그래서 배포 직전에 같은 검사(test 잡)를 다시 돌리고, 통과해야만 배포한다.
 name: Deploy frontend
 
 on:
@@ -19,76 +8,82 @@ on:
       - "packages/**"
       - "package.json"
       - "package-lock.json"
+      - ".dockerignore"
       - ".github/workflows/deploy-frontend.yml"
   workflow_dispatch:
 
 permissions:
-  id-token: write   # OIDC 토큰 발급(AWS 역할 로그인에 필요)
   contents: read
-
-concurrency:
-  group: deploy-frontend
-  cancel-in-progress: false   # 배포는 중간에 끊지 않고 앞 배포가 끝나길 기다린다
+  id-token: write
 
 jobs:
-  # ── 1. 검사: ci-frontend.yml 과 같은 단계. 실패하면 deploy 는 시작하지 않는다 ──
-  test:
+  # 앞 버전의 ECS 교체 중에도 다음 빌드를 준비한다. 밀린 빌드는 마지막 하나만 남긴다.
+  build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install (workspace)
-        run: npm ci
-
-      - name: Build shared packages
-        run: |
-          npm run build --workspace @ailens/domain
-          npm run build --workspace @ailens/api-client
-          npm run build --workspace @ailens/auth
-
-      - name: Type check
-        working-directory: service/frontend
-        run: npx tsc --noEmit
-
-      - name: Lint
-        run: npm run lint --workspace service/frontend
-
-      - name: Test
-        run: npm test --workspace service/frontend
-
-  # ── 2. 배포: 검사가 통과해야만 ──
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main'   # main 이 아닌 브랜치에서 버튼을 눌러도 배포하지 않는다
-    runs-on: ubuntu-24.04-arm             # 운영 태스크가 ARM64 라 같은 구조에서 빌드한다
-    timeout-minutes: 60
+    concurrency:
+      group: build-frontend
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     env:
-      # deploy.sh 가 요구하는 공개 주소(비밀값 아님). 사람이 배포할 때 넣던 값과 같다.
-      NEXT_PUBLIC_API_URL: https://chzwwtjtgk.execute-api.us-east-1.amazonaws.com/dev
-      NEXT_PUBLIC_CMS_API_URL: https://ailens.sedaily.ai
-      # 대화(/chat)가 실서버 API를 쓰게 한다. 시안으로 되돌리려면 demo 로 바꾼다.
-      NEXT_PUBLIC_LENS_CHAT: live
+      EXPECTED_WEB_VERSION: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: AWS login (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+      - uses: docker/setup-buildx-action@v3
+      # Dockerfile에서 한 번만 설치하고 린트·테스트와 Next 빌드(타입 검사 포함)를 병행한다.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: service/frontend/Dockerfile
+          platforms: linux/arm64
+          tags: lens-web:${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=lens-web-arm64
+          cache-to: type=gha,scope=lens-web-arm64,mode=max,ignore-error=true
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://chzwwtjtgk.execute-api.us-east-1.amazonaws.com/dev
+            NEXT_PUBLIC_CMS_API_URL=https://ailens.sedaily.ai
+            NEXT_PUBLIC_LENS_CHAT=live
+            DEPLOYMENT_VERSION=${{ env.EXPECTED_WEB_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/web-static
+          key: web-static-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: web-static-v1-
+      - name: Check the new homepage and keep previous static files
+        run: bash service/frontend/scripts/keep-static.sh "lens-web:$GITHUB_SHA" "$HOME/web-static"
+      - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::887078546492:role/lens-frontend-deploy-gha
           aws-region: us-east-1
-
-      - name: Tool versions
+      - id: publish
         run: |
-          aws --version
-          docker version --format '{{.Server.Arch}}'
-          python3 --version
+          bash service/frontend/deploy.sh --publish
+          echo "version=$EXPECTED_WEB_VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Deploy (service/frontend/deploy.sh)
-        run: bash service/frontend/deploy.sh
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: deploy-frontend
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - id: web
+        run: bash service/frontend/scripts/current-web.sh
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.web.outputs.current == 'true'
+        with:
+          role-to-assume: arn:aws:iam::887078546492:role/lens-frontend-deploy-gha
+          aws-region: us-east-1
+      - name: Roll out the verified image and check production
+        if: steps.web.outputs.current == 'true'
+        env:
+          EXPECTED_WEB_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_DIGEST: ${{ needs.build.outputs.digest }}
+        run: bash service/frontend/deploy.sh --rollout

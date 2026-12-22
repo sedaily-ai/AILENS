@@ -6,6 +6,7 @@ import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 import { LensPreviewSection } from "./sections/LensPreviewSection";
 import { LatestGridSection } from "./sections/LatestGridSection";
 import type { ReactNode } from "react";
+import { RecoverHomeFeed } from "./RecoverHomeFeed";
 
 interface Props {
   selectedGroup: MbtiGroupId;
@@ -65,8 +66,10 @@ export function NewsFeedTab({
               <div style={{ paddingBottom: 'clamp(36px, 4.4vw, 52px)' }}>
                 <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={homeIntro} />
               </div>
-            ) : (
+            ) : archiveItems.length ? (
               <LatestGridSection items={archiveItems} />
+            ) : (
+              <RecoverHomeFeed intro={homeIntro} paperDates={paperDates} />
             )}
           </div>
 

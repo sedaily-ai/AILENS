@@ -12,7 +12,7 @@
 #
 # 2026-09-04 — EC2+PM2 배포에서 ECS Fargate 멀티스테이지로 전환(사유는 git 히스토리).
 
-FROM node:22-bookworm AS builder
+FROM node:22-bookworm AS packages
 WORKDIR /repo
 
 # 1) 워크스페이스 매니페스트만 먼저 복사해 의존성 레이어를 캐시한다.
@@ -24,15 +24,24 @@ COPY service/frontend/package.json service/frontend/
 # BuildKit 캐시 마운트 — npm 다운로드 캐시를 빌드 사이에 유지(이미지엔 안 들어감).
 # 공유 패키지는 prepare 훅이 없어 install 중 빌드되지 않는다 —
 # 소스 복사 후 아래에서 프런트가 사용하는 패키지를 모두 명시적으로 빌드한다.
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 
 # 2) 전체 소스 복사 후 공유 패키지 빌드 → 프런트 빌드.
 COPY packages/ packages/
-COPY service/frontend/ service/frontend/
 # @ailens/domain 등 공유 패키지의 dist 를 먼저 만든다(프런트가 dist 를 소비).
 RUN npm run build --workspace @ailens/domain \
     && npm run build --workspace @ailens/api-client \
     && npm run build --workspace @ailens/auth
+COPY service/frontend/ service/frontend/
+
+# BuildKit이 검사와 Next 빌드를 병렬 실행한다. 한쪽이라도 실패하면 이미지가 나오지 않는다.
+FROM packages AS checks
+RUN npm run lint --workspace service/frontend \
+    && npm test --workspace service/frontend \
+    && touch /checks-passed
+
+FROM packages AS builder
+ARG DEPLOYMENT_VERSION
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_CMS_API_URL
 ARG NEXT_PUBLIC_LENS_CHAT
@@ -41,6 +50,8 @@ ENV NEXT_PUBLIC_CMS_API_URL=$NEXT_PUBLIC_CMS_API_URL
 ENV NEXT_PUBLIC_LENS_CHAT=$NEXT_PUBLIC_LENS_CHAT
 RUN --mount=type=cache,target=/repo/service/frontend/.next/cache \
     npm run build --workspace service/frontend
+
+COPY --from=checks /checks-passed /checks-passed
 
 # ---
 
