@@ -83,6 +83,14 @@ def vote_choice_count(raw: str) -> int | None:
     return None
 
 
+REPEATED_LEAD = "요약과 리드 문장이 겹친다. 출처와 조건을 지키고 리드에는 새 사례나 근거를 둔다"
+HEADING_STYLE = "소제목 한다체 — 소제목 끝의 동사를 빼고 비교 지표나 사건을 나타내는 명사구로 바꾼다: "
+
+
+def informal_headings(raw: str) -> list[str]:
+    return [line for line in _lines(raw) if _HANDA_HEAD_RE.match(line)]
+
+
 def style_problems(raw: str) -> list[str]:
     """다시 쓰게 할 문체·화면 문제. 비어 있으면 통과."""
     problems: list[str] = []
@@ -126,9 +134,9 @@ def style_problems(raw: str) -> list[str]:
         problems.append("[제목]이 두 줄 이상 — 제목 한 줄만 쓰고 덱은 [핵심 요약]에 쓴다")
 
     problems.extend(p for p in text_problems(body) if not p.startswith("금지 표현"))
-    handa_heads = [l for l in _lines(raw) if _HANDA_HEAD_RE.match(l)]
+    handa_heads = informal_headings(raw)
     if handa_heads:
-        problems.append("소제목 한다체 — 소제목 끝의 동사를 빼고 비교 지표나 사건을 나타내는 명사구로 바꾼다: " + " / ".join(h[:30] for h in handa_heads[:3]))
+        problems.append(HEADING_STYLE + " / ".join(h[:30] for h in handa_heads[:3]))
     return problems
 
 
@@ -216,7 +224,7 @@ def attribution_problems(raw: str, source: str) -> list[str]:
     if not has_denial(article):
         lead = lead_text(raw)
         if repeats_sentence(" ".join(deck), lead):
-            issues.append("요약과 리드 문장이 겹친다. 출처와 조건을 지키고 리드에는 새 사례나 근거를 둔다")
+            issues.append(REPEATED_LEAD)
         if sections and repeats_sentence(lead, sections[0].partition("\n")[2]):
             issues.append("리드와 첫 본문 문장이 겹친다. 첫 본문은 같은 사건의 다른 조건이나 반응으로 잇는다")
     for section in sections:

@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
+import letter_revision
 from bedrock_client import call_text
 from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
 from content_rules import build_content_rules
@@ -49,8 +50,22 @@ def retry_note(feedback: str) -> str:
     )
 
 
+def check_draft(output: str, article: str) -> tuple[list[str], list[str]]:
+    problems = letter_problems(output, article) + editorial_problems(output, article)
+    style = style_problems(output) + attribution_problems(output, article) + exaggeration_problems(output, article)
+    return problems, style
+
+
+def revise_once(output: str, article: str, revision: letter_revision.Revision) -> str | None:
+    response = call_text(letter_revision.GUIDE, revision.message, model=MODEL, max_tokens=500)
+    patched = letter_revision.apply_revision(output, revision, response)
+    if not patched or any(check_draft(patched, article)):
+        return None
+    return patched
+
+
 def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
-                visual_out: list | None = None, use_plan: bool = False) -> Path:
+                visual_out: list | None = None, use_plan: bool = False, local_edit: bool = False) -> Path:
     out = output_root / name
     out.mkdir(parents=True, exist_ok=True)
     article = Path(article_path).read_text(encoding="utf-8")
@@ -69,11 +84,19 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
         output = call_text(guide, base_message + (retry_note(feedback) if feedback else ""), model=MODEL, max_tokens=6000)
         output, candidates = split_visuals(output)
         output = normalize_letter(output, article)
-        problems = letter_problems(output, article) + editorial_problems(output, article)
-        # 문체·화면 검수(2026-12-20 기준선 6-2). 걸리면 다시 쓰게 하되, 마지막 시도에서도 남으면 발행은 막지 않고 로그만 남긴다.
-        style = style_problems(output) + attribution_problems(output, article) + exaggeration_problems(output, article)
+        problems, style = check_draft(output, article)
         if not problems and not style:
             break
+        if local_edit and not problems and attempt < LETTER_ATTEMPTS:
+            revision = letter_revision.prepare_revision(output, article, style)
+            if revision:
+                edited = revise_once(output, article, revision)
+                if edited:
+                    print(f"{tag} 부분 교정 통과 — {len(revision.spans)}곳")
+                    output = edited
+                else:
+                    print(f"{tag} 부분 교정 미통과, 초안 유지(사람 확인 필요) — {' / '.join(style)}")
+                break
         if attempt == LETTER_ATTEMPTS:
             if problems:
                 raise ValueError(f"{tag} " + problems[0])  # 예전과 같은 문구(로그 집계가 이 문구를 쓴다)
@@ -104,6 +127,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--plan-only", action="store_true", help="모델 호출 없이 편집 근거만 출력")
     mode.add_argument("--use-plan", action="store_true", help="비교 시험용 편집안을 적용해 생성")
+    mode.add_argument("--local-edit", action="store_true", help="단일 문체 오류에 부분 교정 시험")
     args = parser.parse_args()
     if args.plan_only:
         import json
@@ -112,4 +136,4 @@ if __name__ == "__main__":
                 zip(("summary", "lead", "body"), plan[1:])}} if plan else None
         print(json.dumps(data, ensure_ascii=False, indent=2))
         sys.exit(0)
-    run_article(args.name, args.article_path, Path(args.output_root), use_plan=args.use_plan)
+    run_article(args.name, args.article_path, Path(args.output_root), use_plan=args.use_plan, local_edit=args.local_edit)
