@@ -128,7 +128,7 @@ def style_problems(raw: str) -> list[str]:
     problems.extend(p for p in text_problems(body) if not p.startswith("금지 표현"))
     handa_heads = [l for l in _lines(raw) if _HANDA_HEAD_RE.match(l)]
     if handa_heads:
-        problems.append("소제목 한다체 — 소제목도 습니다체나 명사로 끝낸다: " + " / ".join(h[:30] for h in handa_heads[:3]))
+        problems.append("소제목 한다체 — 소제목 끝의 동사를 빼고 비교 지표나 사건을 나타내는 명사구로 바꾼다: " + " / ".join(h[:30] for h in handa_heads[:3]))
     return problems
 
 
@@ -178,6 +178,23 @@ def article_char_count(content: str) -> int:
 def is_brief_article(content: str) -> bool:
     return article_sentence_count(content) <= BRIEF_MAX_SENTENCES or article_char_count(content) < BRIEF_MIN_CHARS
 
+
+def repeats_sentence(previous: str, following: str) -> bool:
+    """앞 구간의 긴 문장을 어미 정도만 바꿔 다시 썼는지 검사한다."""
+    def triples(sentence: str) -> set[str]:
+        words = re.sub(r"[^가-힣a-z0-9]", "", sentence.lower())
+        return {words[i:i + 3] for i in range(len(words) - 2)}
+
+    before = [triples(sentence) for sentence in _SENT_SPLIT_RE.split(previous)]
+    for sentence in _SENT_SPLIT_RE.split(following):
+        current = triples(sentence)
+        if len(current) >= 25 and any(
+            len(old & current) >= 0.8 * max(len(old), len(current)) for old in before
+        ):
+            return True
+    return False
+
+
 def attribution_problems(raw: str, source: str) -> list[str]:
     """레터 입력에 명시된 취재 정보만 재작성 피드백으로 사용한다."""
     body = _body_text(raw)
@@ -196,6 +213,12 @@ def attribution_problems(raw: str, source: str) -> list[str]:
         issues.append("제목은 [제목] 뒤에 한 줄로 쓰고 개정안과 확정 사항을 구분한다")
     prose = re.split(r"^◾\s*투표", body, maxsplit=1, flags=re.M)[0]
     sections = re.split(r"^(?:◾|##)\s*", prose, flags=re.M)[1:]
+    if not has_denial(article):
+        lead = lead_text(raw)
+        if repeats_sentence(" ".join(deck), lead):
+            issues.append("요약과 리드 문장이 겹친다. 출처와 조건을 지키고 리드에는 새 사례나 근거를 둔다")
+        if sections and repeats_sentence(lead, sections[0].partition("\n")[2]):
+            issues.append("리드와 첫 본문 문장이 겹친다. 첫 본문은 같은 사건의 다른 조건이나 반응으로 잇는다")
     for section in sections:
         heading, _, detail = section.partition("\n")
         if (re.search(r"수익성|이익률", heading) and re.search(r"판매가격|판매가|단가", detail)
@@ -207,6 +230,13 @@ def attribution_problems(raw: str, source: str) -> list[str]:
                    if len(phrase) >= 12 and article.count(phrase) == 1):
                 issues.append(f"원문 {number}번 문단의 추가 안건이 결말에 섞였다. 중심 사건과 관계없는 내용만 빼고 반론과 조건은 지킨다")
                 break
+    # 같은 회사의 계좌 개설 방식이 빠지면 혜택 대상이 확대돼 보일 수 있다.
+    for company, account in re.findall(
+        r"([가-힣A-Za-z0-9]{1,16}증권)(?:은|는|이|가|에서) [^.!?\n]{0,55}?비대면 (종합계좌|계좌)를? ?(?:처음 |새로 )?개설", article
+    ):
+        if re.search(rf"{re.escape(company)}(?:은|는|이|가|에서) (?![^.!?\n]{{0,80}}비대면)"
+                     rf"[^.!?\n]{{0,55}}?{account}를? ?(?:처음 |새로 )?개설", prose):
+            issues.append(f"{company}의 비대면 {account} 개설 조건이 빠졌는지 확인하고 원문대로 쓴다")
     actor = denial_actor(article)
     if actor:
         for label, text in (("리드", lead_text(raw)), ("요약", " ".join(deck))):

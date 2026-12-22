@@ -133,3 +133,33 @@ def test_missing_title_marker_gets_feedback():
     raw = "[실제 제목]\n[리드] 발표했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다\n[핵심 요약]\n- 요약입니다."
     assert any("제목" in issue for issue in attribution_problems(raw, "본문"))
     assert not attribution_problems(raw.replace("[실제 제목]", "[제목] 실제 제목"), "본문")
+
+
+def test_opening_repetition_preserves_rebuttal_and_new_detail():
+    from letter_style import repeats_sentence
+    sentence = "정부가 오는 23일 공공기관 지방 이전 대상 기관과 지역별 배치 계획을 발표할 예정입니다."
+    assert repeats_sentence(sentence, sentence.replace("정부가", "정부는"))
+    assert not repeats_sentence(sentence, "공공기관 지방 이전 대상 기관 직원에게는 별도 지원을 검토합니다.")
+    assert not repeats_sentence("발표했습니다.", "발표했습니다.")
+    raw = f"[제목] 발표\n[리드] {sentence}\n◾ 배치 계획\n{sentence}\n◾ 투표: 질문\n① 가 ② 나 ③ 다\n[핵심 요약]\n- {sentence}"
+    assert len([p for p in attribution_problems(raw, "") if "겹친다" in p]) == 2
+    assert not any("겹친다" in p for p in attribution_problems(raw, "정부는 보도를 반박했다."))
+
+
+def test_account_channel_is_checked_per_company():
+    source = "가증권은 비대면 계좌를 처음 개설한 고객에게 지급한다. 나증권은 계좌를 개설한 고객에게 지급한다."
+    raw = "[리드] 가증권은 계좌를 처음 개설한 고객에게 지급합니다. 나증권은 비대면 계좌를 개설한 고객에게 지급합니다."
+    assert any("가증권의 비대면" in p for p in attribution_problems(raw, source))
+    assert not any("비대면" in p for p in attribution_problems(source, source))
+    assert not any("비대면" in p for p in attribution_problems(raw, "원문\n\n---\n[공용 팩트시트]\n" + source))
+
+
+def test_poll_after_glossary_survives_reader_parsing():
+    from letter_parse import parse_letters
+    from letter_editing import normalize_letter
+    poll = "◾ 투표: 질문\n① 하나 ② 둘 ③ 셋"
+    raw = "[제목] 정책\n[리드] 정책입니다.\n-- 자료: 서울경제신문\n[핵심 요약]\n- 요약입니다.\n[용어] 정책 | 뜻\n" + poll
+    fixed = normalize_letter(raw, "")
+    assert parse_letters(fixed)[-2:] == poll.splitlines()
+    assert fixed.count(poll) == 1 and normalize_letter(fixed, "") == fixed
+    assert normalize_letter(raw.replace("③", ""), "") == raw.replace("③", "")

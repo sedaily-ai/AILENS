@@ -69,7 +69,7 @@ def editing_note(source: str) -> str:
     elif commissioned_by_paper(article):
         angle = "누구를 어떻게 조사했나? 서울경제가 어느 기관에 의뢰했는지 리드나 본문에 밝힌다. 표본·기간·추정 여부와 비교 대상의 차이를 보여 준다."
     elif re.search(r"수수료|지원금|쿠폰|할인|혜택", opening) and re.search(r"면제|부과|지급|할인", article):
-        angle = "누구에게 어떻게 적용되나? 첫 문장은 실제 업체명과 고객 조건, 면제 뒤에도 내는 비용이나 혜택의 한도로 시작한다. 비교할 때 각 업체의 대상·면제 범위와 기간을 따로 밝힌다. 서로 다른 업체의 기간 차이를 한 업체가 연장한 것처럼 쓰지 않는다. 시장 통계는 배경으로 뒤에 둔다."
+        angle = "누구에게 어떻게 적용되나? 요약은 시장 배경과 경쟁 양상만 쓴다. 첫 문장은 실제 업체명과 고객 조건, 면제 뒤에도 내는 비용이나 혜택의 한도로 시작한다. 비교할 때 각 업체의 대상·면제 범위와 기간을 따로 밝힌다. 서로 다른 업체의 기간 차이를 한 업체가 연장한 것처럼 쓰지 않는다. 시장 통계는 배경으로 뒤에 둔다."
     elif re.search(r"연기됐|늦춰|미뤄|순연|앞당겨", opening):
         angle = "어느 일정이 바뀌었나? 같은 대상의 종전 일정과 새 일정을 붙여 보여 준다. 착공과 준공, 계획과 확정을 구분한다."
     elif re.search(r"개정안|시행규칙|제도화", opening) and re.search(r"허용|제한|이내", article):
@@ -79,7 +79,7 @@ def editing_note(source: str) -> str:
     elif len(re.findall(r"\d+(?:\.\d+)?\s*(?:%|억 원|조 원|달러|GW)", article)) >= 2:
         angle = "무엇과 비교할 때 의미가 있나? 첫 문장에는 서로 다르게 움직이는 지표나 가장 큰 변화 하나만 제시한다. 같은 기준의 비교값에 단위와 전망 주체를 밝히고, 요약에서 결과를 제시했으면 리드는 그 이유부터 쓴다. 소제목에 비교한 지표 이름을 그대로 쓴다. 원문에 없는 인과는 만들지 않는다."
     else:
-        angle = "무슨 일이 벌어졌나? 첫 문장에서 누구에게 무슨 일이 생기는지 쓴다. 회의 이름과 장소, 직함과 긴 인용은 뒤로 보낸다. 예정된 발표와 이미 내린 결정을 구분한다."
+        angle = "무슨 일이 벌어졌나? 요약에는 추진 주체와 현재 단계를, 첫 문장에는 누구에게 무슨 일이 생기는지 구체적 일정이나 지원 내용으로 쓴다. 회의 이름과 장소, 직함과 긴 인용은 뒤로 보낸다. 예정된 발표와 이미 내린 결정을 구분한다."
     extra = side_topics(article)
     if extra:
         numbers = ", ".join(f"{i}번({line[:24]}…)" for i, line in list(extra.items())[:3])
@@ -91,15 +91,26 @@ def editing_note(source: str) -> str:
     return (
         "\n[이번 기사 편집 방향 — 내부 참고용, 앞선 구성 지침보다 우선]\n"
         + angle + "\n질문이나 편집 지시는 출력하지 않는다. 원문 근거가 없는 요소는 생략한다. "
-        "요약은 핵심 결과, 리드는 그 결과를 이해할 구체적 사실로 역할을 나눈다. "
         "마지막 새 사실이나 온전한 인용에서 끝낸다. ‘다음 확인할 지표는’ 같은 고정 결말, "
         "같은 내용의 재요약, 근거 없는 확인 시점 예측을 붙이지 않는다."
     )
 
 
 def normalize_letter(raw: str, source: str) -> str:
-    """확정된 자료 날짜와 두 문장의 줄바꿈만 정리한다."""
+    """자료 날짜, 요약 줄바꿈, 용어 뒤에 잘못 붙은 투표 위치를 정리한다."""
     from datetime import date
+
+    # 본문 파서는 용어에서 종료한다. 질문과 보기 한 줄이 뚜렷한 경우만 이동한다.
+    glossary = re.search(r"^\[용어\]", raw, re.M)
+    polls = list(re.finditer(r"^◾ *투표[^\n]*", raw, re.M))
+    if glossary and len(polls) == 1 and polls[0].start() > glossary.start():
+        start = polls[0].start()
+        choices = re.match(r"\n[ \t]*①[^\n]*②[^\n]*③[^\n]*", raw[polls[0].end():])
+        if choices:
+            end = polls[0].end() + choices.end()
+            marker = re.search(r"^[-–—]{1,3} *자료 *[:：]", raw[:glossary.start()], re.M)
+            pos = marker.start() if marker else glossary.start()
+            raw = raw[:pos] + raw[start:end] + "\n\n" + raw[pos:start] + raw[end:]
 
     header = re.match(r"^\[원문 보도일 \(사건일과 구분\)\] (\d{4}-\d{2}-\d{2}) *$", source, re.M)
     if header:
