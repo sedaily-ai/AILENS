@@ -153,10 +153,15 @@ export function markLensListMemoStale(): void {
   for (const entry of allMemo.values()) entry.at = 0;
 }
 
-async function refreshLensListMemo(limit: number): Promise<CmsLens[]> {
+function refreshLensListMemo(limit: number): Promise<CmsLens[]> {
+  return cached(`lens:refresh:${limit}`, () => rebuildLensList(limit));
+}
+
+async function rebuildLensList(limit: number): Promise<CmsLens[]> {
   const fresh = await fetchLensPostsFromApi(limit); // 같은 limit 동시 요청은 cached()가 하나로 묶는다.
   if (fresh.length > 0) {
     lensListMemo.set(limit, { at: Date.now(), posts: fresh });
+    console.info(JSON.stringify({ event: 'web-cache', list: 'lens', limit, rows: fresh.length, keys: lensListMemo.size }));
     return fresh;
   }
   return lensListMemo.get(limit)?.posts ?? fresh;
@@ -292,7 +297,10 @@ function rebuildAll<T extends { id: string; date: string }>(key: 'lens' | 'video
   if (inFlight) return inFlight as Promise<T[]>;
   const p = build()
     .then((fresh) => {
-      if (fresh.length > 0) allMemo.set(key, { at: Date.now(), posts: fresh });
+      if (fresh.length > 0) {
+        allMemo.set(key, { at: Date.now(), posts: fresh });
+        console.info(JSON.stringify({ event: 'web-cache', list: 'all-' + key, rows: fresh.length, keys: allMemo.size }));
+      }
       return fresh.length > 0 ? fresh : ((allMemo.get(key)?.posts as T[] | undefined) ?? fresh);
     })
     .finally(() => allMemoBuilding.delete(key));

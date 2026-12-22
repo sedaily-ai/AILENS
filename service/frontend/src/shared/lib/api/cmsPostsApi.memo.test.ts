@@ -35,6 +35,22 @@ describe('lens list memo (stale-while-revalidate)', () => {
     expect((await fetchLensPosts(1000)).map((p) => p.id)).toEqual(['b', 'a']);
   });
 
+  it('shares one cache update and logs only counts for concurrent requests', async () => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      fetchMock.mockResolvedValueOnce(respond(['private-article']));
+      const [first, second] = await Promise.all([fetchLensPosts(500), fetchLensPosts(500)]);
+      expect(first).toBe(second);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(log.mock.calls[0][0])).toEqual({
+        event: 'web-cache', list: 'lens', limit: 500, rows: 1, keys: expect.any(Number),
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('keeps the old list when the background refresh fails', async () => {
     markLensListMemoStale();
     fetchMock.mockResolvedValue(new Response('down', { status: 503 }));
