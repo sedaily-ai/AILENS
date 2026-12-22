@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { NextPaths } from './NextPaths';
 import { ArrowUpRight } from 'lucide-react';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
@@ -41,11 +41,23 @@ export function useReadingRelay(root: string) {
   const [pending, setPending] = useState<ReadingItem>();
   const [failed, setFailed] = useState<ReadingItem>();
   const busy = useRef(false);
+  const [expanded,setExpanded] = useState<string[]>([]);
+  const warm = useRef<{id:string; request:ReturnType<typeof loadRelay>} | null>(null);
+  const prepare = useCallback((id:string) => {
+    const existing = entries.find(entry=>entry.card.id === id);
+    if (existing) return Promise.resolve(existing.data);
+    if (warm.current?.id === id) return warm.current.request;
+    const request = loadRelay(id,[root,...entries.map(entry=>entry.card.id)]).catch(()=>null);
+    warm.current = {id,request};
+    return request;
+  },[entries,root]);
   const tail = useRef<HTMLDivElement>(null);
   const jump = useRef(false);
   const returnPositions = useRef(new Map<string, number>());
   useEffect(() => {
     function restore() {
+      const depth = Number(location.hash.match(/^#relay-(\d+)$/)?.[1] ?? 0);
+      setExpanded(old=>old.slice(0,depth));
       const top = returnPositions.current.get(location.hash);
       if (top !== undefined) requestAnimationFrame(() => window.scrollTo({top,behavior:'instant'}));
     }
@@ -81,12 +93,22 @@ export function useReadingRelay(root: string) {
     busy.current = true;
     setFailed(undefined);
     setPending(card);
+    const preview = event.currentTarget.classList.contains('relay-preview');
+    const parent = event.currentTarget.closest('.relay-entry');
+    const source = parent ? Number(parent.id.slice('relay-'.length)) : 0;
     const origin = window.scrollY;
     const url = location.href;
     try {
-      const data = await loadRelay(card.id,[root,...entries.map(entry => entry.card.id)]);
+      const data = await prepare(card.id);
+      warm.current = null;
       if (!data) { setFailed(card); return; }
       jump.current = location.href === url && Math.abs(origin - window.scrollY) < 160;
+      const expandedId = preview && jump.current ? card.id : '';
+      if (expandedId) setExpanded(old=>{
+        const next = old.slice();
+        next[source] = expandedId;
+        return next;
+      });
       setEntries(old => [...old,{card,data}]);
       trackEvent('article_relay_open',{article_id:card.id,depth:entries.length});
     } catch {
@@ -101,12 +123,12 @@ export function useReadingRelay(root: string) {
     {entries.map((entry,i) => (
       <section className="relay-entry" tabIndex={-1} id={'relay-' + (i+1)} key={entry.card.id}>
         <RelayBody entry={entry}/>
-        <NextPaths articleId={entry.card.id} paths={entry.data.picks} latest={entry.data.latest} open={append}/>
+        <NextPaths prepare={prepare} expanded={expanded[i+1] || ''} articleId={entry.card.id} paths={entry.data.picks} latest={entry.data.latest} open={append}/>
       </section>
     ))}
     {(pending || failed) && <div className="relay-status" role="status">
       {pending ? '다음 레터를 불러오는 중…' : failed && <a href={failed.href}>불러오지 못했어요. 기사 페이지에서 읽기 ↗</a>}
     </div>}
   </div>;
-  return {append,stream};
+  return {append,stream,prepare,expanded:expanded[0] || ''};
 }

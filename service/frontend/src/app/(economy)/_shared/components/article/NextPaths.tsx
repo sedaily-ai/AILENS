@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { RelayPreview, type Prepare } from './RelayPreview';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
@@ -85,14 +86,17 @@ function Latest({items,open,map}:{items:ReadingItem[];open: Open;map:boolean}) {
 
 const views = ['추천','최신','분야별'] as const;
 
-export function NextPaths({paths,latest,open,articleId,root=false}: {
+export function NextPaths({paths,latest,open,articleId,prepare,expanded,root=false}: {
   paths: ReturnType<typeof nextPaths>;
   latest: ReadingItem[];
   open: Open;
   articleId: string;
+  prepare: Prepare;
+  expanded: string;
   root?: boolean;
 }) {
   const [view,setView] = useState<typeof views[number]>(paths.length ? '추천' : '최신');
+  const [reopen,setReopen] = useState(false);
   if (!paths.length && !latest.length) return null;
   const select: Open = (event,card) => {
     open(event,card);
@@ -102,6 +106,8 @@ export function NextPaths({paths,latest,open,articleId,root=false}: {
     });
   };
   return <section id={root ? 'letter-map' : undefined} className="lens-paths" aria-label="이어서 읽기">
+    {view === '추천' && paths[0]?.card.id === expanded && !reopen ?
+      <button type="button" className="preview-return" onClick={()=>setReopen(true)}>다른 추천 보기</button> : <>
     <div className="rq-heading">
       <h2>이어서 읽기</h2>
       {latest.length > 0 && <div className="rq-views" role="group" aria-label="읽을 글 고르기">
@@ -112,17 +118,15 @@ export function NextPaths({paths,latest,open,articleId,root=false}: {
     </div>
     {view === '추천' ? (
       <div className="path-fan">
-        {paths.map(({card,reason}) => (
-          <a key={card.id} href={card.href} onClick={event=>select(event,card)}>
-            <span className="path-art">{card.photo && <Image src={card.photo} alt="" fill sizes="(max-width:640px) 94px, 230px"/>}</span>
-            <span className="path-info">
-              <span className="path-reason">{reason}</span>
-              <strong>{card.title}</strong>
-              <span className="path-meta">{card.category} · {card.date.slice(0,5)}</span>
-            </span>
+        <RelayPreview key={paths[0].card.id} card={paths[0].card} prepare={prepare} open={select}/>
+        {paths.slice(1).map(({card}) => (
+          <a key={card.id} className="preview-other" href={card.href} onClick={event=>select(event,card)}>
+            <Artwork card={card}/>
+            <span><small>{card.label} · {card.date.slice(0,5)}</small>{card.title}</span>
           </a>
         ))}
       </div>
     ) : <Latest key={view} items={latest} map={view === '분야별'} open={select}/>}
+    </>}
   </section>;
 }
