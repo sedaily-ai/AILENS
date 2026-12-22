@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { displayHeadline } from '@ailens/domain';
 import Link from 'next/link';
-import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import type { CmsLens, LensCard } from '@/shared/lib/api/cmsPostsApi';
 import type { TodayLetterCardLike } from '@/shared/lib/api/todayLettersApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
@@ -15,7 +15,7 @@ import { categoryForDataLabel, displayCategoryLabel } from '@ailens/domain';
 
 const SERIF = '"Noto Serif KR", serif';
 
-function dateShort(l: CmsLens): string {
+function dateShort(l: LensCard): string {
   return kstDateTimeLabel(l.published_at) ?? l.date.replaceAll('-', '.');
 }
 
@@ -75,7 +75,7 @@ export function ArticleTags({ lens }: { lens: CmsLens }) {
 }
 
 /** "{카테고리} 더 보기" — 같은 카테고리 최신 글: 큰 1건 + 작은 2건. */
-export function MoreInCategory({ lens, items }: { lens: CmsLens; items: CmsLens[] }) {
+export function MoreInCategory({ lens, items }: { lens: CmsLens; items: LensCard[] }) {
   if (items.length === 0 || !lens.category) return null;
   const [lead, ...rest] = items;
   const leadPhoto = pickLensPhoto(lead);
@@ -123,7 +123,7 @@ export function MoreInCategory({ lens, items }: { lens: CmsLens; items: CmsLens[
 }
 
 /** "관련 기사" — 같은 하위 카테고리 글. */
-export function RelatedArticles({ items }: { items: CmsLens[] }) {
+export function RelatedArticles({ items }: { items: LensCard[] }) {
   if (items.length === 0) return null;
   return (
     <section className="af-sec" aria-labelledby="af-rel">

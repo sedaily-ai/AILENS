@@ -13,10 +13,9 @@ import { DateRangeFilter } from '@/shared/ui/list/DateRangeFilter';
 import { kstTodayStr } from '@/shared/lib/date/date';
 import { HomeSideBar } from '@/widgets/HomeSideBar';
 import { buildHeaderTabs, type HeaderTabKey } from '@/shared/lib/headerTabs';
-import { fetchCmsPosts, fetchLensPosts } from '@/shared/lib/api/cmsPostsApi';
-import { buildArchiveItems, PAGE_SIZE, type ArchiveItem } from '@/shared/lib/content/archiveItems';
+import type { ArchiveItem } from '@/shared/lib/content/archiveItems';
 import { usePageSizePagination } from '@/shared/hooks/usePageSizePagination';
-import { categoryMatches, type EconCategoryConfig } from '@ailens/domain';
+import type { EconCategoryConfig } from '@ailens/domain';
 import { econSubcategoriesFor } from '@ailens/domain';
 import { categoryArchiveHref, readCategoryArchiveState, type CategoryArchiveState } from './categoryArchiveUrl';
 import type { TodayLetterCardLike } from '@/shared/lib/api/todayLettersApi';
@@ -73,19 +72,16 @@ export function CategoryArchiveClient({
   };
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([fetchCmsPosts('letters', undefined, PAGE_SIZE), fetchLensPosts()]).then(
-      ([letters, lens]) => {
-        if (cancelled) return;
-        // EconomyCategoryPage.tsx(서버 최초 fetch)와 같은 규칙 — 새 이름과 옛 이름이 섞여 있어 categoryMatches로 비교한다.
-        const all = buildArchiveItems(letters, [], [], lens).filter((it) => categoryMatches(config, it.category));
-        if (all.length > 0) setItems(all);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [config]);
+    const controller = new AbortController();
+    // 이미 그린 SSR 목록을 유지한 채 현재 분류만 갱신한다.
+    void fetch(`/api/public/categories/${config.slug}`, { signal: controller.signal })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.items) && data.items.length) setItems(data.items);
+      })
+      .catch(() => { /* 연결 실패나 이동 시 서버가 그린 목록을 유지한다. */ });
+    return () => controller.abort();
+  }, [config.slug]);
 
   const subTabValues = econSubcategoriesFor(config.slug).filter((sub) =>
     sub === activeSub || items.some((it) => it.subcategory === sub),

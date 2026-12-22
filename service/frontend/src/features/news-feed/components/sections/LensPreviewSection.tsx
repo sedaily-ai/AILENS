@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ArticlePending } from '@/shared/ui/effects/ArticlePending';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fetchLensPosts, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
@@ -334,7 +335,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       <div className="sp-page">
         <div className="sp-main">
           {/* ① 톱기사 제목 — 굵은 고딕, 왼쪽 단 폭 전체 */}
-          <Link href={hHref!} prefetch className="sp-lead-h lz-h">{paperHeadline(h.headline)}</Link>
+          <Link href={hHref!} prefetch className="sp-lead-h lz-h">{paperHeadline(h.headline)}<ArticlePending /></Link>
           {/* ② 부제 단 + 사진 뉴스 */}
           <div className={`sp-lead-row${photo ? '' : ' no-photo'}`}>
             <Link href={hHref!} prefetch className="sp-deck-col">
@@ -347,6 +348,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               <FillBody>{leadFit.take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
               <span className="sp-byline">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
               <span className="sp-more">기사 전문 <span aria-hidden>→</span></span>
+              <ArticlePending />
             </Link>
             {photo && (
               <Link href={hHref!} prefetch className="sp-photo">
@@ -355,6 +357,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
                   <ArticleLenses slug={h.id} formats={lensFormats(h)} headline={h.headline} sentences={lensSentences(h)} />
                 </span>
+                <ArticlePending />
               </Link>
             )}
           </div>
@@ -378,6 +381,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                     ))}
                     <FillBody>{fitParas(bodySentences(second), FIT.second).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
                     <span className="sp-byline">{kstDateTimeLabel(second.published_at) ?? second.date.replaceAll('-', '.')}</span>
+                    <ArticlePending />
                   </Link>
                 );
               })}
@@ -402,6 +406,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
                 {fitParas(bodySentences(sideTop), sidePhoto ? FIT.sidePhoto : FIT.sideNoPhoto).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
               </span>
               <span className="sp-byline">{kstDateTimeLabel(sideTop.published_at) ?? sideTop.date.replaceAll('-', '.')}</span>
+              <ArticlePending />
             </Link>
           )}
           {/* ⑤ 타임머신 — 오른쪽 단 아래 빈 곳에 같은 날짜의 10·20·30년 전 서울경제 1면. */}
@@ -751,6 +756,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             {variant === 'archive' ? headerAction : (
               <Link href={viewDay ?? hero?.date ? `/paper/${viewDay ?? hero?.date}` : '/paper'} className="lz-mast-link flex-shrink-0">
                 전체 보기 →
+                <ArticlePending />
               </Link>
             )}
           </div>

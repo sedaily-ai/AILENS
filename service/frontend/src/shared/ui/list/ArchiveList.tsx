@@ -2,6 +2,7 @@
 
 // 콘텐츠 타입별 전용 페이지(레터/칼럼/영상/카테고리/전체) 공통 리스트 렌더러. 날짜 그룹 + 넉넉한 여백 + 헤드라인 줄바꿈 허용 + 썸네일 우측 배치.
 import Link from 'next/link';
+import { ArticlePending } from '@/shared/ui/effects/ArticlePending';
 import Image from 'next/image';
 import type { ArchiveItem } from '@/shared/lib/content/archiveItems';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
@@ -119,6 +120,7 @@ function ArchiveRow({ item, showCategory }: { item: ArchiveItem; showCategory?: 
     return (
       <Link key={item.key} href={item.href} className="ar-link" style={rowStyle}>
         {content}
+        <ArticlePending />
       </Link>
     );
   }

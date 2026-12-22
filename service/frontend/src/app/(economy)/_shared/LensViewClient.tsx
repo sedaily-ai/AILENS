@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import { displayHeadline, seoHeadline } from '@ailens/domain';
 import Link from 'next/link';
-import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import type { CmsLens, LensCard } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import {
@@ -61,8 +61,8 @@ export function LensViewClient({
 }: {
   slug: string;
   initialLens?: CmsLens | null;
-  otherLens?: CmsLens[];
-  relatedLens?: CmsLens[];
+  otherLens?: LensCard[];
+  relatedLens?: LensCard[];
   neighbors?: { prev: ArticleNeighbor | null; next: ArticleNeighbor | null };
   initialHotLetters?: TodayLetterCardLike[];
 }) {

@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import { fetchCmsPosts, fetchLensPosts } from '@/shared/lib/api/cmsPostsApi';
+import { fetchCategoryItems } from '@/shared/lib/content/categoryItems';
 import { fetchFollowingLetters } from '@/shared/lib/api/todayLettersApi';
-import { buildArchiveItems, PAGE_SIZE } from '@/shared/lib/content/archiveItems';
 import { buildCategoryMetadata, buildCategoryPageNMetadata, buildCategoryJsonLd } from '@/shared/lib/seo/meta/buildCategoryPageMeta';
 import { CategoryArchiveClient } from './CategoryArchiveClient';
-import { categoryMatches, ECON_CATEGORIES } from '@ailens/domain';
+import { ECON_CATEGORIES } from '@ailens/domain';
 import type { HeaderTabKey } from '@/shared/lib/headerTabs';
 
 // 카테고리 아카이브(증시/부동산/산업/금융·정책/국제/문화)는 fetch→filter→JSON-LD→렌더 로직이 같고 slug만 다르다.
@@ -24,19 +23,13 @@ export function buildEconomyCategoryMetadata(slug: string, page = 1): Metadata {
 export async function EconomyCategoryPage({ slug, page = 1 }: { slug: string; page?: number }) {
   const config = configFor(slug);
   // 우측 사이드바 "요즘 가장 많이 읽힌 글" 서버 프리페치. app/page.tsx(홈)와 같은 이유로, 클라이언트 fetch만 쓰면 첫 페인트에 섹션이 보이지 않는다.
-  const [letters, lens, hotLetters] = await Promise.all([
-    fetchCmsPosts('letters', undefined, PAGE_SIZE),
-    fetchLensPosts(),
-    fetchFollowingLetters(10),
-  ]);
-  // 글의 category는 새 이름과 옛 이름('증시', '금융·정책')이 섞여 있을 수 있어 categoryMatches로 비교한다(econCategories.ts 참조).
-  const items = buildArchiveItems(letters, [], [], lens).filter((it) => categoryMatches(config, it.category));
+  const [items, hotLetters] = await Promise.all([fetchCategoryItems(config), fetchFollowingLetters(10)]);
   const jsonLd = buildCategoryJsonLd(config, items);
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <CategoryArchiveClient
         config={config}
