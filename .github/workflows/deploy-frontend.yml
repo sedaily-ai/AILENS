@@ -32,22 +32,17 @@ jobs:
       version: ${{ steps.publish.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      # Dockerfile에서 한 번만 설치하고 린트·테스트와 Next 빌드(타입 검사 포함)를 병행한다.
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: service/frontend/Dockerfile
-          platforms: linux/arm64
-          tags: lens-web:${{ github.sha }}
-          load: true
-          cache-from: type=gha,scope=lens-web-arm64
-          cache-to: type=gha,scope=lens-web-arm64,mode=max,ignore-error=true
-          build-args: |
-            NEXT_PUBLIC_API_URL=https://chzwwtjtgk.execute-api.us-east-1.amazonaws.com/dev
-            NEXT_PUBLIC_CMS_API_URL=https://ailens.sedaily.ai
-            NEXT_PUBLIC_LENS_CHAT=live
-            DEPLOYMENT_VERSION=${{ env.EXPECTED_WEB_VERSION }}
+      # 네이티브 ARM 러너에서 직접 빌드한다. 전체 중간 레이어를 원격에 업로드하지 않는다.
+      - name: Build and test web image
+        env:
+          NEXT_PUBLIC_API_URL: https://chzwwtjtgk.execute-api.us-east-1.amazonaws.com/dev
+          NEXT_PUBLIC_CMS_API_URL: https://ailens.sedaily.ai
+          NEXT_PUBLIC_LENS_CHAT: live
+        run: |
+          docker build --platform linux/arm64 -t "lens-web:$GITHUB_SHA" \
+            --build-arg NEXT_PUBLIC_API_URL --build-arg NEXT_PUBLIC_CMS_API_URL \
+            --build-arg NEXT_PUBLIC_LENS_CHAT --build-arg DEPLOYMENT_VERSION="$EXPECTED_WEB_VERSION" \
+            -f service/frontend/Dockerfile .
       - uses: actions/cache@v4
         with:
           path: ~/web-static
