@@ -23,3 +23,8 @@ it('연결된 주제와 다른 분야 및 최신 글을 중복 없이 보여 준
   expect(nextPaths([],[],null)).toEqual([]);
   expect(nextPaths([],[card('5','경제')],'경제')).toHaveLength(1);
 });
+
+it('한 분야에 몰려도 서로 다른 글 세 편을 추천한다', () => {
+  const cards = ['1','2','3','4'].map(id=>card(id,'경제'));
+  expect(nextPaths([],cards,'경제').map(p=>p.card.id)).toEqual(['1','2','3']);
+});

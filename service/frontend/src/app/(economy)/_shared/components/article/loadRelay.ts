@@ -20,5 +20,5 @@ export async function loadRelay(id: string, seen: string[]) {
   };
   const {related, latest} = readingQueue(cards, post, seen);
   const picks = nextPaths(related, latest, categoryForDataLabel(post.category)?.label || post.category);
-  return {lens,picks};
+  return {lens,picks,latest};
 }

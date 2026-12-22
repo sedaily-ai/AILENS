@@ -97,13 +97,11 @@ export function useReadingRelay(root: string) {
     }
   }
 
-  const seen = new Set(entries.map(entry=>entry.card.id));
   const stream = <div ref={tail} className="relay-stream" data-own-swipe>
     {entries.map((entry,i) => (
       <section className="relay-entry" tabIndex={-1} id={'relay-' + (i+1)} key={entry.card.id}>
         <RelayBody entry={entry}/>
-        <NextPaths paths={entry.data.picks.filter(({card})=>!seen.has(card.id))} open={append}/>
-        <a className="relay-back" href="#letter-map">최신 레터로 돌아가기 ↑</a>
+        <NextPaths articleId={entry.card.id} paths={entry.data.picks} latest={entry.data.latest} open={append}/>
       </section>
     ))}
     {(pending || failed) && <div className="relay-status" role="status">

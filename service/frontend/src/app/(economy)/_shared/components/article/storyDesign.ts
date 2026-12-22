@@ -22,5 +22,9 @@ export function nextPaths(related: ReadingItem[], latest: ReadingItem[], categor
     ?? latest.slice(1).find(item=>item.category !== category && item.category !== fresh?.category);
   add(other, '다른 분야');
   add(fresh, '최신 소식');
+  for (const card of [...related, ...latest]) {
+    if (result.length === 3) break;
+    if (!result.some(item => item.card.id === card.id)) add(card, card.label);
+  }
   return result;
 }

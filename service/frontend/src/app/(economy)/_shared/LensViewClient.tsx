@@ -184,7 +184,7 @@ export function LensViewClient({
           </header>
           <div className="edition-credit">
             {sourceLink}
-            {queue.latest.length > 0 && <a className="map-shortcut" href="#letter-map">최신 레터 ↓</a>}
+            {(queue.latest.length > 0 || queue.related.length > 0) && <a className="map-shortcut" href="#letter-map">이어서 읽기 ↓</a>}
             <details className="tools-inline">
               <summary>읽기 설정 · 공유</summary>
               <div>
