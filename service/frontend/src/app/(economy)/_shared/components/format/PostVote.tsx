@@ -1,5 +1,6 @@
 'use client';
 
+import { ChartNoAxesColumn, UsersRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { castPostVote, fetchPostVote, type PostVoteState } from '@/shared/lib/api/postVoteApi';
 import { getVoterId } from '@/shared/lib/device/voterId';
@@ -34,8 +35,8 @@ export function PostVote({ slug, title, choices }: { slug: string; title: string
     if (!id) return setFailed(true);
     setFailed(false);
     const prev = state;
+    setPending(key);
     if (prev.my_choice) setState(applyChoice(prev, key)); // 이미 투표했으면 화면을 먼저 옮기고
-    else setPending(key); // 첫 투표는 고른 즉시 체크를 보여 주고, 집계가 오면 막대가 차오른다
     const next = await castPostVote(slug, id, key);
     setPending(null);
     if (!next) {
@@ -47,11 +48,20 @@ export function PostVote({ slug, title, choices }: { slug: string; title: string
   }
 
   const total = state.counts ? Object.values(state.counts).reduce((a, b) => a + b, 0) : 0;
-  const note = failed ? '지금은 투표를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요' : state.my_choice ? `${total}명이 참여했어요 · 다른 보기를 눌러 바꿀 수 있어요` : '하나를 고르면 다른 독자들의 선택을 볼 수 있어요';
+  const question = title.replace(/^투표[\s:：]+/, '').trim() || title;
+  const note = failed ? '저장하지 못했어요. 다시 선택해 주세요.'
+    : pending ? '선택을 저장하고 있어요.'
+    : state.my_choice ? '다른 보기를 누르면 선택을 바꿀 수 있어요.'
+    : '하나를 선택하면 투표 결과가 보여요.';
   return (
-    <div className="lread-box lread-box-vote">
-      <div className="lread-box-title">{title}</div>
+    <section id="reader-vote" className="reader-poll" aria-label="독자 투표">
+      <div className="poll-head">
+        <strong><ChartNoAxesColumn size={19} strokeWidth={3} aria-hidden/>독자 투표</strong>
+        {state.counts && <span><UsersRound size={16} aria-hidden/>{total.toLocaleString('ko-KR')}명 참여</span>}
+      </div>
+      <div className="poll-question">{question}</div>
       <PollOptions
+        ariaLabel={question}
         options={choices.map((label, i) => ({ key: `o${i + 1}`, label }))}
         myChoice={state.my_choice}
         counts={state.counts}
@@ -59,6 +69,6 @@ export function PostVote({ slug, title, choices }: { slug: string; title: string
         onPick={pick}
         note={note}
       />
-    </div>
+    </section>
   );
 }

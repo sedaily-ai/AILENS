@@ -37,6 +37,7 @@ import { ArticleToTop } from './components/article/ArticleToTop';
 import { ArticleToolRail } from './components/article/ArticleToolRail';
 import { ArticleSaveButton, ArticleSaveToast, useArticleSaveAction } from './components/article/ArticleSaveButton';
 import { ArticleNeighborLinks, ArticleNeighborNav, type ArticleNeighbor } from './components/article/ArticleNeighborNav';
+import { ArrowUpRight } from 'lucide-react';
 import './edition.css';
 import { LENS_VIEW_CSS } from './lensViewStyles';
 import { ReadingQueue } from './components/article/ArticleFooterSections';
@@ -229,26 +230,16 @@ export function LensViewClient({
               />
             ))}
 
-            {/* 구획 마감 — 네 시선이 같은 기사에서 나왔음을 출처 한 줄로 닫는다. */}
-            <div style={{ marginTop: 32 }}>
-              <div className="rule" />
-              <p style={{ marginTop: 32, fontSize: 14, color: '#4b5563', lineHeight: 1.65, wordBreak: 'keep-all' }}>
-                {feature ? '웹툰·팟캐스트·영상은 최초 보도를 바탕으로 제작했습니다. 이후 반영된 내용은 레터에서 확인할 수 있습니다.' : '이 기사에서 제공하는 형식은 같은 원문을 바탕으로 만들었습니다.'}
-              </p>
-            </div>
-
-            <a
-              href={`https://www.google.com/preferences/source?q=${new URL(SITE_URL).host}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pill"
-            >
-              <GoogleIcon className="w-3.5 h-3.5" />
-              구글 검색 선호 출처로 추가
-            </a>
-
-            {/* AI 생성 콘텐츠 고지 */}
-            <AiDisclaimer sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />
+            <footer className="article-end">
+              {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도를 바탕으로 제작했습니다. 이후 반영된 내용은 레터에서 확인할 수 있습니다.</p>}
+              <a className="google-source" href={`https://www.google.com/preferences/source?q=${new URL(SITE_URL).host}`}
+                target="_blank" rel="noopener noreferrer">
+                <GoogleIcon className="size-6 shrink-0" />
+                <span>구글 검색에서 <strong>AI LENS</strong>를 선호 출처로 추가</span>
+                <ArrowUpRight size={19} aria-hidden />
+              </a>
+              <AiDisclaimer compact sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />
+            </footer>
           </div>
           </div>
         )}

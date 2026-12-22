@@ -13,10 +13,12 @@ import { trackEvent } from '@/shared/lib/tracking/trackEvent';
  * 검증하러 갔는지 가를 수 없으며(별도 정성 신호 필요), 원문으로 이탈하는 빈도를 잡는 용도다.
  */
 export function AiDisclaimer({
+  compact,
   sourceUrl,
   articleId,
   format,
 }: {
+  compact?: boolean;
   sourceUrl?: string | null;
   articleId?: string;
   format?: string;
@@ -24,6 +26,16 @@ export function AiDisclaimer({
   const handleSourceClick = () => {
     if (articleId) trackEvent('source_link_click', { article_id: articleId, format: format ?? null });
   };
+  if (compact) return (
+    <div className="source-info">
+      <div>
+        {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={handleSourceClick}>서울경제 원문 보기 ↗</a>}
+        <Link href="/terms#content-disclaimer">이용 정책</Link>
+        <Link href="/about">AI LENS 소개</Link>
+      </div>
+      <p>서울경제 기사를 AI가 재구성했습니다. 표현과 세부 내용이 다를 수 있으니 투자 등 중요한 판단 전에는 원문을 확인해 주세요.</p>
+    </div>
+  );
   return (
     <div
       style={{
