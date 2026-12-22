@@ -67,8 +67,8 @@ export function buildCategoryPageNMetadata(config: EconCategoryConfig, page: num
   };
 }
 
-export function buildCategoryJsonLd(config: EconCategoryConfig, items: ArchiveItem[]) {
-  const url = `${SITE_URL}/${config.slug}`;
+export function buildCategoryJsonLd(config: EconCategoryConfig, items: ArchiveItem[], page = 1) {
+  const url = `${SITE_URL}/${config.slug}${page > 1 ? `/page/${page}` : ''}`;
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -90,7 +90,6 @@ export function buildCategoryJsonLd(config: EconCategoryConfig, items: ArchiveIt
       '@type': 'ItemList',
       itemListElement: items
         .filter((it) => it.href)
-        .slice(0, 20)
         .map((it, i) => ({
           '@type': 'ListItem',
           position: i + 1,

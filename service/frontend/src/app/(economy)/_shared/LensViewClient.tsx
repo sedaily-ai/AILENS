@@ -13,7 +13,7 @@ import {
   pickLensPhoto,
   READING_ACCENT,
 } from '@/shared/constants/lensPerspectives';
-import type { TodayLetterCardLike } from '@/shared/lib/api/todayLettersApi';
+import type { LatestArticleLink } from '@/shared/lib/api/todayLettersApi';
 import { ArticlePageShell } from '@/widgets/ArticlePageShell';
 import { GoogleIcon } from '@/shared/ui/icons/SocialShareIcons';
 import { ArticleShareButton } from '@/shared/ui/article/ArticleShareButton';
@@ -64,7 +64,7 @@ export function LensViewClient({
   otherLens?: LensCard[];
   relatedLens?: LensCard[];
   neighbors?: { prev: ArticleNeighbor | null; next: ArticleNeighbor | null };
-  initialHotLetters?: TodayLetterCardLike[];
+  initialHotLetters?: LatestArticleLink[];
 }) {
   const { lens, active, count, dir, showDesc, mediaDur, noteDur, tabRefs, select, onTabKeyDown } = useLensFormatTabs(slug, initialLens);
   // 기사 저장 — 레일과 좁은 화면 도구 줄이 같은 상태를 쓰도록 한 번만 만든다(상태 확인 요청도 한 번).

@@ -2,7 +2,7 @@ import Image from 'next/image';
 import { displayHeadline } from '@ailens/domain';
 import Link from 'next/link';
 import type { CmsLens, LensCard } from '@/shared/lib/api/cmsPostsApi';
-import type { TodayLetterCardLike } from '@/shared/lib/api/todayLettersApi';
+import type { LatestArticleLink } from '@/shared/lib/api/todayLettersApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensCategorySlug, lensPath } from '@ailens/domain';
@@ -147,7 +147,7 @@ export function RelatedArticles({ items }: { items: LensCard[] }) {
 }
 
 /** "최신 기사" — 본문 폭 안에 배치한 최신 글 목록. */
-export function MostRead({ items }: { items: TodayLetterCardLike[] }) {
+export function MostRead({ items }: { items: LatestArticleLink[] }) {
   if (!items || items.length === 0) return null;
   return (
     <section className="af-sec" aria-labelledby="af-most">
