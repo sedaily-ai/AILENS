@@ -1,5 +1,6 @@
 'use client';
 
+import { PaperMuseum } from './PaperMuseum';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowDown, Bookmark, Check, PenLine, X, ZoomIn } from 'lucide-react';
@@ -73,6 +74,7 @@ export function ChristmasRoom({ born }: { born: number | null }) {
         </div>
       </div>
     </section>
+    <PaperMuseum topic="cur-christmas" />
     <section ref={reader} className={s.reader} aria-label="성탄 전야의 기록">
       <nav ref={timeline} aria-label="12월 24일 지면 선택">
         {eves.map((eve, i) => <button key={eve.year} aria-current={index === i ? 'step' : undefined} data-past={i < index} onClick={() => go(i)}>{eve.year}</button>)}

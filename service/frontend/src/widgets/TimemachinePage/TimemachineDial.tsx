@@ -2,25 +2,28 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Pause, Play, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Bookmark, Dices, Hand, ZoomIn, X } from 'lucide-react';
+import { ChevronDown, Pause, Play, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Hand, ZoomIn, X } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
 import { CurationShelf, MyVaultPreview, memoryRootClass, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
+import { frontArticleHref } from '@/features/news-feed/components/birthday/lib/birthdayFrontPage';
+import { sources, archiveYears, sceneImage } from '@/features/news-feed/components/memory/data/dialStories';
+import { DateReels, InkIcon } from './InkControls';
+import { drawDate, scrollTarget } from '@/features/news-feed/components/memory/data/paperCalendar';
+import { RelatedEditions } from '@/features/news-feed/components/memory/RelatedEditions';
 import { PageTurn } from './PageTurn';
 import s from './Dial.module.css';
 import controls from './DialControls.module.css';
 
 /** 다이얼 카드 목록 — 해마다 한 장. 큐레이션된 해(창간·월드컵 등)는 그 날짜와 이름을 쓰고, 나머지는 대표 지면(보통 8월 1일). */
 const issues: readonly (readonly [string, string, string])[] = DIAL_YEAR_DATES.map(([year, rep]) => {
-  const c = curated.find(([day]) => day.startsWith(year + '-'));
-  if (c) return [c[0], c[1], c[2]] as const;
-  const [, m, d] = rep.split('-');
-  return rep.endsWith('-08-01')
-    ? ([rep, `창간 ${year - 1960}주년`, '8월 1일 지면'] as const)
-    : ([rep, '', `${Number(m)}월 ${Number(d)}일 지면`] as const);
+  const scene = sources.get(year);
+  if (!scene) return [rep, '', '서울경제 1면'] as const;
+  const tag = archiveYears.has(year) ? (scene.articleId ? '기사' : '지면') : scene.source;
+  return [scene.date, tag, scene.title] as const;
 });
 /** 배경 시대 사진 — 그 해 사진이 없으면 그 해 이전의 가장 가까운 큐레이션 연도를 쓴다. */
 const eraYears = curated.map(([day]) => Number(day.slice(0, 4)));
@@ -72,7 +75,8 @@ export function TimemachineDial() {
   const [index, setIndex] = useState(0);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState(false);
-  const [drawing, setDrawing] = useState(false);
+  const [reel, setReel] = useState<string | null>(null);
+  const drawing = reel !== null;
   const [picked, setPicked] = useState(false);
   const [exact, setExact] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -87,6 +91,7 @@ export function TimemachineDial() {
   const zoomPaper = useRef<HTMLImageElement>(null);
   const flight = useRef<Animation | null>(null);
   const [landing, setLanding] = useState<string | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
   const [still, setStill] = useState(false);
   useEffect(() => () => flight.current?.cancel(), []);
   const [zoom, setZoom] = useState(false);
@@ -104,8 +109,14 @@ export function TimemachineDial() {
   const drawingRef = useRef(false);
   const [dialDate, dialTag, dialTitle] = issues[index];
   const date = exact ?? dialDate;
-  const era = eraOf(Number(date.slice(0, 4)));
-  const background = era === 1960 ? 'seoul-1960-street' : 'eras/' + era;
+  const year = Number(date.slice(0, 4));
+  const annual = year !== 1960 && sources.has(year);
+  const source = sources.get(year);
+  const sourceDialog = useRef<HTMLDialogElement>(null);
+  const articleUrl = source?.articleId ? frontArticleHref({ news_id: source.articleId, original_link: '' }) : null;
+  const era = annual ? year : eraOf(year);
+  const print = annual || era === 1960;
+  const artwork = `url(${sceneImage(era)})`;
   const markReady = useCallback((day: string, src?: string) => {
     setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
     if (src) setLoadedSrc(prev => prev[day] === src ? prev : { ...prev, [day]: src });
@@ -285,6 +296,7 @@ export function TimemachineDial() {
   /** 날짜로 바로 이동한다. 그날 지면이 없으면 가장 가까운 발행일(앞뒤 7일)로 옮기고 알린다. */
   const applyDate = useCallback(
     async (target: string, dir = 0) => {
+      if (drawingRef.current) return null;
       const id = ++applyId.current;
       const show = (day: string, message: string) => {
         const near = issues.reduce((best, [d], i) => (Math.abs(Date.parse(d) - Date.parse(day)) < Math.abs(Date.parse(issues[best][0]) - Date.parse(day)) ? i : best), 0);
@@ -326,23 +338,53 @@ export function TimemachineDial() {
     [today],
   );
 
-  /** 아무 날 — 1960년 8월 1일부터 오늘 사이의 무작위 날짜로 간다. */
-  async function randomDay() {
+  function randomDay() {
     if (drawingRef.current) return;
+    const day = drawDate(date, today);
+    if (!day) return;
+    applyId.current++;
+    if (typing.current) clearTimeout(typing.current);
+    setPreview(null);
+    setNotice('');
+    const reveal = () => {
+      drawingRef.current = false;
+      setReel(null);
+      void applyDate(day);
+      setPicked(true);
+    };
+    if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) return reveal();
     drawingRef.current = true;
-    setDrawing(true);
-    const from = Date.parse(FIRST_DAY);
-    const to = Date.parse(today);
-    for (let tries = 0; tries < 6; tries++) {
-      const day = new Date(from + Math.random() * (to - from)).toISOString().slice(0, 10);
-      if (await applyDate(day)) {
-        setPicked(true);
-        break;
-      }
-    }
-    drawingRef.current = false;
-    setDrawing(false);
+    setReel(day);
+    timers.current.push(window.setTimeout(reveal, 1800));
   }
+
+  const wheel = useRef({ sum: 0, time: 0, moved: 0, part: -1 });
+  useEffect(() => {
+    const listeners = fields.current.map((input, k) => {
+      const label = input?.parentElement;
+      const scroll = (e: WheelEvent) => {
+        if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || drawingRef.current) return;
+        const state = wheel.current;
+        const now = performance.now();
+        const step = e.deltaY < 0 ? 1 : -1;
+        const target = shiftDay(date, k === 2 ? step : 0, [12, 1, 0][k] * step);
+        if (target < FIRST_DAY || target > today) return;
+        e.preventDefault();
+        if (now - state.time > 180 || state.part !== k || state.sum * e.deltaY < 0) state.sum = 0;
+        state.time = now;
+        state.part = k;
+        state.sum += e.deltaY * (e.deltaMode ? 36 : 1);
+        if (Math.abs(state.sum) < 32 || now - state.moved < 140) return;
+        state.moved = now;
+        state.sum = 0;
+        if (typing.current) clearTimeout(typing.current);
+        void applyDate(scrollTarget(target, step), step);
+      };
+      label?.addEventListener('wheel', scroll, { passive: false });
+      return () => label?.removeEventListener('wheel', scroll);
+    });
+    return () => listeners.forEach(remove => remove());
+  }, [date, today, applyDate]);
 
   /** 칸에서 바뀐 값을 바로 반영한다(칸이 다 차면 즉시, 아니면 잠깐 기다린 뒤). */
   function liveApply(parts: string[], k: number, immediate: boolean) {
@@ -364,7 +406,7 @@ export function TimemachineDial() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (sheet.current?.open || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (sourceDialog.current?.open || sheet.current?.open || e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
@@ -427,22 +469,22 @@ export function TimemachineDial() {
         </Link>
         <nav>
           <Link href="/timemachine/collections">컬렉션</Link>
-          <Link href="/timemachine/my">내 보관함{items.length > 0 && <b className={s.count}>{items.length}</b>}</Link>
+          <Link href="/timemachine/my"><span ref={vault}>내 보관함</span>{items.length > 0 && <b className={s.count}>{items.length}</b>}</Link>
         </nav>
       </header>
 
       <section className={s.dial} data-still={still} aria-label="연도 다이얼">
-        <div className={s.landscape} data-print={era === 1960}>
-          <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: 'url(/timemachine/' + background + '.webp)' }}>
-            {era === 1960 && <div className={s.street}>
+        <div className={s.landscape} data-print={print} data-annual={annual ? year : undefined}>
+          <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: artwork }}>
+            {print && <div className={s.street}>
               <i className={s.cloud} />
-              <i className={s.tram} />
-              <i className={s.leaf} /><i className={s.leaf} /><i className={s.leaf} />
+              {annual ? <i className={s.atmosphere} /> : <i className={s.tram} />}
+              {(!annual || year <= 1965) && <><i className={s.leaf} /><i className={s.leaf} /><i className={s.leaf} /></>}
             </div>}
           </div>
-          {era === 1960 && <button type="button" className={s.pauseScene}
+          {print && <button type="button" className={s.pauseScene}
             aria-label={still ? '움직임 켜기' : '움직임 끄기'} onClick={() => setStill(!still)}><span>{still ? '움직임 켜기' : '움직임 끄기'}</span>{still ? <Play size={15}/> : <Pause size={15}/>}</button>}
-          <p className={s.kicker}><strong>{tag === '창간' ? '서울경제 창간호' : tag || '서울경제 1면'}</strong><span>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</span></p>
+          <p className={s.kicker}><strong>{annual ? date.replaceAll('-', '.') : tag === '창간' ? '서울경제 창간호' : tag || '서울경제 1면'}</strong><span>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</span></p>
           <div className={s.year} aria-live="polite">
             <div key={date} className={s.yearText}>
               <b>{date.slice(0, 4)}</b>
@@ -452,6 +494,7 @@ export function TimemachineDial() {
 
           <div
             ref={stage}
+            inert={drawing}
             className={s.stage}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -541,21 +584,43 @@ export function TimemachineDial() {
             </button>
             <span aria-hidden="true">좌우로 넘기기</span>
           </div>
-          <small className={s.credit}>{era === 1960 ? 'AI 판화' : 'AI 시대 배경'}</small>
+          {source && <button className={s.storyPin} type="button" aria-haspopup="dialog"
+            aria-label={source.title + ' · 배경 이야기'} onClick={() => sourceDialog.current?.showModal()}>
+            <span><Plus size={16} /> 배경 이야기</span>
+          </button>}
+          <small className={s.credit}>{print ? 'AI 판화' : 'AI 시대 배경'}</small>
         </div>
+        {source && <dialog className={s.storyDialog} ref={sourceDialog} aria-label="배경 이야기"
+          onClick={event => { if (event.target === event.currentTarget) sourceDialog.current?.close(); }}>
+          <div>
+            <button type="button" aria-label="닫기" onClick={() => sourceDialog.current?.close()}><X size={20}/></button>
+            <div className={s.artwork} data-tram={era === 1960} style={{ backgroundImage: artwork }} />
+            <section>
+              <small>{year}년 · AI로 그린 시대 풍경</small>
+              <h2>{source.title}</h2>
+              <p>{source.note}</p>
+              <footer>
+                <time dateTime={source.date}>{source.date.replaceAll('-', '.')} 서울경제 1면</time>
+                <strong>{source.source}</strong>
+                <Link prefetch={false} href={issueLink(source.date)}>지면 보기 →</Link>
+                {articleUrl && <a href={articleUrl} target="_blank" rel="noopener noreferrer">기사 기록 ↗</a>}
+              </footer>
+            </section>
+          </div>
+        </dialog>}
         <div className={s.reader}>
           {date === FIRST_DAY && <p className={s.invitation}>내가 태어난 날, 세상은 어떤 모습이었을까요?</p>}
           <div className={s.dayline}>
-            <button type="button" aria-haspopup="dialog" onClick={() => { setDraftDay(date); sheet.current?.showModal(); }} aria-label={date+' 날짜 찾기'}>
-              <CalendarDays size={18}/>{date.slice(0,4)}년 {Number(date.slice(5,7))}월 {Number(date.slice(8))}일 <ChevronDown size={16}/>
+            <button type="button" disabled={drawing} aria-haspopup="dialog" onClick={() => { setDraftDay(date); sheet.current?.showModal(); }} aria-label={date+' 날짜 찾기'}>
+              <InkIcon name="calendar"/>{date.slice(0,4)}년 {Number(date.slice(5,7))}월 {Number(date.slice(8))}일 <ChevronDown size={16}/>
             </button>
-            <button onClick={randomDay} disabled={drawing}><Dices size={17}/>{drawing ? '고르는 중…' : '아무 날'}</button>
+            <button onClick={randomDay} disabled={drawing}><InkIcon name="dice"/>{drawing ? '고르는 중…' : '날짜 뽑기'}</button>
           </div>
-          <div className={s.ctas}>
-            <Link href={issueLink(date)}>그날의 신문 읽기 <ArrowRight size={19}/></Link>
-            <button onClick={toggleSave} aria-pressed={!!savedItem} aria-label={savedItem ? '보관함에서 지면 빼기' : '보관함에 지면 담기'}>
+          <div className={s.ctas} inert={drawing}>
+            <Link href={issueLink(date)}>이날 신문 읽기 <ArrowRight size={19}/></Link>
+            <button onClick={toggleSave} aria-pressed={!!savedItem} aria-label={savedItem ? '보관함에서 지면 빼기' : '보관함에 지면 저장'}>
               <span ref={mobileFolder} className={s.miniFolder} data-landing={!!landing && savedItem?.id === landing || undefined}><i/>{savedItem && <Check size={16}/>}</span>
-              {savedItem ? '담았어요' : '담기'}
+              {savedItem ? '저장됨' : '저장'}
             </button>
           </div>
           <dialog className={s.dateSheet} ref={sheet} aria-label="날짜 찾기" onClick={e=>{if(e.target===sheet.current) sheet.current?.close()}}>
@@ -578,19 +643,50 @@ export function TimemachineDial() {
             </form>
           </dialog>
         </div>
-        <div className={s.scrub}>
+        <div className={controls.timeline} onPointerLeave={() => setPreview(null)}>
+          {reel && <DateReels date={reel}/>}
+          <div className={controls.ticks} aria-hidden="true">
+            <svg viewBox="0 0 1060 22" preserveAspectRatio="none">
+              <path d="M0 3Q200 1 353 3T705 3Q879 2 1060 3 M5 5Q140 2 219 4M780 4Q931 2 1054 5" />
+              {issues.map(([day], i) => {
+                const x = i * 1060 / last;
+                const major = milestones.includes(i);
+                return <path key={day} strokeWidth={major ? 1.8 : 1}
+                  d={`M${x} 3q${i % 3 - 1} 4 ${i % 2 - .5} ${major ? 15 : 6 + i * 7 % 5}`}/>;
+              })}
+            </svg>
+          </div>
+          {!drawing && preview !== null && <div aria-hidden="true" className={controls.peek}
+            style={{ '--at': (100 * preview / last) + '%' } as CSSProperties}>
+            <div style={{ backgroundImage: `url(${sceneImage(Number(issues[preview][0].slice(0,4)))})` }} />
+            <b>{issues[preview][0].slice(0,4)}</b>
+            <span>{issues[preview][2]}</span>
+          </div>}
           <input
-            type="range"
+            type="range" disabled={drawing}
             min={0}
             max={last}
             value={index}
             aria-label="연도 선택"
-            aria-valuetext={date.slice(0, 4) + '년'}
-            onChange={(e) => go(Number(e.target.value) - index)}
+            aria-valuetext={date.slice(0, 4) + '년 ' + title}
+            onPointerMove={e => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              setPreview(Math.max(0, Math.min(last, Math.round((e.clientX - rect.left - 7) * last / (rect.width - 14)))));
+            }}
+            onPointerUp={e => { if (e.pointerType !== 'mouse') setPreview(null); }}
+            onKeyDown={e => {
+              if (e.key === 'Escape') setPreview(null);
+              else if (e.key.startsWith('Arrow')) setPreview(index);
+            }}
+            onBlur={() => setPreview(null)}
+            onChange={e => { const next = Number(e.target.value); setPreview(next); go(next - index); }}
           />
-          <div className={s.milestones}>
+          <div className={controls.labels}>
             {milestones.map(i => (
               <button key={i} type="button" style={{ left: (100 * i / last) + '%' }}
+                onPointerEnter={e => { if (e.pointerType === 'mouse') setPreview(i); }}
+                onFocus={e => { if (e.target.matches(':focus-visible')) setPreview(i); }}
+                onBlur={() => setPreview(null)}
                 data-year={issues[i][0].slice(0, 4)} aria-current={i === index ? 'date' : undefined} onClick={() => go(i - index)}>
                 {issues[i][0].slice(0, 4)}
               </button>
@@ -598,7 +694,7 @@ export function TimemachineDial() {
           </div>
         </div>
         <div className={controls.bar} data-wide-controls="">
-          <div className={controls.dateRow}>
+          <div className={controls.dateRow} inert={drawing}>
             <button type="button" className={controls.step} aria-label="하루 전 (Shift: 한 달 전)" onClick={(e) => void applyDate(shiftDay(date, -1, e.shiftKey ? -1 : 0), -1)}>
               <ChevronLeft />
             </button>
@@ -617,7 +713,7 @@ export function TimemachineDial() {
             }}
           >
             <label className={controls.calendar} title="달력에서 고르기">
-              <CalendarDays aria-hidden="true" />
+              <InkIcon name="calendar"/>
               <input type="date" aria-label="달력에서 날짜 선택" min={FIRST_DAY} max={today} value={date}
                 onChange={e => {
                   if (typing.current) window.clearTimeout(typing.current);
@@ -629,7 +725,7 @@ export function TimemachineDial() {
                 const parts = (value ?? date).split('-');
                 const size = k === 0 ? 4 : 2;
                 return (
-                  <label key={unit}>
+                  <label key={unit} title={unit + " 단위로 휠을 굴려 보세요"}>
                     <input
                       ref={(el) => {
                         fields.current[k] = el;
@@ -693,15 +789,15 @@ export function TimemachineDial() {
           </div>
           <div className={controls.actions}>
             <button type="button" onClick={randomDay} disabled={drawing} className={controls.action}>
-              <Dices aria-hidden="true" />
-              {drawing ? '고르는 중…' : '아무 날'}
+              <InkIcon name="dice"/>
+              {drawing ? '고르는 중…' : '날짜 뽑기'}
             </button>
             <button type="button" onClick={toggleSave} disabled={drawing} className={controls.action} title={savedItem ? "보관함에서 빼기" : "내 보관함에 담기"} aria-pressed={!!savedItem}>
-              <Bookmark aria-hidden="true" />
-              {savedItem ? '담았어요' : '담기'}
+              <InkIcon name="save"/>
+              {savedItem ? '저장됨' : '저장'}
             </button>
-            <Link href={issueLink(date)} className={controls.ticket}>
-              영수증·기사 보기 <span><ArrowRight aria-hidden="true" /></span>
+            <Link href={issueLink(date)} className={controls.ticket} inert={drawing}>
+              이날 신문 읽기 <span><ArrowRight aria-hidden="true" /></span>
             </Link>
           </div>
         </div>
@@ -709,15 +805,16 @@ export function TimemachineDial() {
         {error && <p role="alert" className={s.error}>1900년 1월 1일부터 오늘까지의 날짜를 입력해 주세요.</p>}
         {full && <p role="alert" className={s.error}>보관함이 가득 찼어요. 지면을 빼고 담아 주세요.</p>}
 
-        {paperStack()}
+
       </section>
 
+      <RelatedEditions date={date} />
       <section className={s.shelf}>
         <p id="curation" className={s.shelfKicker}>SEOUL ECONOMIC DAILY　 /　 CURATION</p>
         <div className={s.shelfHead}>
           <h2>주제로 읽는 시간</h2>
           <Link href="/timemachine/collections">
-            컬렉션 더보기 <ArrowRight />
+            모든 컬렉션 보기 <ArrowRight />
           </Link>
         </div>
         <CurationShelf />
@@ -743,10 +840,10 @@ export function TimemachineDial() {
             <div>
               <button type="button" onClick={toggleSave} className={s.zoomSave}>
                 {savedItem ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-                {savedItem ? '담았어요' : '담기'}
+                {savedItem ? '저장됨' : '저장'}
               </button>
               <Link href={issueLink(date)} className={s.zoomOpen}>
-                영수증·기사 보기 <ArrowRight />
+                이날 신문 읽기 <ArrowRight />
               </Link>
               <button type="button" onClick={() => setZoom(false)} aria-label="닫기" className={s.zoomClose}>
                 <X />

@@ -1,5 +1,6 @@
 'use client';
 
+import { PaperMuseum } from './PaperMuseum';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Minus, Newspaper, Plus, Power, Tv } from 'lucide-react';
@@ -84,6 +85,7 @@ export function DramaRoom({ item, born }: { item: Curation; born: number | null 
       </section>
       <p className={s.fine}>거실과 드라마 장면은 AI로 그린 창작 삽화입니다.<br />신문은 해당 날짜의 서울경제 1면이며 날짜와 설명은 편집팀이 확인하고 있어요.</p>
     </div>
+    <PaperMuseum topic={item.id} />
     {reading && <Reader date={day} close={() => setReading(false)} />}
   </main>;
 }

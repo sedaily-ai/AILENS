@@ -1361,3 +1361,114 @@
 @keyframes showMark {
   from { opacity: 0; transform: translateY(-5px); }
 }
+
+/* 판화의 원본 좌표에 맞춰 빛, 먼지, 김을 배치한다. */
+.landscape[data-annual] .scene { background-position: left 52%; }
+.landscape[data-annual] .street {
+  width:max(100cqw,150cqh); aspect-ratio:3/2;
+  left:0; top:52%; transform:translateY(-52%);
+}
+.atmosphere {
+  position:absolute; left:22%; top:38%; width:22%; aspect-ratio:1;
+  background:radial-gradient(closest-side,#ffefb1aa,transparent);
+  opacity:.55; mix-blend-mode:screen;
+}
+[data-annual="1962"] .atmosphere { left:14%; top:72%; width:30%; aspect-ratio:3; }
+[data-annual="1963"] .atmosphere { left:1%; top:49%; width:24%; }
+[data-annual="1964"] .atmosphere { left:0; top:27%; width:35%; background:radial-gradient(closest-side,#ffae47ad,transparent); aspect-ratio:1.5; }
+[data-annual="1965"] .atmosphere { left:10%; top:16%; background:radial-gradient(closest-side,#fff8dfed,transparent); }
+@media(prefers-reduced-motion:no-preference) {
+  .atmosphere { animation:glow 5s ease-in-out infinite alternate; }
+  [data-annual="1964"] .atmosphere { animation-duration:2s; }
+  :is([data-annual="1962"], [data-annual="1965"]) .atmosphere { animation:plume 6s ease-out infinite; }
+}
+@keyframes glow { from { opacity:.12; } to { opacity:.85; } }
+@keyframes plume {
+  0% { opacity:0; transform:translate(0,28%) scale(.5); }
+  35% { opacity:.85; }
+  100% { opacity:0; transform:translate(-50%,-60%) scale(1.55); }
+}
+@media (max-width:720px) {
+  .root .dial .landscape[data-annual] {
+    --print-height:clamp(160px,51vw,236px);
+  }
+  .root .dial .landscape[data-annual] .scene {
+    height:var(--print-height);
+    mask-image:linear-gradient(#000 0%,#000 82%,transparent);
+  }
+  .landscape[data-annual]::before {
+    background:radial-gradient(ellipse 32% 68% at 58% 51%,#ffedcbfa 24%,#ffedcbc9 62%,transparent);
+    height:var(--print-height);
+  }
+  .landscape[data-annual] :is(.year,.kicker) { position:relative; left:8%; }
+  .landscape[data-annual] .yearText span { background:#fff1d8f5; padding:2px 9px; border-radius:3px; }
+  .root .dial .landscape[data-annual] .stage { margin-top:clamp(18px,5vw,30px); }
+  .root .dial .landscape[data-annual] .pauseScene { background:#fff3d9cf; border-radius:50%; }
+}
+
+.root .storyPin {
+  position:absolute; z-index:2; top:32%; left:3%; width:23%; height:50%;
+  display:flex; align-items:flex-end; justify-content:center; background:transparent; border:0;
+  color:white; cursor:pointer;
+}
+.storyPin span {
+  display:flex; gap:4px; align-items:center; padding:10px 14px;
+  font-size:14px; font-weight:700; background:#142f36ed;
+  border-radius:24px; box-shadow:0 3px 15px #271b1144;
+}
+.storyPin:is(:hover,:focus-visible) span {background:#922f17}
+.storyDialog {
+  margin:auto; padding:0; border:0; border-radius:16px; text-align:left;
+  width:min(92vw,580px); max-height:90dvh; background:#fff8e9; color:#142f36; overscroll-behavior:contain;
+}
+.storyDialog::backdrop {background:#101d21ab}
+.storyDialog .artwork {aspect-ratio:3/2; background-size:cover}
+.storyDialog section {padding:20px 6% 24px}
+.root .storyDialog button {
+  position:absolute; z-index:1; top:12px; right:12px; width:44px; height:44px; border-radius:50%;
+  display:grid; place-items:center; color:#142f36; background:#fff8e9; border:0;
+}
+.storyDialog h2 {margin:6px 0; font:700 24px/1.4 var(--serif)}
+.storyDialog p {font-size:16px; line-height:1.75; margin:0 0 16px}
+.storyDialog footer {border-top:1px solid #d5cbb8; padding-top:14px; font-size:14px}
+.storyDialog strong {display:block; margin:6px 0}
+.root .storyDialog a {display:inline-block; padding:12px 16px 12px 0; color:#902c15; font-weight:700}
+@media(max-width:720px) {
+  .root .storyPin {left:0; top:0; width:26%; height:var(--print-height); align-items:start; padding:6px 0 0 5px}
+  .storyPin span {font-size:11px; gap:1px; padding:7px 5px; white-space:nowrap}
+  .storyPin svg {width:12px}
+}
+.storyDialog .artwork[data-tram="true"] {
+  position:relative; aspect-ratio:2;
+}
+.artwork[data-tram="true"]::after {
+  content:''; position:absolute; bottom:10%; left:7%; width:24%; aspect-ratio:1120/1400;
+  background:url('/timemachine/seoul-1960-tram.webp') center bottom / contain no-repeat;
+}
+@media(max-width:720px) {
+  .root .storyPin {height:var(--print-height, 110px)}
+}
+@media(min-width:721px) {
+  .landscape[data-annual]::before {
+    content:''; position:absolute; inset:0; z-index:-1;
+    background:radial-gradient(ellipse 25% 35% at 50% 14%,#fff1cffc 12%,#fff1cfbd 50%,transparent 100%);
+  }
+}
+/* 2009년은 손에 든 전화기가 그림의 43% 지점에 있어 왼쪽 신문 바깥으로 옮긴다. */
+@media(min-width:721px) {
+  .landscape[data-annual="2009"] .scene {background-size:136% auto; background-position:right 42%}
+}
+@media(max-width:720px) {
+  .landscape[data-annual="2009"] .scene {background-size:137% auto; background-position:right 47%}
+}
+
+.root .dial {background:#fff3d9;padding-bottom:16px}
+.root .dial .reader {order:1}
+.root .dial :is(.error,.notice) {order:2}
+.root .dial .landscape {padding-bottom:26px}
+.root .dial .landscape .credit {bottom:12px}
+@media(max-width:720px) {
+  :global(html:not([data-classic])) .root .dial {background:#fff3d9;padding-bottom:20px}
+  :global(html:not([data-classic])) .root .dial .landscape {padding-bottom:0}
+  :global(html:not([data-classic])) .root .reader {padding-top:5px}
+}

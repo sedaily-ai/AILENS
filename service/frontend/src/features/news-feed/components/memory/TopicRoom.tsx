@@ -1,4 +1,5 @@
 'use client';
+import { PaperMuseum } from './PaperMuseum';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowLeft, Check, Plus } from 'lucide-react';
@@ -69,10 +70,11 @@ export function TopicRoom({ id }: { id: string }) {
         <h1>{title}</h1>
         <p className={r.blurb}>{item.blurb}</p>
         {item.insight && <blockquote className={r.quote}>{item.insight}</blockquote>}
-        <span className={r.down}><ArrowDown size={16} /> 내려서 한 장씩 펼쳐 보기</span>
+        <a href="#museum" className={r.down}><ArrowDown size={16} /> 지면박물관과 그날의 신문 보기</a>
       </div>
     </section>
 
+    <PaperMuseum topic={id} />
     <nav className={r.rail} aria-label="지면 연도">
       {item.days.map((day, i) => <button key={day} type="button" aria-current={i === active} onClick={() => jump(i)}><i />{day.slice(0, 4)}</button>)}
     </nav>
