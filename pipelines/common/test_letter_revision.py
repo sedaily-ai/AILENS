@@ -126,3 +126,39 @@ def test_price_scope_and_repair(pipe):
     good = "현물가 하락에도 계약가격은 안정세"
     pipe.call_text = lambda *a, **kw: json.dumps([good])
     assert pipe.revise_once(raw, SOURCE, rev) == raw.replace(title, good)
+
+
+def test_flow_only_for_supported_sources():
+    from letter_editing import flow_note
+
+    assert "개정안의 조건" in flow_note(SOURCE)
+    assert "기간 차이" in flow_note(
+        "수수료 경쟁이 시작됐다.\n가사는 수수료를 면제하되 세금은 부과한다.\n나사는 두 비용을 모두 면제한다."
+    )
+    for suffix in (" 정부는 보도를 반박했다.", " 서울경제가 타이거리서치에 의뢰했다."):
+        assert not flow_note(SOURCE + suffix)
+    assert not flow_note("개정안이 공개됐다.")
+
+
+def test_ending_is_checked_before_poll_and_outside_quotes(pipe):
+    from letter_revision import weak_ending
+
+    def draft(last):
+        return (f"[리드] {NEW}\n◾ 개정안 조건\n기간을 제한합니다. {last}\n"
+                f"◾ 투표: 질문\n① 가 ② 나 ③ 다\n[핵심 요약]\n- {LEAD}")
+
+    for last in (LEAD, "조율이 이뤄질지가 남은 변수입니다.", "결과가 주목됩니다.", "발표가 관심사로 남아 있습니다."):
+        raw = draft(last)
+        assert weak_ending(raw)
+        assert any("결말의 재요약" in s for s in pipe.check_draft(raw, SOURCE, local_edit=True)[1])
+        assert not any("결말의 재요약" in s for s in pipe.check_draft(raw, SOURCE)[1])
+    assert not weak_ending(draft("장관은 “지역이 관건입니다. 논의하겠습니다”라고 밝혔습니다."))
+    assert not weak_ending(draft("협회는 처방 기간을 늘려 달라고 요청했습니다."))
+
+
+def test_profit_percentage_needs_basis(pipe):
+    def flagged(line):
+        return any("비율 기준" in s for s in pipe.check_draft(line, line, local_edit=True)[1])
+    assert flagged("영업이익은 현재 70~80%에서 30~40%로 낮아집니다.")
+    assert not flagged("영업이익은 전년 대비 30% 늘었습니다.")
+    assert not flagged("영업이익률은 30%에서 40%로 올랐습니다.")
