@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
-from letter_editing import commissioned_by_paper, denial_actor, has_denial, quote_problems, source_text
+from letter_editing import commissioned_by_paper, denial_actor, has_denial, quote_problems, side_topics, source_text
 from content_style import QUOTE_RE as _QUOTE_RE, text_problems
 
 # 금지 표현·인용·내부 용어 검사는 4포맷 공통 모듈(content_style, 2026-12-21)로 옮겼다. 여기서는 레터 고유 형식과 말투만 본다.
@@ -192,6 +192,21 @@ def attribution_problems(raw: str, source: str) -> list[str]:
     if re.search(r"^\[원문 제목\] *\[단독\]", source, re.M) and "단독" not in body:
         issues.append("단독 보도 누락 — 리드나 첫 본문에 출처와 함께 밝힌다")
     article = source_text(source)
+    if "[리드" in raw and "[핵심 요약]" in raw and not _title_block(raw):
+        issues.append("제목은 [제목] 뒤에 한 줄로 쓰고 개정안과 확정 사항을 구분한다")
+    prose = re.split(r"^◾\s*투표", body, maxsplit=1, flags=re.M)[0]
+    sections = re.split(r"^(?:◾|##)\s*", prose, flags=re.M)[1:]
+    for section in sections:
+        heading, _, detail = section.partition("\n")
+        if (re.search(r"수익성|이익률", heading) and re.search(r"판매가격|판매가|단가", detail)
+                and not re.search(r"이익|수익|마진", detail)):
+            issues.append("소제목의 수익성·이익률을 뒷받침하는 근거가 없다. 실제 비교한 가격 지표로 쓴다")
+    if sections:
+        for number, line in side_topics(article).items():
+            if any(phrase in sections[-1] for phrase in re.findall(r"[가-힣A-Za-z]+(?: [가-힣A-Za-z]+){3}", line)
+                   if len(phrase) >= 12 and article.count(phrase) == 1):
+                issues.append(f"원문 {number}번 문단의 추가 안건이 결말에 섞였다. 중심 사건과 관계없는 내용만 빼고 반론과 조건은 지킨다")
+                break
     actor = denial_actor(article)
     if actor:
         for label, text in (("리드", lead_text(raw)), ("요약", " ".join(deck))):
@@ -199,7 +214,6 @@ def attribution_problems(raw: str, source: str) -> list[str]:
                 issues.append(f"{label}에 원문 반박 주체({actor})를 명시한다")
     agency = commissioned_by_paper(article)
     if agency:
-        prose = re.split(r"^◾\s*투표", body, maxsplit=1, flags=re.M)[0]
         if not any("서울경제" in sentence and agency in sentence and "의뢰" in sentence
                    for sentence in re.split(r"[.!?]\s+|\n", prose)):
             issues.append(f"조사 출처 누락 — 서울경제가 {agency}에 의뢰한 사실을 같은 문장에 쓴다")

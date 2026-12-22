@@ -38,20 +38,56 @@ def commissioned_by_paper(article: str) -> str | None:
     return match[1] if match else None
 
 
+def side_topics(article: str) -> dict[int, str]:
+    """추가 안건으로 전환하는 문단의 위치만 반환한다. 원문과 반론은 보존한다."""
+    title = re.search(r"^\[원문 제목\] (.+)$", article, re.M)
+    paragraphs = [line.strip() for line in article.splitlines()
+                  if line.strip() and not line.strip().startswith("[원문 ")]
+    if not title or len(paragraphs) < 3:
+        return {}
+    terms = {term for term in re.findall(r"[가-힣A-Za-z]{2,}", title[1])
+             if term in paragraphs[0] and term not in {"추진", "발표", "없이", "제안", "장관", "회의", "대상"}}
+    if len(terms) < 2:
+        return {}
+    candidates = {}
+    for number, line in enumerate(paragraphs, 1):
+        if number <= len(paragraphs) // 2 or any(term in line for term in terms):
+            continue
+        if re.search(r"반박|정정|부인|예외|제외|사실이? 없|해명|단서|반론", line):
+            continue
+        if line.startswith("아울러 ") or re.search(r"계획도 (?:공개|발표)|별도(?:의)? 안건", line[:140]):
+            candidates[number] = line
+    return candidates
+
+
 def editing_note(source: str) -> str:
     article = source_text(source)
+    # 반박·의뢰는 원문 전체에서 찾되, 뒤에 붙은 별개 안건이 도입을 결정하지 않게 한다.
+    opening = article.strip()[:450]
     if has_denial(article):
         angle = "누가 무엇을 부인했나? 보도와 반박을 리드와 요약에서 각각 출처와 함께 붙여 쓴다. 부인한 범위와 남은 쟁점을 구분한다."
     elif commissioned_by_paper(article):
         angle = "누구를 어떻게 조사했나? 서울경제가 어느 기관에 의뢰했는지 리드나 본문에 밝힌다. 표본·기간·추정 여부와 비교 대상의 차이를 보여 준다."
-    elif re.search(r"연기됐|늦춰|미뤄|순연|앞당겨", article):
+    elif re.search(r"수수료|지원금|쿠폰|할인|혜택", opening) and re.search(r"면제|부과|지급|할인", article):
+        angle = "누구에게 어떻게 적용되나? 첫 문장은 실제 업체명과 고객 조건, 면제 뒤에도 내는 비용이나 혜택의 한도로 시작한다. 비교할 때 각 업체의 대상·면제 범위와 기간을 따로 밝힌다. 서로 다른 업체의 기간 차이를 한 업체가 연장한 것처럼 쓰지 않는다. 시장 통계는 배경으로 뒤에 둔다."
+    elif re.search(r"연기됐|늦춰|미뤄|순연|앞당겨", opening):
         angle = "어느 일정이 바뀌었나? 같은 대상의 종전 일정과 새 일정을 붙여 보여 준다. 착공과 준공, 계획과 확정을 구분한다."
-    elif re.search(r"적용 대상|대상으로|이내|허용|제한|시행규칙|면제", article):
+    elif re.search(r"개정안|시행규칙|제도화", opening) and re.search(r"허용|제한|이내", article):
+        angle = "개정안이 적용되면 당사자에게 어떤 조건이 생기나? 요약에는 제안 주체와 진행 단계를 쓴다. 리드는 개정안임을 밝히고 실제 제한 한 가지씩 짧은 두 문장으로 나눈다. 회의 제안이나 발언 경위는 그 뒤에 둔다."
+    elif re.search(r"적용 대상|대상으로|이내|허용|제한|시행규칙|면제", opening):
         angle = "누구에게 어떻게 적용되나? 실제 대상과 적용 조건을 먼저 보여 주고 예외나 비용이 있으면 이어 쓴다. 제안과 시행을 구분한다."
     elif len(re.findall(r"\d+(?:\.\d+)?\s*(?:%|억 원|조 원|달러|GW)", article)) >= 2:
-        angle = "무엇과 비교할 때 의미가 있나? 수치 하나로 시작해 같은 기준의 비교값과 그 차이를 설명할 근거를 잇는다. 원문에 없는 인과는 만들지 않는다."
+        angle = "무엇과 비교할 때 의미가 있나? 첫 문장에는 서로 다르게 움직이는 지표나 가장 큰 변화 하나만 제시한다. 같은 기준의 비교값에 단위와 전망 주체를 밝히고, 요약에서 결과를 제시했으면 리드는 그 이유부터 쓴다. 소제목에 비교한 지표 이름을 그대로 쓴다. 원문에 없는 인과는 만들지 않는다."
     else:
-        angle = "무슨 일이 벌어졌나? 구체적인 행동이나 발언으로 시작하고 그 배경을 뒤에 놓는다. 예정된 발표와 이미 내린 결정을 구분한다."
+        angle = "무슨 일이 벌어졌나? 첫 문장에서 누구에게 무슨 일이 생기는지 쓴다. 회의 이름과 장소, 직함과 긴 인용은 뒤로 보낸다. 예정된 발표와 이미 내린 결정을 구분한다."
+    extra = side_topics(article)
+    if extra:
+        numbers = ", ".join(f"{i}번({line[:24]}…)" for i, line in list(extra.items())[:3])
+        angle += (
+            f"\n원문 본문 {numbers} 문단(머리말과 빈 줄 제외)은 별개 안건 후보이다. "
+            "제목의 사건을 설명하는 데 꼭 필요한 사실·반론·조건만 남긴다. 나머지 안건은 소제목·결말·투표에서 뺀다. "
+            "첫 문단의 주제만 다루고 소제목 한두 개에서 끝낸다. 확인되지 않았다는 마무리는 쓰지 않는다."
+        )
     return (
         "\n[이번 기사 편집 방향 — 내부 참고용, 앞선 구성 지침보다 우선]\n"
         + angle + "\n질문이나 편집 지시는 출력하지 않는다. 원문 근거가 없는 요소는 생략한다. "

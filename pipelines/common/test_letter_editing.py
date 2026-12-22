@@ -10,7 +10,7 @@ from letter_style import attribution_problems, editorial_problems, style_problem
     ("착공이 미뤄졌다.", "종전 일정"),
     ("진료를 7일 이내로 제한", "적용 조건"),
     ("점유율은 25%에서 30%로", "비교값"),
-    ("발표 예정\n\n---\n[공용 팩트시트]\n착공이 미뤄졌다.", "구체적인 행동"),
+    ("발표 예정\n\n---\n[공용 팩트시트]\n착공이 미뤄졌다.", "누구에게 무슨 일"),
 ])
 def test_angle(source, angle):
     assert angle in editing_note(source)
@@ -70,7 +70,7 @@ def test_retry_has_editing_note_and_stops_after_two_calls(tmp_path, monkeypatch)
 
 def test_missing_denial_actor_is_reviewed_separately():
     source = "국무조정실은 보도를 반박했다."
-    raw = "[리드] 보도를 반박했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다\n[핵심 요약]\n- 국무조정실은 보도를 반박했습니다."
+    raw = "[제목] 보도 반박\n[리드] 보도를 반박했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다\n[핵심 요약]\n- 국무조정실은 보도를 반박했습니다."
     assert attribution_problems(raw, source) == ["리드에 원문 반박 주체(국무조정실)를 명시한다"]
     assert not editorial_problems(raw, source)
 
@@ -94,3 +94,42 @@ def test_normalize_deck_and_report_date():
     for extra in ["\n- 다입니다.", "\n\n- 다입니다."]:
         assert normalize_letter(raw + extra, "") == raw + extra
     assert normalize_letter(raw, "본문").startswith("2025년 12월 20일\n-- 자료: 서울경제신문(2025년")
+
+
+def test_opening_keeps_reader_conditions_and_prioritizes_denial():
+    fees = "[원문 제목] 수수료 할인 혜택\n신규 고객에게도 일부 비용을 부과한다."
+    assert "내는 비용" in editing_note(fees)
+    assert "부인" in editing_note(fees + " 정부는 보도를 반박했다.")
+    rule = "[원문 제목] 제도화 전 간담회\n개정안은 지역을 제한한다."
+    assert "개정안임" in editing_note(rule)
+    assert "개정안임" not in editing_note(rule.split("\n")[0] + "\n\n---\n[공용 팩트시트]\n지역을 제한한다.")
+    assert "종전 일정" not in editing_note("대상 기관을 발표한다. " * 50 + "다른 회의가 미뤄졌다.")
+
+
+def test_extra_agenda_hint_preserves_corrections_and_related_paragraphs():
+    from letter_editing import side_topics
+    article = "[원문 제목] 지역 개발 발표\n\n지역 개발 계획을 발표했다.\n계약 조건을 바꿨다.\n"
+    assert list(side_topics(article + "아울러 별도 예산안을 논의했다.")) == [3]
+    assert not side_topics(article + "아울러 개발 예산안을 논의했다.")
+    assert not side_topics(article + "아울러 앞선 보도를 반박했다.")
+    assert not side_topics(article + "아울러 지원 예외를 밝혔다.")
+    assert not side_topics(article + "중요한 후속 설명이다.")
+
+
+def test_price_alone_does_not_support_profitability_heading():
+    letter = "◾ 수익성이 역전되는 시점\n평균판매가격이 올랐습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다"
+    assert any("가격 지표" in p for p in attribution_problems(letter, ""))
+    assert not attribution_problems(letter.replace("평균판매가격이", "이익률과 평균판매가격이"), "")
+
+
+def test_extra_agenda_in_last_section_is_feedback_only():
+    source = "[원문 제목] 지역 개발 추진\n지역 개발을 추진한다.\n예산을 배정했다.\n아울러 당정은 정년 연장에 따른 고용 감소 대책을 추진한다."
+    letter = "◾ 다른 안건\n아울러 당정은 정년 연장에 따른 고용 감소 대책을 추진합니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다"
+    assert any("추가 안건" in p for p in attribution_problems(letter, source))
+    assert not editorial_problems(letter, source)
+
+
+def test_missing_title_marker_gets_feedback():
+    raw = "[실제 제목]\n[리드] 발표했습니다.\n◾ 투표: 질문\n① 가 ② 나 ③ 다\n[핵심 요약]\n- 요약입니다."
+    assert any("제목" in issue for issue in attribution_problems(raw, "본문"))
+    assert not attribution_problems(raw.replace("[실제 제목]", "[제목] 실제 제목"), "본문")
