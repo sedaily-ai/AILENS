@@ -12,6 +12,8 @@ BASE="${1:-https://ailens.sedaily.ai}"
 RETRIES="${SMOKE_RETRIES:-6}"
 WAIT="${SMOKE_WAIT:-10}"
 
+HOME_HTML=$(mktemp) || exit 1
+trap 'rm -f "$HOME_HTML"' EXIT
 FAILED=()
 PASSED=0
 
@@ -19,7 +21,19 @@ PASSED=0
 check() {
   local path="$1" want="$2" got="" i
   for i in $(seq 1 "$RETRIES"); do
-    got=$(curl -s -o /dev/null --max-time 40 -w "%{http_code}" "${BASE}${path}" || true)
+    if [ "$path" = / ]; then
+      got=$(curl -s -o "$HOME_HTML" --max-time 40 -w "%{http_code}" "$BASE/" || true)
+      # 배포 직후 이전 HTML이나 배너만 남은 200 응답도 실패로 본다.
+      if [ "$got" = 200 ]; then
+        if ! grep -Eq '<a [^>]*href="/[a-z-]+/20[0-9]{2}/[0-9]{2}/[0-9]{2}/[^"]+"' "$HOME_HTML"; then
+          got="200 (기사 없음)"
+        elif [ -n "${EXPECTED_WEB_VERSION:-}" ] && ! grep -Fq "data-dpl-id=\"$EXPECTED_WEB_VERSION\"" "$HOME_HTML"; then
+          got="200 (이전 버전)"
+        fi
+      fi
+    else
+      got=$(curl -s -o /dev/null --max-time 40 -w "%{http_code}" "${BASE}${path}" || true)
+    fi
     [ "$got" = "$want" ] && break
     [ "$i" -lt "$RETRIES" ] && sleep "$WAIT"
   done
@@ -34,8 +48,15 @@ check() {
 
 echo "=== 스모크 테스트: ${BASE} ==="
 
+# 빌드한 컨테이너는 운영 전환 전에 홈 하나만 먼저 확인한다.
+check / 200
+if [ "${SMOKE_HOME_ONLY:-0}" = 1 ]; then
+  [ "$PASSED" -eq 1 ] || { echo "홈 검사 실패: ${FAILED[*]}" >&2; exit 1; }
+  exit 0
+fi
+
 # 페이지
-for p in / /lens /markets /economy /property /industry /finance /politics /national /international /culture /words /timeline /paper/2026-10-02; do
+for p in /lens /markets /economy /property /industry /finance /politics /national /international /culture /words /timeline /paper/2026-10-02; do
   check "$p" 200
 done
 
