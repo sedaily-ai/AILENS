@@ -13,13 +13,22 @@ import { PageTurn } from './PageTurn';
 import s from './Dial.module.css';
 import controls from './DialControls.module.css';
 
+// 이 판화는 해당 연도에만 쓴다. 다른 연도의 시대 배경 선택에는 영향을 주지 않는다.
+const annualPrints = new Map([
+  [1961, '새벽을 배달하는 자전거'],
+  [1962, '언덕길에 오른 트럭'],
+  [1963, '수박이 나온 장날'],
+  [1964, '극장에 불이 켜질 무렵'],
+  [1965, '기적이 울리는 승강장'],
+]);
+
 /** 다이얼 카드 목록 — 해마다 한 장. 큐레이션된 해(창간·월드컵 등)는 그 날짜와 이름을 쓰고, 나머지는 대표 지면(보통 8월 1일). */
 const issues: readonly (readonly [string, string, string])[] = DIAL_YEAR_DATES.map(([year, rep]) => {
   const c = curated.find(([day]) => day.startsWith(year + '-'));
   if (c) return [c[0], c[1], c[2]] as const;
   const [, m, d] = rep.split('-');
   return rep.endsWith('-08-01')
-    ? ([rep, `창간 ${year - 1960}주년`, '8월 1일 지면'] as const)
+    ? ([rep, `창간 ${year - 1960}주년`, annualPrints.get(year) ?? '8월 1일 지면'] as const)
     : ([rep, '', `${Number(m)}월 ${Number(d)}일 지면`] as const);
 });
 /** 배경 시대 사진 — 그 해 사진이 없으면 그 해 이전의 가장 가까운 큐레이션 연도를 쓴다. */
@@ -104,7 +113,10 @@ export function TimemachineDial() {
   const drawingRef = useRef(false);
   const [dialDate, dialTag, dialTitle] = issues[index];
   const date = exact ?? dialDate;
-  const era = eraOf(Number(date.slice(0, 4)));
+  const year = Number(date.slice(0, 4));
+  const annual = annualPrints.has(year);
+  const era = annual ? year : eraOf(year);
+  const print = annual || era === 1960;
   const background = era === 1960 ? 'seoul-1960-street' : 'eras/' + era;
   const markReady = useCallback((day: string, src?: string) => {
     setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
@@ -432,15 +444,15 @@ export function TimemachineDial() {
       </header>
 
       <section className={s.dial} data-still={still} aria-label="연도 다이얼">
-        <div className={s.landscape} data-print={era === 1960}>
+        <div className={s.landscape} data-print={print} data-annual={annual ? year : undefined}>
           <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: 'url(/timemachine/' + background + '.webp)' }}>
-            {era === 1960 && <div className={s.street}>
+            {print && <div className={s.street}>
               <i className={s.cloud} />
-              <i className={s.tram} />
+              {annual ? <i className={s.atmosphere} /> : <i className={s.tram} />}
               <i className={s.leaf} /><i className={s.leaf} /><i className={s.leaf} />
             </div>}
           </div>
-          {era === 1960 && <button type="button" className={s.pauseScene}
+          {print && <button type="button" className={s.pauseScene}
             aria-label={still ? '움직임 켜기' : '움직임 끄기'} onClick={() => setStill(!still)}><span>{still ? '움직임 켜기' : '움직임 끄기'}</span>{still ? <Play size={15}/> : <Pause size={15}/>}</button>}
           <p className={s.kicker}><strong>{tag === '창간' ? '서울경제 창간호' : tag || '서울경제 1면'}</strong><span>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</span></p>
           <div className={s.year} aria-live="polite">
@@ -541,7 +553,7 @@ export function TimemachineDial() {
             </button>
             <span aria-hidden="true">좌우로 넘기기</span>
           </div>
-          <small className={s.credit}>{era === 1960 ? 'AI 판화' : 'AI 시대 배경'}</small>
+          <small className={s.credit}>{print ? 'AI 판화' : 'AI 시대 배경'}</small>
         </div>
         <div className={s.reader}>
           {date === FIRST_DAY && <p className={s.invitation}>내가 태어난 날, 세상은 어떤 모습이었을까요?</p>}

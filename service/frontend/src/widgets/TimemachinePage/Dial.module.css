@@ -1361,3 +1361,47 @@
 @keyframes showMark {
   from { opacity: 0; transform: translateY(-5px); }
 }
+
+/* 판화의 원본 좌표에 맞춰 빛, 먼지, 김을 배치한다. */
+.landscape[data-annual] .scene { background-position: left 52%; }
+.landscape[data-annual] .street {
+  width:max(100cqw,150cqh); aspect-ratio:3/2;
+  left:0; top:52%; transform:translateY(-52%);
+}
+.atmosphere {
+  position:absolute; left:22%; top:38%; width:22%; aspect-ratio:1;
+  background:radial-gradient(closest-side,#ffefb1aa,transparent);
+  opacity:.55; mix-blend-mode:screen;
+}
+[data-annual="1962"] .atmosphere { left:14%; top:72%; width:30%; aspect-ratio:3; }
+[data-annual="1963"] .atmosphere { left:1%; top:49%; width:24%; }
+[data-annual="1964"] .atmosphere { left:0; top:27%; width:35%; background:radial-gradient(closest-side,#ffae47ad,transparent); aspect-ratio:1.5; }
+[data-annual="1965"] .atmosphere { left:10%; top:16%; background:radial-gradient(closest-side,#fff8dfed,transparent); }
+@media(prefers-reduced-motion:no-preference) {
+  .atmosphere { animation:glow 5s ease-in-out infinite alternate; }
+  [data-annual="1964"] .atmosphere { animation-duration:2s; }
+  :is([data-annual="1962"], [data-annual="1965"]) .atmosphere { animation:plume 6s ease-out infinite; }
+}
+@keyframes glow { from { opacity:.12; } to { opacity:.85; } }
+@keyframes plume {
+  0% { opacity:0; transform:translate(0,28%) scale(.5); }
+  35% { opacity:.85; }
+  100% { opacity:0; transform:translate(-50%,-60%) scale(1.55); }
+}
+@media (max-width:720px) {
+  .root .dial .landscape[data-annual] {
+    --print-height:clamp(160px,51vw,236px);
+  }
+  .root .dial .landscape[data-annual] .scene {
+    height:var(--print-height);
+    mask-image:linear-gradient(#000 0%,#000 82%,transparent);
+  }
+  .landscape[data-annual]::before {
+    background:radial-gradient(ellipse 32% 68% at 58% 51%,#ffedcbfa 24%,#ffedcbc9 62%,transparent);
+    height:var(--print-height);
+  }
+  .landscape[data-annual] :is(.year,.kicker) { position:relative; left:8%; }
+  .landscape[data-annual] .yearText span { background:#fff1d8f5; padding:2px 9px; border-radius:3px; }
+  .root .dial .landscape[data-annual] .stage { margin-top:clamp(18px,5vw,30px); }
+  .root .dial .landscape[data-annual] .pauseScene { background:#fff3d9cf; border-radius:50%; }
+}
