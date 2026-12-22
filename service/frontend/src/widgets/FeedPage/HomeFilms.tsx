@@ -6,8 +6,8 @@ import { ArrowUpRight, Play, X } from 'lucide-react';
 import styles from './HomeFilms.module.css';
 
 const FILMS = [
-  { id: 'guide', name: 'LENS 소개', title: '같은 뉴스도, 내 방식대로', duration: '0:45' },
-  { id: 'time', name: '타임머신', title: '언제로 떠날까?', duration: '0:35' },
+  { id: 'guide', name: 'LENS 소개', title: '같은 뉴스도, 내 방식대로', duration: '0:48' },
+  { id: 'time', name: '타임머신', title: '언제로 떠날까?', duration: '0:33' },
 ] as const;
 
 export function HomeFilms() {
