@@ -37,7 +37,7 @@ import { ArticleToTop } from './components/article/ArticleToTop';
 import { ArticleToolRail } from './components/article/ArticleToolRail';
 import { ArticleSaveButton, ArticleSaveToast, useArticleSaveAction } from './components/article/ArticleSaveButton';
 import { ArticleNeighborLinks, ArticleNeighborNav, type ArticleNeighbor } from './components/article/ArticleNeighborNav';
-import { ArrowUpRight } from 'lucide-react';
+import { FileText, Network, Info } from 'lucide-react';
 import './edition.css';
 import { LENS_VIEW_CSS } from './lensViewStyles';
 import { ReadingQueue } from './components/article/ArticleFooterSections';
@@ -84,6 +84,11 @@ export function LensViewClient({
   }
 
   const photo = pickLensPhoto(lens);
+  const policies = <div className="reading-tools">
+    <a href={`https://www.google.com/preferences/source?q=${new URL(SITE_URL).host}`} target="_blank" rel="noopener noreferrer" aria-label="구글 검색에서 AI LENS를 선호 출처로 추가" title="구글 검색에서 AI LENS를 선호 출처로 추가"><GoogleIcon className="size-5"/>선호 출처</a>
+    <Link href="/terms#content-disclaimer"><FileText size={19}/>이용 정책</Link>
+    <Link href="/about"><Info size={19}/>LENS 소개</Link>
+  </div>;
   const summary = feature?.summary || coreSummaryBullets(lens)[0] || lens.context?.replace(/^[■▪◼][ \t]*/gm, '');
   const lenses = lens.lenses ?? [];
   const activeFormat = lensFormatFor(lenses[active], active);
@@ -152,6 +157,7 @@ export function LensViewClient({
               storageKey="lens-font-size"
               onListen={podcastIdx >= 0 ? () => select(podcastIdx, 'panel') : undefined}
             />
+            {policies}
           </nav>
         </div>
         <ArticleSaveToast save={save} />
@@ -175,6 +181,7 @@ export function LensViewClient({
           </header>
           <div className="edition-credit">
             {sourceLink}
+            {queue.latest.length > 0 && <a className="map-shortcut" href="#letter-map"><Network size={15} aria-hidden/>최신 레터</a>}
             <details className="tools-inline">
               <summary>읽기 설정 · 공유</summary>
               <div>
@@ -182,6 +189,7 @@ export function LensViewClient({
                 <ArticleShareButton title={seoHeadline(lens.headline)} url={`${SITE_URL}${lensPath(lens)}`} />
                 <ArticleFontSizeControl cssVar="--lens-font-scale" storageKey="lens-font-size" />
                 <ArticlePrintButton />
+                {policies}
               </div>
             </details>
           </div>
@@ -232,12 +240,6 @@ export function LensViewClient({
 
             <footer className="article-end">
               {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도를 바탕으로 제작했습니다. 이후 반영된 내용은 레터에서 확인할 수 있습니다.</p>}
-              <a className="google-source" href={`https://www.google.com/preferences/source?q=${new URL(SITE_URL).host}`}
-                target="_blank" rel="noopener noreferrer">
-                <GoogleIcon className="size-6 shrink-0" />
-                <span>구글 검색에서 <strong>AI LENS</strong>를 선호 출처로 추가</span>
-                <ArrowUpRight size={19} aria-hidden />
-              </a>
               <AiDisclaimer compact sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />
             </footer>
           </div>

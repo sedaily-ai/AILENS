@@ -11,7 +11,7 @@ import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 // parseVoteChoices 는 웹·앱 공용이라 @ailens/domain 으로 옮겼다(기존 import 경로를 지키는 재수출).
 export { parseVoteChoices } from '@ailens/domain';
 
-export function PostVote({ slug, title, choices }: { slug: string; title: string; choices: string[] }) {
+export function PostVote({ relay, slug, title, choices }: { relay?: boolean; slug: string; title: string; choices: string[] }) {
   // 서버 HTML과 첫 클라이언트 렌더를 같게 두려고 투표 전 상태로 시작하고, 마운트 뒤에 내 투표 여부를 읽는다.
   const [state, setState] = useState<PostVoteState>({ my_choice: null, counts: null });
   const [pending, setPending] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function PostVote({ slug, title, choices }: { slug: string; title: string
     : state.my_choice ? '다른 보기를 누르면 선택을 바꿀 수 있어요.'
     : '하나를 선택하면 투표 결과가 보여요.';
   return (
-    <section id="reader-vote" className="reader-poll" aria-label="독자 투표">
+    <section id={relay ? undefined : "reader-vote"} className="reader-poll" aria-label="독자 투표">
       <div className="poll-head">
         <strong><ChartNoAxesColumn size={19} strokeWidth={3} aria-hidden/>독자 투표</strong>
         {state.counts && <span><UsersRound size={16} aria-hidden/>{total.toLocaleString('ko-KR')}명 참여</span>}

@@ -28,12 +28,8 @@ export function AiDisclaimer({
   };
   if (compact) return (
     <div className="source-info">
-      <div>
-        {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={handleSourceClick}>서울경제 원문 보기 ↗</a>}
-        <Link href="/terms#content-disclaimer">이용 정책</Link>
-        <Link href="/about">AI LENS 소개</Link>
-      </div>
-      <p>서울경제 기사를 AI가 재구성했습니다. 표현과 세부 내용이 다를 수 있으니 투자 등 중요한 판단 전에는 원문을 확인해 주세요.</p>
+      <span>AI가 재구성한 내용입니다. 중요한 판단 전에는 원문을 확인해 주세요.</span>
+      {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={handleSourceClick}>서울경제 원문 ↗</a>}
     </div>
   );
   return (

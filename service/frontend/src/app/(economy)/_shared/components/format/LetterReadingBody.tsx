@@ -18,6 +18,7 @@ const splitSentences = (text: string) => text.split(/(?<=[.!?다요죠])\s+(?=[�
 
 /** 레터 형식의 본문(읽기 폭 상한·1분 요약·소제목 번호·비교/투표 박스·사인오프). LensFormatPanel.tsx 에서 분리(리팩토링 5단계, 내용 불변). */
 export function LetterReadingBody({
+  relay,
   sampleStart,
   graphic,
   lens,
@@ -26,6 +27,7 @@ export function LetterReadingBody({
   letterBlocks,
   isNewFormat,
 }: {
+  relay?: boolean;
   sampleStart?: number;
   graphic?: LetterGraphics;
   lens: CmsLens;
@@ -35,7 +37,7 @@ export function LetterReadingBody({
   isNewFormat: boolean;
 }) {
   return (
-  <article data-letter-body>
+  <article data-letter-body={relay ? undefined : true}>
     <div className="lread" data-tpl={isNewFormat ? 'v2' : undefined} style={{ ['--lc' as string]: READING_ACCENT } as CSSProperties}>
       {/* 본문 블록 렌더 — parseLetterBlocks가 소제목·목록·인용·구분선을 읽어 풀어 주므로 프롬프트 출력 형식이 바뀌어도 기호가 그대로 노출되지 않는다.
           소제목 id는 오른쪽 구간 목차의 앵커이다. */}
@@ -117,7 +119,7 @@ export function LetterReadingBody({
                 filled = parseVoteChoices([b.question.slice(mark)]);
                 voteTitle = [b.head, b.question.slice(0, mark).trim()].filter(Boolean).join(' ');
               }
-              return filled.length >= 3 ? <PostVote key={bi} slug={lens.id} title={voteTitle} choices={filled} /> : null;
+              return filled.length >= 3 ? <PostVote relay={relay} key={bi} slug={lens.id} title={voteTitle} choices={filled} /> : null;
             }
             return (
               <div key={bi} className={`lread-box lread-box-${b.kind}`}>
@@ -134,7 +136,7 @@ export function LetterReadingBody({
             );
           case 'sub':
             return (
-              <h3 key={bi} id={chapterId(b.no)} className="lread-sub" data-badge={BADGE_HEAD.test(b.head) && b.question ? String(b.no % 4) : undefined}>
+              <h3 key={bi} id={relay ? undefined : chapterId(b.no)} className="lread-sub" data-badge={BADGE_HEAD.test(b.head) && b.question ? String(b.no % 4) : undefined}>
                 <span className="ch-no">
                   {String(b.no + 1).padStart(2, '0')}
                   <i>/ {String(chTotal).padStart(2, '0')}</i>
@@ -181,7 +183,7 @@ export function LetterReadingBody({
           if (index === firstHeading && graphic) {
             return [<section key="intro" className="exhibit insight" aria-label="한눈에 보기">{graphic.intro}</section>, node];
           }
-          if (index === secondHeading && secondHeading > 0) {
+          if (!relay && index === secondHeading && secondHeading > 0) {
             return [<InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />, node];
           }
           if (detail && index === figureIndex) {

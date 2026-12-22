@@ -2,13 +2,16 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowUpRight, ArrowRight, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, ArrowRight, ChevronLeft, ChevronRight, ChevronDown, Network, List } from 'lucide-react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { categoryForDataLabel } from '@ailens/domain';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import type { ReadingItem } from './readingQueue';
+import { useReadingRelay } from './ReadingRelay';
 import './readingQueue.css';
+
+type Open = (event: MouseEvent<HTMLAnchorElement>, item: ReadingItem) => void;
 
 function Artwork({card, wide}: {card: ReadingItem; wide?: boolean}) {
   const [failed,setFailed] = useState(false);
@@ -21,7 +24,7 @@ function Artwork({card, wide}: {card: ReadingItem; wide?: boolean}) {
   );
 }
 
-function Related({items,open}: {items: ReadingItem[]; open: (item:ReadingItem)=>void}) {
+function Related({items,open}: {items: ReadingItem[]; open: Open}) {
   const row = useRef<HTMLDivElement>(null);
   const [edges,setEdges] = useState({start:true,end:false});
   useEffect(() => {
@@ -56,7 +59,7 @@ function Related({items,open}: {items: ReadingItem[]; open: (item:ReadingItem)=>
       </div>
       <div className="rq-rail" ref={row}>
         {items.map(card => (
-          <Link className="rq-feature" href={card.href} prefetch={false} key={card.id} onClick={()=>open(card)}>
+          <Link className="rq-feature" href={card.href} prefetch={false} key={card.id} onClick={event=>open(event,card)}>
             <Artwork card={card} wide />
             <span className="rq-caption"><strong>{card.title}</strong>
               <span>
@@ -73,20 +76,58 @@ function Related({items,open}: {items: ReadingItem[]; open: (item:ReadingItem)=>
   );
 }
 
-function Latest({items,open}:{items:ReadingItem[];open:(item:ReadingItem)=>void}) {
+function ScanTitle({title}: {title: string}) {
+  const parts = title.split(/(\d[\d,]*(?:\.\d+)?(?:%p?|배|조|억|만|건|년|명|GW|원|달러)(?:\s?원)?)/g);
+  return <strong>{parts.map((part, i) => i % 2 ? <em key={i}>{part}</em> : part)}</strong>;
+}
+
+// 분야별로만 연결한다. 주제의 유사도나 인과관계를 추정하지 않는다.
+function LetterMap({items, open}: {items: ReadingItem[]; open: Open}) {
+  const groups = new Map<string, ReadingItem[]>();
+  for (const card of items) {
+    const group = groups.get(card.category) ?? [];
+    group.push(card);
+    groups.set(card.category, group);
+  }
+  return <div className="rq-map">
+    {Array.from(groups, ([category, cards]) => (
+      <section className="rq-cluster" key={category} aria-label={category}>
+        <h3>{category}</h3>
+        <div className="rq-branches">
+          {cards.map(card => (
+            <Link key={card.id} className="rq-node" href={card.href} prefetch={false} onClick={event=>open(event,card)}>
+              <Artwork card={card}/>
+              <span className="rq-node-text">
+                <span className="rq-time">{card.date}</span>
+                <ScanTitle title={card.title}/>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>;
+}
+
+function Latest({items,open}:{items:ReadingItem[];open: Open}) {
+  const [map,setMap] = useState(true);
   const [filter,setFilter] = useState('');
   const choices = [...new Set(items.map(card => card.category))];
   const list = filter ? items.filter(card=>card.category===filter) : items.slice(0,12);
   const entries = list.map(card=>(
-    <Link className="rq-story" key={card.id} href={card.href} prefetch={false} onClick={()=>open(card)}>
+    <Link className="rq-story" key={card.id} href={card.href} prefetch={false} onClick={event=>open(event,card)}>
       <span><span className="rq-meta"><b>{card.category}</b>{card.date}</span><strong>{card.title}</strong></span>
       <Artwork card={card}/>
     </Link>
   ));
   return (
-    <section className="rq-fresh" aria-labelledby="rq-latest">
+    <section id="letter-map" className="rq-fresh" aria-labelledby="rq-latest">
       <div className="rq-heading">
         <h2 id="rq-latest">최신 레터</h2>
+        <div className="rq-toggle" role="group" aria-label="최신 레터 보기 방식">
+          <button type="button" aria-pressed={map} onClick={()=>setMap(true)}><Network size={16}/>분야별</button>
+          <button type="button" aria-pressed={!map} onClick={()=>setMap(false)}><List size={16}/>시간순</button>
+        </div>
         <Link href="/lens" className="rq-all">전체 보기 <ArrowRight size={16} aria-hidden/></Link>
       </div>
       {choices.length > 1 && <div data-own-swipe className="rq-options" role="group" aria-label="최신 레터 분야">
@@ -97,10 +138,10 @@ function Latest({items,open}:{items:ReadingItem[];open:(item:ReadingItem)=>void}
           }}>{label || '전체'}</button>
         ))}
       </div>}
-      <div className="rq-list">{entries.slice(0,4)}</div>
-      {entries.length>4 && <details className="rq-extra" key={filter}>
-        <summary><span>레터 {entries.length-4}편 더 보기</span><span>접기</span><ChevronDown size={17}/></summary>
-        <div className="rq-list">{entries.slice(4)}</div>
+      {map ? <LetterMap items={list.slice(0,8)} open={open}/> : <div className="rq-list">{entries.slice(0,8)}</div>}
+      {entries.length>8 && <details className="rq-extra" key={filter + String(map)}>
+        <summary><span>레터 {entries.length-8}편 더 보기</span><span>접기</span><ChevronDown size={17}/></summary>
+        <div className="rq-list">{entries.slice(8)}</div>
       </details>}
     </section>
   );
@@ -108,9 +149,13 @@ function Latest({items,open}:{items:ReadingItem[];open:(item:ReadingItem)=>void}
 
 export function ReadingQueue({lens,related,latest}: {lens:CmsLens;related:ReadingItem[];latest:ReadingItem[]}) {
   const category = categoryForDataLabel(lens.category);
-  const select = (section:string) => (item:ReadingItem) => trackEvent('article_recommendation_click',{
+  const {append,stream} = useReadingRelay(lens.id);
+  const select = (section:string): Open => (event,item) => {
+    void append(event,item);
+    trackEvent('article_recommendation_click',{
     article_id:lens.id,to_article_id:item.id,category:item.category,section,
-  });
+    });
+  };
   return (
     <div className="rq">
       {category && <nav className="rq-tags" aria-label="기사 태그">
@@ -119,6 +164,7 @@ export function ReadingQueue({lens,related,latest}: {lens:CmsLens;related:Readin
       </nav>}
       {related.length>0 && <Related items={related} open={select('related')}/>}
       {latest.length>0 && <Latest items={latest} open={select('latest')}/>}
+      {stream}
     </div>
   );
 }
