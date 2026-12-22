@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+// Next 16의 router.prefetch 옵션 타입. Next 업그레이드 시 전체 미리 받기 동작도 함께 점검한다.
+import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 
 // 링크 미리 받기 보강. Next의 <Link>는 화면에 들어온 링크만 미리 받아, 아직 받지 못한 링크(스크롤 직후, 화면 아래)는 클릭 후 열리기까지 오래 걸린다. 그래서 두 가지를 더한다.
 //  1) 의도 감지: 손가락이 닿거나(pointerdown·touchstart) 마우스를 올린(0.08초 머문) 링크를 그 즉시 받는다.
@@ -80,7 +82,10 @@ export function LinkPrefetcher() {
     let cancelled = false;
     let timer: number | undefined;
     const start = () => {
-      const hrefs: string[] = [];
+      if (cancelled) return;
+      // PC에서 첫 지면이 화면 밖이면 AUTO는 라우트 정보만 받는다. 기존 8개 한도 안에서 대표 기사만 먼저 준비한다.
+      const lead = pathname === '/' ? internalHref(document.querySelector<HTMLAnchorElement>('a[data-lead-article]')) : null;
+      const hrefs: string[] = lead && ARTICLE_PATH.test(lead) ? [lead] : [];
       for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
         const href = internalHref(a);
         if (href && (ARTICLE_PATH.test(href.split('?')[0]) || LETTER_PATH.test(decodeURIComponent(href.split('?')[0]))) && !hrefs.includes(href)) hrefs.push(href);
@@ -89,7 +94,9 @@ export function LinkPrefetcher() {
       let i = 0;
       const next = () => {
         if (cancelled || i >= hrefs.length) return;
-        router.prefetch(hrefs[i]);
+        const href = hrefs[i];
+        if (href === lead) router.prefetch(href, { kind: PrefetchKind.FULL });
+        else router.prefetch(href);
         i += 1;
         timer = window.setTimeout(next, IDLE_GAP_MS);
       };

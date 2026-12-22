@@ -335,7 +335,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       <div className="sp-page">
         <div className="sp-main">
           {/* ① 톱기사 제목 — 굵은 고딕, 왼쪽 단 폭 전체 */}
-          <Link href={hHref!} prefetch className="sp-lead-h lz-h">{paperHeadline(h.headline)}<ArticlePending /></Link>
+          <Link href={hHref!} prefetch data-lead-article className="sp-lead-h lz-h">{paperHeadline(h.headline)}<ArticlePending /></Link>
           {/* ② 부제 단 + 사진 뉴스 */}
           <div className={`sp-lead-row${photo ? '' : ' no-photo'}`}>
             <Link href={hHref!} prefetch className="sp-deck-col">
