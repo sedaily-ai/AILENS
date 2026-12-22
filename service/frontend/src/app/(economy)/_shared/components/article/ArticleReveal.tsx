@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 // 스크롤 리빌 — 아직 화면 아래에 있는 소제목·하단 구획이 보이는 순간 은은하게 나타난다(투명 + 10px 아래 → 제자리, .5초).
-// 한 줄 덱(.deck)은 CSS로 로드 때 떠오르듯 등장한다.
+// 첫 화면의 제목과 덱은 로드 즉시 읽을 수 있게 표시한다.
 //
 // 원칙:
 //  · JS가 처음 그리는 시점에 이미 화면 안에 있는 요소는 숨기지 않는다(깜빡임 방지) — 아래에 있는 것만 대상.
@@ -50,10 +50,6 @@ export function ArticleReveal() {
     <style>{`
       .rv { opacity: 0; transform: translateY(10px); transition: opacity .5s ease, transform .5s ease; }
       .rv.rv-in { opacity: 1; transform: none; }
-      @media (prefers-reduced-motion: no-preference) {
-        .deck { animation: rv-up .55s cubic-bezier(.22,.85,.2,1) .05s both; }
-        @keyframes rv-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-      }
       @media print { .rv { opacity: 1 !important; transform: none !important; } }
     `}</style>
   );

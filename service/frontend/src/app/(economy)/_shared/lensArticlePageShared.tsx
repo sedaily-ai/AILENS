@@ -1,6 +1,8 @@
+import { articleBody } from '@/shared/lib/seo/lens/articleBody';
 import type { Metadata } from 'next';
-import { permanentRedirect } from 'next/navigation';
-import { fetchLensPosts, fetchLensBySlug, lensListMemoState, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { cache } from 'react';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { fetchLensCards, loadArticle, type CmsLens, type LensCard } from '@/shared/lib/api/cmsPostsApi';
 import { fetchFollowingLetters } from '@/shared/lib/api/todayLettersApi';
 import { buildPageTitle } from '@/shared/lib/seo/meta/buildPageTitle';
 import { buildSeoDescription } from '@/shared/lib/seo/meta/sanitizeDescription';
@@ -22,36 +24,18 @@ import { SITE_URL } from '@/shared/constants/site';
 
 type RouteParams = { year: string; month: string; day: string; slug: string };
 
-async function fetchAllLens(): Promise<CmsLens[]> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const result = await fetchLensPosts();
-      if (result.length > 0) return result;
-    } catch {
-      // 다음 시도로.
-    }
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
-  }
-  return [];
-}
-
-async function findLens(slug: string): Promise<CmsLens | null> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const result = await fetchLensBySlug(slug);
-    if (result) return result;
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
-  }
-  return null;
-}
+// 같은 서버 렌더의 metadata와 본문이 단건 응답과 오류 판정을 공유한다.
+const findLens = cache(loadArticle);
 
 // 하단 "{카테고리} 더 보기"(같은 카테고리 최신 3건)와 "관련 기사"(같은 하위 카테고리 최대 4건,
 // 앞 3건과 겹치지 않게)를 한 번에 뽑는다 — 이미 받아온 전체 목록에서 거르므로 추가 API 호출 없음.
 // 카테고리가 없는 글(미분류)은 카테고리 무관 최신으로 폴백.
-async function findOtherLens(
+function findOtherLens(
+  cards: LensCard[],
   slug: string,
   current: CmsLens | null,
-): Promise<{ more: CmsLens[]; related: CmsLens[] }> {
-  const items = (await fetchAllLens()).filter((l) => l.id !== slug);
+): { more: LensCard[]; related: LensCard[] } {
+  const items = cards.filter((l) => l.id !== slug);
   if (!current?.category) return { more: items.slice(0, 3), related: [] };
   const currentSlug = categoryForDataLabel(current.category)?.slug;
   const sameCat = items.filter((l) => (currentSlug ? categoryForDataLabel(l.category)?.slug === currentSlug : l.category === current.category));
@@ -65,17 +49,16 @@ async function findOtherLens(
 
 // 이전/다음 기사 — 같은 카테고리 안에서 발행 시각 순. "이전"=더 오래된 글, "다음"=더 최근 글.
 // 카테고리가 없는 글은 전체 목록 기준. 이미 받아온 전체 목록에서 고르므로 추가 API 호출은 없다.
-async function findNeighbors(slug: string, current: CmsLens | null): Promise<{ prev: ArticleNeighbor | null; next: ArticleNeighbor | null }> {
+function findNeighbors(cards: LensCard[], slug: string, current: CmsLens | null): { prev: ArticleNeighbor | null; next: ArticleNeighbor | null } {
   if (!current) return { prev: null, next: null };
   const currentSlug = categoryForDataLabel(current.category)?.slug;
-  const pool = (await fetchAllLens()).filter((l) => (current.category ? (currentSlug ? categoryForDataLabel(l.category)?.slug === currentSlug : l.category === current.category) : true));
-  const stamp = (l: CmsLens) => l.published_at ?? l.date;
-  const sorted = [...pool].sort((a, b) => (stamp(a) < stamp(b) ? 1 : stamp(a) > stamp(b) ? -1 : 0)); // 최신순
-  const i = sorted.findIndex((l) => l.id === slug);
+  // CMS가 이미 발행 시각 내림차순으로 정렬한다.
+  const pool = cards.filter((l) => (current.category ? (currentSlug ? categoryForDataLabel(l.category)?.slug === currentSlug : l.category === current.category) : true));
+  const i = pool.findIndex((l) => l.id === slug);
   if (i < 0) return { prev: null, next: null };
-  const pick = (l: CmsLens | undefined): ArticleNeighbor | null =>
+  const pick = (l: LensCard | undefined): ArticleNeighbor | null =>
     l ? { id: l.id, date: l.date, category: l.category ?? null, headline: l.headline } : null;
-  return { prev: pick(sorted[i + 1]), next: pick(sorted[i - 1]) };
+  return { prev: pick(pool[i + 1]), next: pick(pool[i - 1]) };
 }
 
 /** 검색·공유용 대표 이미지. 후보는 기사 원 사진(운영 CDN) → 카드/웹툰 컷 순이며 RSS(buildRssFeed)와 같은 우선순위다.
@@ -125,10 +108,7 @@ function buildJsonLd(lens: CmsLens, shareImages: ShareImages) {
   // 발행 시각(초 단위)이 있으면 쓴다(Google 날짜 가이드: 정확한 시각+타임존). 옛 글은 date로 폴백한다.
   const published = lens.published_at || `${lens.date}T07:00:00+09:00`;
   const category = breadcrumbCategory(lens);
-  const bodyJoined = [
-    lens.context,
-    ...lens.lenses.flatMap((l) => [l.question, ...l.bullets]),
-  ].join(' ');
+  const bodyJoined = articleBody(lens);
   const videoNode = buildLensVideoObject(lens, { url, headline, published, fallbackThumbnail: shareImages.primary.url });
   return {
     '@context': 'https://schema.org',
@@ -151,7 +131,7 @@ function buildJsonLd(lens: CmsLens, shareImages: ShareImages) {
         copyrightYear: Number(lens.date.slice(0, 4)),
         creditText: '서울경제신문 AI LENS',
         potentialAction: { '@type': 'ReadAction', target: [url] },
-        wordCount: bodyJoined.length,
+        wordCount: bodyJoined.split(/\s+/u).filter(Boolean).length,
         datePublished: published,
         dateModified: clampModifiedIso(lens.updated_at, published),
         inLanguage: 'ko-KR',
@@ -298,34 +278,32 @@ export async function LensArticlePageContent(
   // 단계별 렌더 시간(ms)을 한 줄로 남긴다(CloudWatch /ecs/sedaily-lens-frontend에서 "[detail-timing]"으로 검색).
   // 캐시가 없어 서버가 새로 그릴 때만 이 함수가 돈다 — 캐시된 응답 시간은 여기 안 잡힌다.
   const t0 = performance.now();
-  const listMemo = lensListMemoState();
   const [lens, hotLetters] = await Promise.all([findLens(slug), fetchFollowingLetters(10)]);
   const tMain = performance.now();
-  const { more: otherLens, related: relatedLens } = await findOtherLens(slug, lens);
-  const neighbors = await findNeighbors(slug, lens);
-  const tList = performance.now();
+  if (!lens) notFound();
 
   // 요청 경로(카테고리/연/월/일)가 실제 글의 정본 경로와 다르면(재분류, 잘못된 카테고리 폴더 링크 등) 정본으로 리다이렉트한다.
   // letters/[id]/page.tsx의 lensPost 리다이렉트와 같은 원칙이며, 같은 글이 두 URL로 색인되는 것을 막는다.
-  if (lens) {
-    const canonical = lensPath(lens);
-    // lensPath()가 마지막 세그먼트를 encodeURIComponent로 만들므로 비교 대상도 같은 인코딩으로 맞춘다. 아니면 정상 요청도 항상 다르다고 판정되어 매번 리다이렉트된다.
-    const requested = `/${expectedCategorySlug}/${year}/${month}/${day}/${encodeURIComponent(slug)}`;
-    if (requested !== canonical) {
-      // 영구 이동(308). 분류 개편으로 글의 분류가 바뀌면 주소(/{분류}/…)가 바뀌는데, 임시 이동(307)이면 구글이 옛 주소를 색인에 남긴다.
-      permanentRedirect(canonical);
-    }
+  const canonical = lensPath(lens);
+  // lensPath()가 마지막 세그먼트를 encodeURIComponent로 만들므로 비교 대상도 같은 인코딩으로 맞춘다. 아니면 정상 요청도 항상 다르다고 판정되어 매번 리다이렉트된다.
+  const requested = `/${expectedCategorySlug}/${year}/${month}/${day}/${encodeURIComponent(slug)}`;
+  if (requested !== canonical) {
+    // 영구 이동(308). 분류 개편으로 글의 분류가 바뀌면 주소(/{분류}/…)가 바뀌는데, 임시 이동(307)이면 구글이 옛 주소를 색인에 남긴다.
+    permanentRedirect(canonical);
   }
 
-  const tShareStart = performance.now();
-  const jsonLd = lens ? buildJsonLd(lens, await pickShareImages(lens)) : null;
+  // 링크 목록과 공유 사진 확인은 서로 기다릴 필요가 없다.
+  const [cards, shareImages] = await Promise.all([fetchLensCards(), pickShareImages(lens)]);
+  const tList = performance.now();
+  const { more: otherLens, related: relatedLens } = findOtherLens(cards, slug, lens);
+  const neighbors = findNeighbors(cards, slug, lens);
+  const jsonLd = buildJsonLd(lens, shareImages);
   const tEnd = performance.now();
   console.log(`[detail-timing] ${JSON.stringify({
     slug,
-    listMemo,
+    cards: cards.length,
     lensAndLetters: Math.round(tMain - t0),
-    lensList: Math.round(tList - tMain),
-    shareImages: Math.round(tEnd - tShareStart),
+    cardsAndImages: Math.round(tList - tMain),
     total: Math.round(tEnd - t0),
   })}`);
   return (
@@ -333,7 +311,7 @@ export async function LensArticlePageContent(
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
       <LensViewClient slug={slug} initialLens={lens} otherLens={otherLens} relatedLens={relatedLens} neighbors={neighbors} initialHotLetters={hotLetters} />

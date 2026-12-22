@@ -3,7 +3,7 @@
 import { letterHref } from '@ailens/domain';
 import { displayHeadline } from '@ailens/domain';
 import { withDisplayMeta, toTodayLetterCard } from '@/shared/lib/api/todayLettersApi';
-import type { CmsLetter, CmsTrendCard, CmsVideo, CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import type { CmsLetter, CmsTrendCard, CmsVideo, CmsLens, LensCard } from '@/shared/lib/api/cmsPostsApi';
 import { LENS_ACCENT } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 
@@ -46,7 +46,7 @@ export function buildArchiveItems(
   videos: CmsVideo[],
   // lens("4가지 시선") 글을 카테고리 페이지(/markets 등)에 letters와 함께 노출하기 위한 인자다.
   // 인자를 넘기지 않으면 빈 배열이라 기존 호출부(archive 허브, 홈) 동작은 바뀌지 않는다.
-  lens: CmsLens[] = [],
+  lens: LensCard[] = [],
   // 그리드에서는 뺐지만 letters 채널에는 레터 항목으로 남는 lens 글(홈이 히어로 1건을 slice(1)로 빼는 경우). 이 글의 링크를
   // /letters/{id}로 두면 누를 때 서버 리다이렉트가 끝날 때까지 본문이 비어 푸터만 보인다(2026-10-06) — 처음부터 정본 경로로 보낸다.
   lensForLinks: CmsLens[] = [],

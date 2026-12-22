@@ -264,12 +264,12 @@ export const PAPER_SECTION_VALUES = ['전체', '증권', '산업', '시그널'] 
  * 이 목록에 기대지 않고 그날 기사로 판정한다. 사이트맵·지면 목록의 옛 날짜는 CMS에 날짜 목록 API가 생기면 보완.
  */
 export async function fetchPaperDates(): Promise<string[]> {
-  // 최신 1,000건 응답(~3MB)은 Next 데이터 캐시 한도(2MB)를 넘어 캐시되지 않으므로, 날짜 목록(수십 바이트)만 서버 메모리에 5분 보관한다.
+  // 지면 달력은 포맷 본문이 없는 기사 카드에서 날짜만 뽑는다.
   const now = Date.now();
   if (paperDatesMemo && now - paperDatesMemo.at < CACHE_TTL_FALLBACK_SECONDS * 1000) return paperDatesMemo.dates;
   if (paperDatesInFlight) return paperDatesInFlight;
   paperDatesInFlight = (async () => {
-    const posts = await fetchLensPosts(1000);
+    const posts = await fetchLensCards();
     const sections = new Set<string>(PAPER_SECTION_VALUES);
     const dates = new Set<string>();
     for (const p of posts) {
@@ -324,15 +324,45 @@ export async function fetchAllVideos(): Promise<CmsVideo[]> {
   return memoAll('video', async () => extendBeyondCap('video', await fetchVideos()));
 }
 
-export async function fetchLensBySlug(slug: string): Promise<CmsLens | null> {
-  try {
-    const res = await fetch(`${CMS_API_URL}/api/v2/posts/${encodeURIComponent(slug)}?channel=lens`, cacheOpts('posts:lens'));
-    if (!res.ok) return null;
-    const data = (await res.json()) as { post?: CmsLens };
-    return data.post ?? null;
-  } catch {
-    return null;
+/** 목록 링크에만 필요한 필드. 본문·포맷별 문답과 원문 메타데이터는 상세에서 가져온다. */
+export type LensCard = Pick<CmsLens, 'id' | 'headline' | 'context' | 'date' | 'published_at' |
+  'category' | 'subcategory' | 'paper_section' | 'photo_image_url' | 'cover_image_url'>;
+
+export async function fetchLensCards(): Promise<LensCard[]> {
+  return cached('lens:cards', async () => {
+    try {
+      const res = await fetch(`${CMS_API_URL}/api/v2/posts/cards/latest`, cacheOpts('posts:lens'));
+      if (res.ok) {
+        const data = await res.json() as { cards?: LensCard[] };
+        if (Array.isArray(data.cards) && data.cards.length) return data.cards;
+      }
+    } catch {
+      // CMS가 교체되거나 응답이 깨져도 기존 목록으로 링크를 그린다.
+    }
+    return fetchLensPosts();
+  });
+}
+
+/** 상세와 메타데이터 전용. 404만 없는 글로 보고 일시 장애는 ISR에 빈 페이지로 남기지 않는다. */
+export async function loadArticle(slug: string): Promise<CmsLens | null> {
+  const url = `${CMS_API_URL}/api/v2/posts/${encodeURIComponent(slug)}?channel=lens`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, cacheOpts('posts:lens'));
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`CMS article HTTP ${res.status}`);
+      const data = (await res.json()) as { post?: CmsLens };
+      if (!data.post?.id) throw new Error('Missing article');
+      return data.post;
+    } catch (error) {
+      if (attempt >= 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, 120));
+    }
   }
+}
+
+export async function fetchLensBySlug(slug: string): Promise<CmsLens | null> {
+  return loadArticle(slug).catch(() => null);
 }
 
 // 지면 본문 채우기(2026-12-21) — 목록 API의 레터 핵심 문장(bullets)은 기사당 1문장뿐이라 홈 지면 톱기사가 비어 보인다.

@@ -153,3 +153,22 @@ body {
   :where(a[href], button, [role='button'], summary) { transition: none; }
   :where(button, [role='button']):active { transform: none; }
 }
+
+/* 느린 연결에서 링크를 누른 뒤에만 나타나며 레이아웃에 영향을 주지 않는다. */
+.article-pending {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 9999;
+  height: 3px;
+  background: #1264bb;
+  pointer-events: none;
+  transform-origin: left;
+  animation: article-pending 1.8s ease-out 120ms both;
+}
+@keyframes article-pending {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .article-pending { animation: none; }
+}
