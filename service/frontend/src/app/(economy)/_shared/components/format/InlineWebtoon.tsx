@@ -1,37 +1,88 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PanelsTopLeft } from 'lucide-react';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { lensFormatFor, lensTabId } from '@/shared/constants/lensPerspectives';
 
+const total = 3;
+
 export function InlineWebtoon({ lens, start = 0 }: { lens: CmsLens; start?: number }) {
   const [index, setIndex] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
+  const drag = useRef<{x: number; left: number; index: number} | null>(null);
   const tab = lens.lenses?.findIndex((item, i) => lensFormatFor(item, i) === 'webtoon') ?? -1;
   const cuts = lens.lenses?.[tab]?.images;
-  const cut = cuts?.[start + index];
-  if (!cut || !cuts || cuts.length - start < 3) return null;
-  const [speaker, line] = cut.caption?.split('　', 2) ?? [];
-  const total = Math.min(cuts.length, 3);
+  if (!cuts || cuts.length - start < total) return null;
+
+  function go(i: number) {
+    const el = track.current;
+    if (!el) return;
+    const child = el.children[Math.min(total - 1, Math.max(0, i))] as HTMLElement;
+    el.scrollTo({left: child.offsetLeft - (el.clientWidth - child.offsetWidth) / 2});
+  }
+
   return (
-    <aside className="cut-sample" aria-label="웹툰 미리보기">
-      <div className="cut-art">
-        <Image src={cut.url} alt={cut.text_caption ? '' : cut.caption || '웹툰 미리보기'} fill sizes="(max-width: 639px) 90vw, 320px" />
-      </div>
-      <div className="cut-copy">
-        <div className="cut-tools">
-          <strong>웹툰 미리보기</strong>
-          <button type="button" disabled={!index} aria-label="이전 컷" onClick={() => setIndex(index-1)}><ChevronLeft size={19}/></button>
-          <span>{index+1} / {total}</span>
-          <button type="button" disabled={index+1 === total} aria-label="다음 컷" onClick={() => setIndex(index+1)}><ChevronRight size={19}/></button>
-        </div>
-        <p aria-live="polite">{line && <b>{speaker}</b>}{line || cut.caption}</p>
+    <aside data-own-swipe id="toon-preview" className="cut-sample" aria-label="웹툰 미리보기">
+      <div className="cut-tools">
+        <strong><PanelsTopLeft size={20} aria-hidden/>웹툰 미리보기</strong>
         <button className="open-cuts" type="button" onClick={() => {
           const target = document.getElementById(lensTabId(tab));
           target?.click();
           target?.focus({preventScroll:true});
-        }}>전체 {cuts.length}컷 보기 ↗</button>
+        }}>전체 {cuts.length}컷 보기 <ChevronRight size={17}/></button>
+      </div>
+      <div className="cut-track" ref={track} tabIndex={0} role="group" aria-label="웹툰 미리보기 컷, 좌우 방향키로 이동"
+        onKeyDown={e => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+          e.stopPropagation();
+          e.preventDefault();
+          go(index + (e.key === 'ArrowRight' ? 1 : -1));
+        }}
+        onScroll={({currentTarget: el}) => {
+          const step = (el.scrollWidth - el.clientWidth) / (total - 1);
+          if (step) setIndex(Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / step))));
+        }}
+        onPointerDown={e => {
+          if (e.pointerType !== 'mouse' || e.button !== 0) return;
+          const el = e.currentTarget;
+          drag.current = {x: e.clientX, left: el.scrollLeft, index};
+          el.setPointerCapture(e.pointerId);
+          el.dataset.dragging = 'true';
+        }}
+        onPointerMove={e => {
+          if (drag.current) e.currentTarget.scrollLeft = drag.current.left + drag.current.x - e.clientX;
+        }}
+        onLostPointerCapture={e => {
+          const from = drag.current;
+          if (!from) return;
+          drag.current = null;
+          delete e.currentTarget.dataset.dragging;
+          const delta = from.x - e.clientX;
+          if (Math.abs(delta) > 30) go(from.index + Math.sign(delta));
+          else {
+            const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-cut]');
+            go(Number(hit?.dataset.cut ?? from.index));
+          }
+        }}
+      >
+        {cuts.slice(start, start + total).map((cut, i) => {
+          const [speaker, line] = cut.caption?.split('　', 2) ?? [];
+          return <div key={i} data-cut={i} className="cut-panel" aria-current={i === index}
+            onClick={e => { if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === 'touch') go(i); }}>
+            <div className="cut-art">
+              <Image src={cut.url} alt="" draggable={false} fill sizes="(max-width: 639px) 78vw, 490px" />
+            </div>
+            {cut.caption && <div className="cut-copy">{line && <b>{speaker}</b>}{line || cut.caption}</div>}
+          </div>;
+        })}
+      </div>
+      <div className="cut-nav">
+        <button type="button" disabled={!index} aria-label="이전 컷" onClick={() => go(index - 1)}><ChevronLeft size={22}/></button>
+        <span aria-hidden="true">{[0,1,2].map(i => <i key={i} data-active={i === index}/>)}</span>
+        <span aria-live="polite" className="sr-only">미리보기 {total}컷 중 {index + 1}번째</span>
+        <button type="button" disabled={index === total - 1} aria-label="다음 컷" onClick={() => go(index + 1)}><ChevronRight size={22}/></button>
       </div>
     </aside>
   );
