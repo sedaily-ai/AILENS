@@ -89,6 +89,12 @@ MAX_LETTER_RETRIES = 2
 WEBTOON_SCRIPT_ATTEMPTS = 3
 
 
+def letter_source(article: dict, text: str) -> str:
+    """다른 포맷의 입력과 분리하고 기사 날짜를 사건일로 오인하지 않게 한다."""
+    fields = (("기자명", article.get("byline")), ("보도일 (사건일과 구분)", article.get("report_date")))
+    return "".join(f"[원문 {key}] {value}\n" for key, value in fields if value) + text
+
+
 def compose_article_text(article: dict, facts: str = "") -> str:
     """4포맷이 함께 읽는 입력 파일 내용: 원문 제목·부제 + 본문 + 공용 팩트시트(2026-12-21).
 
@@ -330,7 +336,9 @@ def publish_article(
         표로 못 고친 오타 후보 음절(text_utils.fix_hangul_typos)이 남아도 재생성하되, 끝까지 남으면 로그만 남기고 발행한다."""
         from text_utils import find_rare_hangul  # noqa: lazy
 
-        letters_path = letters_mod.run_article(name, str(article_path), out_dir)
+        letter_input = out_dir / f"{name}_letter_input.txt"
+        letter_input.write_text(letter_source(article, article_text), encoding="utf-8")
+        letters_path = letters_mod.run_article(name, str(letter_input), out_dir)
         letters_raw = letters_path.read_text(encoding="utf-8")
         paragraphs = parse_letters(letters_raw)
         rare = find_rare_hangul(letters_raw)
@@ -340,7 +348,7 @@ def publish_article(
             reason = (f"본문 {len(paragraphs)}문단(최소 {MIN_LETTER_PARAGRAPHS})" if len(paragraphs) < MIN_LETTER_PARAGRAPHS
                       else f"오타 후보 음절 {''.join(rare)}")
             print(f"[{log_prefix}] {name} 레터 {reason} — 재생성 {_attempt}/{MAX_LETTER_RETRIES}")
-            letters_path = letters_mod.run_article(name, str(article_path), out_dir)
+            letters_path = letters_mod.run_article(name, str(letter_input), out_dir)
             letters_raw = letters_path.read_text(encoding="utf-8")
             paragraphs = parse_letters(letters_raw)
             rare = find_rare_hangul(letters_raw)
@@ -436,10 +444,7 @@ def publish_article(
         """생성이 끝난 4포맷을 S3에 올리고 lens 글 하나로 발행한다."""
         letter_summary_bullets = parse_letter_summary_bullets(letters_raw)
         letter_terms = parse_letter_terms(letters_raw)
-        # 프롬프트가 생성하는 "독자 시선 진입형" 제목. [제목] 마커를 못 찾으면
-        # 첫 문단의 이모지 경계로 복구하고, 그것도 실패하면 원문 제목으로 폴백한다.
-        # 제목은 전용 프롬프트(docs/prompt/letters/title-prompt-v2)로 따로 만든다: 기사 사실 + 남은 여지, 코드 검증·사실 확인 통과분만.
-        # 정치 소재거나 통과한 후보가 없으면 본문 프롬프트가 쓴 제목, 그것도 없으면 기사 제목으로 폴백한다.
+        # 정치 기사는 원제 유지. 그 밖에는 검증한 후보를 먼저 쓴다.
         letter_title = None
         try:
             import headline as _headline  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름

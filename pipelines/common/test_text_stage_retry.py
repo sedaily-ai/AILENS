@@ -52,7 +52,7 @@ def test_statement_opening_is_still_rejected():
 # ── 재작성 ──
 
 ARTICLE = "회사는 11조 6854억 원을 투자한다. 주가는 3.22% 내렸다."
-GOOD_LETTER = "투자 규모는 11조 6854억 원입니다. 주가는 3.22% 내렸습니다."  # 2026-12-20 기준선: 습니다체(해요체면 문체 검수로 재작성)
+GOOD_LETTER = "투자 규모는 11조 6854억 원입니다. 주가는 3.22% 내렸습니다.\n◾ 투표: 어떤 정보를 먼저 보십니까\n① 투자 규모 ② 주가 ③ 둘 다"
 BAD_LETTER = "투자 규모는 11.6854조 원입니다."
 
 
@@ -93,6 +93,12 @@ def test_letter_gives_up_after_two_attempts_with_old_message(tmp_path, monkeypat
     with pytest.raises(ValueError, match="레터에 취재 원문에 없는 고위험 수치가 있습니다: 11.6854:krw_jo"):
         mod.run_article("n", _article(tmp_path), tmp_path)
     assert len(calls.messages) == 2
+
+
+def test_letter_retries_missing_vote(tmp_path, monkeypatch):
+    mod, calls = _letters(monkeypatch, [GOOD_LETTER.split("◾")[0], GOOD_LETTER])
+    mod.run_article("n", _article(tmp_path), tmp_path)
+    assert len(calls.messages) == 2 and "투표 누락" in calls.messages[-1]
 
 
 def test_letter_passing_first_time_makes_one_call(tmp_path, monkeypatch):
