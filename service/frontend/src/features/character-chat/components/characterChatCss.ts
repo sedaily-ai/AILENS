@@ -57,6 +57,7 @@ export const CHARACTER_CHAT_CSS = `
 .cc-ed { align-items: center; }
 .cc-hero { position: relative; height: 380px; background: #2a2938 center/cover no-repeat; }
 .cc-hero-char { height: 420px; overflow: hidden; }
+.cc-story-hero { height:clamp(200px,35vh,280px); }
 .cc-hero-char .cc-p-img { object-position: center 12%; }
 .cc-hero-sm { height: 250px; }
 .cc-hero-sm .cc-p-small { padding: 56px 100px 60px; object-position: center; }
@@ -78,11 +79,20 @@ export const CHARACTER_CHAT_CSS = `
 .cc-detail { margin: 0 18px; font-size: 14px; line-height: 1.8; color: #d9d7e5; }
 .cc-detail p { margin: 0 0 8px; }
 .cc-more { display: block; margin: 8px auto 0; padding: 6px 16px; text-decoration:underline; font-size: 12px; }
-.cc button.cc-cast { display: flex; gap: 12px; align-items: center; width: calc(100% - 28px); margin: 0 14px 8px; padding: 12px 14px; border-radius: 14px; background: #191922; }
-.cc button.cc-cast:hover, .cc button.cc-cast:focus-visible { background: #242431; }
-.cc-cast span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cc-cast small { font-size: 12.5px; color: #aaaabd; }
-.cc-casts { display: flex; flex-direction: column; }
+.cc-perspectives { margin:32px 18px 20px; }
+.cc-perspectives h2 { margin:0 0 12px; font-size:23px; letter-spacing:-.05em; }
+.cc-perspectives ul { list-style:none; padding:0; margin:0; }
+.cc-perspectives li { border-top:1px solid #ffffff18; }
+.cc-perspectives li button { display:flex; width:100%; align-items:flex-start; gap:12px; padding:15px 0; }
+.cc-perspectives li button > svg { flex:none; margin-top:4px; color:#a4a3ad; }
+.cc-perspective-body { display:grid; min-width:0; flex:1; gap:3px; }
+.cc-perspective-byline { display:flex; align-items:baseline; gap:8px; font-size:14px; }
+.cc-perspective-byline span,.cc-perspective-caption { color:#b8b5bf; }
+.cc-perspective-caption { margin-top:2px; font-size:11px; }
+.cc-perspective-line { font-size:14px; line-height:1.55; color:#f1eff3; }
+.cc-perspectives li button:is(:hover,:focus-visible) .cc-perspective-line { text-decoration:underline; text-underline-offset:4px; }
+.cc-perspectives .cc-perspective-guide { display:inline-flex; align-items:center; gap:7px; min-height:44px; color:#c3bfcc; font-size:13px; }
+.cc-sheet > .cc-cat { display:inline-block; margin-top:10px; }
 .cc-cta { position: fixed; bottom: 0; width: min(560px, 100%); padding: 12px 14px 18px; display: flex; gap: 10px; background: linear-gradient(transparent, #0d0e13 40%); z-index: 6; }
 .cc button.cc-go { flex: 1; height: 50px; border-radius: 8px; background: #f7f6fc; color: #0d0e13 !important; text-align: center !important; font-weight: 700; font-size: 15px; }
 .cc button.cc-save { width: 50px; height: 50px; border-radius: 8px; background: #f7f6fc; color: #0d0e13 !important; font-size: 20px; text-align: center !important; padding: 0; }

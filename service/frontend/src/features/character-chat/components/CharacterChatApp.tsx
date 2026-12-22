@@ -18,6 +18,8 @@ import { Greeting } from './Greeting';
 import { QuestionForm } from './QuestionForm';
 import { ConversationList } from './ConversationList';
 import { DRAFTS_KEY, loadDrafts, updateDraft, QUESTION_LIMIT, type Drafts } from '../lib/threads';
+import { StoryPerspectives } from './StoryPerspectives';
+import { perspectivesOf } from '../lib/storyPerspectives';
 import { TalkHome } from './TalkHome';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
@@ -133,7 +135,8 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
       const via = sp.get('via') === 'story' ? 'story' : sp.get('via') === 'char' ? 'char' : undefined;
       const t = topics[e];
       const qn = Number(sp.get('q'));
-      return { v: 'room', id: s, editor: e, via, q: sp.get('q') !== null && qn >= 0 && qn < 3 ? qn : undefined, ask: free || undefined, opening: sp.get('o') && t?.storyId === s ? t.line : undefined };
+      const opening = sp.get('o') && t?.storyId === s ? t.line : undefined;
+      return { v: 'room', id: s, editor: e, via, q: sp.get('q') !== null && qn >= 0 && qn < 3 ? qn : undefined, ask: free || undefined, opening };
     }
     return { v: 'hub' };
   })();
@@ -269,7 +272,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
 
         {view.v === 'story' && story && (
           <>
-            <div className={`cc-hero cc-hero-char${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
+            <div className={`cc-hero cc-hero-char cc-story-hero${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
               <EditorPortrait editorId={story.mainEditor} large className={portraitOf(story.mainEditor) ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={portraitOf(story.mainEditor) ?? edOf(story.mainEditor)?.image ?? ''} />
               <button className="cc-back cc-float" onClick={() => goBack({ v: 'hub' })} aria-label="뒤로">‹</button>
               <span className="cc-hero-tag">{displayName(story.mainEditor)} · {edOf(story.mainEditor)?.role}</span>
@@ -280,24 +283,17 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                 {story.photo && <span className="cc-sheet-photo" style={{ backgroundImage: `url(${story.photo})` }} aria-hidden />}
               </div>
               <p className="cc-deck">{story.deck}</p>
-              <div className="cc-tags"><span>#{story.category || '오늘의사안'}</span><span>#4가지시선</span><span>#기사근거</span></div>
+              {story.category && <span className="cc-cat">{story.category}</span>}
             </section>
-            <h2 className="cc-h">상세 정보</h2>
-            <StoryBullets bullets={story.bullets} />
-            <h2 className="cc-h">메인 에디터</h2>
-            <button className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>
-              <Face id={story.mainEditor} size={48} /><span><b>{displayName(story.mainEditor)}</b><small>{scriptOf(story.mainEditor).hello}</small></span>
-            </button>
-            <h2 className="cc-h">다른 에디터</h2>
-            <div className="cc-casts">
-              {OPEN_CAST.filter((e) => e.id !== story.mainEditor).map((e) => (
-                <button key={e.id} className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: e.id, via: 'story' })}>
-                  <Face id={e.id} size={44} /><span><b>{editorName(e)}</b><small>{e.role}</small></span>
-                </button>
-              ))}
-            </div>
+            <StoryPerspectives story={story} hasChat={editor => !!(convos[convoKey(story.id, editor)] || pending[convoKey(story.id, editor)])}
+              onStart={editor => setView({ v: 'room', id: story.id, editor, via: 'story' })}
+              onGuide={() => setView({ v: 'room', id: story.id, editor: 'penguin', via: 'story' })} />
+            {!!story.bullets.length && <>
+              <h2 className="cc-h">기사에서 더 읽기</h2>
+              <StoryBullets bullets={story.bullets} />
+            </>}
             <div className="cc-cta">
-              <button className="cc-go" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>대화 시작하기</button>
+              <button className="cc-go" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>{josa(displayName(story.mainEditor), '와/과')} 대화하기</button>
               <button className="cc-save" aria-pressed={saved.includes(story.id)} onClick={() => toggleSave(story.id)} aria-label="저장">{saved.includes(story.id) ? '★' : '☆'}</button>
             </div>
           </>
@@ -315,6 +311,7 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
         {view.v === 'room' && ready && story && (
           <Room key={roomKey} story={story} editorId={view.editor} opening={view.opening}
             autoQ={view.ask ?? (view.q !== undefined ? scriptOf(view.editor).replies[view.q] : undefined)}
+            firstQuestion={view.via === 'story' ? perspectivesOf(story).find(p => p.editor === view.editor)?.question : undefined}
             msgs={pending[roomKey]?.msgs ?? past?.msgs ?? []} busy={!!pending[roomKey]}
             draft={drafts[roomKey]?.text ?? ''} onDraft={text => changeDraft(story.id, view.editor, text)}
             onSend={(text, source) => sendQuestion(story, view.editor, text, source)}
@@ -345,6 +342,7 @@ interface RoomProps {
   editorId: string;
   opening?: string;
   autoQ?: string;
+  firstQuestion?: string;
   msgs: Msg[];
   busy: boolean;
   draft: string;
@@ -357,10 +355,11 @@ interface RoomProps {
   onSwitch: (id: string) => void;
 }
 
-function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onSend,
+function Room({ autoQ, firstQuestion, story, editorId, opening, msgs, busy, draft, onDraft, onSend,
   situation, onSituation, onBack, onTopic, onSwitch }: RoomProps) {
   const ed = edOf(editorId);
   const sc = scriptOf(editorId);
+  const suggestions = firstQuestion ? [firstQuestion, ...sc.replies.slice(0, 2)] : sc.replies;
   const [sug, setSug] = useState(!msgs.length && !autoQ && !draft);
   const [panel, setPanel] = useState<'editor' | 'situation' | null>(null);
   const started = useRef(false);
@@ -443,7 +442,7 @@ function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onS
           <button onClick={() => { onSituation(null); setPanel(null); }}>설정 안 함</button>
           {SITUATIONS.map((s) => <button key={s.id} aria-pressed={situation === s.label} onClick={() => { onSituation(s.label); setPanel(null); }}>{s.label}</button>)}
         </div>}
-        {sug && <div className="cc-sug">{sc.replies.map((r) => <button key={r} disabled={busy} onClick={() => send(r, 'suggested')}>{r}</button>)}</div>}
+        {sug && <div className="cc-sug">{suggestions.map((r) => <button key={r} disabled={busy} onClick={() => send(r, 'suggested')}>{r}</button>)}</div>}
         <QuestionForm name={editorName(ed)} text={draft} busy={busy} onChange={onDraft}
           onSubmit={question => send(question, 'typed')} />
         <p className="cc-notice">AI 에디터는 기사에 근거해 답하며 투자 판단을 대신하지 않아요.</p>
