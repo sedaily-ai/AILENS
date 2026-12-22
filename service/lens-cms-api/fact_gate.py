@@ -26,6 +26,29 @@ def significant_numbers(text: str) -> List[str]:
     return out
 
 
+_WON_AMOUNT = r"(?P<number>\d[\d,]*(?:\.\d+)?)\s*(?P<unit>천|만|억)?\s*원"
+_WON_AMOUNT_RE = re.compile(_WON_AMOUNT)
+_UNCONFIRMED_AMOUNT = re.compile(
+    _WON_AMOUNT + "이라는 금액은 "
+    r"(?:확인되지 않아요|확인되지 않습니다|확인할 수 없어요|확인할 수 없습니다)(?=[.!?。]|$)"
+)
+
+
+def all_numbers_supported(text: str, source_text: str, user_text: str = "") -> bool:
+    """숫자를 독립된 토큰으로 대조하되, 독자가 제시한 금액을 확인할 수 없다고 밝히는 표현은 허용한다."""
+    numbers = {_normalize(match.group()) for match in _NUMBER.finditer(source_text)}
+    user_amounts = {(_normalize(match["number"]), match["unit"]) for match in _WON_AMOUNT_RE.finditer(user_text)}
+    disclaimed = {
+        match.start("number")
+        for match in _UNCONFIRMED_AMOUNT.finditer(text)
+        if (_normalize(match["number"]), match["unit"]) in user_amounts
+    }
+    return all(
+        match.start() in disclaimed or _normalize(match.group()) in numbers
+        for match in _NUMBER.finditer(text)
+    )
+
+
 _NEGATED = re.compile(r"확인되지|확인할 수 없|않습니다|않아요|않았|아닙니다|아니에요|없습니다|없어요|다릅니다|달라요|사실이 아")
 
 

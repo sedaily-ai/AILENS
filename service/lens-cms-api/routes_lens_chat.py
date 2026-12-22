@@ -44,11 +44,18 @@ async def post_lens_chat(request: Request, payload: dict = Body(...)):
         return JSONResponse(status_code=400, content={"error": "메시지를 입력해주세요."})
     if len(message) > _MAX_MESSAGE_CHARS:
         return JSONResponse(status_code=400, content={"error": "질문은 300자 이내로 입력해주세요."})
+    options = {}
+    if "editor_question" in payload:
+        question = payload["editor_question"]
+        question = question.strip() if isinstance(question, str) else ""
+        if not question or (message != question and not message.startswith(question + " (")):
+            return JSONResponse(status_code=400, content={"error": "질문을 확인해 주세요."})
+        options["editor_question"] = question
     # 에이전트 경로는 롤아웃 대상(LENS_CHAT_AGENT_PERCENT)에게만 열고, 호출이 무거워 사용자별 한도를 따로 둔다. 한도를 넘으면 빠른 경로로 답한다(거절하지 않는다).
-    gate = (lambda: _AGENT_LIMIT.allow(uid)) if lens_agent.in_rollout(uid) else None
+    gate = (lambda: _AGENT_LIMIT.allow(uid)) if not options and lens_agent.in_rollout(uid) else None
     # 캐릭터 챗 대화방은 사안(지면 글)을 함께 보낸다 — 그 원문을 근거 1순위로 고정한다.
     pinned = await asyncio.to_thread(lens_chat.story_evidence, payload.get("story_id"), payload.get("story_title")) if (payload.get("story_id") or payload.get("story_title")) else None
-    return await asyncio.to_thread(lens_chat.generate_lens_reply, message, payload.get("history"), payload.get("prev_evidence"), "default", gate, pinned)
+    return await asyncio.to_thread(lens_chat.generate_lens_reply, message, payload.get("history"), payload.get("prev_evidence"), "default", gate, pinned, **options)
 
 
 @router.post("/api/v2/lens-report")

@@ -8,16 +8,22 @@ import { SITUATIONS } from '@ailens/domain';
 import { OPEN_CAST, castOf } from '../lib/cast';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import { authFetch, NotSignedInError } from '@/shared/lib/auth/authFetch';
-import type { ChatStory, EditorTopics } from '../types';
+import type { ChatStory, EditorTopics, TalkScene } from '../types';
 import { scriptOf, portraitOf, personaOf } from '../lib/editorScript';
 import { EditorPortrait } from '@/entities/editor';
+import { useAuth } from '@/entities/user';
 import { rememberReturnTo } from '@/shared/lib/auth/returnTo';
 import { convoKey, loadConvos, loadSavedStories, readList, recentHistory, type Convo, type Msg } from '../lib/localHistory';
 import { editorName, designs } from '../lib/editorTheme';
 import { Greeting } from './Greeting';
 import { QuestionForm } from './QuestionForm';
 import { ConversationList } from './ConversationList';
-import { DRAFTS_KEY, loadDrafts, updateDraft, QUESTION_LIMIT, type Drafts } from '../lib/threads';
+import { DRAFTS_KEY, loadDrafts, updateDraft, type Drafts } from '../lib/threads';
+import { EditorProfileNotes, OtherEditorProfiles } from './EditorProfileNotes';
+import { StoryPerspectives } from './StoryPerspectives';
+import { perspectivesOf } from '../lib/storyPerspectives';
+import { characterCount, questionContext, waitForReply } from '../lib/questionRequest';
+import { isLifeId, LIFE_TITLE, lifeOpeningReply } from '../lib/lifeQuestions';
 import { TalkHome } from './TalkHome';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
@@ -45,6 +51,7 @@ function displayName(id: string) {
 const SAVED = 'cc-saved';
 const CONVOS = 'cc-convos';
 const LIKES = 'cc-likes';
+const PREFERRED_EDITOR = 'cc-preferred-editor';
 /** 서버가 집계한 에디터별 수치(좋아요·대화 수). 집계 API가 붙기 전에는 비어 있고, 값이 0이면 화면에 표시하지 않는다(지어낸 숫자를 보이지 않는다). */
 export type EditorStats = Record<string, { likes?: number; chats?: number }>;
 /** 숫자가 너무 작으면 오히려 썰렁해 보이므로 이 값 이상일 때만 보여 준다. */
@@ -56,19 +63,19 @@ const NAV_ITEMS = [
   ['saved', '저장', 'M6 3h12v18l-6-4-6 4z'],
 ] as const;
 
-async function ask(story: ChatStory, editorId: string, situation: string | null, q: string, hist: Msg[]): Promise<Msg> {
-  const ed = edOf(editorId);
-  const sc = scriptOf(editorId);
+async function ask(story: ChatStory | undefined, question: string, suffix: string, hist: Msg[], signal: AbortSignal): Promise<Msg> {
   try {
     const res = await authFetch(`${CMS_API_URL}/api/v2/lens-chat`, {
       method: 'POST',
+      signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: `${q} (사안: ${story.headline}. ${ed?.nickname ?? '에디터'} 말투로, ${sc.focus}${situation ? `, 독자는 "${situation}"` : ''} 답해 주세요)`,
+        message: question + suffix,
+        editor_question: question,
         history: recentHistory(hist).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
-        // 이 방의 사안 — 서버가 그 원문을 근거 1순위로 고정하고 출처 카드도 맨 앞에 둔다(검색이 무관 기사를 끌어오지 않게).
-        story_id: story.id,
-        story_title: story.headline,
+        // 이 방의 사안 — 서버가 서버에서 원문을 읽어 첫 번째 근거 후보로 쓴다.
+        ...(story && { story_id: story.id, story_title: story.headline }),
+        prev_evidence: hist.findLast(m => m.evidence?.length)?.evidence,
       }),
     });
     if (res.status === 401) return { role: 'editor', text: '로그인이 풀렸어요. 다시 로그인하시면 이어서 답해 드려요.', failure: 'login' };
@@ -76,8 +83,14 @@ async function ask(story: ChatStory, editorId: string, situation: string | null,
     if (!res.ok) return { role: 'editor', failure: 'retry', text: '지금은 답을 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
     const d = (await res.json()) as { text?: string; evidence?: Ev[]; notice?: string };
     if (typeof d.text !== 'string') return { role: 'editor', failure: 'retry', text: '지금은 답을 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
+    if (!story && !d.evidence?.length && d.notice?.startsWith('근거 부족')) {
+      return {
+        role: 'editor', text: '이 질문에 바로 답할 수 있는 보도를 찾지 못했어요. 지역이나 시점, 정책 이름을 알고 계시면 그 정보로 다시 찾아볼게요.',
+      };
+    }
     return { role: 'editor', text: d.text, evidence: d.evidence, notice: d.notice };
   } catch (e) {
+    if (signal.aborted) throw signal.reason;
     const login = e instanceof NotSignedInError;
     return { role: 'editor', text: login ? '로그인하시면 에디터와 대화할 수 있어요.' : '지금은 답을 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.', failure: login ? 'login' : 'retry' };
   }
@@ -91,6 +104,8 @@ function Face({ id, size }: { id: string; size: number }) {
 
 export function CharacterChatApp({ stories, topics, stats = {} }: { stories: ChatStory[]; topics: EditorTopics; stats?: EditorStats }) {
   const sp = useSearchParams();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const canSend = !authLoading && isAuthenticated;
   const [saved, setSaved] = useState<string[]>([]);
   const [likes, setLikes] = useState<string[]>([]);
   const [archive, setArchive] = useState<ChatStory[]>([]);
@@ -98,9 +113,12 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   const latest = useRef<Record<string, Convo>>({});
   const [drafts, setDrafts] = useState<Drafts>({});
   const [chatSearch, setChatSearch] = useState('');
+  const [sceneChoice, setSceneChoice] = useState<TalkScene>();
   const [pending, setPending] = useState<Record<string, Convo>>({});
-  const inFlight = useRef(new Set<string>());
+  const inFlight = useRef(new Map<string, AbortController>());
   const [ready, setReady] = useState(false);
+  const [who, setWho] = useState(topics.haeun ? 'haeun' : '');
+  const scene = sceneChoice ?? (who === 'soyul' ? 'spring' : 'winter');
   useEffect(() => {
     void Promise.resolve().then(() => {
       latest.current = loadConvos();
@@ -108,7 +126,14 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
       setArchive(loadSavedStories());
       setDrafts(loadDrafts());
       setSaved(readList(SAVED));
-      setLikes(readList(LIKES));
+      const savedLikes = readList(LIKES);
+      setLikes(savedLikes);
+      try {
+        const preferred = localStorage.getItem(PREFERRED_EDITOR);
+        const valid = (id: string | null) => OPEN_CAST.some(editor => !editor.guide && editor.id === id);
+        const next = valid(preferred) ? preferred : savedLikes.find(valid);
+        if (next) setWho(next);
+      } catch { /* 기본 에디터를 그대로 쓴다. */ }
       setReady(true);
     });
   }, []);
@@ -129,11 +154,13 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
     const hasStory = !!findStory(s);
     if (v === 'char' && hasEd) return { v: 'char', editor: e };
     if (v === 'story' && hasStory) return { v: 'story', id: s };
-    if (v === 'room' && hasEd && (hasStory || convos[convoKey(s,e)])) {
+    if (v === 'room' && hasEd && (hasStory || isLifeId(s) || convos[convoKey(s,e)])) {
+      if (isLifeId(s)) return { v: 'room', id: s, editor: e };
       const via = sp.get('via') === 'story' ? 'story' : sp.get('via') === 'char' ? 'char' : undefined;
       const t = topics[e];
       const qn = Number(sp.get('q'));
-      return { v: 'room', id: s, editor: e, via, q: sp.get('q') !== null && qn >= 0 && qn < 3 ? qn : undefined, ask: free || undefined, opening: sp.get('o') && t?.storyId === s ? t.line : undefined };
+      const opening = sp.get('o') && t?.storyId === s ? t.line : undefined;
+      return { v: 'room', id: s, editor: e, via, q: sp.get('q') !== null && qn >= 0 && qn < 3 ? qn : undefined, ask: free || undefined, opening };
     }
     return { v: 'hub' };
   })();
@@ -144,7 +171,11 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   const viewKey = `${view.v}:${'id' in view ? view.id : ''}:${'editor' in view ? view.editor : ''}`;
   useEffect(() => { window.scrollTo(0, 0); }, [viewKey]);
   const [nav, setNav] = useState<'home' | 'chats' | 'saved'>('home');
-  const [who, setWho] = useState(topics.haeun ? 'haeun' : '');
+  const selectEditor = (id: string) => {
+    if (id !== who) setSceneChoice(undefined);
+    setWho(id);
+    try { localStorage.setItem(PREFERRED_EDITOR, id); } catch { /* 현재 화면에서 선택은 유지한다. */ }
+  };
   // 서버가 기억하는 내 좋아요(로그인했을 때만). 서버 집계에 이미 내 표가 들어 있으면 화면에서 한 번 더 더하지 않는다.
   const [mine, setMine] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -165,9 +196,8 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   const shownLikes = (id: string) => (likeCount(id) >= MIN_SHOW ? likeCount(id) : 0);
   const shownChats = (id: string) => ((stats[id]?.chats ?? 0) >= MIN_SHOW ? stats[id]?.chats ?? 0 : 0);
   const markChat = (id: string) => { authFetch(`${CMS_API_URL}/api/v2/editor-reactions/${id}/chat`, { method: 'POST' }).catch(() => { /* 무시 */ }); };
-  const saveConvo = (story: ChatStory, editor: string, msgs: Msg[]) => {
-    const entry = { storyId: story.id, headline: story.headline, editor, at: Date.now(), msgs };
-    latest.current = { ...latest.current, [convoKey(story.id, editor)]: entry };
+  const saveConvo = (entry: Convo) => {
+    latest.current = { ...latest.current, [convoKey(entry.storyId, entry.editor)]: entry };
     setConvos(latest.current);
     try { localStorage.setItem(CONVOS, JSON.stringify(latest.current)); } catch { /* 기기 저장을 쓸 수 없는 경우 이번 방문만 유지 */ }
   };
@@ -178,20 +208,36 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   };
 
   // 방을 떠나도 응답을 원래 대화에 연결한다. 같은 방에서만 중복 전송을 막는다.
-  const sendQuestion = (story: ChatStory, editor: string, question: string, source: QuestionSource) => {
-    const text = question.trim().slice(0, QUESTION_LIMIT);
-    const key = convoKey(story.id, editor);
-    if (!text || inFlight.current.has(key)) return;
+  const sendQuestion = (id: string, story: ChatStory | undefined, editor: string, question: string, source: QuestionSource) => {
+    const text = question.trim();
+    const key = convoKey(id, editor);
+    if (!canSend || !text || inFlight.current.has(key)) return;
+    const { suffix, limit } = questionContext(story?.headline ?? '', edOf(editor)?.nickname ?? '에디터', scriptOf(editor).focus, story ? situation : null, !story);
+    if (characterCount(text) > limit) return;
+    const controller = new AbortController();
     const previous = latest.current[key]?.msgs ?? [];
     const history = source === 'retry' ? previous.slice(0, -2) : previous;
     const msgs: Msg[] = [...history, { role: 'user', text }];
-    const entry = { storyId: story.id, headline: story.headline, editor, at: Date.now(), msgs };
-    inFlight.current.add(key);
+    const headline = story?.headline ?? (previous.find(m => m.role === 'user')?.text ?? text).replace(/\s+/g, ' ').slice(0, 80);
+    const entry = { storyId: id, headline, editor, at: Date.now(), msgs };
+    if (source === 'typed') changeDraft(id, editor, '');
+    if (!story) {
+      const quickReply = lifeOpeningReply(text, recentHistory(history));
+      if (quickReply) {
+        saveConvo({ ...entry, msgs: [...msgs, quickReply] });
+        return;
+      }
+    }
+    inFlight.current.set(key, controller);
     setPending(prev => ({ ...prev, [key]: entry }));
-    if (source === 'typed') changeDraft(story.id, editor, '');
     if (!recentHistory(history).length && source !== 'retry') markChat(editor);
-    void ask(story, editor, situation, text, history).then(answer => {
-      saveConvo(story, editor, [...msgs, answer]);
+    void waitForReply(ask(story, text, suffix, history, controller.signal), controller).catch((error): Msg => ({
+      role: 'editor', failure: 'retry',
+      text: error instanceof DOMException && error.name === 'TimeoutError'
+        ? '답변이 늦어져 기다리기를 끝냈어요. 같은 질문을 다시 보낼 수 있어요.'
+        : '답변 기다리기를 중단했어요. 같은 질문을 다시 보낼 수 있어요.',
+    })).then(answer => {
+      saveConvo({ ...entry, at: Date.now(), msgs: [...msgs, answer] });
       inFlight.current.delete(key);
       setPending(prev => {
         const next = { ...prev };
@@ -199,6 +245,11 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
         return next;
       });
     });
+  };
+  const prepareLifeQuestion = (editor: string, text: string) => {
+    const id = `life-${crypto.randomUUID()}`;
+    changeDraft(id, editor, text);
+    setView({ v: 'room', id, editor });
   };
   const toggleSave = (id: string) => {
     const next = saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id];
@@ -213,17 +264,18 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   const story = view.v === 'story' || view.v === 'room' ? findStory(view.id) : undefined;
   const roomKey = view.v === 'room' ? convoKey(view.id, view.editor) : '';
   const past = convos[roomKey];
+  const lifeRoom = view.v === 'room' && isLifeId(view.id);
   const theme = 'editor' in view ? designs[view.editor] : undefined;
   const pinned = saved.map(findStory).filter((x): x is ChatStory => !!x);
 
   return (
-    <div className="cc" style={theme && ({ '--accent': theme.accent, '--tint': theme.tint } as CSSProperties)}>
+    <div className="cc cc-talk" data-scene={scene} style={theme && ({ '--accent': theme.accent, '--tint': theme.tint } as CSSProperties)}>
       <style>{CHARACTER_CHAT_CSS}</style>
       <div className={`cc-col${view.v === 'room' ? ' cc-thread' : ''}${view.v === 'hub' || view.v === 'char' ? ' cc-wide' : ''}`}>
         {view.v === 'hub' && (
           <>
             <header className="cc-brand">
-              <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS<em>Talk</em><svg width="23" height="22" viewBox="0 0 24 22" aria-hidden><path d="M12 1C5 1 1 4.5 1 10c0 3.2 1.8 5.9 5 7.5L4.8 21l6-2.2C18 19.2 23 15.8 23 10S18.5 1 12 1" fill="currentColor"/><path d="M7 9.8h.1m4.8 0h.1m4.8 0h.1" stroke="#18131f" strokeWidth="2.6" strokeLinecap="round"/></svg></Link>
+              <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS<em>Talk</em></Link>
               <nav className="cc-nav" aria-label="에디터 톡 메뉴">
               <div className="cc-pill">
                 {NAV_ITEMS.map(([k, l, d]) => (
@@ -232,16 +284,22 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                     <span>{l}</span>
                   </button>
                 ))}
+                {!authLoading && !isAuthenticated && (
+                  <Link href="/login" prefetch={false} className="cc-login-link"
+                    onClick={() => rememberReturnTo(window.location.pathname)}>로그인</Link>
+                )}
               </div>
               </nav>
             </header>
             {nav === 'home' && <TalkHome
-              stories={stories} topics={topics} saved={saved} likes={likes} onSave={toggleSave}
-              onLike={toggleLike} selected={who} onSelect={setWho}
+              stories={stories} topics={topics} likes={likes} onPrepare={prepareLifeQuestion}
+              onLike={toggleLike} selected={who} onSelect={selectEditor} scene={scene} onScene={setSceneChoice}
               onProfile={editor => setView({ v: 'char', editor })}
               onStory={id => setView({ v: 'story', id })}
               hasChat={(editor, id) => !!(convos[convoKey(id, editor)] || pending[convoKey(id, editor)])}
-              onStart={(editor, id) => setView({ v: 'room', editor, id, opening: topics[editor]?.line })}
+              onStart={(editor, id) => setView({
+                v: 'room', editor, id, opening: topics[editor]?.storyId === id ? topics[editor]?.line : undefined,
+              })}
             />}
             {nav === 'chats' && ready && <ConversationList convos={convos} pending={pending} drafts={drafts}
               headlineOf={id => findStory(id)?.headline} query={chatSearch} onQuery={setChatSearch}
@@ -265,11 +323,11 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
           </>
         )}
 
-        {view.v === 'char' && <CharIntro liked={likes.includes(view.editor)} likeCount={shownLikes(view.editor)} chats={shownChats(view.editor)} onLike={() => toggleLike(view.editor)} editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => goBack({ v: 'hub' })} onAsk={(sid, qi, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char', q: qi })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} />}
+        {view.v === 'char' && <CharIntro liked={likes.includes(view.editor)} likeCount={shownLikes(view.editor)} chats={shownChats(view.editor)} onLike={() => toggleLike(view.editor)} editorId={view.editor} stories={stories} topics={topics} saved={saved} onSave={toggleSave} onBack={() => goBack({ v: 'hub' })} onAsk={(sid, qi, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char', q: qi })} onStart={(sid, opening) => setView({ v: 'room', id: sid, editor: view.editor, opening, via: 'char' })} onTopic={(sid) => setView({ v: 'story', id: sid })} onProfile={editor => setView({ v: 'char', editor })} />}
 
         {view.v === 'story' && story && (
           <>
-            <div className={`cc-hero cc-hero-char${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
+            <div className={`cc-hero cc-hero-char cc-story-hero${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
               <EditorPortrait editorId={story.mainEditor} large className={portraitOf(story.mainEditor) ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={portraitOf(story.mainEditor) ?? edOf(story.mainEditor)?.image ?? ''} />
               <button className="cc-back cc-float" onClick={() => goBack({ v: 'hub' })} aria-label="뒤로">‹</button>
               <span className="cc-hero-tag">{displayName(story.mainEditor)} · {edOf(story.mainEditor)?.role}</span>
@@ -280,30 +338,23 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
                 {story.photo && <span className="cc-sheet-photo" style={{ backgroundImage: `url(${story.photo})` }} aria-hidden />}
               </div>
               <p className="cc-deck">{story.deck}</p>
-              <div className="cc-tags"><span>#{story.category || '오늘의사안'}</span><span>#4가지시선</span><span>#기사근거</span></div>
+              {story.category && <span className="cc-cat">{story.category}</span>}
             </section>
-            <h2 className="cc-h">상세 정보</h2>
-            <StoryBullets bullets={story.bullets} />
-            <h2 className="cc-h">메인 에디터</h2>
-            <button className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>
-              <Face id={story.mainEditor} size={48} /><span><b>{displayName(story.mainEditor)}</b><small>{scriptOf(story.mainEditor).hello}</small></span>
-            </button>
-            <h2 className="cc-h">다른 에디터</h2>
-            <div className="cc-casts">
-              {OPEN_CAST.filter((e) => e.id !== story.mainEditor).map((e) => (
-                <button key={e.id} className="cc-cast" onClick={() => setView({ v: 'room', id: story.id, editor: e.id, via: 'story' })}>
-                  <Face id={e.id} size={44} /><span><b>{editorName(e)}</b><small>{e.role}</small></span>
-                </button>
-              ))}
-            </div>
+            <StoryPerspectives story={story} hasChat={editor => !!(convos[convoKey(story.id, editor)] || pending[convoKey(story.id, editor)])}
+              onStart={editor => setView({ v: 'room', id: story.id, editor, via: 'story' })}
+              onGuide={() => setView({ v: 'room', id: story.id, editor: 'penguin', via: 'story' })} />
+            {!!story.bullets.length && <>
+              <h2 className="cc-h">기사에서 더 읽기</h2>
+              <StoryBullets bullets={story.bullets} />
+            </>}
             <div className="cc-cta">
-              <button className="cc-go" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>대화 시작하기</button>
+              <button className="cc-go" onClick={() => setView({ v: 'room', id: story.id, editor: story.mainEditor, via: 'story' })}>{josa(displayName(story.mainEditor), '와/과')} 대화하기</button>
               <button className="cc-save" aria-pressed={saved.includes(story.id)} onClick={() => toggleSave(story.id)} aria-label="저장">{saved.includes(story.id) ? '★' : '☆'}</button>
             </div>
           </>
         )}
 
-        {view.v === 'room' && !story && past && (
+        {view.v === 'room' && !story && !lifeRoom && past && (
           <div className="cc-room">
             <header className="cc-top"><button className="cc-back" aria-label="뒤로" onClick={() => goBack({ v: 'hub' })}>‹</button><b>{past.headline ?? '지난 대화'}</b></header>
             <div className="cc-stage">
@@ -312,16 +363,26 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
             </div>
           </div>
         )}
-        {view.v === 'room' && ready && story && (
-          <Room key={roomKey} story={story} editorId={view.editor} opening={view.opening}
+        {view.v === 'room' && ready && (story || lifeRoom) && (
+          <Room key={roomKey} roomId={view.id} story={story} editorId={view.editor} opening={view.opening}
+            canSend={canSend} authLoading={authLoading}
+            onLogin={() => rememberReturnTo(window.location.pathname + viewToQuery(view))}
             autoQ={view.ask ?? (view.q !== undefined ? scriptOf(view.editor).replies[view.q] : undefined)}
+            firstQuestion={story && view.via === 'story' ? perspectivesOf(story).find(p => p.editor === view.editor)?.question : undefined}
             msgs={pending[roomKey]?.msgs ?? past?.msgs ?? []} busy={!!pending[roomKey]}
-            draft={drafts[roomKey]?.text ?? ''} onDraft={text => changeDraft(story.id, view.editor, text)}
-            onSend={(text, source) => sendQuestion(story, view.editor, text, source)}
-            situation={situation} onSituation={setSituation}
-            onBack={() => goBack(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })}
-            onTopic={() => setView({ v: 'story', id: story.id })}
-            onSwitch={editor => setView({ v: 'room', id: story.id, editor, via: view.via })} />
+            draft={drafts[roomKey]?.text ?? ''} onDraft={text => changeDraft(view.id, view.editor, text)}
+            onSend={(text, source) => sendQuestion(view.id, story, view.editor, text, source)}
+            onCancel={() => inFlight.current.get(roomKey)?.abort()}
+            situation={story ? situation : null} onSituation={setSituation}
+            onBack={() => goBack(story && view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })}
+            onTopic={story ? () => setView({ v: 'story', id: story.id }) : undefined}
+            onSwitch={editor => {
+              if (lifeRoom && !drafts[convoKey(view.id, editor)] && !convos[convoKey(view.id, editor)] && !pending[convoKey(view.id, editor)]) {
+                const text = drafts[roomKey]?.text || (pending[roomKey] ?? past)?.msgs.findLast(m => m.role === 'user')?.text;
+                if (text) changeDraft(view.id, editor, text);
+              }
+              setView({ v: 'room', id: view.id, editor, via: view.via });
+            }} />
         )}
       </div>
     </div>
@@ -341,35 +402,47 @@ function StoryBullets({ bullets }: { bullets: string[] }) {
 
 type QuestionSource = 'typed' | 'suggested' | 'retry';
 interface RoomProps {
-  story: ChatStory;
+  roomId: string;
+  story?: ChatStory;
   editorId: string;
   opening?: string;
   autoQ?: string;
+  firstQuestion?: string;
+  canSend: boolean;
+  authLoading: boolean;
+  onLogin: () => void;
   msgs: Msg[];
   busy: boolean;
   draft: string;
   onDraft: (text: string) => void;
   onSend: (question: string, source: QuestionSource) => void;
+  onCancel: () => void;
   situation: string | null;
   onSituation: (value: string | null) => void;
   onBack: () => void;
-  onTopic: () => void;
+  onTopic?: () => void;
   onSwitch: (id: string) => void;
 }
 
-function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onSend,
+function Room({ autoQ, firstQuestion, canSend, authLoading, onLogin, roomId, story, editorId, opening, msgs, busy, draft, onDraft, onSend, onCancel,
   situation, onSituation, onBack, onTopic, onSwitch }: RoomProps) {
   const ed = edOf(editorId);
   const sc = scriptOf(editorId);
+  const { limit } = questionContext(story?.headline ?? '', ed?.nickname ?? '에디터', sc.focus, situation, !story);
+  const suggestions = firstQuestion ? [firstQuestion, ...sc.replies.slice(0, 2)] : sc.replies;
   const [sug, setSug] = useState(!msgs.length && !autoQ && !draft);
   const [panel, setPanel] = useState<'editor' | 'situation' | null>(null);
   const started = useRef(false);
   useEffect(() => {
-    if (!autoQ || started.current) return;
+    if (!canSend || !autoQ || started.current) return;
     started.current = true;
     if (busy || msgs.some(m => m.role === 'user' && m.text === autoQ)) return;
+    if (characterCount(autoQ.trim()) > limit) {
+      if (!draft) onDraft(autoQ);
+      return;
+    }
     onSend(autoQ, 'suggested');
-  }, [autoQ, busy, msgs, onSend]);
+  }, [autoQ, busy, canSend, draft, limit, msgs, onDraft, onSend]);
   // 이전 메시지를 읽는 중이면 새 답변이나 입력창 높이 변화로 위치를 옮기지 않는다.
   const timeline = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -389,7 +462,7 @@ function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onS
   }, [msgs.length]);
   if (!ed) return null;
   const send = (question: string, source: QuestionSource) => {
-    if (busy) return;
+    if (!canSend || busy) return;
     follow.current = true;
     setSug(false);
     setPanel(null);
@@ -398,11 +471,13 @@ function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onS
   const label = (
     <span className="cc-name"><Face id={editorId} size={28} /><em>{editorName(ed)}</em></span>
   );
+  const byline = <><Face id={editorId} size={34} /><span><b>{editorName(ed)} · {ed.role}</b><small>{story?.headline ?? LIFE_TITLE}</small></span></>;
   return (
     <div className="cc-room">
       <header className="cc-top cc-room-top">
         <button className="cc-back" onClick={onBack} aria-label="뒤로">‹</button>
-        <button className="cc-who" onClick={onTopic} aria-label="이 사안 소개 보기"><Face id={editorId} size={34} /><span><b>{editorName(ed)} · {ed.role}</b><small>{story.headline}</small></span></button>
+        {onTopic ? <button className="cc-who" onClick={onTopic} aria-label="이 사안 소개 보기">{byline}</button>
+          : <div className="cc-who">{byline}</div>}
         <button className="cc-alternate" aria-expanded={panel === 'editor'} onClick={() => setPanel(panel === 'editor' ? null : 'editor')}>에디터 변경</button>
       </header>
       {panel === 'editor' && <div className="cc-switch">{OPEN_CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={josa(editorName(e), '와/과') + ' 이야기하기'}><Face id={e.id} size={38} /><small>{editorName(e)}</small></button>)}</div>}
@@ -410,12 +485,15 @@ function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onS
         const el = e.currentTarget;
         follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 24;
       }}>
-        <div className="cc-scene">
+        {story && <div className="cc-scene">
           <b>{story.category || '대화 중인 기사'}</b>
           <button onClick={onTopic}>{story.headline} ↗</button>
           {story.deck && story.deck !== story.headline && <span>{story.deck}</span>}
-        </div>
-        <div className="cc-msg cc-ed">{label}<p>{opening && opening !== story.deck && opening !== story.headline ? opening : sc.hello}</p></div>
+        </div>}
+        {(story || !msgs.length) && <div className="cc-msg cc-ed">
+          {label}<p>{story ? (opening && opening !== story.deck && opening !== story.headline ? opening : sc.hello)
+            : '어떤 일이 궁금하세요? 아는 것부터 함께 짚어볼게요.'}</p>
+        </div>}
         {msgs.map((m, i) => m.role === 'user' ? (
           <div key={i} className="cc-msg cc-me"><p>{m.text}</p></div>
         ) : (
@@ -424,35 +502,54 @@ function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onS
             {i === msgs.length - 1 && msgs[i-1]?.role === 'user' && (m.failure || m.notice === '로그인 필요') && (
               <div className="cc-retry">
                 {(m.failure === 'login' || m.notice === '로그인 필요') && (
-                  <Link href="/login" onClick={() => rememberReturnTo(window.location.pathname + viewToQuery({ v: 'room', id: story.id, editor: editorId }))}>로그인하고 돌아오기</Link>
+                  <Link href="/login" onClick={() => rememberReturnTo(window.location.pathname + viewToQuery({ v: 'room', id: roomId, editor: editorId }))}>로그인하고 돌아오기</Link>
                 )}
-                <button disabled={busy} onClick={() => send(msgs[i-1].text, 'retry')}>다시 보내기</button>
+                {canSend && (characterCount(msgs[i-1].text) <= limit
+                  ? <button disabled={busy} onClick={() => send(msgs[i-1].text, 'retry')}>다시 보내기</button>
+                  : <button disabled={!!draft.trim()} onClick={() => onDraft(msgs[i-1].text)}>질문 줄여서 보내기</button>)}
               </div>
             )}
-            {m.evidence && m.evidence.length > 0 && <ul className="cc-ev">{m.evidence.slice(0, 4).map((e, j) => <li key={j}>{e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer">{e.title}</a> : e.title}</li>)}</ul>}
+            {m.evidence && m.evidence.length > 0 && <ul className="cc-ev" aria-label="관련 기사">
+              <li className="cc-ev-title" aria-hidden>관련 기사</li>
+              {m.evidence.slice(0, story ? 4 : 2).map((e, j) => (
+                <li key={j}>{e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer">{e.title}</a> : e.title}
+                  {e.date && !story && <small> · {e.date}</small>}
+                </li>
+              ))}
+            </ul>}
           </div>
         ))}
-        {busy && <div className="cc-msg cc-ed">{label}<p className="cc-dots" role="status">지면을 넘겨 보는 중…</p></div>}
+        {busy && <div className="cc-msg cc-ed">
+          {label}<p className="cc-dots" role="status">지면을 넘겨 보는 중…</p>
+          <button className="cc-cancel-reply" onClick={onCancel}>기다리기 중단</button>
+        </div>}
       </div>
-      <footer className="cc-input">
-        <div className="cc-tools">
+      {canSend ? <footer className="cc-input">
+        {story && <div className="cc-tools">
           <button aria-expanded={panel === 'situation'} onClick={() => { setPanel(panel === 'situation' ? null : 'situation'); setSug(false); }}>{situation ?? '+ 내 상황 설정'}</button>
           <button aria-expanded={sug} onClick={() => { setPanel(null); setSug(!sug); }}>추천 질문 {sug ? '−' : '+'}</button>
-        </div>
-        {panel === 'situation' && <div className="cc-sit">
+        </div>}
+        {story && panel === 'situation' && <div className="cc-sit">
           <button onClick={() => { onSituation(null); setPanel(null); }}>설정 안 함</button>
           {SITUATIONS.map((s) => <button key={s.id} aria-pressed={situation === s.label} onClick={() => { onSituation(s.label); setPanel(null); }}>{s.label}</button>)}
         </div>}
-        {sug && <div className="cc-sug">{sc.replies.map((r) => <button key={r} disabled={busy} onClick={() => send(r, 'suggested')}>{r}</button>)}</div>}
-        <QuestionForm name={editorName(ed)} text={draft} busy={busy} onChange={onDraft}
+        {story && sug && <div className="cc-sug">{suggestions.map((r) => <button key={r} disabled={busy} onClick={() => send(r, 'suggested')}>{r}</button>)}</div>}
+        <QuestionForm name={editorName(ed)} text={draft} limit={limit} busy={busy} onChange={onDraft}
           onSubmit={question => send(question, 'typed')} />
         <p className="cc-notice">AI 에디터는 기사에 근거해 답하며 투자 판단을 대신하지 않아요.</p>
-      </footer>
+      </footer> : (
+        <footer className="cc-input cc-login-footer">
+          {authLoading ? <p role="status">로그인 상태 확인 중…</p> : <>
+            <p>{draft ? '로그인 후 작성한 질문을 확인하고 보낼 수 있어요.' : '에디터에게 질문하려면 로그인해 주세요.'}</p>
+            <Link href="/login" prefetch={false} onClick={onLogin}>로그인하고 대화하기</Link>
+          </>}
+        </footer>
+      )}
     </div>
   );
 }
 
-function CharIntro({ liked, likeCount, chats, onLike, editorId, stories, topics, saved, onSave, onBack, onStart, onAsk, onTopic }: { liked: boolean; likeCount: number; chats: number; onLike: () => void; editorId: string; stories: ChatStory[]; topics: EditorTopics; saved: string[]; onSave: (id: string) => void; onBack: () => void; onStart: (storyId: string, opening?: string) => void; onAsk: (storyId: string, qIdx: number, opening?: string) => void; onTopic: (storyId: string) => void }) {
+function CharIntro({ liked, likeCount, chats, onLike, editorId, stories, topics, saved, onSave, onBack, onStart, onAsk, onTopic, onProfile }: { liked: boolean; likeCount: number; chats: number; onLike: () => void; editorId: string; stories: ChatStory[]; topics: EditorTopics; saved: string[]; onSave: (id: string) => void; onBack: () => void; onStart: (storyId: string, opening?: string) => void; onAsk: (storyId: string, qIdx: number, opening?: string) => void; onTopic: (storyId: string) => void; onProfile: (id: string) => void }) {
   const e = edOf(editorId);
   const sc = scriptOf(editorId);
   const pe = personaOf(editorId);
@@ -479,18 +576,25 @@ function CharIntro({ liked, likeCount, chats, onLike, editorId, stories, topics,
           <div><h1>{editorName(e)}</h1><span>{!e.guide && e.nickname + ' · '}{e.role}</span></div>
           <button className="cc-heart" aria-label={e.nickname + ' 좋아요'} aria-pressed={liked} onClick={onLike}>{liked ? '♥' : '♡'}{likeCount > 0 ? ` ${compact(likeCount)}` : ''}</button>
         </div>
-        <div className="cc-tags cc-ci-traits">{pe.traits.map((x) => <span key={x}>{x}</span>)}{chats > 0 && <span>💬 {compact(chats)}명이 대화했어요</span>}</div>
+        {(e.guide || chats > 0) && <div className="cc-tags cc-ci-traits">
+          {e.guide && pe.traits.map(x => <span key={x}>{x}</span>)}
+          {chats > 0 && <span>{compact(chats)}번의 대화</span>}
+        </div>}
+        <EditorProfileNotes editorId={editorId} />
         {current && <button className="cc-ci-topic" onClick={() => onTopic(current.id)}><small>이 기사로 대화해요 · 자세히 보기 →</small><b>{current.headline}</b></button>}
-        <h2 className="cc-ci-h">바로 물어보기</h2>
-        <div className="cc-ci-qs">{sc.replies.map((r, i) => <button key={r} disabled={!startId} onClick={() => startId && onAsk(startId, i, t?.line)}>{r}</button>)}</div>
-        <div className="cc-ci-talk">
+        {startId && <>
+          <h2 className="cc-ci-h">이 기사에 물어보기</h2>
+          <div className="cc-ci-qs">{sc.replies.map((r, i) => <button key={r} onClick={() => onAsk(startId, i, t?.line)}>{r}</button>)}</div>
+        </>}
+        {e.guide && <div className="cc-ci-talk">
           {bubble(pe.intro)}
           {bubble(pe.likes)}
-        </div>
-        <div className="cc-cta">
-        <button className="cc-go" disabled={!startId} onClick={() => startId && onStart(startId, t?.line)}>{josa(editorName(e), '와/과')} 대화 시작하기</button>
-        {current && <button className="cc-save" aria-pressed={saved.includes(current.id)} onClick={() => onSave(current.id)} aria-label="저장">{saved.includes(current.id) ? '★' : '☆'}</button>}
-        </div>
+        </div>}
+        <OtherEditorProfiles editorId={editorId} onSelect={onProfile} />
+        {current && <div className="cc-cta">
+          <button className="cc-go" onClick={() => onStart(current.id, t?.line)}>{josa(editorName(e), '와/과')} 대화 시작하기</button>
+          <button className="cc-save" aria-pressed={saved.includes(current.id)} onClick={() => onSave(current.id)} aria-label="저장">{saved.includes(current.id) ? '★' : '☆'}</button>
+        </div>}
       </div>
     </div>
   );

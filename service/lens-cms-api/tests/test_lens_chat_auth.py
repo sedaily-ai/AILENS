@@ -149,3 +149,28 @@ def test_agent_gate_only_for_rollout_users_and_limited_per_user(client, monkeypa
     assert client.post("/api/v2/lens-chat", json={"message": "끈 사용자"}, headers=off).status_code == 200
     assert callable(seen["켠 사용자"]) and seen["끈 사용자"] is None
     assert [seen["켠 사용자"](), seen["켠 사용자"]()] == [True, False]  # 사용자별 분당 한도(여기서는 1회)가 지켜진다
+
+
+def test_editor_chat_passes_the_raw_question_without_enabling_agent(client, monkeypatch):
+    seen = {}
+
+    def reply(message, history, prev_evidence, persona, gate, pinned, *, editor_question):
+        seen.update(message=message, question=editor_question, gate=gate)
+        return {"text": "답변"}
+
+    monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", reply)
+    monkeypatch.setattr(routes_lens_chat.lens_agent, "in_rollout", lambda _: True)
+    question = "이사비 신청은 언제예요?"
+    message = question + " (준서 말투로 답해 주세요)"
+    response = client.post("/api/v2/lens-chat", json={"message": message, "editor_question": question}, headers=bearer(make_token()))
+    assert response.status_code == 200
+    assert seen == {"message": message, "question": question, "gate": None}
+
+
+def test_editor_chat_rejects_a_question_that_differs_from_the_message(client):
+    response = client.post(
+        "/api/v2/lens-chat",
+        json={"message": "이사비 지원", "editor_question": "환율"},
+        headers=bearer(make_token()),
+    )
+    assert response.status_code == 400

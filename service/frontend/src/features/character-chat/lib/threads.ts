@@ -1,4 +1,6 @@
 import { OPEN_CAST } from './cast';
+import { isLifeId, LIFE_TITLE } from './lifeQuestions';
+import { characterCount, MESSAGE_LIMIT } from './questionRequest';
 import { editorName } from './editorTheme';
 import { convoKey, type Convo } from './localHistory';
 
@@ -6,7 +8,6 @@ function validTime(value: number) {
   return Number.isFinite(value) && !Number.isNaN(new Date(value).getTime());
 }
 
-export const QUESTION_LIMIT = 300;
 export const DRAFTS_KEY = 'cc-drafts';
 export type Draft = Pick<Convo, 'editor' | 'storyId' | 'at'> & { text: string };
 export type Drafts = Record<string, Draft>;
@@ -17,7 +18,7 @@ export function loadDrafts(): Drafts {
     return Object.fromEntries(Object.entries(drafts).filter(([key, d]) =>
       d && typeof d.editor === 'string' && typeof d.storyId === 'string'
       && key === convoKey(d.storyId, d.editor) && validTime(d.at)
-      && typeof d.text === 'string' && d.text.trim() && d.text.length <= QUESTION_LIMIT));
+      && typeof d.text === 'string' && d.text.trim() && characterCount(d.text.trim()) <= MESSAGE_LIMIT * 2));
   } catch { return {}; }
 }
 
@@ -41,7 +42,7 @@ export function threadRows(
     const draft = drafts[key];
     const { editor, storyId } = convo ?? draft;
     const member = OPEN_CAST.find(e => e.id === editor);
-    const current = headlineOf(storyId);
+    const current = isLifeId(storyId) ? convo?.headline ?? draft?.text ?? LIFE_TITLE : headlineOf(storyId);
     if (!member || (!current && !convo)) return [];
     const headline = current ?? convo.headline ?? '지난 대화';
     const name = editorName(member);

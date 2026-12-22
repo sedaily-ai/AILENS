@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import lens_agent
 import lens_bedrock
-from fact_gate import numbers_supported
+from fact_gate import all_numbers_supported, numbers_supported
 from reply_cache import TTLCache, normalize, reply_key
 
 logger = logging.getLogger(__name__)
@@ -605,11 +605,36 @@ def build_reply(parsed: Dict[str, Any], evidence: List[Dict[str, Any]], context:
     return reply
 
 
-def _call_model(prompt: str, history: List[Dict[str, str]], persona: str = "default", agent: bool = False) -> str:
+
+_EDITOR_TALK_SYSTEM = (
+    "서울경제 AI LENS 에디터로서 독자의 질문에 한국어 해요체로 답하세요. "
+    "질문에 바로 답하고 한 문단, 3문장 이내로 끝내세요. "
+    "독자가 신청이나 일정을 묻는다면 확인할 조건과 다음 행동을 알려 주세요.\n"
+    "기사에 나온 사실만 사용하세요. 질문이 지정한 지역·대상·시점과 일치하는 보도만 근거로 쓰세요. "
+    "묻지 않은 지역과 비교하거나 다른 주제의 기사로 넘어가지 마세요. "
+    "다른 지역의 금액이 섞인 질문은 물어본 지역에 해당하는 금액만 바로잡아 주세요.\n"
+    "나이만 알려준 독자에게는 나이 기준과 별도로 소득 등 나머지 요건을 확인해야 한다고 답하세요. "
+    "예를 들어 첫 문장은 “나이 기준에는 들어요. 다만 소득과 무주택 요건도 충족해야 해요.”처럼 씁니다. 독자가 말한 숫자를 되풀이하거나 남은 날짜를 계산하지 마세요. "
+    "기사에 없는 신청 결과, 정류장, 일정이나 전망을 추측하지 마세요. "
+    "일부만 확인되면 그 사실과 남은 확인 방법을 알려 주세요. "
+    "확인할 방법이 기사에 없으면 사이트 주소나 연락처를 지어내지 마세요. "
+    "투자 추천이나 매매 판단은 하지 마세요.\n"
+    "질문에 먼저 답하면서 에디터의 관심사에 맞는 기사 내용을 고르세요. "
+    "민철은 수치와 비교 기준, 하은은 기사 속 당사자의 말과 입장, 준서는 일정과 절차, "
+    "소율은 독자가 일상에서 확인할 일을 먼저 짚으세요. 해당 근거가 없으면 생략하세요. "
+    "관점을 설명하는 별도 문단, 에디터 이름, “제도 측면에서” 같은 표현은 쓰지 마세요.\n"
+    "평문으로 답하고 본문에 기사 번호를 넣지 마세요. "
+    "마지막 줄은 실제로 사용한 기사 번호만 '근거: 1' 또는 '근거: 1, 2'로 쓰세요. "
+    "질문에 맞는 보도가 없으면 '근거: 없음'으로 끝내세요."
+)
+
+def _call_model(prompt: str, history: List[Dict[str, str]], persona: str = "default", agent: bool = False, *, editor_talk: bool = False) -> str:
     messages = list(history) + [{"role": "user", "content": prompt}]
     # Bedrock 은 첫 메시지가 user 여야 한다.
     while messages and messages[0]["role"] != "user":
         messages.pop(0)
+    if editor_talk:
+        return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, _EDITOR_TALK_SYSTEM, messages, 350, kind="editor-talk")
     return lens_bedrock.invoke(lens_bedrock.CHAT_MODEL_ID, system_prompt(persona, agent), messages, 1000 if agent else 800, kind="agent-write" if agent else "chat", cache_system=True)
 
 
@@ -699,42 +724,95 @@ def _try_agent(agent_gate: Optional[Callable[[], bool]], message: str, hist: Lis
         return None
 
 
-def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None, persona: str = "default", agent_gate: Optional[Callable[[], bool]] = None, pinned: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+
+_EDITOR_MUNICIPALITY = re.compile(r"(?<![가-힣])([가-힣]{2,10}[시군])(?:에서는|에서|에도|에|의|은|는|이|가)?(?![가-힣])")
+
+
+def _scope_editor_evidence(question: str, evidence: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """시·군이 명시된 질문에서 제목에 다른 시·군이 명시된 기사를 제외한다."""
+    locations = set(_EDITOR_MUNICIPALITY.findall(question))
+    if len(locations) != 1:
+        return evidence
+    return [
+        card for card in evidence
+        if not (in_title := set(_EDITOR_MUNICIPALITY.findall(card["title"]))) or locations & in_title
+    ]
+
+
+def _write_editor_reply(message: str, question: str, hist: List[Dict[str, str]], evidence: List[Dict[str, Any]], persona: str) -> Dict[str, Any]:
+    # 원문 수치와 문장부호도 캐시에서 구분한다(12.5와 125 등).
+    key = "editor-talk:" + json.dumps([persona, question, message, evidence], sort_keys=True, ensure_ascii=False) if not hist else None
+    if key is not None and (cached := _REPLY_CACHE.get(key)) is not None:
+        logger.info("[editor-talk] result=cache")
+        return cached
+
+    parsed = parse_model_text(_call_model(build_prompt(message, evidence), hist, persona, editor_talk=True))
+    asked = [question] + [m["content"] for m in hist if m["role"] == "user"]
+    reply = build_reply(parsed, evidence, asked=asked)
+    cards = reply["evidence"]
+    if not cards or not reply["text"].strip() or any(n < 1 or n > len(evidence) for n in parsed["used"]):
+        logger.info("[editor-talk] result=no_citation")
+        return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
+
+    source_text = " ".join(f"{card['title']} {card['note']} {_spoken_date(card['date'])}" for card in cards)
+    if "notice" in reply or not all_numbers_supported(reply["text"], source_text, question):
+        logger.info("[editor-talk] result=unverified_numbers")
+        return {
+            "text": "기사에서 질문의 수치를 확인하기 어려워요. 아래 기사에서 적용 대상과 시점을 확인해 보세요.",
+            "evidence": cards,
+            "chips": FOLLOWUP_CHIPS,
+        }
+    if key is not None:
+        _REPLY_CACHE.set(key, reply)
+    return reply
+
+
+def generate_lens_reply(message: str, history: Any = None, prev_evidence: Any = None, persona: str = "default", agent_gate: Optional[Callable[[], bool]] = None, pinned: Optional[Dict[str, Any]] = None, *, editor_question: Optional[str] = None) -> Dict[str, Any]:
     """agent_gate: 이 요청에 에이전트 경로를 써도 되는지(롤아웃 대상이고 한도가 남았는지) 알려 주는 함수. None이면 항상 빠른 경로.
-    pinned: 대화방 사안 원문 카드(story_evidence). 있으면 근거 1순위로 고정하고 출처 카드도 맨 앞에 둔다. 에이전트 경로는 쓰지 않는다."""
+    pinned: 대화방 사안 원문 카드(story_evidence). 있으면 근거 1순위로 고정하고 출처 카드도 맨 앞에 둔다. 에이전트 경로는 쓰지 않는다.
+    editor_question: 말투 지시를 제외한 에디터 톡 질문. 기사 검색 뒤 작성 모델을 최대 한 번 쓴다."""
     hist = clean_history(history)
+    editor_talk = editor_question is not None
+    question = editor_question if editor_question is not None else message
     if pinned:
         agent_gate = None
-    if _THANKS.match(message):
+    if _THANKS.match(question):
         return {"text": "도움이 됐다면 좋아요. 궁금한 게 생기면 또 물어봐 주세요.", "evidence": [], "chips": STARTER_CHIPS}
     agent_tried = False
-    if lens_agent.wants_agent(message):  # 비교·인과·전망·찬반·영향 질문은 여러 각도로 모은다
+    if not editor_talk and lens_agent.wants_agent(question):  # 비교·인과·전망·찬반·영향 질문은 여러 각도로 모은다
         agent_tried = True
         if (r := _try_agent(agent_gate, message, hist, prev_evidence, persona)) is not None:
             return r
-    kws = search_keywords(message, hist)
-    timeline = is_timeline(message)
+    kws = search_keywords(question, hist)
+    timeline = is_timeline(question)
     # 당일 지면을 한 번만 조회해 검색·재검색이 함께 쓴다. 날짜순 정리(timeline)는 원문 발행시각 순서라 지면 글을 뺀다.
-    edition: List[Dict[str, Any]] = [] if timeline else edition_evidence(kws, diversify=is_broad(message))
-    fresh = retrieve_evidence(message, limit=6 if timeline else 4, keywords=kws, days=14 if timeline else 7, chronological=timeline, edition=edition)
+    edition: List[Dict[str, Any]] = [] if timeline else edition_evidence(kws, diversify=is_broad(question))
+    fresh = retrieve_evidence(question, limit=6 if timeline else 4, keywords=kws, days=14 if timeline else 7, chronological=timeline, edition=edition)
     cap = 6 if timeline else _MAX_EVIDENCE
     # 이어 묻기는 방금 보여 준 근거가 대화의 중심이다 — 새 검색 결과(낱말 매칭 잡음 포함)가 그 자리를 밀어내지 않도록 이전 카드를 앞에 둔다.
-    prev_cards = clean_prev_evidence(prev_evidence) if is_followup(message, hist) else []
+    # 에디터 톡의 이전 질문은 검색에만 활용하고 근거 카드는 서버에서 다시 찾는다.
+    prev_cards = clean_prev_evidence(prev_evidence) if not editor_talk and is_followup(question, hist) else []
     evidence = merge_evidence(([pinned] if pinned else []) + prev_cards, fresh, cap=cap)
     planned: List[str] = []
     # 빠른 경로의 근거가 빈약하면 에이전트가 다시 찾는다(켜져 있고 아직 안 써 봤을 때). 없으면 아래에서 플래너로 한 번 더 찾는다.
-    if len(evidence) < _THIN and not agent_tried and (r := _try_agent(agent_gate, message, hist, prev_evidence, persona)) is not None:
+    if not editor_talk and len(evidence) < _THIN and not agent_tried and (r := _try_agent(agent_gate, message, hist, prev_evidence, persona)) is not None:
         return r
     # 판단 기준은 '새로 찾은 근거'다 — 이어 묻기에서 직전 카드가 있어도 새 검색이 얇으면 질문을 독립된 검색어로 다시 써서 한 번 더 찾는다.
-    if len(fresh) < _THIN and len(evidence) < cap:
+    if not editor_talk and len(fresh) < _THIN and len(evidence) < cap:
         planned = plan_queries(message, hist, prev_cards)
         if planned:
             more = retrieve_evidence(message, limit=5, keywords=expand_plan(planned), edition=edition)
             evidence = merge_evidence(([pinned] if pinned else []) + prev_cards, fresh + more, cap=cap)
     # 질문 원문은 남기지 않고 검색 경로(키워드·플래너 검색어·근거 수)만 남긴다 — 골든셋 실패 원인 추적용
-    logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d titles=%s", kws, planned, len(fresh), len(evidence), [e["title"][:24] for e in evidence])
+    if editor_talk:
+        evidence = _scope_editor_evidence(question, evidence)
+        logger.info("[editor-talk] evidence=%d first_turn=%s", len(evidence), not hist)
+    else:
+        logger.warning("[lens-chat] trace kws=%s planned=%s fresh=%d evidence=%d titles=%s", kws, planned, len(fresh), len(evidence), [e["title"][:24] for e in evidence])
     if not evidence:
         return {"text": NO_EVIDENCE_TEXT, "evidence": [], "notice": NO_EVIDENCE_NOTICE, "chips": STARTER_CHIPS}
+    if editor_talk:
+        return _write_editor_reply(message, question, hist, evidence, persona)
     context = " ".join(m["content"] for m in hist if m["role"] == "assistant")
     # 응답 캐시: 대화 이력이 없는 첫 질문이고 근거 기사가 같으면 저장한 답을 돌려준다(모델 호출 0).
     cache_key = reply_key(message, persona, evidence) if not hist else None
