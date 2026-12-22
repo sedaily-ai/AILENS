@@ -1,3 +1,4 @@
+import { storyBeats } from './figures/StoryBeats';
 import { bodyFigure } from './figures/bodyFigure';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 
@@ -56,7 +57,8 @@ export function letterFeature(lens: CmsLens) {
   if (lens.date !== '2026-12-22') return;
   const entry = features.find(item => item.source === lens.source_url);
   if (!entry) return;
-  const body = lens.lenses?.find(item => item.label === '레터')?.paragraphs?.join(' ') ?? '';
+  const paragraphs = lens.lenses?.find(item => item.label === '레터')?.paragraphs ?? [];
+  const body = paragraphs.join(' ');
   if (!entry.terms.every(term => body.includes(term))) return;
   return {
     topics: entry.topics,
@@ -67,6 +69,7 @@ export function letterFeature(lens: CmsLens) {
       ? '이 콘텐츠는 서울경제의 최초 보도를 바탕으로 제작했습니다. 국무조정실은 12월 21일 초안 작성과 공유를 모두 부인했습니다.'
       : undefined,
     graphic: {
+      beats: storyBeats(entry.story, paragraphs),
       intro: <Graphic story={entry.story} source={entry.source} />,
       detail: bodyFigure(entry.story, body),
     },

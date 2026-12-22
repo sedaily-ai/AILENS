@@ -5,6 +5,7 @@ import { Wind } from './Wind';
 
 export type LetterGraphics = {
   intro: React.ReactNode;
+  beats?: { text: string; content: React.ReactNode }[];
   detail?: { anchor: string; figure: React.ReactNode };
 };
 

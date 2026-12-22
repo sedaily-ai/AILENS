@@ -176,3 +176,5 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 @media(prefers-reduced-motion:no-preference) and (max-width:639px){.edition .fmt:hover .letter-cover {transform:scale(1.4)}}
 
 .edition #story-figure {scroll-margin-top: 82px}
+.edition .lread .reading-line {display:block}
+.edition .lread .reading-line + .reading-line {margin-top:.58em}

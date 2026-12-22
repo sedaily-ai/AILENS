@@ -1,0 +1,34 @@
+.sites,.pair,.scale {
+  margin:26px 0 32px;
+  font-size:calc(16px * var(--lens-font-scale,1));
+  line-height:1.6;
+  letter-spacing:-.02em;
+  color:#34435c;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+  scroll-margin-top:105px;
+}
+.kicker,.pair small,.scale small {font-size:.88em;color:#586987}
+.sites strong,.pair strong {display:block;color:#131f39;font-size:1.26em;letter-spacing:-.04em;margin-top:4px}
+.grid {display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0 12px}
+.grid>div {padding:4px 0 13px;border-radius:14px;text-align:center;font-weight:700;color:#182541;font-size:.94em}
+.grid svg {width:72%;display:block;margin:0 auto 4px}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:16px 30px;border-top:2px solid #21304b;padding:20px 0;border-bottom:1px solid #dce3ef}
+.pair svg {color:#245bf6}
+.pair strong {margin:6px 0}
+.pair small {grid-column:1/-1}
+.scale {padding:24px;background:#e4f7f4;border-radius:16px;color:#124849}
+.scale strong {display:inline-block;font-size:2.2em;letter-spacing:-.05em;margin-right:10px}
+.scale>div[aria-hidden] {display:flex;gap:2%;margin:12px 0 18px;color:#a4d4cc}
+.scale svg {width:8.2%;height:auto}
+.scale svg:first-child {color:#007067}
+.scale small {color:#305f60}
+@media(max-width:550px) {
+  .grid {grid-template-columns:repeat(2,1fr)}
+  .grid svg {width:82px}
+  .pair {grid-template-columns:1fr;gap:18px}
+  .pair>div {display:grid;grid-template-columns:26px 1fr;gap:5px 10px}
+  .pair strong {margin:0;line-height:1.35}
+  .pair span {grid-column:2}
+  .scale {padding:17px}
+}

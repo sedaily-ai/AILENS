@@ -60,6 +60,20 @@ export function LetterReadingBody({
           return null;
         };
         const rendered = blocks.map((b, bi) => {
+        if (b.type === 'p' || b.type === 'lead') {
+          const beat = graphic?.beats?.find(item => item.text === b.text);
+          if (beat) return <div key={bi}>{beat.content}</div>;
+          if (isNewFormat && b.text.length >= 80 && !/["“‘*]/.test(b.text)) {
+            const sentences = b.text.split(/(?<=다[.!?])\s+/u);
+            if (sentences.length > 1) {
+              return <p key={bi} className={b.type === 'lead' ? 'lread-lead' : undefined}>
+                {sentences.map((line, i) => <span className="reading-line" key={i}>
+                  {renderInline(line, kw, {numbers: b.type === 'p'})}{' '}
+                </span>)}
+              </p>;
+            }
+          }
+        }
         switch (b.type) {
           case 'compare':
             return (
