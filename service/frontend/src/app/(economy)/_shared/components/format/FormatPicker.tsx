@@ -1,7 +1,7 @@
 'use client';
 
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MutableRefObject } from 'react';
-import { lensPerspectiveFor, lensPanelId, lensTabId } from '@/shared/constants/lensPerspectives';
+import { lensFormatFor, lensPerspectiveFor, lensPanelId, lensTabId } from '@/shared/constants/lensPerspectives';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { formatAmount } from './lensSamples';
 
@@ -64,9 +64,11 @@ export function FormatPicker({
               onClick={() => select(i)}
               onKeyDown={(e) => onTabKeyDown(e, i)}
               className="fmt"
+              data-format={lensFormatFor(l, i)}
               // 분량 텍스트가 "⋯"이나 "8컷"처럼 짧은 기호·단위라 그대로 읽으면 뜻이 통하지 않는다. 이름과 분량을 붙여 한 문장으로 읽어준다.
               aria-label={`${p.short}, ${amt.spoken}`}
             >
+              <span className="fmt-mini" aria-hidden />
               <span className="fmt-name">{p.short}</span>
               <span className="fmt-amt">{amt.text === '⋯' ? '\u00a0' : amt.text}</span>
             </button>
