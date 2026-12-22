@@ -84,3 +84,18 @@ def test_standalone_caption_flags_match_url_and_preserve_old_images():
     post = {"body_inline": {"images": [{"url": "new"}, {"url": "old"}]}}
     cms_repo._apply_admin_extra(post, {"body_inline": {"images": [{"url": "new", "text_caption": True}]}})
     assert post["body_inline"]["images"] == [{"url": "new", "text_caption": True}, {"url": "old"}]
+
+
+def test_article_cards_only_fetch_published_link_fields(monkeypatch):
+    from datetime import datetime, timezone
+    cursor = MagicMock()
+    cursor.return_value.__enter__.return_value.fetchall.return_value = [
+        {"id": "article", "headline": "제목", "context": None,
+         "published_at": datetime(2026, 12, 22, 16, tzinfo=timezone.utc)},
+    ]
+    monkeypatch.setattr(cms_repo, "get_cursor", cursor)
+    card, = cms_repo.list_lens_cards()
+    sql, = cursor.return_value.__enter__.return_value.execute.call_args.args
+    assert "status = 'published' AND deleted_at IS NULL" in sql
+    assert "LIMIT 1000" in sql and "renditions" not in sql and "SELECT *" not in sql
+    assert card["date"] == "2026-12-23" and card["context"] == ""

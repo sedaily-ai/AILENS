@@ -28,8 +28,8 @@ def test_route_count_includes_account_storage():
     # 158 → 162: 저장한 기사(v1.57) /internal/personal/lens/article-bookmarks 목록·상태·저장·해제 4개가 생겼다.
     # 162 → 155: 기능 다이어트 2차(2026-10-20)로 레터 테스트 메일 1개, 알림 설정·동의 GET·PUT 4개, 웹 푸시 기기 등록·해제 2개가 빠졌다.
     # 155 → 147: 알림 워커 제거(2026-10-20 기능 다이어트)로 /notifications/due GET·POST, context·inputs·candidates·plans·claim·send-claim 8개가 빠졌다.
-    # 열람 기록 전체 삭제 추가.
-    assert len([r for r in main.app.routes if hasattr(r, "methods")]) == 153
+    # 열람 기록 전체 삭제와 공개 기사 카드 조회 추가.
+    assert len([r for r in main.app.routes if hasattr(r, "methods")]) == 154
 
 
 def test_feature_diet_2_routes_are_gone():
@@ -94,3 +94,17 @@ def test_static_paths_win_over_param_paths():
     assert _endpoint("GET", "/internal/personal/archives/popular") == "internal_popular_archives"
     assert _endpoint("GET", "/internal/personal/lens/preferences") == "preferences"
     assert _endpoint("GET", "/internal/personal/lens/content/resolve") == "resolve"
+
+
+def test_latest_cards_are_separate_and_reuse_the_list_cache(monkeypatch):
+    assert _endpoint("GET", "/api/v2/posts/cards/latest") == "latest_lens_cards"
+    assert _endpoint("GET", "/api/v2/posts/cards") == "get_post"
+    monkeypatch.setattr(main, "_list_cache", {})
+    load = MagicMock(side_effect=[[], [{"id": "a"}], [{"id": "b"}]])
+    monkeypatch.setattr(main.posts_client, "list_lens_cards", load)
+    assert main.latest_lens_cards().body == b'{"cards":[]}'
+    assert main.latest_lens_cards().body == b'{"cards":[{"id":"a"}]}'
+    assert main.latest_lens_cards().body == b'{"cards":[{"id":"a"}]}'
+    assert load.call_count == 2
+    main._list_cache.clear()
+    assert main.latest_lens_cards().body == b'{"cards":[{"id":"b"}]}'

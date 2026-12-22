@@ -196,6 +196,23 @@ def shape_video(post: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _penguin_panel(img: dict) -> dict:
+    """공개 대사, 효과음과 퀴즈만 응답한다. 생성 근거와 프롬프트는 제외한다."""
+    ep = img.get("penguin")
+    if not isinstance(ep, dict) or not isinstance(ep.get("quiz"), dict):
+        return {}
+    q = ep["quiz"]
+    choices, effects = q.get("choices"), ep.get("effects")
+    if not (isinstance(choices, list) and len(choices) == 2
+            and isinstance(effects, list) and len(effects) == 8
+            and type(q.get("correct")) is int and q["correct"] in (0, 1)
+            and all(isinstance(s, str) for s in [ep.get("title"), ep.get("subtitle"),
+                                                  q.get("question"), q.get("answer"), *choices, *effects])):
+        return {}
+    return {"penguin": {"title": ep["title"], "subtitle": ep["subtitle"], "effects": effects,
+                        "quiz": {k: q[k] for k in ("question", "choices", "correct", "answer")}}}
+
+
 def shape_lens(post: Dict[str, Any]) -> Dict[str, Any]:
     """"오늘의 이슈, 4가지 시선" 슬롯 — 2026-08-19부터 실제로는 4개 출력
     포맷(레터/웹툰/팟캐스트/영상, admin/frontend LensMode.tsx 참조)을 담는
@@ -222,7 +239,8 @@ def shape_lens(post: Dict[str, Any]) -> Dict[str, Any]:
             # 위치만 이 슬롯.
             "images": [
                 {"url": img.get("url") or "", "caption": img.get("caption") or "",
-                 **({"text_caption": True} if img.get("text_caption") is True else {})}
+                 **({"text_caption": True} if img.get("text_caption") is True else {}),
+                 **_penguin_panel(img)}
                 for img in (item.get("images") or [])
                 if img.get("url")
             ],
