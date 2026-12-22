@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import re
+from difflib import SequenceMatcher
 from html import escape
 from pathlib import Path
 from statistics import mean
@@ -72,6 +73,23 @@ def shared(a, b):
     if not left or not right:
         raise ValueError("중복률을 계산할 글자가 부족합니다")
     return round(100 * len(left & right) / len(left | right))
+
+
+def mark_repeated(previous, current):
+    """앞 구간과 연속 10자 이상 겹치는 뒷 구간을 표시한다. 검수 점수에는 반영하지 않는다."""
+    indexes = [m.start() for m in re.finditer(r"[가-힣a-z0-9]", current, re.I)]
+    before = re.sub("[^가-힣a-z0-9]", "", previous.lower())
+    after = "".join(current[i] for i in indexes).lower()
+    output = []
+    start = 0
+    for match in SequenceMatcher(None, before, after, autojunk=False).get_matching_blocks():
+        if match.size < 10:
+            continue
+        left, right = indexes[match.b], indexes[match.b + match.size - 1] + 1
+        output.append(escape(current[start:left]))
+        output.append(f"<mark>{escape(current[left:right])}</mark>")
+        start = right
+    return "".join(output) + escape(current[start:])
 
 
 def measure(raw, source):
@@ -170,7 +188,7 @@ def render(report):
     out = ['''<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>LENS 레터 회귀 비교</title>
 <style>body{margin:36px auto;padding:0 5vw;max-width:1060px;color:#18263b;font:16px/1.7 -apple-system,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-h1,h2{letter-spacing:-.05em;line-height:1.35}h2{margin-top:40px}b{color:#245ec7}
+mark{background:#ffedb7;color:inherit}h1,h2{letter-spacing:-.05em;line-height:1.35}h2{margin-top:40px}b{color:#245ec7}
 table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right}div{overflow:auto}
 td,th{padding:10px;border-bottom:1px solid #d9e2ee}tr:last-child{background:#eef5ff}
 td:first-child,th:first-child{text-align:left}summary{cursor:pointer;padding:14px 0;font-weight:700}
@@ -194,7 +212,7 @@ p{margin:3px 0 15px}aside{color:#59697f;font-size:14px}em{font-style:normal;colo
             values = [(r["usage"] or {}).get(field) for r in run["articles"].values()]
             cells.append("—" if None in values else f"{sum(values):,}" + ("ms" if field == "elapsed_ms" else ""))
         out.append("<tr>" + "".join(f"<td>{v}</td>" for v in cells) + "</tr>")
-    out.append('</table></div><aside>선택한 원고의 재시도 포함 합계입니다. 한 편이라도 기록이 없으면 — 로 표시합니다. 토큰은 요금과 다릅니다. 청구 비용은 미측정입니다.</aside>')
+    out.append('</table></div><aside>선택한 원고의 재시도 포함 합계입니다. 한 편이라도 기록이 없으면 — 로 표시합니다. 토큰은 요금과 다릅니다. 청구 비용은 미측정입니다.</aside><p><mark>겹친 표현</mark>은 도입과 첫 본문에서 바로 앞 구간과 연속 10자 이상 일치한 부분입니다. 출처와 조건은 반복이 필요할 수 있습니다.</p>')
     if "cases" in report:
         out.append(case_table(report))
     for key, row in runs[-1]["articles"].items():
@@ -211,7 +229,9 @@ p{margin:3px 0 15px}aside{color:#59697f;font-size:14px}em{font-style:normal;colo
             r = run["articles"][key]
             out.append(f'<article><h3>{escape(run["name"])}</h3>')
             for k, label in (("summary", "요약"), ("lead", "도입"), ("first_body", "첫 본문"), ("ending", "마지막 문단")):
-                out.append(f'<b>{label}</b><p>{escape(r[k])}</p>')
+                previous = {"lead": "summary", "first_body": "lead"}.get(k)
+                body = mark_repeated(r[previous], r[k]) if previous else escape(r[k])
+                out.append(f'<b>{label}</b><p>{body}</p>')
             if case:
                 out.append("<details><summary>본문 전체 확인</summary>")
                 for heading, text in r["sections"]:

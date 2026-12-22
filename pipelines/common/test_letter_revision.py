@@ -162,3 +162,14 @@ def test_profit_percentage_needs_basis(pipe):
     assert flagged("영업이익은 현재 70~80%에서 30~40%로 낮아집니다.")
     assert not flagged("영업이익은 전년 대비 30% 늘었습니다.")
     assert not flagged("영업이익률은 30%에서 40%로 올랐습니다.")
+
+
+def test_flow_replaces_generic_angle_without_losing_exceptions():
+    from letter_editing import editing_note
+
+    source = "수수료 경쟁이 시작됐다.\n가사는 수수료를 면제하되 세금은 부과한다.\n나사는 두 비용을 모두 면제한다."
+    note = editing_note(source, local_edit=True)
+    assert "다른 업체의 이름" in note and "시장 배경과 경쟁 양상만" not in note
+    assert "다른 업체의 이름" not in editing_note(source)
+    for suffix in (" 정부는 보도를 반박했다.", " 서울경제가 타이거리서치에 의뢰했다."):
+        assert editing_note(source + suffix, local_edit=True) == editing_note(source + suffix)

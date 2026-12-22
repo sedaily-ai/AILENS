@@ -91,3 +91,14 @@ def test_fixed_article_suites(tmp_path):
         (tmp_path / folder / "vid-20261220-01-policy.txt").write_text(SOURCE)
     result = run(tmp_path, "--suite", "expanded")
     assert result.returncode == 2 and "원문 불일치" in result.stderr
+
+
+def test_adjacent_overlap_is_visible_but_escaped(tmp_path):
+    repeated = DRAFT.replace("업계는 서비스 축소를 우려했습니다.", "첫 진료는 주소지와 같은 지역에서 받습니다. <img>")
+    write(tmp_path / "old")
+    write(tmp_path / "new", repeated)
+    result = run(tmp_path)
+    assert result.returncode == 0, result.stderr
+    html = (tmp_path / "report/comparison.html").read_text()
+    assert "<mark>첫 진료는 주소지와 같은 지역에서 받습니다</mark>" in html
+    assert "&lt;img&gt;" in html and "<img>" not in html

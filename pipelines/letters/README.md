@@ -151,3 +151,7 @@ python3 pipelines/letters/compare_drafts.py /tmp/baseline /tmp/trial --suite exp
 ```
 
 선택된 각 ID의 입력은 `pipelines/video/eval/ai-lens-video-golden-set-v1.jsonl` 레코드의 headline, source_text, published_at 앞 10자를 각각 title, content, report_date로 두고 `letter_source(article, compose_article_text(article))`로 만든다. 두 결과 폴더에 같은 오입력이 담겨도 고정 원문과 다르면 거부한다.
+
+### 문단별 정보 배분
+
+--local-edit의 원문 근거가 있는 네 유형에서는 기존 편집 방향과 읽는 흐름 지침을 한 번만 전달한다. 요약에는 사건의 의미, 도입에는 구체적인 조건이나 수치, 첫 본문에는 다른 주체의 반응·원인·비교 사례를 놓는다. 출처와 한정어는 반복하더라도 보존한다. 반박·조사 의뢰·근거 부족은 기존 경로를 유지한다. 표본별로 요약과 도입, 도입과 첫 본문의 표현 중복을 따로 비교한다.
