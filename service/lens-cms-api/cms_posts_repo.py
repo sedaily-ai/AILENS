@@ -231,22 +231,17 @@ def _apply_admin_extra(post: Dict[str, Any], admin_extra: Optional[Dict[str, Any
     post["editor_id"] = extra.get("editor_id")
 
 
-def list_lens_cards() -> List[Dict[str, Any]]:
-    """기사 링크와 지면 달력에만 쓰는 최신순 목록. 본문·렌디션과 비공개 메타데이터는 읽어오지 않는다."""
-    with get_cursor() as cur:
-        cur.execute("""
-            SELECT slug AS id, title AS headline, subtitle AS context, published_at,
-                   cover_image_url,
-                   admin_extra #>> '{body_inline,category}' AS category,
-                   admin_extra #>> '{body_inline,subcategory}' AS subcategory,
-                   admin_extra #>> '{body_inline,paper_section}' AS paper_section,
-                   admin_extra #>> '{body_inline,photo_image_url}' AS photo_image_url
-            FROM publications
-            WHERE status = 'published' AND deleted_at IS NULL
-            ORDER BY published_at DESC
-            LIMIT 1000
-        """)
-        rows = cur.fetchall()
+LENS_CARD_COLUMNS = """
+    slug AS id, title AS headline, subtitle AS context, published_at,
+    cover_image_url,
+    admin_extra #>> '{body_inline,category}' AS category,
+    admin_extra #>> '{body_inline,subcategory}' AS subcategory,
+    admin_extra #>> '{body_inline,paper_section}' AS paper_section,
+    admin_extra #>> '{body_inline,photo_image_url}' AS photo_image_url
+"""
+
+
+def lens_cards(rows) -> List[Dict[str, Any]]:
     return [
         {
             **dict(row),
@@ -257,6 +252,19 @@ def list_lens_cards() -> List[Dict[str, Any]]:
         }
         for row in rows
     ]
+
+
+def list_lens_cards() -> List[Dict[str, Any]]:
+    """기사 링크와 지면 달력에만 쓰는 최신순 목록."""
+    with get_cursor() as cur:
+        cur.execute(f"""
+            SELECT {LENS_CARD_COLUMNS}
+            FROM publications
+            WHERE status = 'published' AND deleted_at IS NULL
+            ORDER BY published_at DESC
+            LIMIT 1000
+        """)
+        return lens_cards(cur.fetchall())
 
 
 def list_published_posts(channel: str, date: Optional[str], limit: int = 20) -> List[Dict[str, Any]]:
