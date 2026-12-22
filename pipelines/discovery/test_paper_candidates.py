@@ -83,6 +83,6 @@ def test_letter_metadata_excludes_email():
     item = ET.fromstring("<item><title>기사</title><date>2026-12-21</date>"
                          "<author>김태호 기자(a@example.org),김지영 기자(b@example.org)</author></item>")
     article = _load()._parse_item(item)
-    assert article["byline"] == "김태호·김지영"
+    assert "byline" not in article and "김태호" not in str(article)
     assert article["report_date"] == "2026-12-21"
     assert "@" not in str(article)
