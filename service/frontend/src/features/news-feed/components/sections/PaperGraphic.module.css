@@ -1,0 +1,42 @@
+.graphic {
+  display: grid;
+  gap: 9px;
+  padding: 13px 14px;
+  background: #eef3f6;
+  color: #19304b;
+  border-top: 2px solid #264566;
+  font: 500 14px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: left;
+  container-type: inline-size;
+}
+.graphic strong { font-size: 15px; font-weight: 750; }
+.graphic b { color: #164f96; }
+.graphic small { font-size: 12px; color: #445a6e; }
+.graphic[data-paper-panel=wafer] { background: #102d48; color: white; border: none; }
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-items: center; }
+.chips > span { display: grid; justify-items: center; gap: 4px; font-size: 13px; }
+.chips > span:last-child { grid-column: 1/-1; color: #c6dae9; text-align: center; }
+.chips strong { color: white; }
+@container (min-width: 385px) {
+  .chips { grid-template-columns: 1fr 1fr 2.25fr; }
+  .chips > span:last-child { grid-column: auto; justify-items: start; padding-left: 12px; border-left: 1px solid #ffffff42; text-align: left; }
+}
+.graphic[data-paper-panel=rent] { background: #e7f3ef; color: #104844; border-color: #267468; }
+.concepts { display: grid; grid-template-columns: repeat(3, 1fr); }
+.concepts > span { display: grid; justify-items: center; gap: 6px; text-align: center; font-weight: 650; }
+.concepts > span + span { border-left: 1px solid #234c4733; }
+.table { display: grid; grid-template-columns: 1.7fr 1fr 1fr; align-items: center; text-align: right; gap: 6px; }
+.table > span:first-child, .line span:first-child { text-align: left; }
+.table > span:nth-child(-n+3) { font-size: 12px; color: #445a6e; }
+.line { display: contents; }
+.line > * { border-top: 1px solid #c8d6e0; padding-top: 5px; }
+.bar, .pair { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+.pair { grid-template-columns: minmax(4em,auto) 1fr; }
+.pair b { text-align: right; }
+.bar > span:last-child { grid-column: 1/-1; background: #d9e2ea; }
+.bar > span:last-child > span { display: block; height: 8px; background: #587da1; }
+.bar:last-of-type > span:last-child > span { background: #15569b; }

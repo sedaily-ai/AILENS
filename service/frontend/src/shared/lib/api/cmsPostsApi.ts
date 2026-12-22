@@ -7,6 +7,7 @@
  * 실패해도 throw 하지 않는다 — 이 API 가 죽어도 기존 레터는 그대로 보여야 한다
  * (spec §8 fail-open). 호출부는 빈 배열만 다루면 된다.
  */
+import { validPanel } from '@/shared/lib/content/letterPanel';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import type { CmsChannel, CmsLetter, CmsWebtoon, CmsVideo, CmsLens } from "./cmsPostTypes";
 // 진행 중 요청 묶기(in-flight coalescing). 같은 파라미터의 요청이 진행 중인 동안만 Promise를 공유하고,
@@ -412,9 +413,12 @@ export async function withLetterLead(posts: CmsLens[]): Promise<CmsLens[]> {
       .map((t) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
       .filter((t) => t && !/^[◾■▶●◆]/.test(t));
     if (paras.length === 0) return l;
+    // 상세 응답에서 검증된 도입 도해 한 개만 지면에 전달한다.
+    const intro = Array.isArray(letter?.panels)
+      ? letter.panels.find(p => p?.slot === 'intro' && validPanel(p, letter.paragraphs ?? [])) : undefined;
     return {
       ...l,
-      lenses: (l.lenses ?? []).map((f) => (f.format === 'letter' || f.label === '레터' ? { ...f, bullets: trimBullets(paras) } : f)),
+      lenses: (l.lenses ?? []).map((f) => (f.format === 'letter' || f.label === '레터' ? { ...f, bullets: trimBullets(paras), panels: intro ? [intro] : undefined } : f)),
     };
   });
 }
