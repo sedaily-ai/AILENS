@@ -1,7 +1,7 @@
 'use client';
 
 import { josa } from '@/shared/lib/content/josa';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { SITUATIONS } from '@ailens/domain';
@@ -15,6 +15,9 @@ import { rememberReturnTo } from '@/shared/lib/auth/returnTo';
 import { convoKey, loadConvos, loadSavedStories, readList, recentHistory, type Convo, type Msg } from '../lib/localHistory';
 import { editorName, designs } from '../lib/editorTheme';
 import { Greeting } from './Greeting';
+import { QuestionForm } from './QuestionForm';
+import { ConversationList } from './ConversationList';
+import { DRAFTS_KEY, loadDrafts, updateDraft, QUESTION_LIMIT, type Drafts } from '../lib/threads';
 import { TalkHome } from './TalkHome';
 import { CHARACTER_CHAT_CSS } from './characterChatCss';
 
@@ -93,17 +96,29 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
   const [archive, setArchive] = useState<ChatStory[]>([]);
   const [convos, setConvos] = useState<Record<string, Convo>>({});
   const latest = useRef<Record<string, Convo>>({});
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const [chatSearch, setChatSearch] = useState('');
+  const [pending, setPending] = useState<Record<string, Convo>>({});
+  const inFlight = useRef(new Set<string>());
   const [ready, setReady] = useState(false);
   useEffect(() => {
     void Promise.resolve().then(() => {
       latest.current = loadConvos();
       setConvos(latest.current);
       setArchive(loadSavedStories());
+      setDrafts(loadDrafts());
       setSaved(readList(SAVED));
       setLikes(readList(LIKES));
       setReady(true);
     });
   }, []);
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      if (Object.keys(drafts).length) sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+      else sessionStorage.removeItem(DRAFTS_KEY);
+    } catch { /* 저장소를 차단해도 화면을 오가는 동안에는 초안을 유지한다. */ }
+  }, [drafts, ready]);
   const findStory = (id: string) => stories.find(x => x.id === id) ?? archive.find(x => x.id === id);
   const view = ((): View => {
     const v = sp.get('v'), e = sp.get('e') ?? '';
@@ -157,6 +172,34 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
     try { localStorage.setItem(CONVOS, JSON.stringify(latest.current)); } catch { /* 기기 저장을 쓸 수 없는 경우 이번 방문만 유지 */ }
   };
   const [situation, setSituation] = useState<string | null>(null);
+  const changeDraft = (storyId: string, editor: string, text: string) => {
+    const draft = { storyId, editor, text, at: Date.now() };
+    setDrafts(prev => updateDraft(prev, draft));
+  };
+
+  // 방을 떠나도 응답을 원래 대화에 연결한다. 같은 방에서만 중복 전송을 막는다.
+  const sendQuestion = (story: ChatStory, editor: string, question: string, source: QuestionSource) => {
+    const text = question.trim().slice(0, QUESTION_LIMIT);
+    const key = convoKey(story.id, editor);
+    if (!text || inFlight.current.has(key)) return;
+    const previous = latest.current[key]?.msgs ?? [];
+    const history = source === 'retry' ? previous.slice(0, -2) : previous;
+    const msgs: Msg[] = [...history, { role: 'user', text }];
+    const entry = { storyId: story.id, headline: story.headline, editor, at: Date.now(), msgs };
+    inFlight.current.add(key);
+    setPending(prev => ({ ...prev, [key]: entry }));
+    if (source === 'typed') changeDraft(story.id, editor, '');
+    if (!recentHistory(history).length && source !== 'retry') markChat(editor);
+    void ask(story, editor, situation, text, history).then(answer => {
+      saveConvo(story, editor, [...msgs, answer]);
+      inFlight.current.delete(key);
+      setPending(prev => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    });
+  };
   const toggleSave = (id: string) => {
     const next = saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id];
     setSaved(next);
@@ -168,7 +211,8 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
     } catch { /* 이번 방문만 유지 */ }
   };
   const story = view.v === 'story' || view.v === 'room' ? findStory(view.id) : undefined;
-  const past = view.v === 'room' ? convos[convoKey(view.id, view.editor)] : undefined;
+  const roomKey = view.v === 'room' ? convoKey(view.id, view.editor) : '';
+  const past = convos[roomKey];
   const theme = 'editor' in view ? designs[view.editor] : undefined;
   const pinned = saved.map(findStory).filter((x): x is ChatStory => !!x);
 
@@ -196,29 +240,13 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
               onLike={toggleLike} selected={who} onSelect={setWho}
               onProfile={editor => setView({ v: 'char', editor })}
               onStory={id => setView({ v: 'story', id })}
-              hasChat={(editor, id) => !!convos[convoKey(id, editor)]}
+              hasChat={(editor, id) => !!(convos[convoKey(id, editor)] || pending[convoKey(id, editor)])}
               onStart={(editor, id) => setView({ v: 'room', editor, id, opening: topics[editor]?.line })}
             />}
-            {nav !== 'home' && <div className="cc-heading"><h1>{nav === 'chats' ? '내 대화' : '저장한 기사'}</h1><small>이 기기에 저장돼요</small></div>}
-            {nav === 'chats' && (
-              Object.keys(convos).length === 0 ? <p className="cc-empty">아직 나눈 대화가 없어요. 둘러보기에서 에디터를 골라 이야기를 시작해 보세요.</p> : (
-                <ul className="cc-list">
-                  {Object.values(convos).sort((x, y) => y.at - x.at).map((c) => {
-                    const st = findStory(c.storyId);
-                    const last = c.msgs[c.msgs.length - 1];
-
-                    return (
-                      <li key={convoKey(c.storyId, c.editor)}>
-                        <button className="cc-card cc-ed" onClick={() => setView({ v: 'room', id: c.storyId, editor: c.editor })}>
-                          <Face id={c.editor} size={56} />
-                          <span className="cc-card-tx"><b>{displayName(c.editor)} <small>{st?.headline ?? c.headline ?? '지난 대화'}</small></b><span className="cc-deck">{last?.text ?? ''}</span></span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )
-            )}
+            {nav === 'chats' && ready && <ConversationList convos={convos} pending={pending} drafts={drafts}
+              headlineOf={id => findStory(id)?.headline} query={chatSearch} onQuery={setChatSearch}
+              onOpen={(id, editor) => setView({ v: 'room', id, editor })} onBrowse={() => setNav('home')} />}
+            {nav === 'saved' && <div className="cc-heading"><h1>저장한 기사</h1><small>이 기기에 저장돼요</small></div>}
             {nav === 'saved' && (
               saved.length === 0 ? <p className="cc-empty">기사 옆의 책갈피를 눌러 여기에 담아 보세요.</p> : (
                 <ul className="cc-list">
@@ -284,7 +312,17 @@ export function CharacterChatApp({ stories, topics, stats = {} }: { stories: Cha
             </div>
           </div>
         )}
-        {view.v === 'room' && ready && story && <Room autoQ={view.ask ?? (view.q !== undefined ? scriptOf(view.editor).replies[view.q] : undefined)} onChat={() => markChat(view.editor)} key={`${story.id}:${view.editor}`} story={story} editorId={view.editor} opening={view.opening} initial={convos[convoKey(story.id, view.editor)]?.msgs ?? []} onSave={(m) => saveConvo(story, view.editor, m)} situation={situation} onSituation={setSituation} onBack={() => goBack(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })} onTopic={() => setView({ v: 'story', id: story.id })} onSwitch={(editor) => setView({ v: 'room', id: story.id, editor, via: view.via })} />}
+        {view.v === 'room' && ready && story && (
+          <Room key={roomKey} story={story} editorId={view.editor} opening={view.opening}
+            autoQ={view.ask ?? (view.q !== undefined ? scriptOf(view.editor).replies[view.q] : undefined)}
+            msgs={pending[roomKey]?.msgs ?? past?.msgs ?? []} busy={!!pending[roomKey]}
+            draft={drafts[roomKey]?.text ?? ''} onDraft={text => changeDraft(story.id, view.editor, text)}
+            onSend={(text, source) => sendQuestion(story, view.editor, text, source)}
+            situation={situation} onSituation={setSituation}
+            onBack={() => goBack(view.via === 'story' ? { v: 'story', id: story.id } : view.via === 'char' ? { v: 'char', editor: view.editor } : { v: 'hub' })}
+            onTopic={() => setView({ v: 'story', id: story.id })}
+            onSwitch={editor => setView({ v: 'room', id: story.id, editor, via: view.via })} />
+        )}
       </div>
     </div>
   );
@@ -301,42 +339,61 @@ function StoryBullets({ bullets }: { bullets: string[] }) {
   );
 }
 
-function Room({ autoQ, onChat, story, editorId, opening, initial, onSave, situation, onSituation, onBack, onTopic, onSwitch }: { autoQ?: string; onChat: () => void; story: ChatStory; editorId: string; opening?: string; initial: Msg[]; onSave: (m: Msg[]) => void; situation: string | null; onSituation: (s: string | null) => void; onBack: () => void; onTopic: () => void; onSwitch: (id: string) => void }) {
+type QuestionSource = 'typed' | 'suggested' | 'retry';
+interface RoomProps {
+  story: ChatStory;
+  editorId: string;
+  opening?: string;
+  autoQ?: string;
+  msgs: Msg[];
+  busy: boolean;
+  draft: string;
+  onDraft: (text: string) => void;
+  onSend: (question: string, source: QuestionSource) => void;
+  situation: string | null;
+  onSituation: (value: string | null) => void;
+  onBack: () => void;
+  onTopic: () => void;
+  onSwitch: (id: string) => void;
+}
+
+function Room({ autoQ, story, editorId, opening, msgs, busy, draft, onDraft, onSend,
+  situation, onSituation, onBack, onTopic, onSwitch }: RoomProps) {
   const ed = edOf(editorId);
   const sc = scriptOf(editorId);
-  // 소개 화면의 예시 질문으로 들어왔고 아직 같은 질문을 보낸 적이 없으면, 들어오자마자 그 질문을 보낸다.
-  const fresh = !!autoQ && !initial.some((m) => m.role === 'user' && m.text === autoQ);
-  const [msgs, setMsgs] = useState<Msg[]>(fresh ? [...initial, { role: 'user', text: autoQ as string }] : initial);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(fresh);
-  const [sug, setSug] = useState(initial.length === 0 && !fresh);
+  const [sug, setSug] = useState(!msgs.length && !autoQ && !draft);
+  const [panel, setPanel] = useState<'editor' | 'situation' | null>(null);
   const started = useRef(false);
   useEffect(() => {
-    if (!fresh || started.current) return;
+    if (!autoQ || started.current) return;
     started.current = true;
-    onChat();
-    void ask(story, editorId, situation, autoQ as string, initial).then((r) => {
-      const done: Msg[] = [...initial, { role: 'user', text: autoQ as string }, r];
-      setMsgs(done); setBusy(false); onSave(done);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const [panel, setPanel] = useState<'editor' | 'situation' | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+    if (busy || msgs.some(m => m.role === 'user' && m.text === autoQ)) return;
+    onSend(autoQ, 'suggested');
+  }, [autoQ, busy, msgs, onSend]);
+  // 이전 메시지를 읽는 중이면 새 답변이나 입력창 높이 변화로 위치를 옮기지 않는다.
+  const timeline = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    const el = timeline.current;
+    if (!el || !msgs.length) return;
+    if (follow.current) el.scrollTop = el.scrollHeight;
+  }, [msgs, draft, panel, sug]);
   useEffect(() => {
-    if (msgs.length) end.current?.scrollIntoView({ block: 'end', behavior: 'instant' });
-  }, [msgs, busy]);
+    const el = timeline.current;
+    if (!el || !msgs.length) return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [msgs.length]);
   if (!ed) return null;
-  const send = async (q: string, retry = false) => {
-    const t = q.trim().slice(0, 300);
-    if (!t || busy) return;
-    const history = retry ? msgs.slice(0,-2) : msgs;
-    if (!recentHistory(history).length) onChat();
-    const next: Msg[] = [...history, { role: 'user', text: t }];
-    setMsgs(next); if (!retry) setText(''); setBusy(true); setSug(false); setPanel(null);
-    const r = await ask(story, editorId, situation, t, history);
-    const done = [...next, r];
-    setMsgs(done); setBusy(false); onSave(done);
+  const send = (question: string, source: QuestionSource) => {
+    if (busy) return;
+    follow.current = true;
+    setSug(false);
+    setPanel(null);
+    onSend(question, source);
   };
   const label = (
     <span className="cc-name"><Face id={editorId} size={28} /><em>{editorName(ed)}</em></span>
@@ -349,7 +406,10 @@ function Room({ autoQ, onChat, story, editorId, opening, initial, onSave, situat
         <button className="cc-alternate" aria-expanded={panel === 'editor'} onClick={() => setPanel(panel === 'editor' ? null : 'editor')}>에디터 변경</button>
       </header>
       {panel === 'editor' && <div className="cc-switch">{OPEN_CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={josa(editorName(e), '와/과') + ' 이야기하기'}><Face id={e.id} size={38} /><small>{editorName(e)}</small></button>)}</div>}
-      <div className="cc-stage">
+      <div className="cc-stage" ref={timeline} onScroll={e => {
+        const el = e.currentTarget;
+        follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 24;
+      }}>
         <div className="cc-scene">
           <b>{story.category || '대화 중인 기사'}</b>
           <button onClick={onTopic}>{story.headline} ↗</button>
@@ -366,14 +426,13 @@ function Room({ autoQ, onChat, story, editorId, opening, initial, onSave, situat
                 {(m.failure === 'login' || m.notice === '로그인 필요') && (
                   <Link href="/login" onClick={() => rememberReturnTo(window.location.pathname + viewToQuery({ v: 'room', id: story.id, editor: editorId }))}>로그인하고 돌아오기</Link>
                 )}
-                <button disabled={busy} onClick={() => void send(msgs[i-1].text, true)}>다시 보내기</button>
+                <button disabled={busy} onClick={() => send(msgs[i-1].text, 'retry')}>다시 보내기</button>
               </div>
             )}
             {m.evidence && m.evidence.length > 0 && <ul className="cc-ev">{m.evidence.slice(0, 4).map((e, j) => <li key={j}>{e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer">{e.title}</a> : e.title}</li>)}</ul>}
           </div>
         ))}
         {busy && <div className="cc-msg cc-ed">{label}<p className="cc-dots" role="status">지면을 넘겨 보는 중…</p></div>}
-        <div ref={end} />
       </div>
       <footer className="cc-input">
         <div className="cc-tools">
@@ -384,12 +443,9 @@ function Room({ autoQ, onChat, story, editorId, opening, initial, onSave, situat
           <button onClick={() => { onSituation(null); setPanel(null); }}>설정 안 함</button>
           {SITUATIONS.map((s) => <button key={s.id} aria-pressed={situation === s.label} onClick={() => { onSituation(s.label); setPanel(null); }}>{s.label}</button>)}
         </div>}
-        {sug && <div className="cc-sug">{sc.replies.map((r) => <button key={r} disabled={busy} onClick={() => send(r)}>{r}</button>)}</div>}
-        <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder={editorName(ed) + '에게 물어보세요'} aria-label="질문 입력" />
-
-          <button type="submit" className="cc-send" disabled={busy || !text.trim()} aria-label="보내기">↑</button>
-        </form>
+        {sug && <div className="cc-sug">{sc.replies.map((r) => <button key={r} disabled={busy} onClick={() => send(r, 'suggested')}>{r}</button>)}</div>}
+        <QuestionForm name={editorName(ed)} text={draft} busy={busy} onChange={onDraft}
+          onSubmit={question => send(question, 'typed')} />
         <p className="cc-notice">AI 에디터는 기사에 근거해 답하며 투자 판단을 대신하지 않아요.</p>
       </footer>
     </div>
