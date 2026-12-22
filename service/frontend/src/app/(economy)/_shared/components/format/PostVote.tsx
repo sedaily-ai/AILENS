@@ -1,6 +1,6 @@
 'use client';
 
-import { ChartNoAxesColumn, UsersRound } from 'lucide-react';
+import { ChartNoAxesColumn } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { castPostVote, fetchPostVote, type PostVoteState } from '@/shared/lib/api/postVoteApi';
 import { getVoterId } from '@/shared/lib/device/voterId';
@@ -57,7 +57,16 @@ export function PostVote({ relay, slug, title, choices }: { relay?: boolean; slu
     <section id={relay ? undefined : "reader-vote"} className="reader-poll" aria-label="독자 투표">
       <div className="poll-head">
         <strong><ChartNoAxesColumn size={19} strokeWidth={3} aria-hidden/>독자 투표</strong>
-        {state.counts && <span><UsersRound size={16} aria-hidden/>{total.toLocaleString('ko-KR')}명 참여</span>}
+        <span role="status">
+          {total > 0 ? (
+            <>
+              <span className="poll-avatars" aria-hidden="true" title="익명 투표용 가상 이미지">
+                {Array.from({ length: Math.min(total, 4) }, (_, index) => <span key={index} />)}
+              </span>
+              {total.toLocaleString('ko-KR')}명 참여
+            </>
+          ) : state.counts ? '첫 의견을 남겨보세요' : '익명 투표'}
+        </span>
       </div>
       <div className="poll-question">{question}</div>
       <PollOptions

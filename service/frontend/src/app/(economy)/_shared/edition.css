@@ -176,7 +176,20 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
   color:#14213d;letter-spacing:-.02em
 }
 .reader-poll .poll-head,.reader-poll .poll-head>* {display:flex;align-items:center;gap:6px}
-.reader-poll .poll-head {justify-content:space-between;font-size:14px;color:#51617b}
+.reader-poll .poll-avatars {display:flex;margin-right:2px}
+.reader-poll .poll-avatars>span {
+  width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 2px white;
+  background:#eef2f7 url('/poll-avatars.webp') 0 0 / 200% 200% no-repeat;
+}
+.reader-poll .poll-avatars>span+span {margin-left:-7px}
+.reader-poll .poll-avatars>span:nth-child(2) {background-position:100% 0;animation-delay:40ms}
+.reader-poll .poll-avatars>span:nth-child(3) {background-position:0 100%;animation-delay:80ms}
+.reader-poll .poll-avatars>span:nth-child(4) {background-position:100% 100%;animation-delay:120ms}
+@media (prefers-reduced-motion:no-preference) {
+  .reader-poll .poll-avatars>span {animation:poll-appear .24s ease-out backwards}
+  @keyframes poll-appear {from {opacity:0;transform:translateY(3px) scale(.9)}}
+}
+.reader-poll .poll-head {min-height:24px;flex-wrap:wrap;justify-content:space-between;font-size:14px;color:#51617b}
 .reader-poll .poll-head strong {color:#204fcd;font-weight:800}
 .reader-poll .poll-question {font-size:calc(clamp(20px,3vw,24px) * var(--lens-font-scale,1));line-height:1.38;font-weight:800;letter-spacing:-.04em;margin:12px 0 20px;text-wrap:balance}
 .reader-poll .pl {gap:10px}
