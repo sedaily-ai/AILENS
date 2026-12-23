@@ -302,7 +302,10 @@ def _overview(candidates, source, prose):
 
 def panel_fields(candidates, article, paragraphs, legacy):
     """문단 정정 시 전체 패널 무효화. 기존 도표와 같은 내용은 한 번만 표시."""
-    panels = build_panels(article, paragraphs, candidates)
+    return with_panels(build_panels(article, paragraphs, candidates), paragraphs, legacy)
+
+
+def with_panels(panels, paragraphs, legacy):
     if not panels:
         return legacy
     digest = hashlib.sha256(json.dumps(paragraphs, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()

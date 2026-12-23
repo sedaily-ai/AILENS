@@ -146,3 +146,22 @@ def test_penguin_publish_requires_complete_episode(tmp_path, monkeypatch, cut_co
     assert toon["bullets"] == [image["caption"] for image in toon["images"]]
     assert toon["bullets"][0] == "펭귄　라인이 몇 개예요?"
     assert rec.payload["cover_image_url"] == toon["images"][0]["url"]
+
+
+def test_publish_keeps_verified_diagram_in_cms_payload(tmp_path, monkeypatch):
+    import letter_diagrams
+    rec, run = _run(tmp_path, monkeypatch)
+    lead = "설비 투자액은 12억 원입니다."
+    paragraphs = [lead, "◾ 본문", "회사가 올해 설비 투자를 크게 늘리겠다고 밝혔습니다."] + ["문단"] * pu.MIN_LETTER_PARAGRAPHS
+    monkeypatch.setattr(pu, "parse_letters", lambda raw: paragraphs)
+    enrich = letter_diagrams.enrich
+    def ask(prompt, data):
+        if prompt == letter_diagrams.DESIGN:
+            return {"panels": [dict(index=0, kind="conditions", title="투자 개요",
+                rows=[["항목", "설비 투자", "설비 투자액은 12억 원이다."], ["금액", "12억 원", "설비 투자액은 12억 원이다."]])]}
+        return {"approved": [0]}
+    monkeypatch.setattr(letter_diagrams, 'enrich', lambda *args: enrich(*args, ask=ask))
+    run()
+    letter = rec.payload["body_inline"]["lenses"][0]
+    assert letter["panels"][0]["anchor"] == lead
+    assert len(letter["panel_digest"]) == 64
