@@ -194,7 +194,7 @@ def generate_cut_image(
 # 문장으로 재시도해도 매번 같은 방식으로 거부되므로 일반 재시도는 무의미하다. 어떤 단어가
 # 걸렸는지 Bedrock이 알려주지 않아 규칙 기반 사전 필터링도 불가능하다. 그래서 거부 시점에
 # 텍스트 모델로 프롬프트를 한 번 순화한 뒤 재시도한다.
-_PROMPT_HELPER_MODEL = profile_arn("webtoon_script_sonnet46")  # lens-webtoon-script-sonnet-46
+_PROMPT_HELPER_MODEL = profile_arn("webtoon_script_sonnet5")  # 발행 각본과 동일한 비용 귀속
 
 
 def _soften_scene_for_filter(scene: str) -> str:

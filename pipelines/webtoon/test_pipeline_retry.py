@@ -120,10 +120,25 @@ def test_penguin_publish_jobs_validate_before_art_and_resume(webtoon, monkeypatc
     from test_penguin_episode import ARTICLE, draft
     article = tmp_path / "article.txt"
     article.write_text(ARTICLE)
-    calls = _script_responses(webtoon, monkeypatch, [{"cuts": []}, draft()])
+    review = {"verdict": "edit", "lines": [{"cut": 2, "line": "생산라인 하나가 가동 중이야."}],
+              "answer": "추가 설치는 검토 단계입니다."}
+    calls = _script_responses(webtoon, monkeypatch, [{"cuts": []}, draft(), review])
     script = publishing.run_webtoon_with_retry(webtoon, "p", article, tmp_path, log_prefix=job)
-    assert len(calls) == 2 and len(webtoon.image_calls) == 8
+    assert len(calls) == 3 and len(webtoon.image_calls) == 8
     assert script["penguin"]["quiz"]["correct"] == 0
+    assert script["cuts"][1]["narration"] == review["lines"][0]["line"]
+    assert script["penguin"]["quiz"]["answer"] == review["answer"]
+    assert "image_prompt" not in calls[2]
     assert all((tmp_path / "p" / f"컷{n}.png").exists() for n in range(1, 9))
     publishing.run_webtoon_with_retry(webtoon, "p", article, tmp_path, log_prefix=job)
-    assert len(calls) == 2 and len(webtoon.image_calls) == 8
+    assert len(calls) == 3 and len(webtoon.image_calls) == 8
+
+
+def test_editor_new_numbers_fail_before_images(webtoon, monkeypatch, tmp_path):
+    from test_penguin_episode import ARTICLE, draft
+    article = tmp_path / "article.txt"
+    article.write_text(ARTICLE)
+    _script_responses(webtoon, monkeypatch, [draft(), {"verdict": "edit", "answer": "이미 5개입니다."}])
+    with pytest.raises(webtoon.StoryboardRejected, match="수치"):
+        webtoon.run_article("p", str(article), tmp_path, penguin=True)
+    assert not webtoon.image_calls
