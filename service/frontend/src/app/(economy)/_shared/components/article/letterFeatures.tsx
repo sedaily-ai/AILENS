@@ -42,7 +42,7 @@ const features = [
   },
   {
     "story": "campus",
-    "topics": ['대학도시', '대학 부지', '국립대', '사립대', '캠퍼스', '지방대'],
+    "topics": ['대학도시', '대학 부지', '국립대', '사립대', '대학 캠퍼스', '지방대', '특별법'],
     "source": "https://www.sedaily.com/article/20129372",
     "terms": [
       "기부채납",
