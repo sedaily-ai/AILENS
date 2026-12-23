@@ -82,3 +82,18 @@ def test_reviewer_cannot_change_quiz_or_structure(review):
     from penguin_episode import apply_review
     with pytest.raises(ValueError):
         apply_review(draft(), review)
+
+
+@pytest.mark.parametrize('key,bad', [('question', '가'*49), ('choices', ['가'*33, '나'])])
+def test_video_limits_before_render(key, bad):
+    script = draft()
+    script['quiz'][key] = bad
+    with pytest.raises(ValueError):
+        prepare(script, ARTICLE)
+
+
+def test_headline_alone_is_not_body_evidence():
+    script = draft()
+    script['selected_facts'][0]['source_excerpt'] = '다른 생산라인을 지금 점검한다.'
+    with pytest.raises(ValueError):
+        prepare(script, '[원문 부제] 다른 생산라인을 지금 점검한다.\n\n'+ARTICLE)

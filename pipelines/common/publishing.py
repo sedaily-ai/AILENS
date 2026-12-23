@@ -460,9 +460,11 @@ def publish_article(
         """생성이 끝난 4포맷을 S3에 올리고 lens 글 하나로 발행한다."""
         from claim_guard import original_article
         from letter_visuals import visual_fields
+        from letter_diagrams import enrich
         from letter_style import qualifier_problems
 
         visuals = visual_fields(visual_candidates, article["content"], paragraphs)
+        visuals = enrich(visuals, article["content"], paragraphs)
         kinds = [figure["kind"] for group in ("panels", "visuals") for figure in visuals.get(group, [])]
         mode = ",".join(kinds) or ("inline" if "inline_focus" in visuals else "none")
         print(f"[{name}] 레터 시각화 후보={len(visual_candidates)} 표시={mode}")
