@@ -25,6 +25,7 @@ const splitSentences = (text: string) => text.split(/(?<=[.!?다요죠])\s+(?=[�
 /** 레터 형식의 본문(읽기 폭 상한·1분 요약·소제목 번호·비교/투표 박스·사인오프). LensFormatPanel.tsx 에서 분리(리팩토링 5단계, 내용 불변). */
 export function LetterReadingBody({
   relay,
+  relayHref,
   sampleStart,
   graphic,
   lens,
@@ -34,6 +35,7 @@ export function LetterReadingBody({
   isNewFormat,
 }: {
   relay?: boolean;
+  relayHref?: string;
   sampleStart?: number;
   graphic?: LetterGraphics;
   lens: CmsLens;
@@ -220,16 +222,19 @@ export function LetterReadingBody({
         });
         const firstHeading = blocks.findIndex(block => block.type === 'sub');
         const secondHeading = blocks.findIndex(block => block.type === 'sub' && block.no === 1);
+        const previewBefore = secondHeading > 0 ? secondHeading : blocks.findIndex(
+          (block, i) => i > 0 && block.type === 'box' && block.kind === 'vote'
+        );
+        // 소제목·투표가 없는 짧은 레터도 본문 중간의 문단 경계에 한 번만 넣는다.
+        const previewIndex = previewBefore > 0 ? previewBefore : Math.ceil(blocks.length / 2);
+        const preview = <InlineWebtoon relayHref={relayHref} start={sampleStart} key={lens.id} lens={lens} />;
         const detail = graphic?.detail;
         const figureIndex = detail
           ? blocks.findIndex(block => block.type === 'p' && block.text.includes(detail.anchor))
           : -1;
-        return rendered.flatMap((node, index) => {
+        const content = rendered.map((node, index) => {
           if (index === firstHeading && graphic) {
             return [<section key="intro" className="exhibit insight" aria-label="한눈에 보기">{graphic.intro}</section>, node];
-          }
-          if (!relay && index === secondHeading && secondHeading > 0) {
-            return [<InlineWebtoon start={sampleStart} key={lens.id} lens={lens} />, node];
           }
           if (intro && index === firstHeading) {
             return [<LetterPanelView key="plan-intro" panel={intro} />, node];
@@ -244,10 +249,12 @@ export function LetterReadingBody({
           const visual = visuals[index];
           if (visual && !embedded[index]) return [node, <LetterFigure key={`visual-${index}`} visual={visual} />];
           if (detail && index === figureIndex) {
-            return [node, <div key="body-figure" id="story-figure">{detail.figure}</div>];
+            return [node, <div key="body-figure" id={relay ? undefined : "story-figure"}>{detail.figure}</div>];
           }
           return [node];
         });
+        if (blocks.length) content.splice(previewIndex, 0, [preview]);
+        return content.flat();
       })()}
     </div>
     {on && <SentenceSelectionPopover letter={{ id: lens.id, headline: lens.headline, publishedAt: lens.date }} glossary={l.keywords} />}

@@ -52,5 +52,25 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
       if (topic === 0) break;
     }
   }
-  return best ? item(best,keys[priority]) : null;
+  if (best) return item(best, keys[priority]);
+
+  // 제목의 고유어가 겹치는 글을 먼저 찾고 동점이면 최신순을 유지한다.
+  const terms = (headline: string) => new Set((displayHeadline(headline).match(/[가-힣A-Za-z]{3,}/g) ?? [])
+    .filter(word => !['가능성','전망치','가운데','대통령','전문가','내년부터','올해부터','본격화','사상최대','이렇게','어떻게'].includes(word)));
+  const headlineTerms = terms(current.headline);
+  let shared: string[] = [];
+  for (const card of candidates) {
+    const overlap = [...terms(card.headline)].filter(t => headlineTerms.has(t));
+    if (overlap.length > shared.length) {
+      shared = overlap;
+      best = card;
+    }
+  }
+  if (best) return item(best, shared[0]);
+  const category = categoryForDataLabel(current.category)?.label || current.category;
+  if (!category) return null;
+  const same = candidates.filter(card => (categoryForDataLabel(card.category)?.label || card.category) === category);
+  const next = same.find(card => current.subcategory && card.subcategory === current.subcategory) ?? same[0];
+  return next ? item(next, next.subcategory === current.subcategory && current.subcategory
+    ? current.subcategory : '같은 분야') : null;
 }

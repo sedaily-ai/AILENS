@@ -4,17 +4,20 @@ import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { isPenguinEpisode } from '@/shared/ui/media/PenguinQuiz';
 import { lensFormatFor, lensTabId } from '@/shared/constants/lensPerspectives';
 
 const total = 3;
 
-export function InlineWebtoon({ lens, start = 0 }: { lens: CmsLens; start?: number }) {
+export function InlineWebtoon({ lens, start = 0, relayHref }: { lens: CmsLens; start?: number; relayHref?: string }) {
   const [index, setIndex] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{x: number; left: number; index: number} | null>(null);
   const tab = lens.lenses?.findIndex((item, i) => lensFormatFor(item, i) === 'webtoon') ?? -1;
   const cuts = lens.lenses?.[tab]?.images;
   if (!cuts || cuts.length - start < total) return null;
+
+  const episode = cuts.length === 8 && isPenguinEpisode(cuts[0].penguin) ? cuts[0].penguin : null;
 
   function go(i: number) {
     const el = track.current;
@@ -24,14 +27,16 @@ export function InlineWebtoon({ lens, start = 0 }: { lens: CmsLens; start?: numb
   }
 
   return (
-    <details data-own-swipe id="toon-preview" className="cut-sample">
-      <summary>웹툰으로 3컷 미리보기 <ChevronDown size={17} aria-hidden/></summary>
+    <details data-own-swipe open id={relayHref ? undefined : "toon-preview"} className="cut-sample">
+      <summary>{episode ? '펭귄의 경제 실험실 · 3컷 미리보기' : '웹툰으로 3컷 미리보기'} <ChevronDown size={17} aria-hidden/></summary>
       <div className="cut-tools">
+        {relayHref ? <a className="open-cuts" href={relayHref + '?format=webtoon'}>
+          전체 {cuts.length}컷 보기 <ChevronRight size={17}/></a> :
         <button className="open-cuts" type="button" onClick={() => {
           const target = document.getElementById(lensTabId(tab));
           target?.click();
           target?.focus({preventScroll:true});
-        }}>전체 {cuts.length}컷 보기 <ChevronRight size={17}/></button>
+        }}>전체 {cuts.length}컷 보기 <ChevronRight size={17}/></button>}
       </div>
       <div className="cut-track" ref={track} tabIndex={0} role="group" aria-label="웹툰 미리보기 컷, 좌우 방향키로 이동"
         onKeyDown={e => {
@@ -72,9 +77,9 @@ export function InlineWebtoon({ lens, start = 0 }: { lens: CmsLens; start?: numb
           return <div key={i} data-cut={i} className="cut-panel" aria-current={i === index}
             onClick={e => { if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === 'touch') go(i); }}>
             <div className="cut-art">
-              <Image src={cut.url} alt="" draggable={false} fill sizes="(max-width: 639px) 78vw, 490px" />
+              <Image src={cut.url} alt={cut.text_caption || line ? '' : cut.caption} draggable={false} fill sizes="(max-width: 639px) 78vw, 490px" />
             </div>
-            {cut.caption && <div className="cut-copy">{line && <b>{speaker}</b>}{line || cut.caption}</div>}
+            {cut.caption && (cut.text_caption || line) && <div className="cut-copy">{line && <b>{speaker}</b>}{line || cut.caption}</div>}
           </div>;
         })}
       </div>

@@ -16,13 +16,13 @@ it('현재 글, 읽은 글, 중복 제목을 빼고 실제 주제와 용어가 �
   expect(readingQueue(cards,current,['드론 운용','copy'],['드론'])?.id).toBe('재밍 논쟁');
 });
 
-it('관련 없는 최신 글로 채우지 않는다',()=>{
-  expect(readingQueue([current,card('same','정치'),card('new')], current, [])).toBeNull();
+it('주제 일치가 없으면 같은 분야임을 알린다',()=>{
+  expect(readingQueue([current,card('same','정치'),card('new')], current, [])?.label).toBe('같은 분야');
 });
 
-it('세부 분야가 같아도 주제가 겹치지 않으면 생략한다',()=>{
+it('같은 분야에서는 세부 분류가 일치하는 글을 우선한다',()=>{
   const same = {...card('same','정치'),subcategory:'총리실'};
-  expect(readingQueue([card('other','정치'),same],{...current,subcategory:'총리실'},[])).toBeNull();
+  expect(readingQueue([card('other','정치'),same],{...current,subcategory:'총리실'},[])?.id).toBe('same');
 });
 
 it('한 주제에서 가장 최근에 발행된 한 편만 연결한다',()=>{
@@ -33,4 +33,11 @@ it('한 주제에서 가장 최근에 발행된 한 편만 연결한다',()=>{
 
 it('현재 글밖에 없으면 미리보기를 생략한다',()=>{
   expect(readingQueue([current],current,[])).toBeNull();
+});
+
+it('제목에 같은 소재가 있으면 다른 분야여도 우선하며 읽은 기사는 제외한다',()=>{
+  const lens = {...current,headline:'삼성전자 패키징'};
+  const cards = [card('old','산업','삼성전자 실적'),card('other','정치'),card('next','산업','패키징 공장')];
+  expect(readingQueue(cards,lens,['old'])?.id).toBe('next');
+  expect(readingQueue([card('different')],lens,[])).toBeNull();
 });

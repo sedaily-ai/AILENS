@@ -109,3 +109,35 @@ def test_media_stage_starts_after_both_text_formats(tmp_path, monkeypatch):
     items = rec.payload["body_inline"]["lenses"]
     assert items[0]["visuals"][0]["anchor"] == "설비 투자액은 12억 원입니다."
     assert all("visuals" not in item for item in items[1:])
+
+
+@pytest.mark.parametrize("cut_count", [7, 8])
+def test_penguin_publish_requires_complete_episode(tmp_path, monkeypatch, cut_count):
+    from PIL import Image
+    from test_penguin_episode import ARTICLE, draft, prepare
+
+    rec, run = _run(tmp_path, monkeypatch)
+    script = draft()
+    prepare(script, ARTICLE)
+    script['penguin_source'] = 'test'
+
+    def episode(mod, name, article_path, out_dir, **kwargs):
+        folder = out_dir / name
+        folder.mkdir(exist_ok=True)
+        for n in [*range(1, cut_count + 1), 9]:
+            Image.new("RGB", (30, 20)).save(folder / f"컷{n}.png")
+        return script
+
+    monkeypatch.setattr(pu, "run_webtoon_with_retry", episode)
+    run()
+    toon = rec.payload["body_inline"]["lenses"][1]
+    assert toon["pending"] == (cut_count < 8)
+    if cut_count < 8:
+        assert not toon["images"] and not toon["bullets"]
+        return
+    assert len(toon["images"]) == 8
+    assert toon["images"][0]["penguin"] == script["penguin"]
+    assert all(image["text_caption"] for image in toon["images"])
+    assert toon["bullets"] == [image["caption"] for image in toon["images"]]
+    assert toon["bullets"][0] == "펭귄　라인이 몇 개예요?"
+    assert rec.payload["cover_image_url"] == toon["images"][0]["url"]
