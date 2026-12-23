@@ -41,3 +41,21 @@ it('제목에 같은 소재가 있으면 다른 분야여도 우선하며 읽은
   expect(readingQueue(cards,lens,['old'])?.id).toBe('next');
   expect(readingQueue([card('different')],lens,[])).toBeNull();
 });
+
+it('부사만 같은 글을 주제 일치로 오인하지 않는다', () => {
+  const post = {...current,headline:'전월세 오히려 늘어'};
+  const cards = [card('debt','금융','총부채는 오히려 늘었다'), card('rent','부동산','전월세 시장 어려워')];
+  expect(readingQueue(cards,post,[])?.label).toBe('전월세');
+  expect(readingQueue(cards,post,['rent'])).toBeNull();
+});
+
+it('제목 공통어 개수가 같을 때 같은 분야를 우선하고 동점이면 최신순을 지킨다', () => {
+  const post = {...current,headline:'내년 성장률 전망',category:'경제'};
+  const cards = [card('other','산업','기업 성장률 둔화'),card('new','경제','성장률 전망치'),card('old','경제','성장률 하락')];
+  expect(readingQueue(cards,post,[])?.id).toBe('new');
+});
+
+it('이미 읽은 기사와 제목이 같은 다른 주소도 제외한다', () => {
+  const cards = [card('copy','산업','드론 수출'),card('seen','산업','드론 수출'),card('further','정치','재밍 논쟁')];
+  expect(readingQueue(cards,current,['seen'],['드론'])?.id).toBe('further');
+});

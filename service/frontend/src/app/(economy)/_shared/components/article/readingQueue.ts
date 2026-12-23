@@ -22,10 +22,29 @@ function item(card: LensCard, topic?: string): ReadingItem {
   };
 }
 
+// 한 단어만 겹쳐도 연결될 수 있으므로 부사와 기사에 흔한 표현은 제목 매칭에서 뺀다.
+const genericWords = new Set([
+  '가능성', '전망치', '가운데', '대통령', '전문가', '내년부터', '올해부터', '본격화', '사상최대',
+  '이렇게', '어떻게', '오히려', '하지만', '여전히', '어느새', '갑자기', '결국은', '그러나',
+  '그동안', '최근에', '지난해', '올해는', '내년엔', '이르면', '빠르면', '때문에', '어디까지',
+]);
+
+function titleTerms(headline: string) {
+  return new Set((displayHeadline(headline).match(/[가-힣A-Za-z]{3,}/g) ?? [])
+    .filter(word => !genericWords.has(word)));
+}
+
+function section(category?: string | null) {
+  return categoryForDataLabel(category)?.label || category;
+}
+
 // 같은 분류보다 실제 본문 용어가 제목에 나오는 글을 우선한다. 동순위는 CMS 최신순 그대로 둔다.
 export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'headline'|'category'|'subcategory'|'lenses'>, skip: string[], editorialTopics: readonly string[] = []) {
   const ids = new Set([current.id, ...skip]);
   const titles = new Set([displayHeadline(current.headline)]);
+  for (const card of cards) {
+    if (ids.has(card.id)) titles.add(displayHeadline(card.headline));
+  }
   const topics = new Set<string>(editorialTopics);
   for (const lens of current.lenses ?? []) {
     for (const {term} of lens.keywords ?? []) {
@@ -54,22 +73,23 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
   }
   if (best) return item(best, keys[priority]);
 
-  // 제목의 고유어가 겹치는 글을 먼저 찾고 동점이면 최신순을 유지한다.
-  const terms = (headline: string) => new Set((displayHeadline(headline).match(/[가-힣A-Za-z]{3,}/g) ?? [])
-    .filter(word => !['가능성','전망치','가운데','대통령','전문가','내년부터','올해부터','본격화','사상최대','이렇게','어떻게'].includes(word)));
-  const headlineTerms = terms(current.headline);
+  // 일치하는 단어 수, 같은 분야, 최신순으로 비교한다.
+  const headlineTerms = titleTerms(current.headline);
+  const category = section(current.category);
+  const sameSection = (card: LensCard) => !!category && section(card.category) === category;
   let shared: string[] = [];
   for (const card of candidates) {
-    const overlap = [...terms(card.headline)].filter(t => headlineTerms.has(t));
-    if (overlap.length > shared.length) {
+    const overlap = [...titleTerms(card.headline)].filter(t => headlineTerms.has(t));
+    if (!overlap.length) continue;
+    if (overlap.length > shared.length ||
+        (overlap.length === shared.length && best && !sameSection(best) && sameSection(card))) {
       shared = overlap;
       best = card;
     }
   }
   if (best) return item(best, shared[0]);
-  const category = categoryForDataLabel(current.category)?.label || current.category;
   if (!category) return null;
-  const same = candidates.filter(card => (categoryForDataLabel(card.category)?.label || card.category) === category);
+  const same = candidates.filter(sameSection);
   const next = same.find(card => current.subcategory && card.subcategory === current.subcategory) ?? same[0];
   return next ? item(next, next.subcategory === current.subcategory && current.subcategory
     ? current.subcategory : '같은 분야') : null;
