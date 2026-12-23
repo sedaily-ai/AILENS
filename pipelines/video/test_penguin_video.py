@@ -1,0 +1,167 @@
+"""발행용 숏폼 계약. 클라우드 호출 없이 검사한다."""
+import copy
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+
+import penguin_video
+import quiz_audio
+import quiz_frames
+import quiz_plan
+import webtoon_video
+
+
+@pytest.fixture
+def episode():
+    excerpt = "현재 생산라인 1개를 운영하고 있다."
+    second = "생산라인을 2개까지 늘리는 방안은 검토 중이다."
+    q = dict(question="증설은 어느 단계일까요?", choices=["검토", "완료"], correct=0, answer="아직 검토 중이다.")
+    script = dict(
+        penguin_source="ready",
+        penguin=dict(quiz=copy.deepcopy(q), title="생산라인은 몇 개일까?"),
+        quiz=dict(q, fact_ids=["b"]),
+        selected_facts=[dict(fact_id="a", source_excerpt=excerpt), dict(fact_id="b", source_excerpt=second)],
+        cuts=[dict(cut=i, line=f"그림{i}") for i in range(1, 9)],
+    )
+    lines = [
+        "증설이 끝났을까요?",
+        "어느 쪽이 맞을까요?",
+        "증설은 검토 단계예요.",
+        "지금은 생산라인 1개를 운영해요.",
+        "2개까지 늘릴지 검토하고 있어요.",
+        "그림으로 다시 볼까요?",
+    ]
+    draft = dict(
+        mode="compare",
+        beats=[dict(panel=i, line=line, facts=["a" if i == 4 else "b"]) for i, line in enumerate(lines, 1)],
+    )
+    return script, excerpt + " " + second, draft
+
+
+def plan(episode, review=True):
+    script, article, draft = episode
+
+    def ask(system, data):
+        return draft if system == quiz_plan.DIRECTOR else {"pass": review}
+
+    return quiz_plan.plan(script, article, "2026-12-23", ask=ask)
+
+
+def test_choice_lock_and_timeline(episode):
+    result = plan(episode)
+    assert result["quiz"] == episode[0]["penguin"]["quiz"]
+    assert [c["duration"] for c in result["cuts"]] == [2, 3, 5, 4, 4, 3]
+    assert sum(c["duration"] for c in result["cuts"][:2]) == 5
+    episode[0]["quiz"]["correct"] = 1
+    with pytest.raises(ValueError, match="공개 퀴즈"):
+        plan(episode)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("line", "정답은 이미 나왔나요?"),
+        ("line", "라인 1개를 늘리나요?"),
+        ("line", "공장 증설 검증 중."),
+        ("line", "가" * 25 + "요?"),
+        ("panel", True),
+        ("panel", 9),
+        ("facts", []),
+        ("facts", ["missing"]),
+    ],
+)
+def test_bad_draft_never_published(episode, field, value):
+    episode[2]["beats"][0][field] = value
+    assert plan(episode) is None
+
+
+def test_failed_review_and_missing_source(episode):
+    assert plan(episode, review=False) is None
+    with pytest.raises(ValueError, match="근거"):
+        plan((episode[0], "다른 기사", episode[2]))
+
+
+@pytest.mark.parametrize("mode", ["number", "scenario", "experiment", "compare"])
+def test_reveal_frame(episode, tmp_path, mode):
+    story = plan(episode)
+    story["mode"] = mode
+    story["quiz"]["question"] = {
+        "experiment": "사각 패널은 왜 쓸까요?",
+        "number": "50조 원은 얼마인가요?",
+        "scenario": "모형에서 전세를 월세로 옮기면?",
+        "compare": "전후 무엇이 바뀌었나요?",
+    }[mode]
+    story["quiz"]["answer"] = "웨이퍼와 비교해요."
+    for cut in story["cuts"]:
+        Image.new("RGB", (60, 40)).save(tmp_path / f"컷{cut['panel']}.png")
+    story["cuts"] = [story["cuts"][2]]
+    img = next(quiz_frames.frames(story, tmp_path, "2026-12-23", [1000] * 150))
+    assert img.size == (1080, 1920)
+    assert img.getpixel((105, 1010)) == (227, 255, 82)
+
+
+def test_short_failure_keeps_original_route(episode, monkeypatch, tmp_path):
+    script, article, _ = episode
+    for i in range(1, 9):
+        (tmp_path / f"컷{i}.png").touch()
+    calls = []
+
+    def fail(*args):
+        calls.append("quiz")
+        raise ValueError("보류")
+
+    def legacy(*args):
+        calls.append("legacy")
+        return [], 1
+
+    monkeypatch.setattr(penguin_video, "generate", fail)
+    monkeypatch.setattr(webtoon_video, "prepare_images", legacy)
+    import types
+
+    monkeypatch.setitem(sys.modules, "video_settings", types.ModuleType("video_settings"))
+    monkeypatch.setitem(sys.modules, "webtoon_audio", types.ModuleType("webtoon_audio"))
+    monkeypatch.setitem(
+        sys.modules,
+        "script_style_pass",
+        types.SimpleNamespace(style_pass=lambda *a, **kw: dict(passed=False, calls=1)),
+    )
+    for flag in ["1", "0"]:
+        monkeypatch.setenv("PENGUIN_QUIZ_VIDEO", flag)
+        assert (
+            webtoon_video.generate_webtoon_video(
+                tmp_path.name, article, "테스트", "2026-12-23", script, tmp_path.parent
+            )
+            is None
+        )
+    assert calls == ["quiz", "legacy", "legacy"]
+
+
+def test_no_partial_files(episode, monkeypatch, tmp_path):
+    import types
+
+    monkeypatch.setitem(
+        sys.modules, "video_settings", types.SimpleNamespace(get_render_settings=lambda: {"provider": "openai"})
+    )
+    monkeypatch.setattr(penguin_video, "plan", lambda *a: plan(episode))
+    monkeypatch.setattr(penguin_video, "soundtrack", lambda *_: None)
+
+    def broken(story, folder, dest, *args):
+        (dest / "video.mp4").write_bytes(b"bad")
+        raise ValueError("failure")
+
+    monkeypatch.setattr(penguin_video, "render", broken)
+    (tmp_path / "video.mp4").write_bytes(b"old")
+    with pytest.raises(ValueError, match="failure"):
+        penguin_video.generate(tmp_path, episode[1], "2026-12-23", episode[0], "test")
+    assert (tmp_path / "video.mp4").read_bytes() == b"old"
+    assert not (tmp_path / "script.json").exists()
+
+
+def test_empty_audio_rejected(monkeypatch):
+    monkeypatch.setattr(quiz_audio, "_pcm", lambda *args: [0] * 1200)
+    with pytest.raises(ValueError, match="빈 음성"):
+        quiz_audio._fit(b"", 2)

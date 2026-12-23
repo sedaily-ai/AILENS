@@ -82,17 +82,26 @@ def generate_webtoon_video(name: str, article_raw: str, headline: str, published
     """성공하면 {"mp4_path", "thumb_path"} (publishing.generate_video 와 같은 모양), 아니면 None."""
     tag = f"[{log_prefix}] {name} 웹툰영상"
     try:
-        from webtoon_contract import external_caption
-        import video_settings
-        from script_style_pass import style_pass
-        import webtoon_audio
-
         work = out_dir / name
         cuts = sorted(webtoon_script.get("cuts") or [], key=lambda c: c["cut"])
         paths = [work / f"컷{c['cut']}.png" for c in cuts]
         if len(cuts) != N_CUTS or not all(p.exists() for p in paths):
             print(f"{tag} 컷 그림이 {N_CUTS}장이 아님({sum(p.exists() for p in paths)}장) — 건너뜀")
             return None
+
+        if webtoon_script.get("penguin_source") and os.environ.get("PENGUIN_QUIZ_VIDEO", "1") == "1":
+            try:
+                import penguin_video
+                short = penguin_video.generate(work, article_raw, published_at, webtoon_script, tag)
+                if short:
+                    return short
+            except Exception as exc:
+                print(f"{tag} 펭귄 퀴즈 실패({type(exc).__name__}) — 기존 웹툰 영상으로 전환")
+
+        from webtoon_contract import external_caption
+        import video_settings
+        from script_style_pass import style_pass
+        import webtoon_audio
 
         rels, aspect = prepare_images(paths, HERE / "public" / "webtoon" / name)
         sp = style_pass(article_raw, headline, published_at, n_cuts=N_CUTS,
