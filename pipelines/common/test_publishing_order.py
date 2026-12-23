@@ -129,7 +129,12 @@ def test_penguin_publish_requires_complete_episode(tmp_path, monkeypatch, cut_co
         return script
 
     monkeypatch.setattr(pu, "run_webtoon_with_retry", episode)
+    calls = []
+    def render(*args, **kwargs):
+        calls.append((args[4], kwargs["log_prefix"]))
+    monkeypatch.setitem(sys.modules, "webtoon_video", types.SimpleNamespace(generate_webtoon_video=render))
     run()
+    assert calls == ([(script, "test")] if cut_count == 8 else [])
     toon = rec.payload["body_inline"]["lenses"][1]
     assert toon["pending"] == (cut_count < 8)
     if cut_count < 8:

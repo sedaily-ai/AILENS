@@ -30,8 +30,8 @@ from letter_parse import (  # noqa: F401  (publish_article 과 외부 스크립�
 _ROOT = Path(__file__).resolve().parent.parent  # pipelines/
 VIDEO_DIR = _ROOT / "video"
 # 영상 방식(2026-12-21). "webtoon": 웹툰 8컷으로 세로 영상(pipelines/video/webtoon_video.py), 실패하면 기존 영상.
-# 그 밖의 값(기본 "news"): 기존 NewsVideo. 태스크 정의 환경변수로 켠다.
-VIDEO_MODE = os.environ.get("VIDEO_MODE", "news").strip().lower()
+# 명시적으로 news를 지정하면 기존 NewsVideo를 사용한다.
+VIDEO_MODE = "news" if os.environ.get("VIDEO_MODE", "").strip().lower() == "news" else "webtoon"
 
 _NON_SLUG = re.compile(r"[^0-9A-Za-z가-힣]+")
 
@@ -108,7 +108,7 @@ def compose_article_text(article: dict, facts: str = "") -> str:
 
 
 def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: Path, *,
-                           log_prefix: str = "publish") -> dict:
+                           log_prefix: str = "publish", penguin: bool = True) -> dict:
     """웹툰 run_article()을 부르고 저장된 각본(1_script.json)을 돌려준다.
 
     각본이 반려되면(webtoon_mod.StoryboardRejected — 검증 실패·JSON으로 못 읽은 응답) 또는 cuts가 비면
@@ -119,12 +119,11 @@ def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: 
 
     webtoon_script: dict = {}
     feedback: str | None = None
-    options = {"penguin": True} if log_prefix in ("frontpage-auto", "mustknow-auto") else {}
     retries = WEBTOON_SCRIPT_ATTEMPTS - 1
     for attempt in range(1, WEBTOON_SCRIPT_ATTEMPTS + 1):
         try:
             webtoon_mod.run_article(name, str(article_path), out_dir, resume=(attempt == 1),
-                                    retry_feedback=feedback, **options)
+                                    retry_feedback=feedback, penguin=penguin)
         except webtoon_mod.StoryboardRejected as e:
             if attempt == WEBTOON_SCRIPT_ATTEMPTS:
                 raise
@@ -179,6 +178,19 @@ def sanitize_video_script(script_path: Path) -> int:
     if removed or fixed != raw:
         script_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return removed
+
+
+def episode_video(name, article, date, script, out_dir, log_prefix):
+    """공통 발행과 포맷 복구가 같은 순서로 퀴즈·웹툰 영상을 시도한다."""
+    if VIDEO_MODE != "webtoon" or not script.get("cuts"):
+        return None
+    if str(VIDEO_DIR) not in sys.path:
+        sys.path.insert(0, str(VIDEO_DIR))
+    from webtoon_video import generate_webtoon_video
+    return generate_webtoon_video(
+        name, article["content"], article["title"], f"{date[:4]}-{date[4:6]}-{date[6:8]}",
+        script, out_dir, log_prefix=log_prefix,
+    )
 
 
 def generate_video(
@@ -433,13 +445,7 @@ def publish_article(
 
     def _make_video_from_webtoon(webtoon_script: dict) -> dict | None:
         """VIDEO_MODE=webtoon 일 때: 웹툰 8컷으로 영상을 만들고, 안 되면 기존 영상으로 대신한다."""
-        if webtoon_script.get("cuts"):
-            from webtoon_video import generate_webtoon_video  # pipelines/video/ — 호출부가 sys.path 세팅 완료 후 부름
-            video = generate_webtoon_video(name, article["content"], article["title"], f"{today_kst[:4]}-{today_kst[4:6]}-{today_kst[6:8]}", webtoon_script, out_dir,
-                                           log_prefix=log_prefix)
-            if video:
-                return video
-        return _make_video()
+        return episode_video(name, article, today_kst, webtoon_script, out_dir, log_prefix) or _make_video()
 
     def _make_video() -> dict | None:
         return generate_video(
