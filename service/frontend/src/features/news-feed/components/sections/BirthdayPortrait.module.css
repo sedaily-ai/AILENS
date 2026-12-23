@@ -1,0 +1,26 @@
+.frame { position: absolute; inset: 0; overflow: hidden; z-index: -1; }
+.frame img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 68%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 31%;
+  mask-image: linear-gradient(90deg, transparent, black 40%);
+}
+.light {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,#060b1d88,transparent 76%), linear-gradient(0deg,#070c20ad,transparent 42%),
+    radial-gradient(circle at 42% 14%, #fff6d8 1px, transparent 2px),
+    radial-gradient(circle at 52% 76%, #ffe9bd 1px, transparent 2px);
+}
+.frame svg { position: absolute; right: 5%; bottom: 7%; width: 23%; filter: drop-shadow(0 1px 3px #121225); }
+@media (prefers-reduced-motion: no-preference) {
+  .frame img { animation: reveal .6s ease-out; transition: scale .7s ease; }
+  button:hover .frame img { scale: 1.045; }
+  .frame path { stroke-dasharray: 1; animation: write 1.4s .2s ease-out backwards; }
+}
+@keyframes reveal { from { opacity: .4; scale: 1.07; } }
+@keyframes write { from { stroke-dashoffset: 1; } }

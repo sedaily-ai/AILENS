@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Play, X } from 'lucide-react';
+import { BirthEditionDialog, BirthdayDeck } from '@/features/news-feed';
 import styles from './HomeFilms.module.css';
 
 const FILMS = [
@@ -10,29 +11,45 @@ const FILMS = [
   { id: 'time', name: '타임머신', title: '언제로 떠날까?', duration: '0:33' },
 ] as const;
 
-export function HomeFilms() {
+export function HomeFilms({ compact = false }: { compact?: boolean }) {
+  const [birthday, setBirthday] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [film, setFilm] = useState<(typeof FILMS)[number] | null>(null);
 
   return (
-    <section className={styles.films} aria-label="LENS 소개 영상">
-      {FILMS.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={`${item.name} 영상 재생, ${item.title}, ${item.duration}`}
-          className={`${styles.cover} ${styles[item.id]}`}
-          onClick={() => {
-            setFilm(item);
-            dialog.current?.showModal();
-          }}
-        >
-          <span className={styles.name}>{item.name}</span>
-          <strong>{item.title}</strong>
-          <span className={styles.play}><Play size={13} fill="currentColor" aria-hidden /> {item.duration}</span>
-        </button>
-      ))}
+    <section className={compact ? styles.compact : styles.films} aria-label={compact ? "LENS 소개 영상" : "LENS 소개와 타임머신"}>
+      {FILMS.map((item) => {
+        const video = (
+          <button
+            key={item.id}
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`${item.name} 영상 재생, ${item.title}, ${item.duration}`}
+            className={`${styles.cover} ${styles[item.id]}`}
+            onClick={() => {
+              setFilm(item);
+              dialog.current?.showModal();
+            }}
+          >
+            <span className={styles.name}>{item.name}</span>
+            <strong>{item.title}</strong>
+            <span className={styles.play}><Play size={13} fill="currentColor" aria-hidden /> {item.duration}</span>
+          </button>
+        );
+        if (compact || item.id === 'guide') return video;
+        return (
+          <div key={item.id} className={styles.split}>
+            {video}
+            <button type="button" className={styles.birthday} aria-haspopup="dialog" onClick={() => setBirthday(true)}>
+              <span className={styles.cards} aria-hidden><BirthdayDeck /></span>
+              <span className={styles.name}>생일 특별판</span>
+              <strong>내가 태어난 날</strong>
+              <span className={styles.open}>신문 펼치기 <ArrowUpRight size={15} aria-hidden /></span>
+            </button>
+          </div>
+        );
+      })}
+      {birthday && <BirthEditionDialog home={null} onClose={() => setBirthday(false)} />}
       <dialog
         ref={dialog}
         className={styles.dialog}

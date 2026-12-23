@@ -1,0 +1,7 @@
+.view { position: absolute; top: 0; height: 100%; width: 400%; max-width: none; }
+.sun { filter: drop-shadow(0 0 10px #ffde7a); }
+.train { transform: translateX(186px); }
+@media (prefers-reduced-motion: no-preference) {
+  .train { animation: cross 10s linear -2.1s infinite; }
+}
+@keyframes cross { from { transform: translateX(-216px); } to { transform: translateX(650px); } }

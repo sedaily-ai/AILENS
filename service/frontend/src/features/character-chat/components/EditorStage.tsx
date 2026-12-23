@@ -1,17 +1,12 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { Flower2, Heart, MessageCircle, Pause, Play, Snowflake } from 'lucide-react';
-import { EditorPortrait } from '@/entities/editor';
+import { EditorPortrait, scenePortraits } from '@/entities/editor';
 import type { CastMember } from '../lib/cast';
 import { hookOf, portraitOf } from '../lib/editorScript';
 import type { TalkScene } from '../types';
 import { designs, editorName } from '../lib/editorTheme';
 import { Greeting } from './Greeting';
 
-const scenePortraits: Record<string, string> = {
-  haeun: '/characters/scenes/haeun-snow-village.webp',
-  junseo: '/characters/scenes/junseo-winter-station.webp',
-  soyul: '/characters/scenes/soyul-cherry-bookshop.webp',
-};
 const particles = Array.from({ length: 17 }, (_, i): CSSProperties => ({
   '--particle-y': `${(i * 31 + 5) % 99}%`,
   '--particle-x': `${(i * 43 + 4) % 100}%`,
