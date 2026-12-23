@@ -232,7 +232,7 @@ def _screen_text(script: dict) -> str:
 
 def _penguin_story(article, out, resume, retry_feedback):
     from claim_guard import original_article
-    from penguin_episode import GUIDE, prepare
+    from penguin_episode import EDITOR, GUIDE, apply_review, prepare, review_prompt
 
     source = original_article(article)
     source_id = hashlib.sha256(source.encode()).hexdigest()
@@ -246,6 +246,12 @@ def _penguin_story(article, out, resume, retry_feedback):
                 prompt += "\n직전 반려 이유. 고쳐서 전체 재작성하세요. " + retry_feedback[:500]
             script = call_json(prompt, cached_prefix=GUIDE, max_tokens=8000)
         prompts = prepare(script, source)
+        review_input = review_prompt(script, source)
+        if script.get("penguin_review") != hashlib.sha256(review_input.encode()).hexdigest():
+            review = call_json(review_input, cached_prefix=EDITOR, max_tokens=1600)
+            apply_review(script, review)
+            prompts = prepare(script, source)
+            script["penguin_review"] = hashlib.sha256(review_prompt(script, source).encode()).hexdigest()
     except ValueError as exc:
         raise StoryboardRejected(str(exc)) from exc
     script["penguin_source"] = source_id

@@ -53,3 +53,32 @@ def test_bad_panel(field, value):
 def test_factsheet_does_not_count_as_original():
     with pytest.raises(ValueError):
         prepare(draft(), NOW + '\n\n---\n[공용 팩트시트]\n' + PLAN)
+
+
+@pytest.mark.parametrize("line", ["증설했나요", "증설했나요.", "증설했나요？", "증설했나요?!"])
+def test_question_punctuation(line):
+    script = draft()
+    script['cuts'][3]['line'] = line
+    prepare(script, ARTICLE)
+    assert script['cuts'][3]['narration'] == '증설했나요?'
+
+
+def test_declarative_line_cannot_be_promoted_to_question():
+    script = draft()
+    script['cuts'][3]['line'] = '증설할 거예요.'
+    with pytest.raises(ValueError, match='4컷'):
+        prepare(script, ARTICLE)
+
+
+@pytest.mark.parametrize('review', [
+    {'verdict': 'pass', 'quiz': {}},
+    {'verdict': 'reject', 'reason': '불명확한 정답'},
+    {'verdict': 'edit', 'lines': [{'cut': True, 'line': '안녕?'}]},
+    {'verdict': 'edit', 'lines': [{'cut': 4, 'line': '안녕?', 'speaker': '분석가'}]},
+    {'verdict': 'edit', 'lines': [{'cut': 4, 'line': '안녕?'}] * 2},
+    {'verdict': 'edit', 'correct': 1},
+])
+def test_reviewer_cannot_change_quiz_or_structure(review):
+    from penguin_episode import apply_review
+    with pytest.raises(ValueError):
+        apply_review(draft(), review)
