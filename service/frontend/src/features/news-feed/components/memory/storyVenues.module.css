@@ -1,0 +1,475 @@
+.shop,
+.drive,
+.park {
+  color: #fff5db;
+  background: var(--night);
+  font-family: inherit;
+}
+.shop,
+.drive {
+  min-height: calc(100svh - 52px);
+  display: flex;
+}
+.shop ol,
+.drive ol {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.shop {
+  align-items: center;
+  justify-content: flex-end;
+  padding: 42px 8%;
+  background:
+    linear-gradient(90deg, transparent 35%, #210a0266),
+    url(/timemachine/ramen.webp) 30% center/cover;
+}
+.board {
+  width: min(45vw, 490px);
+  padding: 26px 34px 18px;
+  background: repeating-linear-gradient(0deg, #70391109 0 1px, transparent 1px 4px), #ffeece;
+  color: #382114;
+  border: 8px solid #69361f;
+  outline: 2px solid #c78c53;
+  box-shadow:
+    0 20px 70px #190903aa,
+    inset 0 0 22px #b976393d;
+}
+.board header,
+.board a,
+.board small,
+.route,
+.drive small,
+.dugout div,
+.dugout div a {
+  display: flex;
+  align-items: center;
+}
+.board header {
+  justify-content: center;
+  gap: 18px;
+  color: #a12a12;
+  border-bottom: 4px double;
+  padding-bottom: 16px;
+}
+.board h1,
+.sign h1 {
+  margin: 0;
+}
+.board h1 {
+  font:
+    900 clamp(26px, 2.7vw, 42px) 'Noto Serif KR',
+    serif;
+  letter-spacing: 0.04em;
+}
+.board a {
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  padding: 15px 0;
+  border-bottom: 1px solid #69361f47;
+}
+.board a:hover,
+.board a:focus-visible {
+  color: #9e2811;
+}
+.board i {
+  flex: 1;
+  border-bottom: 2px dotted #704d3366;
+}
+.board time,
+.board svg {
+  color: #9e2811;
+}
+.board strong {
+  font:
+    900 20px 'Noto Serif KR',
+    serif;
+}
+.board a span {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.board small {
+  justify-content: center;
+  margin-top: 16px;
+}
+.drive {
+  flex-direction: column;
+  align-items: center;
+  padding: 7svh 7% 3svh;
+  background:
+    linear-gradient(transparent 45%, #09191eee 96%),
+    url(/timemachine/car.webp) 32% center/cover;
+}
+.sign {
+  align-self: flex-end;
+  width: clamp(350px, 36vw, 480px);
+  padding: 24px 28px;
+  background: #005147f7;
+  border: 4px solid #fff7de;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 3px #174a46,
+    0 15px 24px #150d0645;
+}
+.sign time {
+  font-weight: 700;
+  color: #ffe08e;
+}
+.sign h1 {
+  font-size: clamp(30px, 3vw, 46px);
+  font-weight: 850;
+}
+.sign span {
+  display: block;
+  font-size: 17px;
+  min-height: 3em;
+  line-height: 1.5;
+}
+.sign b {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #fffa;
+  font-size: 18px;
+}
+.sign a:hover b {
+  color: #ffda83;
+}
+.route {
+  position: relative;
+  width: min(100%, 1020px);
+  margin: auto 0 20px;
+  padding-top: 32px;
+}
+.route button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #fffb;
+  background: #0b253399;
+}
+.route button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.route ol {
+  flex: 1;
+  display: flex;
+}
+.route li {
+  flex: 1;
+  position: relative;
+}
+.route li:not(:last-child):before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  border-top: 2px dashed #fff7cfbb;
+}
+.route a {
+  display: grid;
+  place-items: center;
+  position: relative;
+  gap: 10px;
+  text-shadow: 0 1px 5px #000;
+  grid-template-rows: 30px 22px 30px;
+}
+.route time {
+  font:
+    800 22px Georgia,
+    serif;
+}
+.route b {
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff7de;
+  background: #134f4a;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.route a[data-active='true'] b {
+  background: #bf4221;
+  box-shadow: 0 0 0 5px #ffd59266;
+}
+.route a[data-active='true'] {
+  color: #ffda89;
+}
+.drive small {
+  gap: 8px;
+}
+.park {
+  background: linear-gradient(180deg, #121626, #051820);
+  padding-bottom: 20px;
+}
+.field {
+  width: min(100%, 110svh);
+  aspect-ratio: 1.5;
+  background:
+    linear-gradient(transparent 85%, #051820),
+    url(/timemachine/ballpark.webp) center/cover;
+  position: relative;
+  margin: auto;
+  container-type: inline-size;
+}
+.score {
+  position: absolute;
+  inset: 18% 34% 66%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  letter-spacing: 0.12em;
+  font: 700 2.7cqw monospace;
+}
+.score time {
+  font-size: 5cqw;
+  color: #ffcf64;
+}
+.field .pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  background: #fff7e7;
+  color: #16242d;
+  border-radius: 28px;
+  padding: 6px 14px 6px 7px;
+  box-shadow: 0 4px 15px #12191d88;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pin b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  width: 29px;
+  height: 29px;
+}
+.field .pin[data-active='true'] {
+  background: var(--accent);
+  color: white;
+  outline: 2px solid #fff6dd;
+}
+.pin[data-active='true'] b {
+  background: #ffecbb;
+  color: #181922;
+}
+.pin[data-base='0'] {
+  top: 76%;
+  left: 50%;
+}
+.pin[data-base='1'] {
+  top: 57%;
+  left: 77%;
+}
+.pin[data-base='2'] {
+  top: 49%;
+  left: 50%;
+}
+.pin[data-base='3'] {
+  top: 57%;
+  left: 23%;
+}
+.pin[data-base='4'] {
+  top: 26%;
+  left: 17%;
+}
+.dugout {
+  width: min(90%, 880px);
+  margin: auto;
+  padding-top: 14px;
+}
+.dugout time {
+  color: #ffc977;
+  font: 700 15px monospace;
+}
+.dugout strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.5;
+  margin: 6px 0 16px;
+}
+.dugout strong svg {
+  display: inline;
+  vertical-align: middle;
+}
+.dugout div {
+  justify-content: space-between;
+  border-top: 1px solid #fff5;
+}
+.dugout div a {
+  gap: 8px;
+  min-height: 48px;
+  font-size: 14px;
+}
+@media (max-width: 820px) {
+  .shop,
+  .drive {
+    min-height: 0;
+    padding: 0 4% 22px;
+    background: var(--night);
+  }
+  .shop,
+  .drive {
+    display: block;
+  }
+  .shop:before,
+  .drive:before {
+    content: '';
+    display: block;
+    height: clamp(230px, 68vw, 420px);
+    margin: 0 -4.34% -32px;
+    background:
+      linear-gradient(transparent 70%, var(--night)),
+      url(/timemachine/ramen.webp) left center/cover;
+  }
+  .board,
+  .sign {
+    width: min(100%, 520px);
+    margin: auto;
+    position: relative;
+    padding: 16px;
+  }
+  .board strong {
+    font-size: 17px;
+  }
+  .board a {
+    padding: 11px 0;
+  }
+  .board time {
+    font-size: 14px;
+  }
+  .board h1 {
+    font-size: 24px;
+  }
+  .drive:before {
+    background-image: linear-gradient(transparent 70%, var(--night)), url(/timemachine/car.webp);
+  }
+  .sign h1 {
+    font-size: 26px;
+  }
+  .sign time,
+  .sign span,
+  .sign b {
+    font-size: 14px;
+  }
+
+  .route button {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .route {
+    position: relative;
+    padding-top: 45px;
+    margin-top: 15px;
+  }
+  .route button:first-child {
+    left: 0;
+    right: auto;
+  }
+  .route time {
+    font-size: 16px;
+  }
+  .route span {
+    font-size: 12px;
+    text-align: center;
+  }
+  .drive small {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    height: 44px;
+    justify-content: center;
+  }
+  .dugout strong {
+    font-size: 18px;
+  }
+}
+@media (max-width: 600px) {
+  .park {
+    overflow: clip;
+  }
+  .field {
+    width: 120%;
+    margin-left: -10%;
+    aspect-ratio: 1.05;
+    background-size: 100% 100%;
+  }
+  .field .pin {
+    font-size: 12px;
+    padding: 5px 7px 5px 4px;
+    gap: 3px;
+    min-height: 44px;
+  }
+  .pin b {
+    height: 21px;
+    width: 21px;
+  }
+  .pin[data-base='4'] {
+    left: 25%;
+    top: 16%;
+  }
+  .pin[data-base='1'],
+  .pin[data-base='3'] {
+    top: 62%;
+  }
+  .pin[data-base='1'] {
+    left: 76%;
+  }
+  .pin[data-base='3'] {
+    left: 24%;
+  }
+  .pin[data-base='2'] {
+    top: 46%;
+  }
+  .pin[data-base='0'] {
+    top: 80%;
+  }
+}
+
+@media (min-width: 821px) {
+  .route small {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .route b,
+  .field .pin {
+    transition:
+      background-color 0.18s,
+      box-shadow 0.18s;
+  }
+  .drive {
+    animation: road 3.8s ease-out;
+  }
+  @keyframes road {
+    from {
+      background-position:
+        50% 50%,
+        14% 50%;
+    }
+    to {
+      background-position:
+        50% 50%,
+        32% 50%;
+    }
+  }
+}

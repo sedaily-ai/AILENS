@@ -1,6 +1,5 @@
 'use client';
 
-import { PaperMuseum } from './PaperMuseum';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Bookmark, Check, ChevronLeft, ChevronRight, Maximize2, Pause, Play, X, ZoomIn, ZoomOut } from 'lucide-react';
@@ -180,7 +179,6 @@ export function VenueRoom({ item, born }: { item: Curation; born: number | null 
       </section>
       <p className={s.fine}>{item.blurb}<br />배경은 AI로 그린 삽화입니다. 지면은 해당 날짜의 서울경제 1면이며<br />주제별 날짜와 설명은 편집팀이 확인하고 있어요.</p>
     </div>
-    <PaperMuseum topic={item.id} />
     {reading && <Reader date={day} close={() => setReading(false)} />}
   </main>;
 }

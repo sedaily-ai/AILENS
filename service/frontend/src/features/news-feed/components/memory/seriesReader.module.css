@@ -1,5 +1,5 @@
 .stories {
-  max-width: 850px;
+  max-width: 1220px;
   margin: 0 auto 48px;
   padding: 0 20px;
   scroll-margin-top: 60px;
@@ -7,32 +7,11 @@
 }
 .contents { align-self: start; }
 .menu { display: flex; align-items: center; justify-content: space-between; }
-.heading { display: flex; gap: 16px; align-items: center; margin: 20px 0 12px; }
-.bookArt { width: 74px; aspect-ratio: 1; position: relative; flex: none; border-radius: 6px 13px 13px 6px; overflow: hidden; transform: rotate(-4deg); box-shadow: 1px 2px #fff, 2px 3px #c6cdc9, 2px 5px 8px #12212017; }
-.heading h1 { font-size: clamp(21px, 3vw, 24px); font-weight: 850; letter-spacing: -.055em; margin-top: 4px; text-wrap: balance; word-break: keep-all; }
-.heading span { font-size: 13px; font-weight: 700; color: #096957; }
-.deck { font-size: 15px; line-height: 1.55; color: #485667; margin: 0 0 12px; padding-bottom: 14px; border-bottom: 1px solid #dbe4e3; word-break: keep-all; }
-.contents ol { margin: 0; padding: 0; list-style: none; }
-.contents ol li a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px;
-  border-radius: 16px;
-  font-size: 16px;
-  line-height: 1.45;
-  letter-spacing: -.025em;
-  font-weight: 700;
-  text-wrap: pretty;
-}
-.contents ol li a:hover { background: #f5f7f9; }
-.contents ol li a[aria-current] { background: #eff9f6; color: #085e4c; }
-.contents ol small { display: block; color: #5c6977; font-weight: 600; margin-bottom: 3px; font-size: 13px; }
-.contents ol [aria-current] small { color: #08725c; }
 .thumb { flex: none; width: 52px; aspect-ratio: 1; border-radius: 14px; display: grid; place-items: center; }
 .thumb .art { width: 100%; }
 .menu a { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 650; }
-.reader { min-width: 0; }
+.reader { min-width: 0; max-width:810px; margin:28px auto 0; }
+.contents { padding-top:clamp(16px,3vw,40px); }
 .menu {
   position: sticky;
   top: 52px;
@@ -42,24 +21,22 @@
   font-size: 14px;
   font-weight: 650;
 }
-.menu a { color: #096957; }
+.menu a { color: var(--accent); }
 .stories article { scroll-margin-top: 114px; padding: 12px 0 48px; }
 .cover {
-  border-radius: 24px;
+  border-top: 3px solid var(--accent);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 20px 4% 20px 6%;
 }
 .cover, .thumb {
-  background: #d5f7e8;
-  color: #094d41;
-
+  background: var(--paper);
+  color: var(--accent);
 }
-[data-kind='team'] :is(.cover, .thumb) { background: #e1ebff; color: #173d85; }
-[data-kind='price'] :is(.cover, .thumb) { background: #fff2cb; color: #773711; }
 .cover span { font-weight: 650; font-size: 14px; }
 .cover h2 {
+  font-family: var(--serif, serif);
   margin: 10px 0 0;
   font-size: clamp(26px, 4.5vw, 40px);
   line-height: 1.23;
@@ -78,7 +55,7 @@
   color: #536070; font-size: 14px; width: 100%; min-height: 48px;
   margin: 6px 0 20px; border-bottom: 1px solid #e7eaef;
 }
-.source strong, .viewer a { color: #096957; margin-left: auto; flex: none; font-weight: 700; }
+.source strong, .viewer a { color: var(--accent); margin-left: auto; flex: none; font-weight: 700; }
 .source:hover strong, .viewer a:hover { text-decoration: underline; }
 .viewer { margin: auto; border: none; border-radius: 18px; width: min(94vw, 680px); max-height: 90dvh; padding: 0 16px; overscroll-behavior: contain; }
 .viewer::backdrop { background: #101722a6; }
@@ -86,15 +63,14 @@
 .viewer header { position: sticky; top: 0; background: white; z-index: 1; justify-content: space-between; padding-block: 6px; }
 .viewer button { width: 44px; height: 44px; justify-content: center; }
 .viewer footer { padding: 16px 0; font-size: 14px; flex-wrap: wrap; }
-.viewer footer a { color: #096957; min-height: 44px; }
+.viewer footer a { color: var(--accent); min-height: 44px; }
 .clipping { position: relative; overflow: hidden; border-radius: 6px; }
 .clipping img { position: absolute; max-width: none; height: auto; }
 @media (max-width: 600px) {
   .stories { padding: 0 16px; }
-  .contents ol li a { padding: 8px; font-size: 15px; gap: 10px; }
   .thumb { width: 42px; }
   .source, .menu, .menu a { font-size: 13px; }
-  .cover { padding: 22px 0 22px 18px; border-radius: 18px; }
+  .cover { padding: 22px 18px; }
   .cover h2 { font-size: clamp(22px, 6.5vw, 30px); }
   .cover span { font-size: 12px; }
   .art { width: 29%; }
@@ -104,35 +80,31 @@
 .clipping[hidden] { display: none; }
 .clipping { background: #e5eaf0; }
 .next { display: flex; align-items: center; gap: 14px; margin: 24px 0 0; padding: 14px; border-block: 1px solid #dce5e4; min-height: 52px; color: #1c2b39; font-size: 16px; font-weight: 700; line-height: 1.45; }
-.next small { display: block; color: #096957; font-size: 13px; margin-bottom: 2px; }
-.next > svg:last-child { margin-left: auto; flex: none; color: #096957; }
-.next:hover { background: #f5f9f7; }
+.next small { display: block; color: var(--accent); font-size: 13px; margin-bottom: 2px; }
+.next > svg:last-child { margin-left: auto; flex: none; color: var(--accent); }
+.next:hover { background: var(--paper); }
 .next .thumb { overflow: hidden; }
 .next .thumb > span { width: 78%; }
 .next .thumb b { display: none; }
 @media (max-width: 600px) {
-  .bookArt { width: 62px; }
-  .deck { font-size: 14px; }
   .next { padding-inline: 4px; }
 }
-@media (min-width: 1024px) {
-  .stories {
-    display: grid;
-    grid-template-columns: minmax(300px, 340px) minmax(0, 810px);
-    gap: clamp(32px, 5vw, 80px);
-    max-width: 1280px;
-    padding: 28px 30px 0;
-  }
-  .contents { position: sticky; top: 82px; max-height: calc(100dvh - 98px); overflow-y: auto; }
-  .heading { margin: 12px 0 18px; }
-  .menu { display: none; }
-  .stories article { scroll-margin-top: 70px; }
-}
 .stories article:focus { outline: none; }
-[data-kind='rose'] :is(.cover,.thumb) { background: #ffe3e5; color: #792c42; }
-.heading h1 { line-height: 1.35; }
 
 @media(max-width: 600px) {
   .menu span { font-size: 12px; }
   .menu a { flex: none; }
+}
+.stories {border:0;margin-bottom:0;padding-bottom:48px}
+.reader {background:color-mix(in srgb,var(--paper) 60%,white);box-shadow:0 10px 45px #0004;margin-top:0}
+.reader .menu {background:var(--paper);padding-inline:4%;color:var(--accent)}
+.reader .menu a {color:inherit}
+.reader article {padding-top:0}
+.reader .body {padding-inline:clamp(16px,3vw,30px);max-width:710px}
+.contents {padding-bottom:0}
+.stories:not([data-setting]) .contents {padding-bottom:24px}
+@media(max-width:760px){
+  .stories {padding-inline:12px}
+  .stories[data-setting] .contents {padding-top:0}
+  .reader .body {margin:auto;padding-inline:14px}
 }

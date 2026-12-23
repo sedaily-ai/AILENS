@@ -1,0 +1,204 @@
+.room {
+  scroll-margin-top: 52px;
+  background: radial-gradient(ellipse at center, #794626, #1e110e 80%);
+  padding-bottom: 32px;
+}
+.map {
+  max-width: min(1490px, calc(150svh - 195px));
+  margin: auto;
+}
+.art {
+  aspect-ratio: 3/2;
+  position: relative;
+  background: url('/timemachine/living-room.webp') center/100% 100%;
+  container-type: inline-size;
+  box-shadow: 0 12px 50px #14090590;
+}
+.art .pin {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  padding: 6px 15px 6px 7px;
+  gap: 9px;
+  min-height: 44px;
+  border-radius: 40px;
+  font-size: clamp(14px, 1.6cqw, 20px);
+  font-weight: 700;
+  background: #26130dec;
+  color: #ffedc3;
+  box-shadow: 0 3px 17px #16090880;
+  border: 1px solid #ffde9580;
+  white-space: nowrap;
+}
+.pin b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: #ffdf91;
+  color: #381d0d;
+  font:
+    800 16px/1 Georgia,
+    serif;
+  border-radius: 50%;
+}
+.art .pin:is(:hover, :focus-visible) {
+  outline: 3px solid #ffe8ab;
+  outline-offset: 4px;
+}
+.art .pin[data-place='screen'] {
+  top: 29%;
+  left: 49.6%;
+  width: 39%;
+  height: 39%;
+  flex-direction: column;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  color: #193f3a;
+  padding: 0;
+  gap: 1cqw;
+  font-size: 5cqw;
+  letter-spacing: -0.06em;
+}
+.pin[data-place='screen'] b {
+  background: #193f3a;
+  color: #fff2cf;
+}
+.pin[data-place='screen']::after {
+  content: '2022 · 에미상';
+  font: 700 max(11px, 1.5cqw)/1.5 monospace;
+  letter-spacing: 0.1em;
+}
+.pin[data-place='frame'] {
+  left: 87%;
+  top: 42%;
+}
+.pin[data-place='window'] {
+  left: 14%;
+  top: 25%;
+}
+.pin[data-place='video'] {
+  left: 49%;
+  top: 70%;
+}
+.pin[data-place='tea'] {
+  left: 65%;
+  top: 89%;
+}
+.guide {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  color: #fff2d5;
+  gap: 10px;
+}
+.guide p {
+  margin: 0;
+  font-weight: 600;
+}
+.guide small {
+  margin-left: 14px;
+  color: #f6ce93;
+}
+.guide a,
+.reading > header :is(a, button) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+.guide a {
+  border: 1px solid #efcf95;
+  border-radius: 40px;
+  padding: 0 18px;
+}
+.reading {
+  border: 0;
+  margin: auto;
+  padding: 0;
+  width: min(94vw, 760px);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: #182e30;
+  border-radius: 8px;
+}
+.reading::backdrop {
+  background: #120c0abe;
+  backdrop-filter: blur(4px);
+}
+:global(html):has(.reading[open]) {
+  overflow: hidden;
+}
+.reading > header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 18px;
+  background: #213d3b;
+  color: #fff2d5;
+  font-size: 15px;
+}
+@media (max-width: 700px) {
+  .map {
+    max-width: none;
+  }
+  .art {
+    aspect-ratio: 1.18;
+  }
+  .art .pin {
+    flex-direction: column;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    gap: 2px;
+    min-width: 44px;
+  }
+  .pin:not([data-place='screen']) span {
+    font-size: 12px;
+    background: #241611ed;
+    border-radius: 6px;
+    padding: 3px 6px;
+  }
+  .pin b {
+    width: 26px;
+    height: 26px;
+    box-shadow: 0 0 0 3px #451a0b88;
+  }
+  .pin[data-place='video'] {
+    top: 72%;
+    left: 44%;
+  }
+  .guide {
+    font-size: 13px;
+    padding: 16px 12px;
+  }
+  .guide small {
+    display: block;
+    margin: 6px 0 0;
+    font-size: 12px;
+  }
+  .guide a {
+    flex: none;
+    padding: 0 10px;
+  }
+}
+.city {
+  scroll-margin-top: 52px;
+  background:radial-gradient(ellipse at 30% 30%,#fff4cf 0%,transparent 56%),linear-gradient(164deg,#ffc8a8,#fff1cd 36%,#a6d9d1 86%,#82bfbd);
+  padding-bottom:22px;
+}
+.theater {scroll-margin-top:52px;background:#1e0b09}
+.theater .reading > header {background:#531b13}
+.venue {scroll-margin-top:52px;background:var(--night);padding-bottom:24px}
+.venue .reading > header {background:var(--accent)}
