@@ -1,10 +1,9 @@
 'use client';
-import { PaperMuseum } from './PaperMuseum';
-import { useSyncExternalStore } from 'react';
+import { topicTheme } from './data/topicThemes';
+import { useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, ArrowLeft, Check, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Plus } from 'lucide-react';
 import { TopicStories } from './TopicStories';
-import { CurationArt, CurationArtDefs } from './CurationArt';
 import { curations, type Curation } from './data/curations';
 import { useCurationProfile } from './lib/curationProfile';
 import { useDrawer } from './lib/memoryStore';
@@ -19,13 +18,6 @@ function subscribeToHash(update: () => void) {
   window.addEventListener('hashchange', update);
   return () => window.removeEventListener('hashchange', update);
 }
-
-const sceneLabels: Record<string, string> = {
-  movies: '극장 들어가기',
-  baseball: '야구장 들어가기',
-  drama: '거실 TV 켜기',
-  christmas: '크리스마스이브 둘러보기',
-};
 
 export function TopicRoom({ id }: { id: string }) {
   const item = curations.find(entry => entry.id === id);
@@ -49,8 +41,9 @@ export function TopicRoom({ id }: { id: string }) {
   };
   const savedCount = item.days.filter(day => saved(day)).length;
   const Stories = item.id === 'cur-snack' ? SnackStories : TopicStories;
-  return <main className={r.root} id="scene">
-    <CurationArtDefs />
+  const theme = topicTheme(item);
+  const colors = { '--accent': theme.ink, '--paper': theme.paper } as CSSProperties;
+  return <main className={r.root} id="scene" data-setting={theme.scene} style={colors}>
     <header className={r.bar}>
       <Link href="/timemachine" className={r.back}><ArrowLeft size={16} /> 타임머신</Link>
       <span className={r.barTitle}>{title}</span>
@@ -58,7 +51,6 @@ export function TopicRoom({ id }: { id: string }) {
     </header>
 
     <Stories item={item} key={id}>
-      {sceneLabels[item.interest] && <a href="#scene" className={r.visit}>{sceneLabels[item.interest]} <ArrowUpRight size={17} /></a>}
       <details id={item.id === 'cur-snack' ? 'snack-papers' : 'papers'} className={r.papers}>
         <summary>함께 볼 신문 {item.days.length}장</summary>
         {item.days.map((day, i) => {
@@ -77,22 +69,18 @@ export function TopicRoom({ id }: { id: string }) {
         })}
       </details>
     </Stories>
-    <PaperMuseum topic={id} />
 
     <section className={r.end}>
-      <h2>{savedCount ? `${savedCount}장을 당신의 보관함에 담았어요` : '마음에 남는 날이 있었나요?'}</h2>
-      <p>담은 지면에는 그날의 기억을 한 줄 남길 수 있어요.</p>
-      <div className={r.endActions}>
-        <Link href="/timemachine/my" className={r.save}>내 보관함 열기</Link>
-        <Link href="/timemachine" className={r.read}>다이얼로 돌아가기</Link>
-      </div>
-      <h3 className={r.nextTitle}>이어서 펼쳐 볼 주제</h3>
+      <h2>다음에 읽을 주제</h2>
       <ul className={r.next}>
         {more.map((entry: Curation) => <li key={entry.id}><Link href={`/timemachine/topic/${entry.id}`}>
-          <span className={r.nextArt}><CurationArt interest={entry.interest} label={entry.days[0].slice(0, 4) + '→'} mark={`${entry.days.length}장`} /></span>
-          <strong>{entry.title}</strong>
+          <strong>{entry.title}</strong><ArrowUpRight size={18} />
         </Link></li>)}
       </ul>
+      <div className={r.endActions}>
+        <Link href="/timemachine/my">내 보관함{savedCount > 0 && ` · 이 주제에서 ${savedCount}장 저장`}</Link>
+        <Link href="/timemachine">타임머신으로 돌아가기</Link>
+      </div>
       <p className={r.fine}>연도별 신문의 날짜와 설명은 편집팀이 확인하고 있어요.</p>
     </section>
   </main>;

@@ -4,8 +4,10 @@ import { navigateSection } from './lib/navigateSection';
 import { ArrowUpRight, ArrowDown, List, Newspaper, X } from 'lucide-react';
 import { newspaperImageUrl } from '../birthday/lib/newspaperUrls';
 import { editionUrl } from './lib/editionUrl';
+import { topicTheme } from './data/topicThemes';
+import { StoryMap } from './StoryMap';
+import { TopicOpening } from './TopicOpening';
 import { SaveEdition } from './SaveEdition';
-import { CurationArt } from './CurationArt';
 import type { Curation } from './data/curations';
 import s from './seriesReader.module.css';
 
@@ -68,8 +70,11 @@ export function SeriesReader<T extends SeriesStory>({ item, title, anchor, stori
   body: (story: T, i: number, expand: () => void) => React.ReactNode;
   children: React.ReactNode;
 }) {
+  const theme = topicTheme(item);
+  const mapped = item.id === 'cur-seoul' || (!!theme.scene && theme.scene !== 'christmas-seoul');
   const [current, setCurrent] = useState(0);
   useEffect(() => {
+    if (mapped) return;
     const articles = stories.map(story => document.getElementById(story.id));
     const update = () => {
       let index = 0;
@@ -81,29 +86,31 @@ export function SeriesReader<T extends SeriesStory>({ item, title, anchor, stori
     update();
     window.addEventListener('scroll', update, { passive: true });
     return () => window.removeEventListener('scroll', update);
-  }, [stories]);
+  }, [stories, mapped]);
 
   if (!stories.length) return null;
-  return <section id={anchor} className={s.stories}>
+  const renderStory = (story: T, i: number) => (
+        <article key={story.id} id={story.id} tabIndex={-1} data-kind={story.tone ?? story.id}>
+          <header className={s.cover}>
+            <div><span>{i + 1}화　{story.label}</span><h2>{story.title}</h2></div>
+          </header>
+          <div className={s.body}>
+            <Chapter story={story}>{expand => body(story, i, expand)}</Chapter>
+            <SaveEdition date={story.date} />
+            {!mapped && stories[i + 1] && <a onClick={navigateSection} href={`#${stories[i + 1].id}`} className={s.next} data-kind={stories[i + 1].tone ?? stories[i + 1].id}>
+              <span className={s.thumb}>{illustration(stories[i + 1], i + 1)}</span>
+              <span><small>다음 글 · {i + 2}화</small>{stories[i + 1].title}</span>
+              <ArrowDown size={18} />
+            </a>}
+          </div>
+        </article>
+  );
+  if (mapped) {
+    return <StoryMap topic={item.id} club={theme.club} stories={item.id === 'cur-car' ? [...stories].sort((a,b)=>a.date.localeCompare(b.date)) : stories} renderStory={(story,i) => <div className={s.reader}>{renderStory(story,i)}</div>}>{children}</StoryMap>;
+  }
+  return <section id={anchor} data-setting={theme.scene} className={s.stories}>
     <nav className={s.contents} aria-label="시리즈 목차">
-      <div className={s.heading}>
-        <div className={s.bookArt} aria-hidden="true">
-          <CurationArt interest={item.interest} label="" mark="" />
-        </div>
-        <div>
-          <span>서울경제 시리즈　·　총 {stories.length}편</span>
-          <h1>{title}</h1>
-        </div>
-      </div>
-      <p className={s.deck}>{item.blurb}</p>
-      <ol>
-        {stories.map(({ id, title, short, label }, i) => <li key={id} data-kind={stories[i].tone ?? id}>
-          <a onClick={navigateSection} href={`#${id}`} aria-current={current === i ? 'location' : undefined}>
-            <span className={s.thumb}>{illustration(stories[i], i)}</span>
-            <span><small>{i + 1}화　{label.split(' · ').at(-1)} · {short}</small>{title}</span>
-          </a>
-        </li>)}
-      </ol>
+      <TopicOpening theme={theme} item={item} title={title} stories={stories} />
       {children}
     </nav>
     <div className={s.reader}>
@@ -112,23 +119,7 @@ export function SeriesReader<T extends SeriesStory>({ item, title, anchor, stori
         <span>{current + 1} / {stories.length}　{stories[current].short}</span>
         <a onClick={navigateSection} href={stories[current + 1] ? `#${stories[current + 1].id}` : `#${anchor}`}>{stories[current + 1] ? '다음 글' : '처음으로'}{stories[current + 1] && <ArrowDown size={14} />}</a>
       </nav>
-      {stories.map((story, i) =>
-        <article key={story.id} id={story.id} tabIndex={-1} data-kind={story.tone ?? story.id}>
-          <header className={s.cover}>
-            <div><span>{i + 1}화　{story.label}</span><h2>{story.title}</h2></div>
-            {illustration(story, i)}
-          </header>
-          <div className={s.body}>
-            <Chapter story={story}>{expand => body(story, i, expand)}</Chapter>
-            <SaveEdition date={story.date} />
-            {stories[i + 1] ? <a onClick={navigateSection} href={`#${stories[i + 1].id}`} className={s.next} data-kind={stories[i + 1].tone ?? stories[i + 1].id}>
-              <span className={s.thumb}>{illustration(stories[i + 1], i + 1)}</span>
-              <span><small>다음 글 · {i + 2}화</small>{stories[i + 1].title}</span>
-              <ArrowDown size={18} />
-            </a> : <a onClick={navigateSection} className={s.next} href="#museum"><Newspaper size={18} />기사 속 신문 모아 보기 <ArrowDown size={18} /></a>}
-          </div>
-        </article>
-      )}
+      {stories.map(renderStory)}
     </div>
   </section>;
 }

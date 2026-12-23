@@ -1,0 +1,216 @@
+.cinema {
+  background: #1e0b09;
+  color: #ffe7b3;
+  padding-bottom: 32px;
+}
+.hall {
+  position: relative;
+  aspect-ratio: 1.5;
+  width: min(100%, max(890px, 114svh));
+  margin: auto;
+  mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);
+  background:
+    linear-gradient(transparent 72%, #1e0b09 100%),
+    url('/timemachine/cinema.webp') center/cover;
+  container-type: inline-size;
+}
+.cinema .screen {
+  position: absolute;
+  inset: 18% 22.5% 38.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #512013;
+  gap: 1.5cqw;
+  text-align: center;
+}
+.screen time {
+  font: 700 1.6cqw monospace;
+  letter-spacing: 0.09em;
+}
+.screen h1 {
+  font:
+    900 6.4cqw/1.1 'Noto Serif KR',
+    serif;
+  letter-spacing: -0.06em;
+  margin: 0;
+}
+.screen span {
+  font-size: 2cqw;
+  font-weight: 650;
+  text-wrap: balance;
+}
+.screen b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff3ce;
+  background: #75271a;
+  padding: 1cqw 2cqw;
+  font-size: 1.7cqw;
+  border-radius: 4px;
+}
+.screen:hover b {
+  background: #9c3523;
+}
+.box {
+  position: relative;
+  margin: max(-9vw, -10svh) auto 0;
+  width: min(94%, 1060px);
+}
+.guide,
+.guide a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guide {
+  text-shadow: 0 2px 4px #130000;
+  padding-bottom: 10px;
+}
+.guide strong {
+  font:
+    800 22px 'Noto Serif KR',
+    serif;
+}
+.guide small {
+  font-size: 14px;
+}
+.guide a {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.guide a:hover {
+  text-decoration: underline;
+}
+.box ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+}
+.box li a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  background: #ffeaca;
+  color: #512013;
+  padding: 16px;
+  position: relative;
+  mask:
+    radial-gradient(circle 7px at left center, transparent 95%, black) left/51% 100% no-repeat,
+    radial-gradient(circle 7px at right center, transparent 95%, black) right/51% 100% no-repeat;
+}
+.box li a[data-selected='true'],
+.box li a:focus-visible {
+  background: #a33320;
+  color: #fff2cf;
+}
+.box li:focus-within,
+.screen:focus-visible {
+  outline: 3px solid #ffe093;
+  outline-offset: 3px;
+}
+.box li span {
+  grid-column: 1/-1;
+  font: 700 14px/18px monospace;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.box li span:after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed currentColor;
+  opacity: 0.6;
+}
+.box li strong {
+  font:
+    900 clamp(17px, 1.65vw, 23px)/1.3 'Noto Serif KR',
+    serif;
+}
+.box li time {
+  font: 700 14px monospace;
+}
+.box li a > div {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .box li a {
+    transition: transform 0.2s;
+  }
+  .box li a[data-selected='true'] {
+    transform: translateY(-5px);
+  }
+}
+@media (max-width: 800px) {
+  .hall {
+    width: 136%;
+    margin-left: -18%;
+  }
+  .cinema {
+    overflow: clip;
+  }
+  .box {
+    margin-top: -12vw;
+    width: 92%;
+  }
+  .screen time {
+    font-size: max(10px, 1.8cqw);
+  }
+  .screen span {
+    font-size: max(12px, 2.3cqw);
+    padding: 0 4%;
+  }
+  .screen b {
+    font-size: 13px;
+    padding: 5px 12px;
+  }
+  .guide {
+    gap: 6px;
+  }
+  .guide strong {
+    font-size: 17px;
+  }
+  .guide small,
+  .guide a {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .box ol {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .box li a {
+    grid-template-columns: 34px 1fr auto;
+    gap: 3px 12px;
+    padding: 11px 15px;
+  }
+  .box li a[data-selected='true'] {
+    transform: none;
+  }
+  .box li span {
+    grid-column: 1;
+    grid-row: 1/3;
+    height: 100%;
+    border-right: 1px dashed currentColor;
+  }
+  .box li span:after {
+    display: none;
+  }
+  .box li a > div {
+    display: block;
+    grid-column: 2/-1;
+    font-weight: 500;
+    text-wrap: balance;
+    line-height: 1.4;
+    font-style: normal;
+    font-size: 13px;
+  }
+}
