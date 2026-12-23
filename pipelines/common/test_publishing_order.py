@@ -158,8 +158,8 @@ def test_publish_keeps_verified_diagram_in_cms_payload(tmp_path, monkeypatch):
     def ask(prompt, data):
         if prompt == letter_diagrams.DESIGN:
             return {"panels": [dict(index=0, kind="conditions", title="투자 개요",
-                rows=[["항목", "설비 투자", "설비 투자액은 12억 원이다."], ["금액", "12억 원", "설비 투자액은 12억 원이다."]])]}
-        return {"approved": [0]}
+                rows=[["항목", "설비 투자"], ["금액", "12억 원"]])]}
+        return {"decisions": {"chart_A": True}}
     monkeypatch.setattr(letter_diagrams, 'enrich', lambda *args: enrich(*args, ask=ask))
     run()
     letter = rec.payload["body_inline"]["lenses"][0]
