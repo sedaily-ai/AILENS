@@ -165,3 +165,45 @@ def test_empty_audio_rejected(monkeypatch):
     monkeypatch.setattr(quiz_audio, "_pcm", lambda *args: [0] * 1200)
     with pytest.raises(ValueError, match="빈 음성"):
         quiz_audio._fit(b"", 2)
+
+
+def test_published_quiz_reuses_cuts_and_checks_source(episode, monkeypatch, tmp_path):
+    from penguin_episode import SPEAKERS
+    import published_episode as published
+    script, article, _ = episode
+    images = [dict(url=str(n), caption=f"{speaker}　그림{n}") for n, speaker in enumerate(SPEAKERS, 1)]
+    images[0]["penguin"] = script["penguin"]
+    monkeypatch.setattr(published, "_panel", lambda url, path: path.write_text(url))
+    restored = published.restore(dict(images=images), article, tmp_path)
+    assert quiz_plan._material(restored, article)["quiz"] == script["penguin"]["quiz"]
+    assert (tmp_path / "컷8.png").read_text() == "8"
+    assert published.restore(dict(images=images[:7]), article, tmp_path) == {}
+    images[1]["url"] = images[0]["url"]
+    with pytest.raises(ValueError):
+        published.restore(dict(images=images), article, tmp_path)
+
+
+def test_restore_rejects_external_host(tmp_path):
+    import published_episode
+    with pytest.raises(ValueError):
+        published_episode._panel("https://example.org/media/cut.webp", tmp_path / "cut.png")
+
+
+def test_repair_uses_episode_before_news(monkeypatch, tmp_path):
+    import json
+    import publishing
+    import published_episode
+    mod = publishing.load_module("repair_test", Path(__file__).resolve().parents[1] / "scripts/repair_missing_formats.py")
+    output = tmp_path / "one"
+    output.mkdir()
+    (output / "script.json").write_text(json.dumps({"cuts": [{"narration": "확인"}]}))
+    video = output / "video.mp4"
+    video.write_bytes(b"mock")
+    monkeypatch.setattr(published_episode, "restore", lambda *args: {"cuts": [1]})
+    monkeypatch.setattr(webtoon_video, "generate_webtoon_video", lambda *args, **kw: dict(mp4_path=video, thumb_path=None))
+    monkeypatch.setattr(publishing, "generate_video", lambda *args, **kw: pytest.fail("뉴스 영상 중복 생성"))
+    monkeypatch.setattr(mod, "measured_duration", lambda path: 21)
+    article = dict(key="one", title="제목", content="기사")
+    result = mod._make_video(article, None, tmp_path, lambda path, key: key, "20261223", {})
+    assert result["duration_seconds"] == 21 and result["transcript"] == "확인"
+    assert result["video_url"].endswith(".mp4")
