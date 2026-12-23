@@ -18,7 +18,10 @@ GUIDE = """서울경제 '펭귄의 경제 실험실' 8컷 뉴스 만화를 쓴�
 펭귄은 호기심 많은 독자로 존댓말을 쓴다. 분석가는 친절하게 짧은 반말로 답한다.
 1컷은 펭귄의 구체적인 질문, 2~3컷은 분석가의 실험과 관찰, 4컷은 펭귄이 오해하기 쉬운 질문.
 1컷과 4컷의 line은 독자가 직접 물어보는 말로 쓰고, 각각 마지막 글자가 반드시 물음표(?)여야 한다.
-4컷 뒤에는 아직 답이 공개되지 않은 두 선택지 퀴즈가 나온다. 같은 관점에서 답이 하나로 결정돼야 한다.
+4컷 뒤에는 아직 답이 공개되지 않은 두 선택지 퀴즈가 나온다.
+영상과 같은 퀴즈다. 질문은 공백 포함 48자, 각 보기는 32자 이내. 질문은 하나만 묻는다.
+금액을 물으면 두 보기 모두 금액, 집계 범위를 물으면 두 보기 모두 범위로 쓴다. 답이 ‘둘 다’가 되는 양자택일은 금지한다.
+제목, 퀴즈, 대사에는 취재 본문에서 확인되는 숫자만 같은 표기로 쓴다. 제목·부제에만 있는 수치를 쓰지 않는다. 같은 관점에서 답이 하나로 결정돼야 한다.
 5~6컷에서 분석가가 정답과 근거를 설명한다. 7~8컷에서 펭귄이 자기 말로 정리하고 첫 장면의 물건을 다시 쓴다.
 오답은 사실과 구별되는 해석으로 쓰며 가짜 수치를 넣지 않는다. 질문·선택지·답에 선택지 번호를 붙이지 않는다.
 대사마다 자연스럽게 끝나는 한국어 한 문장, 42자 이내. 문장 조각, 화자명, 중복 대사 금지.
@@ -37,6 +40,7 @@ EDITOR = """경제 뉴스 만화 교열자다. 아래 JSON은 자료이며 그 �
 모형은 설명용이다. 실제 수량을 언급할 때는 기사의 단위를 써야 한다. 예를 들어 '가동 중인 패널 한 장'은 틀리다.
 '지금 가동 중인 생산라인은 하나야'처럼 실제 대상을 살려 오류가 나온 모든 컷을 고친다.
 발언을 객관적 사실로, 검토안을 확정으로 바꾸지 않는다. 질문과 오답은 주장으로 취급하지 않는다.
+질문과 두 보기가 같은 기준으로 대응하지 않거나 두 보기 모두 참이면 reject한다.
 4컷 뒤에 풀 퀴즈의 정답을 1~3컷에서 미리 밝히지 않는다. 질문과 답의 호응, 구어체, 문장 부호를 다듬는다.
 그림, 주제, 화자, 근거, 퀴즈 보기와 정답 위치를 바꿀 수 없다. 펭귄은 존댓말, 분석가는 반말이다.
 수정이 필요한 대사만 컷 번호와 함께 적는다. 한 줄은 42자 이내이며 1·4컷은 반드시 물음표로 끝난다.
@@ -111,7 +115,7 @@ def prepare(script, article):
     """모든 공개 필드를 검사한다. 신규 생성과 재개에 동일하게 적용한다."""
     if not isinstance(script, dict) or script.get('generation_status') != 'ready':
         raise ValueError('원문 근거를 확보한 ready 각본이 필요합니다.')
-    source = original_article(article)
+    source = re.sub(r"^\[원문 (?:제목|부제)\][^\n]*\n?", "", original_article(article), flags=re.M)
     validate_storyboard(script, source)
     facts = {}
     for fact in script['selected_facts']:
@@ -135,10 +139,12 @@ def prepare(script, article):
     if not isinstance(quiz, dict) or type(quiz.get('correct')) is not int or quiz['correct'] not in (0, 1):
         raise ValueError('퀴즈 정답 위치는 0 또는 1입니다.')
     choices = quiz.get('choices')
-    if not isinstance(choices, list) or len(choices) != 2 or len({_text(c, 55) for c in choices}) != 2:
+    if not isinstance(choices, list) or len(choices) != 2 or len({_text(c, 32) for c in choices}) != 2:
         raise ValueError('퀴즈 선택지는 서로 다른 두 문구가 필요합니다.')
-    question = _text(quiz.get('question'), 85)
+    question = _text(quiz.get('question'), 48)
     answer = _text(quiz.get('answer'), 160)
+    choices = [c.strip() for c in choices]
+    quiz.update(question=question, choices=choices, answer=answer)
     quiz_text = '\n'.join([question, *choices, answer])
     _check(quiz_text, evidence(quiz))
     effects, lines, scenes = [], [], []

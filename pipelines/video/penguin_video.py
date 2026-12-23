@@ -80,14 +80,24 @@ def generate(folder, article, date, script, tag):
 
     if video_settings.get_render_settings()["provider"] != "openai":
         return None
-    story = plan(script, article, date)
+    try:
+        story = plan(script, article, date)
+    except ValueError as exc:
+        print(f"{tag} 퀴즈 자료 또는 각본 검사 실패 ({type(exc).__name__})")
+        raise
     if not story:
         print(f"{tag} 펭귄 퀴즈 교열 반려")
         return None
     with tempfile.TemporaryDirectory(dir=folder, prefix="short-") as tmp:
         work = Path(tmp)
-        voice = soundtrack(story, work)
-        render(story, folder, work, date, voice)
+        stage = "음성"
+        try:
+            voice = soundtrack(story, work)
+            stage = "렌더"
+            render(story, folder, work, date, voice)
+        except Exception as exc:
+            print(f"{tag} 퀴즈 {stage} 실패 ({type(exc).__name__})")
+            raise
         for name in ("thumb.jpg", "script.json", "video.mp4"):
             (work / name).replace(folder / name)
     print(f"{tag} 펭귄 퀴즈 완료 ({story['mode']})")

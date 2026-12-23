@@ -134,7 +134,12 @@ def _material(script, article):
     if set(panels) != set(range(1, 9)):
         raise ValueError("펭귄 웹툰 8컷 필요")
     title = script["penguin"]["title"]
-    _check(title, source)
+    try:
+        _check(title, source)
+    except ValueError:
+        # 부제 등에서 온 제목 수치가 본문에 없으면 검증된 질문 자체를 사용한다.
+        title = public["question"]
+        _check(title, source)
     return dict(article=source, facts=facts, quiz=public, panels=panels, title=title)
 
 
@@ -162,7 +167,10 @@ def _validate(data, draft):
         line = re.sub(r"(공장|회의|현장|본사)서\b", r"\1에서", line)
         if re.search(r"\b[A-Z]{3,}\b", line):
             raise ValueError(f"{role} 조사 생략이나 영문 약어를 자연스러운 구어체로 수정")
-        _check(line, _evidence(beat["facts"], data["facts"]))
+        try:
+            _check(line, _evidence(beat["facts"], data["facts"]))
+        except ValueError as exc:
+            raise ValueError(f"{role} 근거 ID와 대사 대조 실패. 원문과 같은 단위·표기로 고치세요. {exc}") from exc
         cuts.append(dict(role=role, duration=duration, panel=panel, narration=line))
     if len({c["narration"] for c in cuts}) != len(BEATS) or len({c["panel"] for c in cuts}) < 4:
         raise ValueError("문장 또는 장면 반복")
@@ -176,16 +184,18 @@ def plan(script, article, published_at, *, ask=_json_call):
     data = _material(script, article)
     data["published_at"] = published_at
     request = dict(data)
-    for _ in range(2):
+    for attempt in range(1, 4):
         try:
             draft = ask(DIRECTOR, request)
         except json.JSONDecodeError:
+            print(f"[퀴즈] {attempt}차 JSON 오류")
             continue
         if draft.get("skip"):
             return None
         try:
             result = _validate(data, draft)
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            print(f"[퀴즈] {attempt}차 각본 검사 반려 ({str(exc)[:50] if isinstance(exc, ValueError) else type(exc).__name__})")
             request.update(previous=draft, feedback=str(exc)[:150])
             continue
         review = ask(
@@ -199,5 +209,6 @@ def plan(script, article, published_at, *, ask=_json_call):
         )
         if review.get("pass") is True:
             return result
+        print(f"[퀴즈] {attempt}차 사실 대조 반려")
         request.update(previous=draft, feedback=str(review.get("reason", ""))[:220])
     return None

@@ -207,3 +207,20 @@ def test_repair_uses_episode_before_news(monkeypatch, tmp_path):
     result = mod._make_video(article, None, tmp_path, lambda path, key: key, "20261223", {})
     assert result["duration_seconds"] == 21 and result["transcript"] == "확인"
     assert result["video_url"].endswith(".mp4")
+
+
+def test_unsubstantiated_headline_number_uses_checked_question(episode):
+    episode[0]['penguin']['title'] = '공장은 888개일까?'
+    assert plan(episode)['title'] == episode[0]['quiz']['question']
+
+
+def test_last_retry_still_requires_editor(episode):
+    script, article, draft = episode
+    bad = copy.deepcopy(draft)
+    bad['beats'][2]['facts'] = ['unknown']
+    responses = iter((bad, bad, draft, {'pass': True}))
+    def ask(prompt, data):
+        if 'feedback' in data:
+            assert 'reveal' in data['feedback']
+        return next(responses)
+    assert quiz_plan.plan(script, article, '2026-12-24', ask=ask)['quiz'] == script['penguin']['quiz']
