@@ -113,3 +113,17 @@ def test_resume_does_not_mark_old_images_as_text_free(webtoon, monkeypatch, tmp_
     webtoon.run_article("a", str(_article(tmp_path)), tmp_path)
     assert not (out / "컷1.textcaption").exists()
     assert not (out / "컷2.textcaption").exists()
+
+
+@pytest.mark.parametrize("job", ["frontpage-auto", "mustknow-auto"])
+def test_penguin_publish_jobs_validate_before_art_and_resume(webtoon, monkeypatch, tmp_path, job):
+    from test_penguin_episode import ARTICLE, draft
+    article = tmp_path / "article.txt"
+    article.write_text(ARTICLE)
+    calls = _script_responses(webtoon, monkeypatch, [{"cuts": []}, draft()])
+    script = publishing.run_webtoon_with_retry(webtoon, "p", article, tmp_path, log_prefix=job)
+    assert len(calls) == 2 and len(webtoon.image_calls) == 8
+    assert script["penguin"]["quiz"]["correct"] == 0
+    assert all((tmp_path / "p" / f"컷{n}.png").exists() for n in range(1, 9))
+    publishing.run_webtoon_with_retry(webtoon, "p", article, tmp_path, log_prefix=job)
+    assert len(calls) == 2 and len(webtoon.image_calls) == 8

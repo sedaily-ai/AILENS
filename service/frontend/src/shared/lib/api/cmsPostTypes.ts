@@ -155,6 +155,7 @@ export interface CmsWebtoonPanel {
   caption: string;
   /** true면 나레이션 띠가 이미지에 박혀 있지 않고, 컷 아래 흰 여백에 caption을 글자로 보여준다. */
   text_caption?: boolean;
+  penguin?: unknown;
 }
 
 

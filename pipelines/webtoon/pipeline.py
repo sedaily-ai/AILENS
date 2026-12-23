@@ -5,6 +5,7 @@
 중간 결과(JSON)를 파일로 저장하므로 재실행하면 끝난 단계는 건너뛰고 이어서 진행한다(resume).
 텍스트 생성은 Bedrock Claude, 이미지 생성은 OpenAI GPT Image(common/webtoon_image.py)만 쓴다.
 """
+import hashlib
 import sys, json, re, os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -229,8 +230,65 @@ def _screen_text(script: dict) -> str:
     )
 
 
+def _penguin_story(article, out, resume, retry_feedback):
+    from claim_guard import original_article
+    from penguin_episode import GUIDE, prepare
+
+    source = original_article(article)
+    source_id = hashlib.sha256(source.encode()).hexdigest()
+    path = out / "1_script.json"
+    try:
+        script = json.loads(path.read_text(encoding="utf-8")) if resume and path.exists() else None
+        if not isinstance(script, dict) or script.get("penguin_source") != source_id:
+            prompt = ("[입력 기사]\n" + source + build_numeric_guardrail(source)
+                      + build_party_guardrail(source) + build_content_rules())
+            if retry_feedback:
+                prompt += "\n직전 반려 이유. 고쳐서 전체 재작성하세요. " + retry_feedback[:500]
+            script = call_json(prompt, cached_prefix=GUIDE, max_tokens=8000)
+        prompts = prepare(script, source)
+    except ValueError as exc:
+        raise StoryboardRejected(str(exc)) from exc
+    script["penguin_source"] = source_id
+    path.write_text(json.dumps(script, ensure_ascii=False, indent=2), encoding="utf-8")
+    return prompts
+
+
+def _penguin_art(name, out, prompts, resume):
+    # 다른 각본이나 종전의 자막 띠가 있는 이미지는 재사용하지 않는다.
+    from PIL import Image
+
+    def render(pair):
+        n, prompt = pair
+        path = out / f"컷{n}.png"
+        stamp = path.with_suffix(".scene")
+        digest = hashlib.sha256(prompt.encode()).hexdigest()
+        if resume and path.exists() and stamp.exists() and stamp.read_text() == digest:
+            try:
+                with Image.open(path) as image:
+                    if image.format == "PNG" and image.width * 2 == image.height * 3:
+                        image.load()
+                        return
+            except OSError:
+                pass  # 손상된 캐시만 다시 그린다.
+        temp = path.with_suffix(".partial.png")
+        ok, _ = generate_cut_image_to_file("", prompt, _PUBLISH_IMAGE_MODEL, temp,
+                                            has_dialogue=False, retries=_PROVIDER_CONFIG[_PUBLISH_IMAGE_MODEL]["retries"])
+        if not ok:
+            raise RuntimeError(f"{name} 펭귄 컷 {n} 생성 실패")
+        with Image.open(temp) as image:
+            if image.format != "PNG" or image.width * 2 != image.height * 3:
+                raise ValueError(f"{name} 컷 {n} 원화는 3:2 PNG여야 합니다.")
+            image.load()
+        temp.replace(path)
+        stamp.write_text(digest)
+        print(f"[{name}] 펭귄 컷 {n} 완료")
+
+    with ThreadPoolExecutor(max_workers=_CUT_WORKERS) as pool:
+        list(pool.map(render, enumerate(prompts, 1)))
+
+
 def run_article(name: str, article_path: str, output_root: Path = Path("."), resume: bool = True,
-                 retry_feedback: str | None = None):
+                 retry_feedback: str | None = None, *, penguin: bool = False):
     """기사 1건 → 8컷 웹툰 전체 파이프라인. name은 출력 폴더명.
 
     retry_feedback은 직전 각본이 반려된 이유다. 주면 각본 프롬프트 끝(캐시되지 않는 기사 쪽)에 붙인다."""
@@ -239,6 +297,11 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
     article = Path(article_path).read_text(encoding="utf-8")
     tag = f"[{name}]"
 
+    if penguin:
+        prompts = _penguin_story(article, out, resume, retry_feedback)
+        _penguin_art(name, out, prompts, resume)
+        return
+
     # admin 프롬프트 드로어(webtoon 탭)에 저장된 지침. 스크립트+장면 연출 프롬프트를 매번 새로 조립하며,
     # 이 함수 안에서 한 번만 가져온다(스킵 분기보다 위).
     guide = ddb_prompt.load_prompt("webtoon")
@@ -246,9 +309,11 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
     # 스크립트+장면 연출은 admin script.py::build_script_call()과 같은 단일 호출로 처리한다
     # (1·2단계를 나누면 응답이 잘리는 문제가 있었다).
     script_path = out / "1_script.json"
-    if resume and script_path.exists():
+    script = json.loads(script_path.read_text(encoding="utf-8")) if resume and script_path.exists() else None
+    if script and script.get("penguin_source"):
+        resume = False
+    if resume and script:
         print(f"{tag} 스크립트+장면 연출 재사용")
-        script = json.loads(script_path.read_text(encoding="utf-8"))
     else:
         print(f"{tag} 스크립트+장면 연출 생성")
         # 지침(기사마다 같음)과 기사 부분을 나눠 보낸다. 모델이 받는 글은 예전 한 문자열과 같고,
@@ -308,7 +373,8 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
     def _make_cut(cut: dict) -> None:
         n = cut["cut"]
         img_path = out / f"컷{n}.png"
-        if resume and img_path.exists():
+        stamp = img_path.with_suffix(".scene")
+        if resume and img_path.exists() and not stamp.exists():
             print(f"{tag} 컷{n} 스킵(존재)")
             return
         print(f"{tag} 컷{n} 생성 중... ({active_model})")
@@ -319,6 +385,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
             retries=cfg["retries"],
         )
         if ok:
+            stamp.unlink(missing_ok=True)
             marker = out / f"컷{n}.textcaption"
             marker.unlink(missing_ok=True)
             try:

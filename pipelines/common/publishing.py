@@ -119,11 +119,12 @@ def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: 
 
     webtoon_script: dict = {}
     feedback: str | None = None
+    options = {"penguin": True} if log_prefix in ("frontpage-auto", "mustknow-auto") else {}
     retries = WEBTOON_SCRIPT_ATTEMPTS - 1
     for attempt in range(1, WEBTOON_SCRIPT_ATTEMPTS + 1):
         try:
             webtoon_mod.run_article(name, str(article_path), out_dir, resume=(attempt == 1),
-                                    retry_feedback=feedback)
+                                    retry_feedback=feedback, **options)
         except webtoon_mod.StoryboardRejected as e:
             if attempt == WEBTOON_SCRIPT_ATTEMPTS:
                 raise
@@ -375,6 +376,9 @@ def publish_article(
         webtoon_bullets, webtoon_images = [], []
         try:
             webtoon_script = run_webtoon_with_retry(webtoon_mod, name, article_path, out_dir, log_prefix=log_prefix)
+            episode = bool(webtoon_script.get("penguin_source"))
+            if episode and not all((out_dir / name / f"컷{n}.png").is_file() for n in range(1, 9)):
+                raise ValueError("펭귄 웹툰 8컷이 완성되지 않았습니다.")
             for cut in webtoon_script["cuts"]:
                 n = cut["cut"]
                 cut_path = out_dir / name / f"컷{n}.png"
@@ -399,9 +403,13 @@ def publish_article(
                     key = f"media/{log_prefix}/{name}-webtoon-cut{n:03d}.png"
                     webtoon_images.append({"url": _upload(cut_path, key), "caption": caption, **text_caption_flag})
             # 핵심 정리 카드(컷9) — 파이프라인이 만들었을 때만 덧붙이며 최소 컷 수 판정에는 넣지 않는다.
+            if episode:
+                from penguin_episode import episode_images
+                webtoon_images = episode_images(webtoon_script, [img["url"] for img in webtoon_images])
+                webtoon_bullets = [img["caption"] for img in webtoon_images]
             n_cut_images = len(webtoon_images)  # 카드는 제외한 컷 수 — 최소 컷 수 판정용
             card_path = out_dir / name / "컷9.png"
-            if webtoon_images and card_path.exists():
+            if not episode and webtoon_images and card_path.exists():
                 try:
                     from PIL import Image
 

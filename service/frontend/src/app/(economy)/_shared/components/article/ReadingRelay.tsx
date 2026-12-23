@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { letterFeature } from './letterFeatures';
 import { NextPaths } from './NextPaths';
 import { ArrowUpRight } from 'lucide-react';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
@@ -25,13 +26,14 @@ function showEntry(index: number, positions: Map<string, number>) {
 
 function RelayBody({entry}: {entry: Entry}) {
   const {card, data: {lens}} = entry;
+  const feature = letterFeature(lens);
   const letter = lens.lenses[0];
   const blocks = parseLetterBlocks(letter.paragraphs?.length ? letter.paragraphs : letter.bullets, {headline:lens.headline});
   return <>
     <div className="relay-meta">{card.category} · {card.date}<a href={card.href}>기사 페이지 <ArrowUpRight size={16}/></a></div>
     <h2>{card.title}</h2>
     {card.photo && <div className="relay-art"><Image src={card.photo} alt="" fill sizes="(max-width:752px) 100vw,696px"/></div>}
-    <LetterReadingBody relay lens={lens} l={letter} on={false} letterBlocks={blocks} isNewFormat/>
+    <LetterReadingBody relay relayHref={card.href} graphic={feature?.graphic} sampleStart={feature?.sampleStart} lens={lens} l={letter} on={false} letterBlocks={blocks} isNewFormat/>
     <div className="relay-meta">AI 재구성{lens.source_url && <a target="_blank" rel="noopener noreferrer" href={lens.source_url}>서울경제 원문 ↗</a>}</div>
   </>;
 }
