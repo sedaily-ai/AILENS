@@ -1,0 +1,52 @@
+.tower { transform: translate(var(--tower-x, -17px), var(--tower-y, 5px)); }
+.sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.moon {
+  position: absolute;
+  width: clamp(28px, 12cqi, 45px);
+  top: 17%;
+  right: 4%;
+  filter: drop-shadow(0 0 8px #ffcd765c);
+}
+.train { transform: translateX(186px); opacity: var(--train-opacity, 1); }
+.haze, .cloud { opacity: var(--sky-detail, 1); }
+.meteor { opacity: 0; }
+.wake { opacity: .5; }
+@container (max-width: 260px) {
+  .moon { display: none; }
+}
+@container (min-width: 435px) {
+  .tower { transform: none; }
+}
+@container (min-width: 525px) {
+  .moon { right: var(--moon-right, 4%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tower { transition: transform .75s cubic-bezier(.3,.65,.35,1); }
+  .twinkle { animation: breathe 3s ease-in-out alternate infinite; }
+  .beacon { animation: breathe 1.6s -.7s ease-in-out alternate infinite; }
+  .haze { animation: drift 32s -15s ease-in-out alternate infinite; }
+  .cloud { animation: drift 18s -9s ease-in-out alternate-reverse infinite; }
+  .train { animation: cross 13s -2.3s linear infinite; }
+  .wake { animation: shimmer 1.2s ease-in-out alternate infinite; }
+  .glints { animation: shimmer 2.8s -.6s ease-in-out alternate-reverse infinite; }
+  .ripples { animation: sway 5s ease-in-out alternate infinite; }
+  .meteor { animation: shoot 12s -1s linear infinite; }
+  .sky g { animation-play-state: var(--sky-motion, running); }
+  .train, .haze, .cloud { transition: opacity .6s ease; }
+}
+@keyframes breathe { from { opacity: .18; } to { opacity: 1; } }
+@keyframes drift { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
+@keyframes shimmer {
+  from { opacity: .45; transform: translate(-1px, -1px); }
+  to { opacity: .93; transform: translate(1px, 1px); }
+}
+@keyframes sway { from { transform: translateX(-9px); } to { transform: translateX(8px); } }
+@keyframes cross {
+  0% { transform: translateX(380px); }
+  69%, 100% { transform: translateX(-110px); }
+}
+@keyframes shoot {
+  0%, 23% { opacity: 0; transform: translate(61px, 42px); }
+  25% { opacity: var(--sky-detail, .88); }
+  32%, 100% { opacity: 0; transform: translate(-26px, 86px); }
+}

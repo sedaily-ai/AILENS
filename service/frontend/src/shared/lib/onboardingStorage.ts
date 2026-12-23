@@ -3,6 +3,10 @@
 // 저장된 관심분야를 features/news-feed(LensPreviewSection의 기본 탭)에서도 읽어야 하는데 feature 간 직접 import는 금지(CLAUDE.md)이므로 shared/lib에 둔다.
 // React도 온보딩 도메인 로직도 없는 순수 localStorage 유틸이다.
 
+const HOST_KEY = 'onboarding-host';
+export const readHost = () => safeGet(HOST_KEY);
+export const saveHost = (id: string | null) => safeSet(HOST_KEY, id ?? '');
+
 const FORMAT_KEY = 'onboarding-format';
 const COMPLETED_KEY = 'onboarding-completed';
 
@@ -70,6 +74,7 @@ export function clearChoice() {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(CHOICE_KEY);
+    window.localStorage.removeItem(HOST_KEY);
     window.localStorage.removeItem(FORMAT_KEY);
   } catch {
     // 무시

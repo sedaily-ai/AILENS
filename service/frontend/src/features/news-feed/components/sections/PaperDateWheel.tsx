@@ -6,8 +6,8 @@
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
-const ROW = 32;
-const PAD = ROW * 2; // 위아래로 두 칸씩 보인다(모두 다섯 칸).
+const ROW = 34;
+const PAD = ROW; // 선택한 날짜 바로 위아래 값까지 세 칸을 보여 준다.
 
 export type WheelColors = { bg: string; ink: string; inkSoft: string; meta: string; hair: string };
 
@@ -51,7 +51,6 @@ function Wheel({ label, unit, min, max, value, onChange }: {
 
   return (
     <div className="pdw-col">
-      <span className="pdw-unit" aria-hidden>{unit}</span>
       <div className="pdw-frame">
         <div ref={ref} className="pdw-wheel" role="spinbutton" tabIndex={0}
           aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value}${unit}`}
@@ -84,10 +83,10 @@ function Wheel({ label, unit, min, max, value, onChange }: {
           onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={() => { drag.current = null; }}>
           {Array.from({ length: max - min + 1 }, (_, i) => {
             const v = min + i;
-            return <div key={v} data-v={v} data-d={Math.min(Math.abs(v - value), 2)} className="pdw-v" aria-hidden>{fmt(v)}</div>;
+            return <div key={v} data-v={v} data-d={Math.min(Math.abs(v - value), 2)} className="pdw-v" aria-hidden>{fmt(v)}{v === value && <span className="pdw-unit">{unit}</span>}</div>;
           })}
         </div>
-        <span className="pdw-fallback" aria-hidden>{fmt(value)}</span>
+        <span className="pdw-fallback" aria-hidden>{fmt(value)}{unit}</span>
       </div>
     </div>
   );
@@ -116,23 +115,24 @@ export function PaperDateWheel({ value, first, last, onChange, colors }: {
   return (
     <div className="pdw" role="group" aria-label="날짜 다이얼">
       <style>{`
-        .pdw { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 4px; }
+        .pdw { display: grid; grid-template-columns: 1.4fr 1fr 1fr; position: relative; }
+        .pdw::before { content: ''; position: absolute; inset: ${PAD - 1}px 0; border-radius: 7px; background: color-mix(in srgb, var(--accent) 9%, transparent); pointer-events: none; }
         .pdw-col { min-width: 0; text-align: center; }
-        .pdw-unit { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; color: ${colors.meta}; }
+        .pdw-unit { margin: 3px 0 0 3px; font: 600 12px/1 sans-serif; }
         .pdw-frame { position: relative; }
-        .pdw-frame::before { content: ''; position: absolute; left: 0; right: 0; top: ${PAD}px; height: ${ROW}px; border-top: 1px solid ${colors.ink}; border-bottom: 1px solid ${colors.ink}; pointer-events: none; }
-        .pdw-wheel { position: relative; height: ${ROW * 5}px; overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-type: y mandatory; scrollbar-width: none; padding-block: ${PAD}px; user-select: none; cursor: grab; touch-action: pan-y;
-          -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+        .pdw-col + .pdw-col .pdw-frame::before { content: ''; position: absolute; left: 0; top: ${PAD+7}px; height: ${ROW-14}px; border-left: 1px solid ${colors.hair}; pointer-events: none; }
+        .pdw-wheel { position: relative; height: ${ROW * 3}px; overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-type: y mandatory; scrollbar-width: none; padding-block: ${PAD}px; user-select: none; cursor: grab; touch-action: pan-y;
+          -webkit-mask-image: linear-gradient(transparent, #000 26%, #000 74%, transparent); mask-image: linear-gradient(transparent, #000 26%, #000 74%, transparent); }
         .pdw-wheel::-webkit-scrollbar { display: none; }
         .pdw-wheel:not([data-ready]) { visibility: hidden; }
         .pdw-wheel[data-dragging] { cursor: grabbing; scroll-snap-type: none; }
         .pdw-wheel:focus-visible { outline: 1px solid ${colors.ink}; outline-offset: -1px; }
         .pdw-v { height: ${ROW}px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center;
-          font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: ${colors.meta}; line-height: 1; }
-        .pdw-v[data-d='0'] { font-size: 20px; font-weight: 800; color: ${colors.ink}; }
+          font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: ${colors.meta}; line-height: 1; }
+        .pdw-v[data-d='0'] { font-size: clamp(17px, 7cqi, 21px); font-weight: 800; color: var(--accent); }
         .pdw-v[data-d='2'] { font-size: 14px; color: ${colors.hair}; }
         .pdw-fallback { position: absolute; left: 0; right: 0; top: ${PAD}px; height: ${ROW}px; display: flex; align-items: center; justify-content: center;
-          font-family: 'Noto Serif KR', serif; font-size: 20px; font-weight: 800; color: ${colors.ink}; pointer-events: none; }
+          font-family: 'Noto Serif KR', serif; font-size: clamp(17px, 7cqi, 21px); font-weight: 800; color: var(--accent); pointer-events: none; }
         .pdw-wheel[data-ready] + .pdw-fallback { display: none; }
       `}</style>
       <Wheel label="연도" unit="년" min={fy} max={ly} value={y} onChange={(v) => set(v, m, d)} />

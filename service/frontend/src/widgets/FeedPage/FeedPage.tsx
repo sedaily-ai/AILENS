@@ -12,6 +12,7 @@ import { Header } from "@/widgets/Header";
 import { NewsFeedTab } from "@/features/news-feed";
 import { SkyBackdrop } from "@/features/onboarding";
 import { HomeIntro } from "./HomeIntro";
+import { HomePreview, useHomePreview } from "./HomePreview";
 import { HomeFilms } from "./HomeFilms";
 import { pickTopArticle } from "@/shared/lib/content/topArticle";
 import { lensPath } from "@ailens/domain";
@@ -36,6 +37,13 @@ export function FeedPage({
   initialArchiveItems,
 }: Props) {
   const [showSearch, setShowSearch] = useState(false);
+
+  const { edition, controls } = useHomePreview();
+  const top = initialLensPosts ? pickTopArticle(initialLensPosts) : null;
+  const intro = <HomeIntro top={edition === 'original' ? top : null} formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined} />;
+  const preview = edition !== 'original' && initialLensPosts?.length
+    ? <HomePreview edition={edition} posts={initialLensPosts}>{intro}</HomePreview>
+    : null;
 
   // 옛 주소 정리(2026-10-19 기능 다이어트). 옛 홈 서랍·'나의 DNA(준비 중)' 탭은 제거됐다.
   // CloudFront 캐시 키에 쿼리가 없어(cache-policy-rsc-aware.json) 서버 리다이렉트를 쓰면 같은 키('/')의 모든 요청이
@@ -95,14 +103,8 @@ export function FeedPage({
         {/* 피드 - NewsFeedTab 컴포넌트 */}
         {(
           <NewsFeedTab
-            topBanner={<HomeFilms />}
-            homeIntro={(() => {
-              // 소개 영역의 형태 카드는 오늘의 1면 기사를 그 형태(?v=1~4)로 바로 연다.
-              const top = initialLensPosts ? pickTopArticle(initialLensPosts) : null;
-              return (
-                <HomeIntro formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined} />
-              );
-            })()}
+            topBanner={preview ?? <HomeFilms />}
+            homeIntro={preview ? null : intro}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
             initialLensPosts={initialLensPosts}
@@ -114,6 +116,7 @@ export function FeedPage({
         </div>
 
       </main>
+      {controls}
 
     </div>
   );

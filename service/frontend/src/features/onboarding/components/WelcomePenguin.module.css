@@ -1,0 +1,105 @@
+/* 투표와 별개로 인사와 질문창에만 반응한다. */
+.welcome {
+  --ask-blue: #266cd6;
+  --size: 80px;
+}
+.penguin {
+  flex: none;
+  position: relative;
+  height: var(--size);
+  aspect-ratio: 560 / 655;
+  pointer-events: none;
+}
+.penguin::before {
+  content: '';
+  position: absolute;
+  inset: 92% 9% -3%;
+  background: radial-gradient(ellipse, #173a6840, transparent 70%);
+}
+.penguin img {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+  width: 100% !important;
+}
+.reader, .listener, .head, .body { position: absolute; inset: 0; }
+.listener { opacity: 0; transform-origin: 50% 95%; }
+.body { clip-path: polygon(0 59%, 72% 59%, 85% 49%, 100% 49%, 100% 100%, 0 100%); }
+.head {
+  clip-path: polygon(0 0, 100% 0, 100% 47%, 85% 47%, 79% 57%, 68% 60%, 19% 60%, 0 56%);
+  transform-origin: 51% 59%;
+}
+.signal {
+  position: absolute;
+  width: 32%;
+  right: -6%;
+  top: 5%;
+  color: var(--ask-blue);
+  filter: drop-shadow(0 1px 1px #fff);
+}
+.welcome:has(textarea:focus) .reader { opacity: 0; }
+.welcome:has(textarea:focus) .listener { opacity: 1; }
+.welcome:has(textarea:focus:not(:placeholder-shown)) .head { transform: rotate(8deg); }
+.welcome:has(textarea:focus:not(:placeholder-shown)) .signal { opacity: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .welcome:has(:global(.mpk-cwrap):hover, :global(.mpk-welcome):hover) .reader { opacity: 0; }
+  .welcome:has(:global(.mpk-cwrap):hover, :global(.mpk-welcome):hover) .listener { opacity: 1; }
+}
+.welcome :global(.mpk-composer.is-multiline) { border-radius: 28px; }
+.welcome :global(.mpk-composer):focus-within {
+  border-color: #629cee;
+  background: #fff;
+  box-shadow: 0 0 0 4px #4188ed20, 0 12px 28px -12px #14386d56;
+}
+.welcome :global(.mpk-composer) textarea {
+  max-height: 112px;
+  overflow-y: auto;
+  caret-color: var(--ask-blue);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.welcome :global(.mpk-composer):has(textarea:focus) button:not(:disabled) {
+  background: linear-gradient(150deg, #398bff, #194fbd);
+  box-shadow: inset 0 1px 1px #fff6, 0 3px 7px #174fa331;
+}
+@media (max-width: 899px) {
+  .welcome { --size: 48px; }
+  .welcome :global(.mpk-welcome) { gap: 9px; }
+  .welcome :global(.mpk-welcome) .penguin img { display: block !important; }
+  .welcome :global(.mpk-welcome) h2 { text-wrap: balance; }
+}
+@media (max-width: 360px) {
+  .welcome { --size: 42px; }
+  .welcome :global(.mpk-welcome) h2 { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reader { transition: opacity .13s; }
+  .listener { transition: opacity .16s, transform .38s cubic-bezier(.18,.91,.32,1.4); }
+  .listener[aria-hidden] { transform: translateY(3px) scale(.94); }
+  .welcome:has(textarea:focus, :global(.mpk-cwrap):hover, :global(.mpk-welcome):hover) .listener { transform: none; }
+  .head { transition: transform .36s cubic-bezier(.16,.85,.42,1.35); }
+  .signal { transition: opacity .16s; }
+  .welcome:has(textarea:focus:not(:placeholder-shown)) .listener { animation: nod .48s ease-out; }
+}
+@keyframes nod {
+  40% { transform: translateY(2px) rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome:has(textarea:focus:not(:placeholder-shown)) .head { transform: none; }
+}
+
+.welcome :global(.mpk-ask-chips) { justify-content: center; }
+.welcome :global(.mpk-ask-chip) { cursor: pointer; }
+.welcome :global(.mpk-composer:focus-within) { box-shadow: 0 0 0 2px #4175bc, 0 0 0 5px #ffffff85, 0 12px 28px -13px #1a3f7466; }
+@media (prefers-reduced-motion: no-preference) {
+  .welcome :global(.mpk-ask-chip), .welcome :global(.mpk-composer button) { transition: scale .16s, transform .2s, background-color .2s, box-shadow .2s; }
+  .welcome :global(.mpk-ask-chip:active), .welcome :global(.mpk-composer button:enabled:active) { scale: .94; transition-duration: .06s; }
+}
+.welcome :global(.mpk-ask-chip) {
+  border: 1px solid #243b602e;
+  background: #ffffffa6;
+  box-shadow: inset 0 1px #fff,0 2px 0 #26426421;
+  min-height: 38px;
+}
+.welcome :global(.mpk-ask-chip:hover) { border-color: #3c619599; background: #fff; }
+.welcome :global(.mpk-composer:not(:focus-within)) { border: 1px solid #253e632e; box-shadow: inset 0 1px 1px #fff,0 6px 15px -7px #172c4859; }

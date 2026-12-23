@@ -171,3 +171,13 @@ export function dayTripletsOf(items: DayItem[], n = 3): Record<LensId, DayTake[]
   }
   return out;
 }
+
+/** 홈 톱기사의 첫 문장을 제목 아래로 옮긴다. 문장이 잘리거나 본문이 비면 기존 조판을 유지한다. */
+export function splitPaperLead(paragraphs: string[]) {
+  const [first = '', ...rest] = paragraphs;
+  const lead = first.match(/^.+?[다요]\.(?=\s|$)/)?.[0];
+  if (!lead || !isWhole(lead) || !standsAlone(lead)) return null;
+  const tail = first.slice(lead.length).trim();
+  if (!tail && !rest.length) return null;
+  return { lead, body: tail ? [tail, ...rest] : rest };
+}

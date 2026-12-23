@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import type { CmsLens } from '@/shared/lib/api/cmsPostTypes';
+import { FrontStory, BirthEditionDialog, BirthdayInvitation } from '@/features/news-feed';
 import { CAST, homePitchOf, portraitOf } from '@/features/character-chat';
 import { MomentPicker } from '@/features/onboarding';
 import type { AskAs, ToneOption } from '@/features/onboarding';
@@ -16,8 +18,9 @@ const TONES: { id: string; editor: string; label: string; hint: string }[] = [
   { id: 'kind', editor: 'soyul', label: '쉽고 다정하게', hint: '어려운 건 제가 대신 알아봤어요' },
 ];
 
-export function HomeIntro({ formatHref }: { formatHref?: (i: number) => string }) {
+export function HomeIntro({ top, formatHref }: { top: CmsLens | null; formatHref?: (i: number) => string }) {
   const [sel, setSel] = useState<string | null>(null);
+  const [birthday, setBirthday] = useState<{ editor: string | null } | null>(null);
   const c = sel ? CAST.find((x) => x.id === sel) : undefined;
   const askAs: AskAs | undefined = c ? { id: c.id, nickname: c.nickname, image: portraitOf(c.id) ?? c.image, ...homePitchOf(c.id) } : undefined;
   const tones: ToneOption[] = TONES.flatMap((t) => {
@@ -26,5 +29,12 @@ export function HomeIntro({ formatHref }: { formatHref?: (i: number) => string }
     const pitch = homePitchOf(m.id);
     return [{ id: t.id, label: t.label, hint: t.hint, hook: pitch.hook, bg: m.tone.bg, voice: m.voice, pick: { id: m.id, nickname: m.nickname, image: portraitOf(m.id) ?? m.image, greet: pitch.greet, chips: pitch.chips } }];
   });
-  return <MomentPicker formatHref={formatHref} askAs={askAs} tones={tones} onToneChange={(a) => { if (a) setSel(a.id); }} composerLead={<CharacterPicker selected={sel} onSelect={setSel} />} />;
+  return <>
+    <MomentPicker
+      frontStory={top && formatHref ? (format, onOpen) => (
+        <FrontStory key={top.id} post={top} format={format} href={formatHref(format)} onOpen={onOpen} />
+      ) : undefined}
+      birthdayInvite={editor => <BirthdayInvitation editor={editor} onOpen={() => setBirthday({ editor: editor?.id ?? null })} />} formatHref={formatHref} askAs={askAs} tones={tones} onToneChange={(a) => { if (a) setSel(a.id); }} composerLead={<CharacterPicker selected={sel} onSelect={setSel} />} />
+    {birthday && <BirthEditionDialog home={birthday.editor} onClose={() => setBirthday(null)} />}
+  </>;
 }

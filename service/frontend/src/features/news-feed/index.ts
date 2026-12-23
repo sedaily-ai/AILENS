@@ -27,3 +27,7 @@ export { memoryRootClass, memoryPageClass } from './components/memory/memoryThem
 // 캐릭터 챗(app 레이어가 조립)이 에디터별 '지금 이야기 중인 주제'를 고를 때 쓰는 취향 분류 — 순수 함수.
 export { dayTakesOf } from './lib/paperLenses';
 export type { DayItem } from './lib/paperLenses';
+
+export { BirthEditionDialog } from './components/sections/BirthEditionDialog';
+export { BirthdayInvitation, BirthdayDeck } from './components/sections/BirthdayInvitation';
+export { FrontStory } from './components/sections/ArticleLenses';
