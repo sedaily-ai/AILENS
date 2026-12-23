@@ -59,3 +59,10 @@ it('이미 읽은 기사와 제목이 같은 다른 주소도 제외한다', () 
   const cards = [card('copy','산업','드론 수출'),card('seen','산업','드론 수출'),card('further','정치','재밍 논쟁')];
   expect(readingQueue(cards,current,['seen'],['드론'])?.id).toBe('further');
 });
+
+it('기간 뒤에 붙은 조사보다 실제 메모리 주제를 우선한다', () => {
+  const post = {...current,headline:'메모리 LTA 5년서 7년으로 늘어',category:'산업'};
+  const cards = [card('growth','산업','성장률 목표 5년으로'),card('chip','산업','메모리 공급 계약')];
+  expect(readingQueue(cards,post,[])?.label).toBe('메모리');
+  expect(readingQueue(cards,post,['chip'])?.label).toBe('같은 분야');
+});

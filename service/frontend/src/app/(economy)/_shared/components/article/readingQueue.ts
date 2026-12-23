@@ -29,9 +29,12 @@ const genericWords = new Set([
   '그동안', '최근에', '지난해', '올해는', '내년엔', '이르면', '빠르면', '때문에', '어디까지',
 ]);
 
+// 숫자를 제거한 뒤 남는 단위와 조사(예: 7년으로)는 주제가 아니다.
+const unitOnly = /^(?:년|개월|월|일|시간|분|조원|억원|만원|명|건|배|개)(?:에서|으로|부터|까지|보다|만에|동안|가량|이상|이하|중에|마다|에도|이나)$/;
+
 function titleTerms(headline: string) {
   return new Set((displayHeadline(headline).match(/[가-힣A-Za-z]{3,}/g) ?? [])
-    .filter(word => !genericWords.has(word)));
+    .filter(word => !genericWords.has(word) && !unitOnly.test(word)));
 }
 
 function section(category?: string | null) {
@@ -49,7 +52,7 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
   for (const lens of current.lenses ?? []) {
     for (const {term} of lens.keywords ?? []) {
       const key = term.trim().replace(/\s*\([^)]*\)$/, '');
-      if (key.length >= 2 && !/^\d+$/.test(key)) topics.add(key);
+      if (key.length >= 2 && !/^\d+$/.test(key) && !unitOnly.test(key)) topics.add(key);
     }
   }
   const candidates = cards.filter(card => {
