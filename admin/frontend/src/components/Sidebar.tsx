@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { usePromptLab } from "./PromptChatLab/PromptLabProvider";
 import { clearAuth } from "@/lib/auth";
 
 /* 아이콘은 인라인 SVG. admin/CLAUDE.md 의 zero-new-dependency 정책 때문에
@@ -64,6 +65,12 @@ const IconCog = svg(
     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.36.4.66.73.86" />
   </>
 );
+const IconScenes = svg(
+  <>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M3 12h18M12 3v9M9 12v9" />
+  </>
+);
 const IconFlask = svg(
   <>
     <path d="M9 3h6M10 3v6l-5.5 9.5a1.5 1.5 0 0 0 1.3 2.5h12.4a1.5 1.5 0 0 0 1.3-2.5L14 9V3" />
@@ -123,6 +130,7 @@ const MENU_GROUPS: MenuGroup[] = [
       // 적절/애매/부적절 채점하는 화면. 팀원이 루틴하게 쓸 예정이라 실험용
       // Artifact가 아니라 정식 admin 탭으로 승격(선정_실험실 워크로그 참고).
       { label: "선정 실험실", href: "/selection-lab", Icon: IconFlask },
+      { label: "타임머신 실험실", href: "/timemachine-lab", Icon: IconScenes },
       // 2026-10-09 신설 — 레터 탭(하나의 이슈를 여러 관점으로 엮은 묶음 레터) 입력·검수·발행. 옛 "AI 레터"(/letters)와 다른 기능.
       { label: "이슈 레터", href: "/issue-letters", Icon: IconPen },
     ],
@@ -276,6 +284,7 @@ function SidebarContent({
 
 export function Sidebar() {
   const router = useRouter();
+  const { open: openLab } = usePromptLab();
   const pathname = usePathname();
   const [open, setOpen] = useState<Record<string, boolean>>(
     Object.fromEntries(MENU_GROUPS.map((g) => [g.title, true]))
@@ -287,7 +296,8 @@ export function Sidebar() {
     open,
     setOpen,
     onNavigate: (href: string) => {
-      router.push(href);
+      if (href === "/timemachine-lab") openLab("timemachine");
+      else router.push(href);
       setMobileOpen(false);
     },
     onClose: () => setMobileOpen(false),

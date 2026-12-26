@@ -280,13 +280,13 @@ export function PromptTextLab({
   }, [input]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, embedded, onClose]);
 
   const handleListScroll = () => {
     const el = listRef.current;

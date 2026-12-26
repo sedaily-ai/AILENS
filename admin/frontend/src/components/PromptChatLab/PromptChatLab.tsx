@@ -381,13 +381,13 @@ export function PromptChatLab({
   }, [input]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, embedded, onClose]);
 
   /** 사이드바 "새 대화" — 지금 화면을 초기 상태로 되돌린다. 서버에 빈
    *  스레드를 미리 만들진 않는다 — 첫 메시지를 보낼 때(send()) 만든다,

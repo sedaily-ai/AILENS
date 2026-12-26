@@ -1,0 +1,209 @@
+{
+  "examples": [
+    {
+      "id": "kick",
+      "label": "안정환의 오른발",
+      "question": "공이 발에 닿는 순간을 크게 보면 더 긴장되나요?",
+      "focus": 1,
+      "article": {
+        "id": "02100311.20020619000010101",
+        "title": "4,700만이 이룬 쾌거",
+        "date": "2002-06-19",
+        "page": 1,
+        "url": "https://ailens.sedaily.ai/timemachine-newspaper/img/2002/06/20020619.jpg",
+        "body": "전반 5분 한국팀은 페널티킥을 얻어내며 승기를 잡는 듯 했으나 키커로 나선 안정환의 오른발 슛이\n이탈리아 골키퍼 잔루이지 부폰의 손에 막혀"
+      },
+      "frames": [
+        {
+          "line": 5,
+          "text": "전반 5분 한국팀은 페널티킥을 얻어내며 승기를 잡는 듯 했으나 키커로 나선 안정환의 오른발 슛이",
+          "caption": "키커는 안정환.",
+          "art": "IT22",
+          "other": "",
+          "quote": null
+        },
+        {
+          "line": 5,
+          "text": "전반 5분 한국팀은 페널티킥을 얻어내며 승기를 잡는 듯 했으나 키커로 나선 안정환의 오른발 슛이",
+          "caption": "오른발을 휘둘렀다.",
+          "art": "IT23",
+          "other": "FIX1",
+          "quote": null
+        },
+        {
+          "line": 5,
+          "text": "이탈리아 골키퍼 잔루이지 부폰의 손에 막혀",
+          "caption": "잔루이지 부폰의 손에 막혔다.",
+          "art": "IT33",
+          "other": "",
+          "quote": null
+        }
+      ]
+    },
+    {
+      "id": "coach",
+      "label": "두 감독의 한마디",
+      "question": "감독의 말이 눈에 잘 들어오나요?",
+      "focus": 0,
+      "article": {
+        "id": "02100311.20020625000010102",
+        "title": "오늘 요코하마 티켓 딴다",
+        "date": "2002-06-25",
+        "page": 1,
+        "url": "https://ailens.sedaily.ai/timemachine-newspaper/img/2002/06/20020625.jpg",
+        "body": "거스 히딩크 감독은 24일 \"유럽에 대한 두려움은 없다\"면서 \"독일을 꺾고 결승에 가겠다\"\n푀일러 독일대표팀 감독은 \"준비는 끝났다.\n25일 오후8시30분 상암동 서울월드컵 경기장"
+      },
+      "frames": [
+        {
+          "line": 4,
+          "text": "거스 히딩크 감독은 24일 \"유럽에 대한 두려움은 없다\"면서 \"독일을 꺾고 결승에 가겠다\"",
+          "caption": "독일을 꺾고 결승에 가겠다",
+          "art": "B06",
+          "other": "A023",
+          "quote": "거스 히딩크 감독"
+        },
+        {
+          "line": 5,
+          "text": "푀일러 독일대표팀 감독은 \"준비는 끝났다.",
+          "caption": "준비는 끝났다.",
+          "art": "POR3",
+          "other": "",
+          "quote": "푀일러 독일대표팀 감독"
+        },
+        {
+          "line": 3,
+          "text": "25일 오후8시30분 상암동 서울월드컵 경기장",
+          "caption": "6월 25일 오후 8시 30분, 상암.",
+          "art": "DE21",
+          "other": "",
+          "quote": null
+        }
+      ]
+    },
+    {
+      "id": "goal",
+      "label": "승부차기 마지막 한 발",
+      "question": "공이 골문을 가르기 전, 얼마나 기다리면 좋을까요?",
+      "focus": 1,
+      "article": {
+        "id": "02100311.20020623000010101",
+        "title": "4강 기적… 결승도 간다",
+        "date": "2002-06-23",
+        "page": 1,
+        "url": "https://ailens.sedaily.ai/timemachine-newspaper/img/2002/06/20020623.jpg",
+        "body": "승부차기 마지막 키커로 나선 홍명보\n공이 스페인 문전을 가르는 순간\n광주월드컵경기장은 우뢰와 같은 함성으로 되덮였다"
+      },
+      "frames": [
+        {
+          "line": 7,
+          "text": "승부차기 마지막 키커로 나선 홍명보",
+          "caption": "마지막 키커는 홍명보.",
+          "art": "T011",
+          "other": "",
+          "quote": null
+        },
+        {
+          "line": 7,
+          "text": "공이 스페인 문전을 가르는 순간",
+          "caption": "공이 스페인 골문을 가른 순간,",
+          "art": "T012",
+          "other": "",
+          "quote": null
+        },
+        {
+          "line": 7,
+          "text": "광주월드컵경기장은 우뢰와 같은 함성으로 되덮였다",
+          "caption": "경기장이 함성으로 뒤덮였다.",
+          "art": "T013",
+          "other": "",
+          "quote": null
+        }
+      ]
+    },
+    {
+      "id": "clap",
+      "label": "상암의 박수",
+      "question": "세 번째 컷에서 손인사가 선명하게 보이나요?",
+      "focus": 2,
+      "article": {
+        "id": "02100311.20020626000010102",
+        "title": "5천만 한마음 잘싸웠다",
+        "date": "2002-06-26",
+        "page": 1,
+        "url": "https://ailens.sedaily.ai/timemachine-newspaper/img/2002/06/20020626.jpg",
+        "body": "6만5,000여 관중들의 아낌없는 성원의 박수\n박수에 손을 들어 인사하고 있다"
+      },
+      "frames": [
+        {
+          "line": 12,
+          "text": "6만5,000여 관중들의 아낌없는 성원의 박수",
+          "caption": "관중이 박수를 보냈다.",
+          "art": "T041",
+          "other": "A031",
+          "quote": null
+        },
+        {
+          "line": 12,
+          "text": "박수에 손을 들어 인사하고 있다",
+          "caption": "",
+          "art": "T042",
+          "other": "A032",
+          "quote": null
+        },
+        {
+          "line": 12,
+          "text": "박수에 손을 들어 인사하고 있다",
+          "caption": "선수들은 손을 들어 답했다.",
+          "art": "T043",
+          "other": "A033",
+          "quote": null
+        }
+      ]
+    },
+    {
+      "id": "bow",
+      "label": "1995년 추석, 화면 속 큰절",
+      "question": "부모의 표정을 어느 거리에서 보여줄까요?",
+      "focus": 2,
+      "article": {
+        "id": "02100311.19950908000010101",
+        "title": "歲時풍속에도 첨단바람",
+        "date": "1995-09-08",
+        "page": 1,
+        "body": "동생은 인터넷에서 형의 파일을 받았고 비록 화면이 거칠었지만 柳군의 부모는 PC모니터에서 약 1분간 動화상으로 꿈에도 그리던 아들의모습을보고 목소리도 들었다. 柳군의 부모는 아들이 큰절을 올리는 장면에서 끝내눈시울을 붉히고 말았다.",
+        "url": "https://ailens.sedaily.ai/timemachine-newspaper/img/1995/09/19950908.jpg"
+      },
+      "frames": [
+        {
+          "line": 5,
+          "text": "아들이 큰절을 올리는 장면",
+          "caption": "아들이 큰절을 올렸다.",
+          "art": "bowA01",
+          "other": "bowB01",
+          "quote": null
+        },
+        {
+          "line": 5,
+          "text": "부모는 PC모니터에서 약 1분간",
+          "caption": "부모는 약 1분간 모니터를 지켜봤다.",
+          "art": "bowA02",
+          "other": "bowB02",
+          "quote": null
+        },
+        {
+          "line": 5,
+          "text": "눈시울을 붉히고",
+          "caption": "끝내 눈시울을 붉혔다.",
+          "art": "bowA03",
+          "other": "bowB03",
+          "quote": null
+        }
+      ]
+    }
+  ],
+  "style": {
+    "version": "print-v1",
+    "base": "Produce ORIGINAL sequential narrative art for a prestige Korean documentary webtoon. Transfer ONLY the printmaking style of the two reference prints. Do not transplant people, scarves, setting or architecture. Premium, kinetic hand-inked Korean {genre} manhwa crossed with a fine vintage woodblock risograph. Muted ivory handmade paper, dense deep Prussian blue contours and beautiful large ink shadows, punchy vermilion red, small ochre highlights, very restrained muted teal. Clean bold readable silhouettes, short expressive carved lines, intentional fine dry speckled halftone in shadows only. Do not obscure eyes or gestures with grunge. Real adult proportions, elegant precise hands, grounded body mechanics, expressive and distinct Korean faces, authentic period clothing. Use strong foreshortening, controlled negative space, cinematic asymmetry. Story beats must be intelligible at phone width. No extraneous details. No lettering, words, numbers, logos, glyphs, captions, speech bubbles or headlines: all type is added separately. No clipping, montage, mockup, border decoration or fake paper edge. No plastic, photo, CGI, wet shine, AI gradient glow or digital airbrush.",
+    "one": "Draw ONE full-bleed horizontal scene to all four edges of the canvas, no panels, no margins. One moment only."
+  }
+}
