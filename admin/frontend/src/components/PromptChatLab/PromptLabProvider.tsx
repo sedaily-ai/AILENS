@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 /* 프롬프트 실험(PromptLab) 전역 상태 — 2026-09-24 신설. 사용자 요청:
    "4개 유형에 대해서... 동시에 작업도 되는건가요?? ... 근본적으로..
@@ -38,6 +38,7 @@ export const TABS = [
   { id: "webtoon", label: "웹툰" },
   { id: "podcast", label: "팟캐스트" },
   { id: "video", label: "영상" },
+  { id: "timemachine", label: "타임머신" },
 ] as const;
 
 export type PromptLabCategory = (typeof TABS)[number]["id"];
@@ -64,30 +65,80 @@ export function usePromptLab(): PromptLabContextValue {
   return ctx;
 }
 
-export function PromptLabProvider({ children }: { children: React.ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [category, setCategoryState] = useState<PromptLabCategory>(DEFAULT_CATEGORY);
-  const [visited, setVisited] = useState<Set<PromptLabCategory>>(() => new Set());
-  // setState 안에서 "지금 category"를 즉시 읽어야 하는데(open()이 인자
-  // 없이 호출될 때) 클로저가 stale해질 수 있어(useChatLabThread.ts의
-  // threadIdRef와 같은 이유) ref로 최신값을 같이 들고 있는다.
-  const categoryRef = useRef<PromptLabCategory>(DEFAULT_CATEGORY);
+// Give the entire overlay one history entry. Switching tabs must never add a
+// second Back step or discard the filters on the page behind it.
+function categoryFrom(id: unknown) {
+  return TABS.find((tab) => tab.id === id)?.id;
+}
 
-  const setCategory = useCallback((next: PromptLabCategory) => {
+function updateEntry(category: PromptLabCategory) {
+  const url = new URL(window.location.href);
+  const { history } = window;
+  const active = categoryFrom(history.state?.lensPromptLab);
+  if (!active && url.searchParams.get("panel") === "chat") {
+    // A bookmarked link needs a closed version of the current page underneath.
+    url.searchParams.delete("panel");
+    url.searchParams.delete("tab");
+    history.replaceState(null, "", url);
+  }
+  url.searchParams.set("panel", "chat");
+  url.searchParams.set("tab", category);
+  if (active) {
+    history.replaceState({ lensPromptLab: category }, "", url);
+  } else {
+    history.pushState({ lensPromptLab: category }, "", url);
+  }
+}
+
+export function PromptLabProvider({ children }: { children: React.ReactNode }) {
+  const [initial] = useState(() =>
+    typeof window === "undefined" ? undefined : categoryFrom(window.history.state?.lensPromptLab)
+  );
+  const [isOpen, setIsOpen] = useState(!!initial);
+  const [category, setCategoryState] = useState<PromptLabCategory>(initial ?? DEFAULT_CATEGORY);
+  const [visited, setVisited] = useState<Set<PromptLabCategory>>(() => new Set(initial ? [initial] : []));
+  const categoryRef = useRef<PromptLabCategory>(initial ?? DEFAULT_CATEGORY);
+  const closing = useRef(false);
+
+  const activate = useCallback((next: PromptLabCategory) => {
     categoryRef.current = next;
     setCategoryState(next);
     setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+    setIsOpen(true);
   }, []);
 
-  const open = useCallback(
-    (next?: PromptLabCategory) => {
-      setIsOpen(true);
-      setCategory(next ?? categoryRef.current);
-    },
-    [setCategory]
-  );
+  const setCategory = useCallback((next: PromptLabCategory) => {
+    if (closing.current) return;
+    updateEntry(next);
+    activate(next);
+  }, [activate]);
 
-  const close = useCallback(() => setIsOpen(false), []);
+  const open = useCallback((next?: PromptLabCategory) => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get("panel") === "chat" ? categoryFrom(params.get("tab")) : undefined;
+    setCategory(next ?? requested ?? categoryRef.current);
+  }, [setCategory]);
+
+  const close = useCallback(() => {
+    if (closing.current) return;
+    if (categoryFrom(window.history.state?.lensPromptLab)) {
+      closing.current = true;
+      window.history.back();
+    } else {
+      setIsOpen(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const restore = (event: PopStateEvent) => {
+      closing.current = false;
+      const next = categoryFrom(event.state?.lensPromptLab);
+      if (next) activate(next);
+      else setIsOpen(false);
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [activate]);
 
   return (
     <PromptLabContext.Provider value={{ isOpen, category, visited, open, close, setCategory }}>

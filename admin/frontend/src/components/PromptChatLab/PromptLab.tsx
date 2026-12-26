@@ -1,8 +1,16 @@
 "use client";
 
+import { useEffect } from "react";
+import dynamic from "next/dynamic";
+import { adminApi } from "@/lib/adminClient";
 import { PromptChatLab } from "./PromptChatLab";
 import { PromptTextLab } from "./PromptTextLab";
+import { PromptLabBar } from "./PromptLabBar";
 import { TABS, usePromptLab } from "./PromptLabProvider";
+
+const TimemachineLab = dynamic(() => import("@/app/(authenticated)/timemachine-lab/Lab"), {
+  loading: () => <p className="p-6 text-sm">타임머신 실험실을 여는 중입니다.</p>,
+});
 
 /* 프롬프트 실험 — 4포맷 탭(2026-09-22 신설). 사용자 요청: "지금 웹툰은
    완성이 되어있는데... 웹툰 프롬프트쪽을 활용... 상단에 탭 4개를 만들면
@@ -36,6 +44,17 @@ import { TABS, usePromptLab } from "./PromptLabProvider";
 export function PromptLab() {
   const { isOpen, category, visited, setCategory, close } = usePromptLab();
 
+  useEffect(() => {
+    if (!isOpen) return;
+    // The nested reader handles its own Escape. Only one handler owns the shell
+    // even when several previously visited chat panels remain mounted.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) close();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isOpen, close]);
+
   return (
     <aside
       role="dialog"
@@ -46,39 +65,15 @@ export function PromptLab() {
         isOpen ? "opacity-100" : "pointer-events-none opacity-0"
       }`}
     >
-      <div className="ui-divider flex flex-none items-center gap-1 border-b bg-[var(--surface-sunken)] px-3 py-2">
-        <span id="prompt-lab-title" className="sr-only">
-          프롬프트 실험
-        </span>
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setCategory(t.id)}
-            className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition-colors"
-            style={
-              category === t.id
-                ? { background: "var(--surface-card)", color: "var(--text-primary)" }
-                : { color: "var(--text-muted)" }
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-        <div className="flex-1" />
-        <button
-          type="button"
-          onClick={close}
-          className="flex-none rounded-lg p-1.5 text-[var(--text-faint)] transition-colors hover:bg-[var(--surface-card)] hover:text-[var(--text-primary)]"
-          aria-label="닫기"
-          title="닫기"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
+      <PromptLabBar category={category} setCategory={setCategory} close={close} />
       <div className="min-h-0 flex-1">
+        {visited.has("timemachine") && (
+          <div data-lab-scroll className={category === "timemachine" ? "h-full overflow-y-auto overscroll-contain" : "hidden"}>
+            <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">
+              <TimemachineLab search={adminApi.searchBigKinds} />
+            </div>
+          </div>
+        )}
         {visited.has("webtoon") && (
           <div className={category === "webtoon" ? "h-full" : "hidden"}>
             <PromptChatLab open={isOpen} onClose={close} embedded />
