@@ -1,6 +1,7 @@
 'use server';
 
 import { fetchLensCards, loadArticle, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { decemberLetter } from './dec25';
 import { letterTopics } from './letterFeatures';
 import { readingQueue } from './readingQueue';
 
@@ -9,7 +10,7 @@ export async function loadRelay(id: string, seen: string[]) {
   if (typeof id !== 'string' || !Array.isArray(seen) || seen.length > 1500 || seen.some(key => typeof key !== 'string')) return null;
   const cards = await fetchLensCards();
   if (!cards.some(card => card.id === id)) return null;
-  const post = await loadArticle(id);
+  const post = decemberLetter(await loadArticle(id));
   const item = post?.lenses.find(l => l.format === 'letter' || l.label === '레터');
   if (!post || post.id !== id || !item || !(item.paragraphs?.length || item.bullets.length)) return null;
   const toon = post.lenses.find(l => l.format === 'webtoon' || l.label === '웹툰');
@@ -17,7 +18,7 @@ export async function loadRelay(id: string, seen: string[]) {
     id, is_cms:post.is_cms, headline:post.headline, date:post.date, source_url:post.source_url,
     editor_id:'', context:'', cover_image_url:null,
     lenses:[{label:item.label, question:item.question, bullets:item.bullets, paragraphs:item.paragraphs, keywords:item.keywords,
-      panels:item.panels, visuals:item.visuals, inline_focus:item.inline_focus}],
+      illustrations:item.illustrations, panels:item.panels, visuals:item.visuals, inline_focus:item.inline_focus}],
   };
   if (toon?.images?.length) {
     lens.lenses.push({label:'웹툰',format:'webtoon',question:'',bullets:[],images:toon.images});
