@@ -10,6 +10,8 @@ import { metricIn } from '../article/storyDesign';
 import type { LetterGraphics } from '../article/figures/bodyFigure';
 
 import { ChevronDown } from 'lucide-react';
+import { YenExchangeCard } from './YenExchangeCard';
+import { yenPlacement } from './yenPlacement';
 import { InlineWebtoon } from './InlineWebtoon';
 import { PostVote, parseVoteChoices } from './PostVote';
 import { renderInline } from './renderInline';
@@ -262,6 +264,8 @@ export function LetterReadingBody({
           return [node];
         });
         if (blocks.length && !illustrations?.length) content.splice(previewIndex, 0, [preview]);
+        const yenIndex = !relay && on ? yenPlacement(lens, blocks) : null;
+        if (yenIndex !== null) content.splice(yenIndex, 0, [<YenExchangeCard key="yen-20093161" />]);
         return content.flat();
       })()}
     </div>
