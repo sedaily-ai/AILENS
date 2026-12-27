@@ -99,6 +99,7 @@ function LensEditPage() {
     }
     setBusy(true);
     const lenses = (draft.body_inline?.lenses ?? EMPTY_LENSES).map((l) => ({
+      ...l,
       label: l.label,
       question: l.question.trim(),
       bullets: l.bullets.map((b) => b.trim()).filter(Boolean),
@@ -121,6 +122,7 @@ function LensEditPage() {
         key_points: [],
         keywords: [],
         images: [],
+        ...draft.body_inline,
         lenses,
       },
     };

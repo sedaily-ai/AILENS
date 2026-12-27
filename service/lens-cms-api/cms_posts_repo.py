@@ -225,6 +225,8 @@ def _apply_admin_extra(post: Dict[str, Any], admin_extra: Optional[Dict[str, Any
     extra_body = extra.get("body_inline") or {}
     if post["body_inline"].get("images"):
         post["body_inline"]["images"] = _images_with_caption_flags(post["body_inline"]["images"], extra_body.get("images") or [])
+    if "my_lens_card" in extra_body:
+        post["body_inline"]["my_lens_card"] = extra_body["my_lens_card"]
     post["body_inline"]["category"] = extra_body.get("category")
     # 하위 카테고리(2026-10-01 신설) — category와 같은 자리, 같은 병합 규칙.
     post["body_inline"]["subcategory"] = extra_body.get("subcategory")

@@ -20,19 +20,50 @@ const entries = [
   },
 ] as const;
 
-export type MyLensEntry = typeof entries[number];
+export type MyLensEntry = {
+  articleId: string;
+  slug: string;
+  anchorId: string;
+  card: string;
+  label: string;
+  context?: string;
+  basis: string;
+  question: string;
+};
 
 export function myLensPlacement(
-  lens: { id: string; source_url: string | null },
+  lens: { id: string; source_url: string | null; my_lens_card?: string },
   blocks: readonly { type: string; text?: string }[],
 ) {
-  const entry = entries.find(e => lens.id.normalize('NFC') === e.slug
-    && lens.source_url === 'https://www.sedaily.com/article/' + e.articleId);
-  if (!entry || blocks.some(b => b.type !== 'lead' && b.type !== 'p')) return null;
-  const matches = blocks.map(b => b.text?.includes(entry.after) ?? false);
-  const index = matches.indexOf(true) + 1;
-  if (index !== entry.paragraph || matches.lastIndexOf(true) !== index - 1) return null;
+  const slug = lens.id.normalize('NFC');
+  const articleId = lens.source_url?.match(/^https:\/\/www\.sedaily\.com\/article\/(\d{8})$/)?.[1];
+  if (!articleId || !blocks.length || blocks.some(b => !['lead', 'p'].includes(b.type) || !b.text?.trim())) return null;
+  const registered = entries.find(e => slug === e.slug && articleId === e.articleId);
+  const choice = lens.my_lens_card;
   const length = (list: typeof blocks) => list.reduce((n,b) => n + (b.text?.length ?? 0), 0);
-  const position = length(blocks.slice(0,index)) / length(blocks);
-  return position >= 0.4 && position <= 0.65 ? {index, entry} : null;
+  const total = length(blocks);
+  if (registered) {
+    if (choice !== undefined && choice !== registered.card) return null;
+    const matches = blocks.map(b => b.text?.includes(registered.after) ?? false);
+    const index = matches.indexOf(true) + 1;
+    const position = length(blocks.slice(0,index)) / total;
+    if (index !== registered.paragraph || matches.lastIndexOf(true) !== index - 1
+        || position < 0.4 || position > 0.65) return null;
+    return {index, entry: registered};
+  }
+  // 신규 기사는 편집자 선택과 MY LENS의 기사 별칭·번호·카드 등록이 모두 필요하다.
+  const template = entries.find(e => e.card === choice);
+  if (!template || !/^\d{4}-\d{2}-\d{2}-[가-힣A-Za-z0-9-]+$/.test(slug)
+      || entries.some(e => e.slug === slug || e.articleId === articleId)) return null;
+  const entry: MyLensEntry = {
+    slug, articleId, card: template.card, anchorId: 'my-lens-' + articleId,
+    label: template.label, basis: template.basis, question: template.question,
+  };
+  if (blocks.length <= 3) return {index: blocks.length, entry};
+  let offset = 0;
+  for (const [i, block] of blocks.entries()) {
+    offset += block.text?.length ?? 0;
+    if (offset / total >= 0.4 && offset / total <= 0.65) return {index: i + 1, entry};
+  }
+  return null;
 }

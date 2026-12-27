@@ -116,6 +116,7 @@ export interface CmsLensItem {
 }
 
 export interface CmsLens {
+  my_lens_card?: string;
   id: string;
   editor_id: string;
   headline: string;
