@@ -41,7 +41,9 @@ export function MyLensPicker({text, source, selected, onChange}: Props) {
           <p className="mt-1">{current.question}</p>
           {!matches.includes(current) && <p role="alert">추천과 다른 카드입니다. 기사 주제와 비교 기준을 확인하세요.</p>}
           {!valid && <p role="alert">서울경제 원문 기사 주소가 없거나 형식이 맞지 않아 카드가 표시되지 않습니다.</p>}
-          <p className="mt-2 text-xs">저장 후 MY LENS에 기사와 카드가 등록되고 본문 배치 조건이 맞아야 독자에게 보입니다.</p>
+          <p className="mt-2 text-xs">{current.id === "fx-jpy"
+            ? "발행 후 MY LENS 정기 갱신 때 자동으로 연결됩니다. 일반 문단으로 구성된 레터에만 계산 카드가 표시됩니다."
+            : "MY LENS에 기사와 카드가 등록되고 본문 배치 조건이 맞아야 독자에게 보입니다."}</p>
         </div>
       )}
     </fieldset>

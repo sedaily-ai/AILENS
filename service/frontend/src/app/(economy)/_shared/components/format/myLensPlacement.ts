@@ -1,8 +1,9 @@
+import { originalYen, yenChoice } from '@/shared/lib/content/yenLetters';
+
 // 편집자가 원문과 카드의 비교 기준을 대조한 기사만 등록한다.
 const entries = [
   {
-    articleId: '20093161', card: 'fx-jpy', anchorId: 'yen-20093161',
-    slug: '2026-09-20-금리-올리고도-엔저-연휴-때-엔화-매수하나',
+    ...originalYen, card: 'fx-jpy', anchorId: 'yen-20093161',
     paragraph: 4, after: '156엔대로의 하락이 그 사례입니다',
     label: '기사 속 환율과 엔화 환전',
     context: '기사에서 158엔대에서 156엔대로 내린 환율은 1달러당 엔화 값입니다.',
@@ -40,6 +41,7 @@ export function myLensPlacement(
   if (!articleId || !blocks.length || blocks.some(b => !['lead', 'p'].includes(b.type) || !b.text?.trim())) return null;
   const registered = entries.find(e => slug === e.slug && articleId === e.articleId);
   const choice = lens.my_lens_card;
+  if ((choice === 'fx-jpy' || registered?.card === 'fx-jpy') && !yenChoice(articleId,slug,choice)) return null;
   const length = (list: typeof blocks) => list.reduce((n,b) => n + (b.text?.length ?? 0), 0);
   const total = length(blocks);
   if (registered) {
