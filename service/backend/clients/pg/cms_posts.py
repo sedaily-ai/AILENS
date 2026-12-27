@@ -335,6 +335,10 @@ def get_published_post_by_slug(slug: str, channel: Optional[str] = None) -> Opti
             pub_row["body_paragraphs"] = []
             post = _row_to_post(pub_row)
             post["body_inline"]["lenses"] = _fetch_lens_items(cur, pub_id, admin_extra)
+            extra = json.loads(admin_extra) if isinstance(admin_extra, str) else admin_extra
+            body = (extra or {}).get("body_inline") or {}
+            if "my_lens_card" in body:
+                post["body_inline"]["my_lens_card"] = body["my_lens_card"]
             return post
 
         fmt = _CHANNEL_TO_FORMAT.get(channel) if channel else None

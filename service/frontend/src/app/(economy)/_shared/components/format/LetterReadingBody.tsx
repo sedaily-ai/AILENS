@@ -10,8 +10,8 @@ import { metricIn } from '../article/storyDesign';
 import type { LetterGraphics } from '../article/figures/bodyFigure';
 
 import { ChevronDown } from 'lucide-react';
-import { YenExchangeCard } from './YenExchangeCard';
-import { yenPlacement } from './yenPlacement';
+import { MyLensArticleCard } from './MyLensArticleCard';
+import { myLensPlacement } from './myLensPlacement';
 import { InlineWebtoon } from './InlineWebtoon';
 import { PostVote, parseVoteChoices } from './PostVote';
 import { renderInline } from './renderInline';
@@ -263,9 +263,14 @@ export function LetterReadingBody({
           }
           return [node];
         });
-        if (blocks.length && !illustrations?.length) content.splice(previewIndex, 0, [preview]);
-        const yenIndex = !relay && on ? yenPlacement(lens, blocks) : null;
-        if (yenIndex !== null) content.splice(yenIndex, 0, [<YenExchangeCard key="yen-20093161" />]);
+        const hasPreview = blocks.length > 0 && !illustrations?.length;
+        if (hasPreview) content.splice(previewIndex, 0, [preview]);
+        const placement = !relay && on ? myLensPlacement(lens, blocks) : null;
+        if (placement) {
+          const {index, entry} = placement;
+          const offset = hasPreview && previewIndex < index ? 1 : 0;
+          content.splice(index + offset, 0, [<MyLensArticleCard key={entry.anchorId} entry={entry} />]);
+        }
         return content.flat();
       })()}
     </div>

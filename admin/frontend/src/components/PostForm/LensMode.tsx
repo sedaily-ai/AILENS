@@ -1,5 +1,6 @@
 "use client";
 
+import { MyLensPicker } from "./MyLensPicker";
 import { useEffect, useRef, useState } from "react";
 import { DatePickerField } from "@/components/DatePickerField";
 import { CoverImageField } from "@/components/CoverImageField";
@@ -350,6 +351,15 @@ export function LensMode({ value, body, patch, patchBody }: ModeProps) {
                 onChange={(v) => patchLens(tab, { paragraphs: v })}
                 rows={10}
                 placeholder={"첫 문단\n\n두 번째 문단"}
+              />
+            )}
+
+            {tab === 0 && (
+              <MyLensPicker
+                text={[value.headline, value.subtitle, ...(lens.paragraphs ?? [])].join(" ")}
+                source={value.source_url}
+                selected={body.my_lens_card}
+                onChange={(my_lens_card) => patchBody({ my_lens_card })}
               />
             )}
 

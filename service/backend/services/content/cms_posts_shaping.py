@@ -151,7 +151,11 @@ def shape_lens(post: Dict[str, Any]) -> Dict[str, Any]:
     """"오늘의 이슈, 4가지 시선" 슬롯. body_inline.lenses 의 4개 출력 포맷(레터/웹툰/팟캐스트/영상)을 담는다."""
     b = post.get("body_inline") or {}
     lenses = [_shape_lens_item(item) for item in (b.get("lenses") or [])]
+    choice = b.get("my_lens_card")
+    if choice not in ("fx-jpy", "basket-fruit"):
+        choice = "none"
     return {
+        **({"my_lens_card": choice} if "my_lens_card" in b else {}),
         "id": post["slug"],
         "editor_id": post.get("editor_id") or DEFAULT_EDITOR,
         "headline": post.get("headline") or "",

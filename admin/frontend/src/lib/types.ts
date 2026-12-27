@@ -353,6 +353,7 @@ export interface CmsImage {
 }
 
 export interface CmsPostBody {
+  my_lens_card?: string;
   body: string[];
   // 리치텍스트 에디터(Tiptap) 결과물. 있으면 렌더러가 이걸 우선하고 body[] 는
   // 무시한다 — AI 레터(daily_letters)는 여전히 body[] + 마커 방식이라 이 필드가
