@@ -11,6 +11,7 @@ import { lensPath } from '@ailens/domain';
 import { seoHeadline } from '@ailens/domain';
 import { categoryForDataLabel, displayCategoryLabel } from '@ailens/domain';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
+import { decemberLetter } from './components/article/dec25';
 import { letterFeature } from './components/article/letterFeatures';
 import { LensViewClient } from './LensViewClient';
 import { resolveShareImages, type ShareImages } from '@/shared/lib/seo/share/shareImage';
@@ -25,7 +26,7 @@ import { SITE_URL } from '@/shared/constants/site';
 type RouteParams = { year: string; month: string; day: string; slug: string };
 
 // 같은 서버 렌더의 metadata와 본문이 단건 응답과 오류 판정을 공유한다.
-const findLens = cache(loadArticle);
+const findLens = cache(async (slug: string) => decemberLetter(await loadArticle(slug)));
 
 /** 검색·공유용 대표 이미지. 후보는 기사 원 사진(운영 CDN) → 카드/웹툰 컷 순이며 RSS(buildRssFeed)와 같은 우선순위다.
  *  cover_image_url만 쓰면 웹툰 컷이 들어가 검색·공유 미리보기가 만화 컷이 된다.

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { validPanel } from '@/shared/lib/content/letterPanel';
 import { LetterPanelView } from './LetterPanelView';
 import { renderEvidenceLine, LetterFigure } from './LetterFigure';
@@ -85,11 +86,18 @@ export function LetterReadingBody({
         const focusIndex = focus ? blocks.findIndex(block =>
           block.type === 'p' && block.text === focus.anchor && focusParts(block.text, focus.text)
         ) : -1;
-        const metricIndex = graphic || panels.length || leadFigure || visuals.some(Boolean) || focusIndex >= 0 ? -1 : blocks.findIndex(block =>
+        const illustrations = l.illustrations;
+        const metricIndex = illustrations?.length || graphic || panels.length || leadFigure || visuals.some(Boolean) || focusIndex >= 0 ? -1 : blocks.findIndex(block =>
           block.type === 'p' && metricIn(block.text) !== undefined
         );
         const rendered = blocks.map((b, bi) => {
         if (b.type === 'p' || b.type === 'lead') {
+          const illustration = illustrations?.find(item => item.text === b.text);
+          if (illustration) {
+            return <Image key={bi} src={`/letters/20261225/${illustration.file}`} unoptimized
+              width={720} height={illustration.height} alt={b.text}
+              style={{ display: 'block', width: '100%', height: 'auto', marginBlock: '1.5rem' }} />;
+          }
           const beat = graphic?.beats?.find(item => item.text === b.text);
           if (beat) return <div key={bi}>{beat.content}</div>;
           if (bi === metricIndex) {
@@ -253,7 +261,7 @@ export function LetterReadingBody({
           }
           return [node];
         });
-        if (blocks.length) content.splice(previewIndex, 0, [preview]);
+        if (blocks.length && !illustrations?.length) content.splice(previewIndex, 0, [preview]);
         return content.flat();
       })()}
     </div>
