@@ -2,26 +2,36 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { ArrowUpRight, ArrowRight, ArrowLeft, Search, X, Newspaper } from 'lucide-react';
-import { series, cardImage } from './memoryCardData';
+import { directory, withPublished } from './published';
+import { series as initial, cardImage } from './memoryCardData';
 import { MemoryNav } from '@/features/news-feed';
 import { sources, sceneImage } from '@/features/news-feed/components/memory/data/dialStories';
 import { journey } from './journey';
 import s from './journey.module.css';
 
 const covers = ['eras/1999','cinema','living-room','ballpark','eras/1998','ramen','eras/2009','eras/2002'];
-const all = series.flatMap(group => group.cards).sort((a,b)=>a.dateISO.localeCompare(b.dateISO));
-type Story = typeof all[number];
+type Story = typeof initial[number]['cards'][number];
 const issue = (date:string) => '/timemachine/result#date='+date;
 const asset = (path:string) => '/timemachine/'+path+'.webp';
-const years: Record<string,number> = {};
-for (const card of all) {
-  const year = card.dateISO.slice(0,4);
-  years[year] = (years[year] ?? 0) + 1;
-}
-
 export function JourneyHome() {
+  const [series, setSeries] = useState(initial);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(directory+'catalog.json', {signal:controller.signal,cache:'no-store'})
+      .then(r=>r.ok ? r.json() : [])
+      .then(data=>setSeries(withPublished(data)))
+      .catch(()=>{/* Keep the bundled archive when the CDN is unavailable. */});
+    return ()=>controller.abort();
+  }, []);
+  const all = series.flatMap(group => group.cards).sort((a,b)=>a.dateISO.localeCompare(b.dateISO));
+  const years: Record<string,number> = {};
+  for (const card of all) {
+    const year = card.dateISO.slice(0,4);
+    years[year] = (years[year] ?? 0) + 1;
+  }
+
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState(-1);
   const needle = query.trim().toLowerCase();
@@ -33,7 +43,7 @@ export function JourneyHome() {
   const stops = journey(years,birth);
   const picture = sources.get(focusYear);
   const highlights = all.filter(c=>c.dateISO.startsWith(String(focusYear)));
-  const related = series.find(g=>g.cards.some(c=>c.id===highlights[0]?.id));
+  const related = series.find(g=>g.cards.some(c=>c===highlights[0]));
   const [reading,setReading] = useState<{deck: Story[]; pos:number}>({deck:[],pos:0});
   const dialog = useRef<HTMLDialogElement>(null);
   const {deck,pos} = reading;
@@ -57,7 +67,7 @@ export function JourneyHome() {
     const start = entry.cards.reduce((closest,c,i) =>
       Math.abs(Number(c.dateISO.slice(0,4))-focusYear) < Math.abs(Number(entry.cards[closest].dateISO.slice(0,4))-focusYear) ? i : closest,0);
     return <button className={s.cover} key={idx} onClick={()=>open(entry.cards,start)}>
-      {idx === 4 ? <span className={s.snacks}><Image unoptimized width={400} height={500} alt="" src={cardImage(entry.cards[0])}/></span> : <Image unoptimized width={600} height={360} src={asset(covers[idx])} alt="" />}
+      {idx === 4 || !covers[idx] ? <span className={s.snacks}><Image unoptimized width={400} height={500} alt="" src={cardImage(entry.cards[0])}/></span> : <Image unoptimized width={600} height={360} src={asset(covers[idx])} alt="" />}
       <small>{entry.name}　/　{entry.cards.length}장{' · '+entry.cards[start].dateISO.slice(0,4)+'년부터'}</small>
       <strong>{entry.title}</strong>
     </button>;
@@ -126,7 +136,7 @@ export function JourneyHome() {
           </div>
           {!matches.length && <p>일치하는 카드가 없습니다. 다른 주제나 검색어를 선택해 주세요.</p>}
           <div className={s.posters}>{matches.map((c,i)=>
-            <button key={c.id} onClick={()=>open(matches,i)}>
+            <button key={cardImage(c)} onClick={()=>open(matches,i)}>
               <Image unoptimized width={400} height={500} src={cardImage(c)} alt={c.alt}/>
               <small>{c.dateISO}</small><strong>{c.title}</strong>
             </button>)}</div>
@@ -143,7 +153,7 @@ export function JourneyHome() {
         <span aria-live="polite">{pos+1} / {deck.length}</span>
         <button disabled={pos+1===deck.length} onClick={()=>turn(1)} aria-label="다음 카드"><ArrowRight/></button>
         <button onClick={()=>dialog.current?.close()} aria-label="닫기"><X/></button></div>
-      {story && <article key={story.id}>
+      {story && <article key={cardImage(story)}>
         <small>서울경제 기사 기반 AI 삽화</small>
         <h2>{story.title}</h2>
         <div className={s.actions}>

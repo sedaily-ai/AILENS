@@ -75,4 +75,4 @@ export const seriesForTopic = (topic?: string) =>
   topic ? series.filter(item => item.topic === topic) : series;
 
 export const cardImage = (card: { id: string; image?: string }) =>
-  '/timemachine/cards/' + (card.image ?? card.id) + '.webp';
+  card.image?.startsWith('/timemachine-newspaper/cards/') ? card.image : '/timemachine/cards/' + (card.image ?? card.id) + '.webp';

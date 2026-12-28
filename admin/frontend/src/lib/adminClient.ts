@@ -164,7 +164,15 @@ function cachedGet<T>(key: string, run: () => Promise<T>): Promise<T> {
   return store(run());
 }
 
+export type ReviewCard = {
+  token: string; url: string; topic: string; title: string; id: string; dateISO: string;
+  status?: string; source?: string; text?: string; alt?: string;
+};
 export const adminApi = {
+  reviewCards: (query: URLSearchParams) =>
+    request<{ cards: ReviewCard[]; total: number; etag: string }>(`/admin/timemachine-cards?${query}`),
+  decideCard: (data: Record<string, unknown>) =>
+    request<{ ok: boolean }>("/admin/timemachine-cards", { method: "POST", body: JSON.stringify(data) }),
   // Auth
   login: (password: string) =>
     request<LoginResponse>("/admin/login", {
