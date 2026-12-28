@@ -28,6 +28,7 @@ from routes import (
     prompts,
     quiz,
     selection,
+    timemachine_cards,
     video_lab,
 )
 from routes.webtoon import generate as webtoon_generate
@@ -108,6 +109,8 @@ HANDLERS: dict[str, tuple] = {
     "POST /admin/media/zip": (media.handle_zip_download, True),
     # 용어 퀴즈 (2026-08-09)
     "POST /admin/quiz": (quiz.handle_create, True),
+    "GET /admin/timemachine-cards": (timemachine_cards.list_cards, True),
+    "POST /admin/timemachine-cards": (timemachine_cards.decide, True),
     "GET /admin/quiz": (quiz.handle_list, True),
     "GET /admin/quiz/{id}": (quiz.handle_get, True),
     "PUT /admin/quiz/{id}": (quiz.handle_update, True),

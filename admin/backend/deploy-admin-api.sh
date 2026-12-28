@@ -112,6 +112,7 @@ mkdir -p "$BUILD_DIR"
 # 런타임 소스만 (tests 제외).
 cp handler.py auth.py __init__.py openai_image.py "$BUILD_DIR/"
 cp -r routes shared "$BUILD_DIR/"
+grep '^TIMEMACHINE_\(ASSETS\|NEWSPAPER\)_BUCKET=' "$SCRIPT_DIR/../../config/resources.env" > "$BUILD_DIR/card_buckets.env"
 cp -r "$COMMON_DIR" "$BUILD_DIR/"   # common/http.py · common/errors.py (CORS 중립 코어)
 cp "$WEBTOON_IMAGE_MODULE" "$BUILD_DIR/"   # pipelines/common/webtoon_image.py (위 주석 참고)
 cp "$SCRIPT_DIR/../../pipelines/common/webtoon_contract.py" "$BUILD_DIR/"
