@@ -7,7 +7,7 @@ import { LensPreviewSection } from './sections/LensPreviewSection';
 
 // 서버에서 지면과 대체 기사 둘 다 못 받았을 때만 실행한다.
 // 정상 홈에는 추가 요청이 없고, 발행 취소된 글을 브라우저 저장소에 남기지 않는다.
-export function RecoverHomeFeed({ intro, paperDates }: { intro?: ReactNode; paperDates?: string[] }) {
+export function RecoverHomeFeed({ intro, paperDates, afterLead }: { intro?: ReactNode; afterLead?: ReactNode; paperDates?: string[] }) {
   const [posts, setPosts] = useState<CmsLens[] | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -28,7 +28,7 @@ export function RecoverHomeFeed({ intro, paperDates }: { intro?: ReactNode; pape
   }, [attempt]);
 
   if (posts?.length) {
-    return <LensPreviewSection initialItems={posts} paperDates={paperDates} intro={intro} />;
+    return <LensPreviewSection initialItems={posts} paperDates={paperDates} intro={intro} afterLead={afterLead} />;
   }
 
   return (
@@ -43,6 +43,7 @@ export function RecoverHomeFeed({ intro, paperDates }: { intro?: ReactNode; pape
           </button>
         )}
       </div>
+      {afterLead}
     </>
   );
 }

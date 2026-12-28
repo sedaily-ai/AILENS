@@ -6,7 +6,7 @@ import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 import { LensPreviewSection } from "./sections/LensPreviewSection";
 import { LatestGridSection } from "./sections/LatestGridSection";
 import type { ReactNode } from "react";
-import { LivingSlot } from "./sections/LivingSlot";
+import { LivingSlot, useLivingFeed } from "./sections/LivingSlot";
 import { RecoverHomeFeed } from "./RecoverHomeFeed";
 
 interface Props {
@@ -34,7 +34,9 @@ export function NewsFeedTab({
   homeIntro,
   topBanner,
 }: Props) {
-  const intro = <>{homeIntro}<LivingSlot /></>;
+  // 지면 탭이 바뀌어도 같은 기준일과 수치를 유지한다.
+  const feed = useLivingFeed();
+  const afterLead = <LivingSlot feed={feed} />;
   const archiveItems = initialArchiveItems ?? [];
 
   // 홈 배경 — 흰색 대신 아주 옅은 미색(2026-12-16 시안 B). 지면(#f5f1e8)과 같은 색온도로 이어지게 한다.
@@ -66,12 +68,12 @@ export function NewsFeedTab({
              */}
             {initialLensPosts?.length ? (
               <div style={{ paddingBottom: 'clamp(36px, 4.4vw, 52px)' }}>
-                <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={intro} />
+                <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={homeIntro} afterLead={afterLead} />
               </div>
             ) : archiveItems.length ? (
-              <>{intro}<LatestGridSection items={archiveItems} /></>
+              <>{homeIntro}<LatestGridSection items={archiveItems} />{afterLead}</>
             ) : (
-              <RecoverHomeFeed intro={intro} paperDates={paperDates} />
+              <RecoverHomeFeed intro={homeIntro} afterLead={afterLead} paperDates={paperDates} />
             )}
           </div>
 

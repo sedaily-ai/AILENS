@@ -6,6 +6,8 @@ export interface LivingCard {
   title: string;
   source: string;
   unit: string;
+  basis: string;
+  image?: string;
   note: string;
   action: string;
   href: string;
@@ -13,15 +15,15 @@ export interface LivingCard {
 
 export const LIVING_CARDS: LivingCard[] = [
   {
-    key: 'yen', category: '환전', title: '일본 여행 · 100엔', source: '한국은행 ECOS',
+    key: 'yen', category: '환전', title: '100엔을 바꾸려면?', basis: '100엔당', image: '/living/japan.svg', source: '한국은행 ECOS',
     unit: '원', note: '매매기준율 · 환전 수수료 제외',
-    action: '여행 예산 계산하고 메모하기',
+    action: '내 여행 예산 계산하기',
     href: 'https://my.sedaily.ai/?topic=fx&card=fx-jpy&from=ailens',
   },
   {
-    key: 'yellowtail', category: '제철 수산물', title: '방어 한 마리 최저 위판가', source: '해양수산부',
+    key: 'yellowtail', category: '제철 수산물', title: '방어 한 마리 최저가는?', basis: '마리당 최저 위판가', image: '/living/fish.svg', source: '해양수산부',
     unit: '원', note: '포항수협 판매1과 · 활어 · 규격 ‘대’',
-    action: '방어 시세와 5년 흐름 보기',
+    action: '방어 시세와 관측일 보기',
     href: 'https://my.sedaily.ai/yellowtail',
   },
 ];
