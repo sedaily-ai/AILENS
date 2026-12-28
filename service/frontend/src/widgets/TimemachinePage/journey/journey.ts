@@ -1,0 +1,13 @@
+import { sources } from '@/features/news-feed/components/memory/data/dialStories';
+
+export const milestones = [0,7,13,19,25,30,40,50,60];
+
+export function journey(counts: Record<string,number>, birth: number | null) {
+  const available = [...new Set([...sources.keys(),...Object.keys(counts).map(Number)])]
+    .sort((a,b)=>a-b);
+  const last = available[available.length-1];
+  const stops = birth === null ? [1960,1988,1995,2002,2009,2018,last] :
+    [...milestones.map(offset=>birth+offset),last];
+  const years = [...new Set(stops)].filter(y=>available.includes(y));
+  return { available, years, last };
+}
