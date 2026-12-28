@@ -68,7 +68,7 @@
 .actions{gap:3px 12px}.actions a{font-size:14px}
 .reader{max-height:100dvh}
 }
-.snacks{display:block;aspect-ratio:1.55;background:url(/timemachine/covers.webp) .32% 33.44% / 408% 408%}
+.snacks{display:block;aspect-ratio:1.55;overflow:hidden;position:relative;background:#eee1c9}
 .page{--ink:#1a323d;--paper:#f9f5ea;--accent:#a3321d}
 .journey .gallery{margin:0;height:clamp(410px,38vw,510px)}
 .journey .gallery:after{background:linear-gradient(90deg,#061729bf,transparent 72%),linear-gradient(0deg,#071622eb,transparent 64%)}
@@ -126,3 +126,5 @@
   .cover small{font-size:12px}
   .track{min-width:0}
 }
+
+.cover .snacks img{position:absolute;width:100%;height:auto;aspect-ratio:auto;top:-33%}

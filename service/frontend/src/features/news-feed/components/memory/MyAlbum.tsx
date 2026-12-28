@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronLeft, ChevronRight, PenLine, Plus, Send, Maximize2 } from 'lucide-react';
+import { MemoryNav } from './MemoryNav';
+import { ChevronLeft, ChevronRight, PenLine, Plus, Send, Maximize2 } from 'lucide-react';
 import { newspaperPreviewUrl, newspaperThumbUrl } from '../birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '../birthday/lib/useBirthdayToday';
 import type { Journey } from './data/journeys';
@@ -114,13 +115,7 @@ export function MyAlbum() {
   const closeShare = useCallback(() => setSharing(false), []);
 
   return <div className={a.root} data-single={rows.length === 1 || undefined}>
-    <header className={a.head}>
-      <Link href="/timemachine" className={a.brand}><ArrowLeft size={17} />서울경제 <small>타임머신</small></Link>
-      <nav>
-        <Link href={MEMORY_PATHS.collections}>컬렉션</Link>
-        <Link href={MEMORY_PATHS.drawer} aria-current="page">내 보관함</Link>
-      </nav>
-    </header>
+    <MemoryNav current="vault" />
 
     <section className={a.profile}>
       <span key={level} className={`${styles.wax} ${a.seal}`} aria-label={level ? `수집가 Lv.${level}` : '아직 인장 없음'}>{level ? `Lv.${level}` : '—'}</span>
