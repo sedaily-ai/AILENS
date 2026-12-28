@@ -6,6 +6,7 @@ import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 import { LensPreviewSection } from "./sections/LensPreviewSection";
 import { LatestGridSection } from "./sections/LatestGridSection";
 import type { ReactNode } from "react";
+import { LivingSlot } from "./sections/LivingSlot";
 import { RecoverHomeFeed } from "./RecoverHomeFeed";
 
 interface Props {
@@ -33,6 +34,7 @@ export function NewsFeedTab({
   homeIntro,
   topBanner,
 }: Props) {
+  const intro = <>{homeIntro}<LivingSlot /></>;
   const archiveItems = initialArchiveItems ?? [];
 
   // 홈 배경 — 흰색 대신 아주 옅은 미색(2026-12-16 시안 B). 지면(#f5f1e8)과 같은 색온도로 이어지게 한다.
@@ -64,12 +66,12 @@ export function NewsFeedTab({
              */}
             {initialLensPosts?.length ? (
               <div style={{ paddingBottom: 'clamp(36px, 4.4vw, 52px)' }}>
-                <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={homeIntro} />
+                <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={intro} />
               </div>
             ) : archiveItems.length ? (
-              <LatestGridSection items={archiveItems} />
+              <>{intro}<LatestGridSection items={archiveItems} /></>
             ) : (
-              <RecoverHomeFeed intro={homeIntro} paperDates={paperDates} />
+              <RecoverHomeFeed intro={intro} paperDates={paperDates} />
             )}
           </div>
 
