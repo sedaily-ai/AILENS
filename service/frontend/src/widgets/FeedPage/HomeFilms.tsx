@@ -33,7 +33,12 @@ export function HomeFilms({ compact = false }: { compact?: boolean }) {
           >
             <span className={styles.name}>{item.name}</span>
             <strong>{item.title}</strong>
-            <span className={styles.play}><Play size={13} fill="currentColor" aria-hidden /> {item.duration}</span>
+            <span className={styles.play}>
+              <Play size={13} fill="currentColor" aria-hidden />
+              {!compact && '영상 보기'}
+              <span>{item.duration}</span>
+            </span>
+            {!compact && <span className={styles.thumbnail} aria-hidden />}
           </button>
         );
         if (compact || item.id === 'guide') return video;
