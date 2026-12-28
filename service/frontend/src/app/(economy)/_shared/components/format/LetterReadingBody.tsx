@@ -96,7 +96,7 @@ export function LetterReadingBody({
         if (b.type === 'p' || b.type === 'lead') {
           const illustration = illustrations?.find(item => item.text === b.text);
           if (illustration) {
-            return <Image key={bi} src={`/letters/20261225/${illustration.file}`} unoptimized
+            return <Image key={bi} src={`/letters/${illustration.edition ?? '20261225'}/${illustration.file}`} unoptimized
               width={720} height={illustration.height} alt={b.text}
               style={{ display: 'block', width: '100%', height: 'auto', marginBlock: '1.5rem' }} />;
           }
@@ -263,7 +263,7 @@ export function LetterReadingBody({
           }
           return [node];
         });
-        const hasPreview = blocks.length > 0 && !illustrations?.length;
+        const hasPreview = blocks.length > 0 && !illustrations?.some(item => item.includesComic !== false);
         if (hasPreview) content.splice(previewIndex, 0, [preview]);
         const placement = !relay && on ? myLensPlacement(lens, blocks) : null;
         if (placement) {

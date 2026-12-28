@@ -90,7 +90,7 @@ export interface LetterPanel {
 
 export interface CmsLensItem {
   /** 웹 특집에서 검증된 문단을 대신하는 도해와 창작 3컷. */
-  illustrations?: { text: string; file: string; height: number }[];
+  illustrations?: { edition?: string; includesComic?: boolean; text: string; file: string; height: number }[];
   panels?: LetterPanel[];
   visuals?: LetterVisual[];
   inline_focus?: { anchor: string; text: string };
