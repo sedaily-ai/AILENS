@@ -10,8 +10,8 @@ export function MemoryShell({
 }) {
   return (
     <div className={memoryRootClass}>
+      {(current === 'collections' || current === 'vault') && <MemoryNav current={current} />}
       <main id="main-content" tabIndex={-1} className={memoryPageClass}>
-        {(current === 'collections' || current === 'vault') && <MemoryNav current={current} />}
         {children}
       </main>
     </div>

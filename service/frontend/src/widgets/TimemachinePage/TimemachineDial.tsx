@@ -6,7 +6,7 @@ import { ChevronDown, Pause, Play, ArrowLeft, ArrowRight, Check, ChevronLeft, Ch
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
-import { CurationShelf, useDrawer } from '@/features/news-feed';
+import { CurationShelf, MemoryNav, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
 import { frontArticleHref } from '@/features/news-feed/components/birthday/lib/birthdayFrontPage';
@@ -153,6 +153,10 @@ export function TimemachineDial() {
   // 결과 화면에서 돌아오면 연도 카드 사이의 날짜도 그대로 복원한다.
   useEffect(() => {
     function restore() {
+      if (location.hash === '#memory-cards' || location.hash === '#journey') {
+        location.replace('/timemachine/memories' + location.hash);
+        return;
+      }
       if (location.hash === '#find') {
         if (sheet.current?.parentElement?.offsetWidth) {
           setDraftDay(issues[0][0]);
@@ -438,18 +442,9 @@ export function TimemachineDial() {
 
   return (
     <main id="main-content" className={s.root}>
-      <header className={s.head}>
-        <Link href="/" className={s.brand}>
-          <ArrowLeft size={17} />
-          서울경제 <small><span className={s.wideTitle}>그때 그 시절</span><span className={s.phoneTitle}>타임머신</span></small>
-        </Link>
-        <nav>
-          <Link href="/timemachine/collections">컬렉션</Link>
-          <Link href="/timemachine/my">내 보관함</Link>
-        </nav>
-      </header>
+      <MemoryNav current="maker" />
 
-      <section className={s.dial} data-still={still} aria-label="연도 다이얼">
+      <section id="dial" className={s.dial} data-still={still} aria-label="연도 다이얼">
         <div className={s.landscape} data-print={print} data-annual={annual ? year : undefined}>
           <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: artwork }}>
             {print && <div className={s.street}>
@@ -784,8 +779,8 @@ export function TimemachineDial() {
 
       </section>
 
-      <section id="curation" className={s.shelf}>
-        <div className={s.shelfHead}>
+      <section className={s.shelf}>
+        <div id="curation" className={s.shelfHead}>
           <h2>컬렉션</h2>
           <Link href="/timemachine/collections">
             전체 보기 <ArrowRight />

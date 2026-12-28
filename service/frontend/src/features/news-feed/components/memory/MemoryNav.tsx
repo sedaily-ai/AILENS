@@ -1,38 +1,29 @@
-import { ArrowLeft, Archive, Users } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { MEMORY_PATHS } from './data/memoryRoutes';
-import styles from './memory.module.css';
+import styles from './memoryNav.module.css';
 
-type Current = 'maker' | 'collections' | 'vault';
+const tabs = [
+  ['maker', '날짜 찾기', MEMORY_PATHS.maker],
+  ['memories', '그때 그 시절', MEMORY_PATHS.memories],
+  ['collections', '컬렉션', MEMORY_PATHS.collections],
+  ['vault', '내 보관함', MEMORY_PATHS.drawer],
+] as const;
 
-/** 타임머신 하위 화면의 상단 내비게이션 — 컬렉션 · 내 보관함(메인 아래 구역). 브랜드를 누르면 타임머신 메인으로 돌아간다. */
-export function MemoryNav({ current, date }: { current: Current | 'result'; date?: string }) {
-  const items: Array<{ key: 'collections' | 'vault'; label: string; href: string }> = [
-    { key: 'collections', label: '컬렉션', href: MEMORY_PATHS.collections },
-    { key: 'vault', label: '내 보관함', href: MEMORY_PATHS.drawer },
-  ];
-  const icons = { collections: Users, vault: Archive };
+type Current = typeof tabs[number][0];
+
+export function MemoryNav({ current }: { current: Current }) {
   return (
-    <nav className={styles.nav} aria-label="타임머신">
-      <Link href={date ? MEMORY_PATHS.maker + '#year=' + date : MEMORY_PATHS.maker} aria-label="타임머신 메인으로" className={styles.cabinetBrand}>
-        <ArrowLeft size={18} />
-        서울경제 <small>타임머신</small>
+    <header className={styles.header} data-dark={current === 'vault' || undefined}>
+      <Link className={styles.brand} href="/" aria-label="서울경제 AI LENS 홈">
+        <ArrowLeft size={17} aria-hidden="true" />서울경제 <small>타임머신</small>
       </Link>
-      {items.map((item) => {
-        const Icon = icons[item.key];
-        return (
-          <Link
-            key={item.key}
-            href={item.href}
-            prefetch={false}
-            className={styles.navLink}
-            aria-current={item.key === current ? 'page' : undefined}
-          >
-            <Icon size={20} />
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
+      <nav aria-label="타임머신 메뉴">
+        {tabs.map(([key, name, href]) => (
+          <Link key={key} href={href} prefetch={false}
+            aria-current={key === current ? 'page' : undefined}>{name}</Link>
+        ))}
+      </nav>
+    </header>
   );
 }

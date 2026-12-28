@@ -2,10 +2,10 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowUpRight, ArrowRight, ArrowLeft, Search, X, Newspaper } from 'lucide-react';
 import { series, cardImage } from './memoryCardData';
-import { TimemachineDial } from '../TimemachineDial';
+import { MemoryNav } from '@/features/news-feed';
 import { sources, sceneImage } from '@/features/news-feed/components/memory/data/dialStories';
 import { journey } from './journey';
 import s from './journey.module.css';
@@ -21,18 +21,7 @@ for (const card of all) {
   years[year] = (years[year] ?? 0) + 1;
 }
 
-function watchHash(refresh:()=>void) {
-  window.addEventListener('hashchange', refresh);
-  return () => window.removeEventListener('hashchange', refresh);
-}
-const showDial = () => /^#(dial$|find$|curation$|year=|date=|shelf=)/.test(location.hash);
-
 export function JourneyHome() {
-  const classic = useSyncExternalStore(watchHash,showDial,()=>false);
-  return classic ? <TimemachineDial/> : <Journey/>;
-}
-
-function Journey() {
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState(-1);
   const needle = query.trim().toLowerCase();
@@ -68,22 +57,15 @@ function Journey() {
     const start = entry.cards.reduce((closest,c,i) =>
       Math.abs(Number(c.dateISO.slice(0,4))-focusYear) < Math.abs(Number(entry.cards[closest].dateISO.slice(0,4))-focusYear) ? i : closest,0);
     return <button className={s.cover} key={idx} onClick={()=>open(entry.cards,start)}>
-      {idx === 4 ? <span className={s.snacks}/> : <Image unoptimized width={600} height={360} src={asset(covers[idx])} alt="" />}
+      {idx === 4 ? <span className={s.snacks}><Image unoptimized width={400} height={500} alt="" src={cardImage(entry.cards[0])}/></span> : <Image unoptimized width={600} height={360} src={asset(covers[idx])} alt="" />}
       <small>{entry.name}　/　{entry.cards.length}장{' · '+entry.cards[start].dateISO.slice(0,4)+'년부터'}</small>
       <strong>{entry.title}</strong>
     </button>;
   };
   return <main className={s.page} id="main-content">
+    <MemoryNav current="memories" />
     <div className={s.wrap}>
-      <header className={s.head}>
-        <Link href="/" className={s.brand}>서울경제 <span>타임머신</span></Link>
-        <nav aria-label="타임머신 메뉴">
-          <a href="#dial">날짜 찾기</a>
-          <Link href="/timemachine/collections">컬렉션</Link>
-          <Link href="/timemachine/my">내 보관함</Link>
-        </nav>
-      </header>
-      <section aria-label="나의 시대 여행" className={s.journey}>
+      <section id="journey" aria-label="나의 시대 여행" className={s.journey}>
         <div className={s.gallery}>
           <Image unoptimized fill loading="eager" key={focusYear}
             src={picture ? sceneImage(focusYear) : asset('living-room')} alt="" />
@@ -125,10 +107,10 @@ function Journey() {
         </div>
         {birth!==null && !stops.available.includes(birth) && <p className={s.notice}>{birth}년 자료가 없어 {stops.years[0]}년부터 표시합니다.</p>}
       </section>
-      <section aria-label="주제별 카드뉴스" id="memory-cards">
+      <section aria-label="추천 카드뉴스" id="memory-cards">
         <div className={s.paper}>
           <h2>어떤 기억을 찾으세요?</h2>
-          <label><Search size={20}/><input type="search" aria-label="카드뉴스 검색" value={query}
+          <label><Search size={20}/><input type="search" aria-label="추천 카드뉴스 검색" value={query}
             onChange={e=>setQuery(e.target.value)} placeholder="라면, 미니홈피, 야구장…"/></label>
         </div>
         <div className={s.tabs} role="group" aria-label="주제 선택">
@@ -153,6 +135,7 @@ function Journey() {
       <footer className={s.foot}>서울경제 기사와 지면을 바탕으로 AI로 그린 삽화입니다. 당시 모습과 다를 수 있습니다.</footer>
     </div>
     <dialog className={s.reader} ref={dialog} aria-label="카드뉴스 읽기" onKeyDown={e=>{
+      e.stopPropagation();
       if(e.key==="ArrowLeft") turn(-1);
       if(e.key==='ArrowRight') turn(1);
     }} onClose={()=>setReading({deck:[],pos:0})}>
