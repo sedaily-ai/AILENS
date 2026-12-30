@@ -7,7 +7,7 @@ import { useAuth } from "@/entities/user";
 
 export function UserMenu() {
   const router = useRouter();
-  const { user, isLoading, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -22,11 +22,7 @@ export function UserMenu() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  if (isLoading) {
-    return <div className="w-8 h-8" />;
-  }
-
-  // Not logged in - show login button
+  // 로그인 여부를 확인하는 동안(isLoading)에도 "로그인"을 처음부터 보여 준다. 로그인한 사람은 확인이 끝나면 프로필로 바뀐다.
   if (!isAuthenticated || !user) {
     return (
       <button

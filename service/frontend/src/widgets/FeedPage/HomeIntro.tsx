@@ -6,7 +6,7 @@ import { FrontStory, BirthEditionDialog, BirthdayInvitation } from '@/features/n
 import { CAST, homePitchOf, portraitOf } from '@/features/character-chat';
 import { MomentPicker } from '@/features/onboarding';
 import type { AskAs, ToneOption } from '@/features/onboarding';
-import { CharacterPicker } from './CharacterPicker';
+import { CharacterPicker } from '@/widgets/CharacterPicker';
 
 // 홈 소개 영역 — 캐릭터 선택 상태를 들고 질문창(onboarding)과 캐릭터 선택 버튼(character-chat)을 이어 준다.
 // 두 feature 는 서로 import 할 수 없어서 이 위젯이 조립한다.

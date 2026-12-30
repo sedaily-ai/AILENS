@@ -17,6 +17,7 @@ import {
 } from '@/shared/constants/lensPerspectives';
 import type { ReadingItem } from './components/article/readingQueue';
 import { ArticlePageShell } from '@/widgets/ArticlePageShell';
+import { LensAiPanel } from '@/widgets/LensAiPanel';
 import { GoogleIcon } from '@/shared/ui/icons/SocialShareIcons';
 import { ArticleShareButton } from '@/shared/ui/article/ArticleShareButton';
 import { ArticleFontSizeControl } from '@/shared/ui/article/ArticleFontSizeControl';
@@ -167,6 +168,8 @@ export function LensViewClient({
           show={activeFormat === 'letter'}
           accent={READING_ACCENT}
         />
+        {/* 오른쪽 AI LENS 창(≥1240px) — 목차 버튼 아래에 고정한다. */}
+        <aside className="ai-host"><LensAiPanel key={lens.id} story={{ id: lens.id, title: lens.headline }} /></aside>
 
         <div className="lw">
           <header className="edition-head">

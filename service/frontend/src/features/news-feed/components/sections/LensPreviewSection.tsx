@@ -1,6 +1,5 @@
 'use client';
 
-import { trackEvent } from '@/shared/lib/tracking/trackEvent';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import Image from 'next/image';
@@ -436,7 +435,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   };
 
   return (
-    <section className={variant === 'home' ? 'lz-home' : undefined} style={{ padding: variant === 'home' ? 'clamp(14px, 2vw, 22px) 0 0' : 'clamp(28px, 4vw, 40px) 0 0' }}>
+    <section className={variant === 'home' ? 'lz-home' : undefined} style={{ padding: variant === 'home' ? 0 /* 위 간격은 바로 위 캐러셀의 아래 여백이 정한다 */ : 'clamp(28px, 4vw, 40px) 0 0' }}>
       <style>{`
         /* 지면 탭 — 세리프 라벨 + 잉크색 밑줄, 미끄러지는 인디케이터
            (2026-09-30 최종 정리). */
@@ -469,15 +468,11 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-np-title { display: block; font-family: 'Noto Serif KR', serif; font-weight: 900; font-size: clamp(30px, 4.6vw, 46px); line-height: 1; letter-spacing: .12em; color: ${PAPER.ink}; }
         .lz-orn { display: inline-block; margin: 0 .8em; font-size: 8px; vertical-align: 2px; letter-spacing: 0; color: ${PAPER.meta}; }
         .lz-np-sub { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; letter-spacing: .22em; color: ${PAPER.meta}; }
-        .lz-mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 0; margin-bottom: 0; position: relative;
+        .lz-mast { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 6px 0; margin-bottom: 0; position: relative;
           border-top: 2px solid ${PAPER.rule}; border-bottom: 1px solid ${PAPER.rule}; }
         .lz-mast::before { content: ''; position: absolute; left: 0; right: 0; top: -5px; border-top: 1px solid ${PAPER.rule}; }
         .lz-mast-l { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
         .lz-mast > :last-child { justify-self: end; }
-        .lz-mast-bar { justify-self: center; min-width: min(320px, 28vw); padding: 2px 18px; background: ${PAPER.brand}; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-align: center; text-decoration: none; transition: filter .15s ease; }
-        a.lz-mast-bar:hover { filter: brightness(1.15); color: #fff; }
-        a.lz-mast-bar:focus-visible { outline: 2px solid ${PAPER.ink}; outline-offset: 2px; }
-        @media (max-width: 760px) { .lz-mast { grid-template-columns: 1fr auto; } .lz-mast-bar { display: none; } }
         .lz-founded { margin-right: 10px; padding-right: 12px; border-right: 1px solid ${PAPER.hair}; font-size: 11.5px; font-weight: 500; letter-spacing: .02em; color: ${PAPER.meta}; white-space: nowrap; }
         @media (max-width: 1100px) { .lz-founded { display: none; } }
         .lz-mast-link { color: ${PAPER.ink}; font-size: 13.5px; font-weight: 700; text-decoration: none; margin-left: 6px; border-bottom: 1px solid transparent; }
@@ -496,8 +491,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-mode { display: inline-flex; flex: none; margin-bottom: 7px; border: 1px solid ${PAPER.ink}; }
         .lz-mode button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 4px 12px; border: 0; background: transparent; color: ${PAPER.ink}; cursor: pointer; }
         .lz-mode button + button { border-left: 1px solid ${PAPER.ink}; }
-        .lz-mode button.lz-soon { cursor: default; opacity: .45; display: inline-flex; align-items: center; gap: 5px; }
-        .lz-mode button.lz-soon small { font-size: 9px; font-weight: 800; letter-spacing: .06em; }
         .lz-mode button[aria-pressed='true'] { background: ${PAPER.ink}; color: #f5f1e8; }
         .lz-tabs { display: flex; align-items: stretch; gap: 0; margin: 0 0 20px; border-bottom: 1px solid ${PAPER.hair}; overflow-x: auto; scrollbar-width: none; }
         .lz-tabs::-webkit-scrollbar { display: none; }
@@ -677,7 +670,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         ${LOOKS[look].css?.(PAPER) ?? ''}
         /* 휴대폰과 작은 태블릿은 오늘의 기사부터 읽고 아래에서 에디터 요약을 펼친다. */
         @media screen and (max-width: 899px) {
-          .lz-home > header, .lz-home .lz-np, .lz-home .lz-mode:has(.lz-soon) { display:none; }
+          .lz-home .lz-np { display:none; }
           .lz-home .lz-paper { display:flex; flex-direction:column; reading-flow:flex-visual; }
           .lz-home .lz-mast { padding:1px 0; gap:4px; }
           .lz-home .lz-mast > :last-child { gap:0 !important; }
@@ -716,13 +709,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         intro ?? null
       )}
 
-      {variant === 'home' && (
-      <header style={{ marginBottom: 12, borderTop: '1px solid #e5e7eb' }}>
-        {/* 데이트라인을 "오늘의 지면" 라벨과 한 줄로 합쳐 히어로 이미지 이전의 줄 수를 줄인다. */}
-        {/* 헤더 타이포 — 제목("오늘의 이슈, 4가지 시선")은 검색·정체성 때문에 작은 머리글(kicker)로 유지하고, 페인포인트→해결 한 줄(세리프)을 주 카피로 둔다. 핵심 단어만 앰버 밑줄로 강조한다. */}
-      </header>
-      )}
-
       <div
         id={variant === 'home' ? 'paper' : undefined}
         className={homePaper ? `lz-paper ${styles.front}` : 'lz-paper'}
@@ -738,14 +724,21 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           color: PAPER.ink,
         }}
       >
-        {/* 홈 지면은 제호 양쪽에 면수와 창간일을 배치한다. */}
+        {/* 홈 지면은 제호 오른쪽에 창간일만, 지난 지면은 왼쪽에 면수만 둔다. */}
         <div className="lz-np" aria-hidden>
-          <span className="lz-ear lz-ear-l">
-            <span className="lz-ear-k">{viewDay ? '지난 지면' : '오늘의 지면'}</span>
-            <span className="lz-ear-v">{SECTIONS.length}개 면 · 기사 {SECTIONS.reduce((n, _s, i) => n + Math.min(4, pickSection(allItems, i).length), 0)}건</span>
-          </span>
+          {!homePaper && (
+            <span className="lz-ear lz-ear-l">
+              <span className="lz-ear-k">{viewDay ? '지난 지면' : '오늘의 지면'}</span>
+              <span className="lz-ear-v">{SECTIONS.length}개 면 · 기사 {SECTIONS.reduce((n, _s, i) => n + Math.min(4, pickSection(allItems, i).length), 0)}건</span>
+            </span>
+          )}
           <span className="lz-np-center">
-            <span className="lz-np-title">LENS</span>
+            <span className="lz-np-title">
+              {/* 서울경제 대표 로고 원본(sedaily.com). 장식이라 대체 글은 비운다. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {homePaper && <img src="/sedaily-symbol.png" alt="" width={127} height={228} draggable={false} className={styles.symbol} />}
+              LENS
+            </span>
             {!homePaper && <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>}
           </span>
           {homePaper && (
@@ -760,8 +753,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             {/* 실제 날짜를 제목으로 사용해 날짜를 넘겨도 제목이 맞도록 한다. 화면에는 지면처럼 연도까지 쓴 날짜를 보인다. */}
             <h2 className="lz-kick"><span className="sr-only">{paperTitle(viewDay ?? hero?.date)}</span><span aria-hidden>{fullPaperDate(viewDay ?? hero?.date)}</span></h2>
           </div>
-          {/* 날짜 띠 가운데 파란 막대 — 실제 지면의 sedaily.com 띠 */}
-          <a className="lz-mast-bar" href="https://www.sedaily.com" target="_blank" rel="noopener" aria-label="서울경제 홈페이지(sedaily.com) 새 창으로 열기" onClick={() => trackEvent('home_mast_sedaily', {})}>sedaily.com</a>
           {/* 지난 지면 목록 페이지로 이동하는 "전체 보기 →" 링크. /paper는 리다이렉트라 전환 중 빈 화면이 비치므로 지면 날짜로 직접 이동한다. 날짜 이동은 해당 페이지에서 한다. */}
           <div className="flex items-center flex-shrink-0" style={{ gap: 6 }}>
             {/* 실제 서울경제 지면의 날짜 띠 오른쪽 창간일 표기 */}
@@ -818,14 +809,13 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         ) : (
           <p className="lz-bundle-label">묶음 1면<span className="lz-bundle-sub"> · 여러 기사를 한 주제로 묶은 이야기</span></p>
         )}
-          <div className="lz-mode" role="group" aria-label="보기 방식">
-            <button type="button" aria-pressed={paperMode === 'single'} onClick={() => setPaperMode('single')}>{homePaper ? '기사별' : '1건'}</button>
-            {BUNDLE_OPEN ? (
+          {/* 묶음을 열기 전에는 보기 방식 선택을 보이지 않는다. */}
+          {BUNDLE_OPEN && (
+            <div className="lz-mode" role="group" aria-label="보기 방식">
+              <button type="button" aria-pressed={paperMode === 'single'} onClick={() => setPaperMode('single')}>{homePaper ? '기사별' : '1건'}</button>
               <button type="button" aria-pressed={paperMode === 'bundle'} onClick={() => setPaperMode('bundle')}>묶음</button>
-            ) : (
-              <button type="button" className="lz-soon" disabled aria-disabled="true" title="곧 공개돼요">묶음<small>{homePaper ? '준비 중' : 'COMING SOON'}</small></button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {paperMode === 'bundle' ? (

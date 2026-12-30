@@ -27,13 +27,13 @@ export function HomeSideBar({
   railLimit?: number;
 }) {
   // 따라다니는 레일: 안에서 따로 스크롤되지 않게 하고, 레일이 화면보다 길면 "아래가 화면 아래에 닿을 때까지 같이 스크롤된 뒤 고정"되도록
-  // sticky의 top을 계산한다(top = min(헤더 아래 76px, 화면높이 - 레일높이 - 16px), 길면 음수). 짧으면 헤더 아래에 붙는다.
+  // sticky의 top을 계산한다(top = min(헤더 아래(메뉴 줄 기준 76px + 서울경제 줄), 화면높이 - 레일높이 - 16px), 길면 음수). 짧으면 헤더 아래에 붙는다.
   const ref = useRef<HTMLElement>(null);
-  const [top, setTop] = useState(76);
+  const [fitTop, setFitTop] = useState<number | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setTop(Math.min(76, Math.round(window.innerHeight - el.offsetHeight - 16)));
+    const update = () => setFitTop(Math.round(window.innerHeight - el.offsetHeight - 16));
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
@@ -53,7 +53,7 @@ export function HomeSideBar({
         gap: 28,
         // 스크롤을 따라다닌다. 레일이 화면보다 길면 안에서만 스크롤(스크롤바 숨김)해 아래가 잘리지 않게 한다.
         position: 'sticky',
-        top,
+        top: fitTop === null ? 'calc(76px + var(--hdr-mast, 0px))' : `min(calc(76px + var(--hdr-mast, 0px)), ${fitTop}px)`,
         alignSelf: 'start',
         ...style,
       }}

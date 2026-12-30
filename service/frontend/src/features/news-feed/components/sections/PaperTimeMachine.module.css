@@ -307,3 +307,12 @@
   to { visibility: visible; opacity: 1; }
 }
 @keyframes arrive { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+
+.film {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #000;
+}

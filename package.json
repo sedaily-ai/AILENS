@@ -9,7 +9,7 @@
     "service/frontend"
   ],
   "scripts": {
-    "build:packages": "npm run build --workspace @ailens/domain --if-present"
+    "build:packages": "npm run build --workspace @ailens/domain && npm run build --workspace @ailens/api-client && npm run build --workspace @ailens/auth"
   },
   "engines": {
     "node": ">=22"

@@ -70,7 +70,8 @@ export function useReadingRelay(root: string) {
     const marker = tail.current;
     if (!marker || !entries.length) return;
     const main = marker.closest('main');
-    const sync = () => main?.toggleAttribute('data-in-relay', marker.getBoundingClientRect().top < 100);
+    const header = document.querySelector<HTMLElement>('.hdr-paper');
+    const sync = () => main?.toggleAttribute('data-in-relay', marker.getBoundingClientRect().top < (header?.offsetHeight ?? 57) + 43);
     sync();
     window.addEventListener('scroll',sync,{passive:true});
     if (jump.current) {

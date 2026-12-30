@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
 import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
@@ -11,12 +12,12 @@ import { Header } from "@/widgets/Header";
 // Feature Tab Components
 import { NewsFeedTab } from "@/features/news-feed";
 import { SkyBackdrop } from "@/features/onboarding";
-import { HomeIntro } from "./HomeIntro";
 import { HomePreview, useHomePreview } from "./HomePreview";
-import { HomeFilms } from "./HomeFilms";
-import { pickTopArticle } from "@/shared/lib/content/topArticle";
-import { lensPath } from "@ailens/domain";
+import { ServiceCarousel } from "./ServiceCarousel";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
+
+// 질문창·뉴스 습관 투표·오늘의 1면 카드 묶음. 2026-12-29 홈에서 뺐고(사용자 결정) 로컬 시안(HomePreview)에서만 쓴다.
+const HomeIntro = dynamic(() => import("./HomeIntro").then((m) => m.HomeIntro));
 
 interface Props {
   selectedGroup: MbtiGroupId;
@@ -39,10 +40,8 @@ export function FeedPage({
   const [showSearch, setShowSearch] = useState(false);
 
   const { edition, controls } = useHomePreview();
-  const top = initialLensPosts ? pickTopArticle(initialLensPosts) : null;
-  const intro = <HomeIntro top={edition === 'original' ? top : null} formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined} />;
   const preview = edition !== 'original' && initialLensPosts?.length
-    ? <HomePreview edition={edition} posts={initialLensPosts}>{intro}</HomePreview>
+    ? <HomePreview edition={edition} posts={initialLensPosts}><HomeIntro top={null} /></HomePreview>
     : null;
 
   // 옛 주소 정리(2026-10-19 기능 다이어트). 옛 홈 서랍·'나의 DNA(준비 중)' 탭은 제거됐다.
@@ -103,8 +102,7 @@ export function FeedPage({
         {/* 피드 - NewsFeedTab 컴포넌트 */}
         {(
           <NewsFeedTab
-            topBanner={preview ?? <HomeFilms />}
-            homeIntro={preview ? null : intro}
+            topBanner={preview ?? <ServiceCarousel />}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
             initialLensPosts={initialLensPosts}

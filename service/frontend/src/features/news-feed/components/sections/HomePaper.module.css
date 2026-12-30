@@ -1,7 +1,7 @@
 /* 홈 기본 지면에만 적용한다. 지난 지면 전용 화면과 다른 조판 시안은 제외한다. */
 .front {
   --paper-blue: #194975;
-  scroll-margin-top: 76px;
+  scroll-margin-top: calc(76px + var(--hdr-mast, 0px));
 }
 
 .front :global(.lz-tab.is-active),
@@ -31,6 +31,15 @@
 .front :global(.sp-second:hover .sp-second-h),
 .front :global(.sp-side-top:hover .sp-side-h) {
   color: var(--paper-blue);
+}
+
+/* 제호 앞 서울경제 로고 — 크기는 LENS 글자 크기를 따라간다. */
+.symbol {
+  display: inline-block;
+  width: auto;
+  height: .84em;
+  margin-right: calc(.2em + 2px);
+  vertical-align: -.09em;
 }
 
 @media (min-width: 900px) {
@@ -71,13 +80,6 @@
 
   .front :global(.lz-mast) { padding: 4px 0; }
   .front :global(.lz-kick) { font-size: 15px; letter-spacing: -.02em; }
-  .front :global(.lz-mast-bar) {
-    min-width: 0;
-    padding: 2px 32px;
-    font-size: 13px;
-    letter-spacing: .06em;
-    background: var(--paper-blue);
-  }
   .front :global(.lz-step) { width: 34px; height: 34px; border-color: #a29e95; }
   .front :global(.lz-step:disabled) { opacity: .45; }
 

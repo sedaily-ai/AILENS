@@ -56,7 +56,7 @@ export const LENS_VIEW_CSS = `
         @media (min-width: 1100px) {
           .tools-inline { display: none !important; }
           .rail-host { display: block; position: absolute; top: 0; bottom: 0; left: calc(50% - 360px - 120px); width: 76px; }
-          .rail { position: sticky; top: 110px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+          .rail { position: sticky; top: calc(110px + var(--hdr-mast, 0px)); display: flex; flex-direction: column; align-items: center; gap: 22px; }
         }
         .rail-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 64px; padding: 6px 0;
           border: none; background: none; cursor: pointer; color: #374151; }
@@ -174,7 +174,7 @@ export const LENS_VIEW_CSS = `
         .lread > blockquote::before { content: '\\201C'; display: block; font-size: 38px; line-height: 0.7; color: var(--lc, #111827); margin-bottom: 8px; }
         .lread-hr { width: 84px; height: 8px; margin: 2.2em auto 0.6em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.6 C 90 1.8, 170 6.6, 280 3.4 S 450 5.8, 560 3.2 S 650 4.6, 698 3.6' fill='none' stroke='%23111827' stroke-opacity='0.26' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; font-size: 0; }
         /* 소제목 — 번호 + 세리프 제목 + 연한 질문(2단). 구획 사이는 여백으로만. */
-        .lread > .lread-sub { scroll-margin-top: 84px; margin-top: 52px; margin-bottom: 18px; }
+        .lread > .lread-sub { scroll-margin-top: calc(84px + var(--hdr-mast, 0px)); margin-top: 52px; margin-bottom: 18px; }
         .lread > .lread-sub + * { margin-top: 0; }
         /* 챕터 번호 알약 "02 / 06"(2026-10-01, 에듀테크식 단계감) — 형식 색 8% 면 + 형식 색 글자. 테두리 없음. */
         .lread-sub .ch-no { display: inline-flex; align-items: baseline; gap: 5px; margin-bottom: 12px; padding: 3px 12px 4px; border-radius: 16px 11px 15px 10px / 11px 16px 10px 15px;
@@ -265,7 +265,7 @@ export const LENS_VIEW_CSS = `
         .fmt-arrow:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
 
         /* 고정 제목 바(57px) + 여유. 형식 바는 더 이상 고정되지 않는다. */
-        .lens-panel { scroll-margin-top: 84px; }
+        .lens-panel { scroll-margin-top: calc(84px + var(--hdr-mast, 0px)); }
 
         @media (prefers-reduced-motion: no-preference) {
           .panel[data-dir='1'] { animation: swap-fwd .24s cubic-bezier(.22,.85,.2,1); }

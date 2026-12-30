@@ -210,6 +210,12 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
           <PaperDateWheel value={sel} first={FIRST_ISSUE} last={date} onChange={(iso) => { setView('date'); setSel(iso); }} colors={colors} />
         )}
       </div>
+      {/* 타임머신 소개 영상. 누르기 전에는 미리보기 그림만 받는다. */}
+      <video className={styles.film} src="/films/time.mp4" poster="/films/time-preview.webp"
+        controls playsInline preload="none" aria-label="타임머신 소개 영상">
+        <track kind="captions" src="/films/time-ko.vtt" srcLang="ko" label="한국어" />
+        <a href="/films/time.mp4">영상 파일 열기</a>
+      </video>
       {birthdayOpen && <BirthEditionDialog home={null} onClose={() => setBirthdayOpen(false)} />}
     </section>
   );

@@ -44,8 +44,8 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
         <div className={styles.strip}>
           <div>
             {data?.value != null ? <strong>{data.value}<em>{card.unit}</em></strong>
-              : <b>{feed === undefined ? '불러오는 중' : data?.through ? '미관측' : '자료 준비 중'}</b>}
-            <p>{data?.context ?? '비교 자료 준비 중'}</p>
+              : (feed === undefined || data?.through) && <b>{feed === undefined ? '불러오는 중' : '미관측'}</b>}
+            {data?.context && <p>{data.context}</p>}
           </div>
           <Trend points={chartPoints(data,card.chart)} card={card}/>
         </div>
@@ -78,7 +78,7 @@ export function useLivingFeed() {
 export function LivingSlot({ feed }: { feed: unknown }) {
   return (
     <section id="living" className={styles.slot} aria-labelledby="living-title">
-      <div className={styles.head}><h2 id="living-title">오늘의 생활경제</h2><span>MY LENS</span></div>
+      <div className={styles.head}><h2 id="living-title">까치의 생활경제</h2><span>MY LENS</span></div>
       <div className={styles.rail}>
         {LIVING_CARDS.map(card => <Starter key={card.key} card={card} feed={feed} />)}
       </div>
