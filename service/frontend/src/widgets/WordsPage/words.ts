@@ -29,6 +29,10 @@ export async function fetchTerms(): Promise<Term[]> {
     fetchCmsPosts('letters', undefined, 100),
     fetchLensPosts(),
   ]);
+  return collectTerms(letters, lenses);
+}
+
+export function collectTerms(letters: Awaited<ReturnType<typeof fetchCmsPosts>>, lenses: Awaited<ReturnType<typeof fetchLensPosts>>) {
   const all = letters.flatMap((l) => {
     const href = letterHref(l.id);
     return (l.keywords ?? []).map((k) => ({ ...k, href }));

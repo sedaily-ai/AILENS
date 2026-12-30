@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Play, X } from 'lucide-react';
 import { BirthEditionDialog, BirthdayDeck } from '@/features/news-feed';
@@ -12,8 +12,25 @@ const FILMS = [
 ] as const;
 
 export function HomeFilms({ compact = false }: { compact?: boolean }) {
-  const [birthday, setBirthday] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const guide = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const player = guide.current;
+    if (!player) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => {
+      if (motion.matches || document.hidden || dialog.current?.open) player.pause();
+      else if (!player.currentTime) void player.play().catch(() => {});
+    };
+    update();
+    motion.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      motion.removeEventListener('change', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+  const [birthday, setBirthday] = useState(false);
   const [film, setFilm] = useState<(typeof FILMS)[number] | null>(null);
 
   return (
@@ -27,6 +44,7 @@ export function HomeFilms({ compact = false }: { compact?: boolean }) {
             aria-label={`${item.name} 영상 재생, ${item.title}, ${item.duration}`}
             className={`${styles.cover} ${styles[item.id]}`}
             onClick={() => {
+              guide.current?.pause();
               setFilm(item);
               dialog.current?.showModal();
             }}
@@ -41,7 +59,13 @@ export function HomeFilms({ compact = false }: { compact?: boolean }) {
             {!compact && <span className={styles.thumbnail} aria-hidden />}
           </button>
         );
-        if (compact || item.id === 'guide') return video;
+        if (!compact && item.id === 'guide') return (
+          <video key={item.id} ref={guide} muted playsInline controls preload="metadata"
+            className={styles.intro} aria-label="LENS 소개 영상" poster="/films/guide-preview.webp" src="/films/guide.mp4">
+            <track kind="captions" src="/films/guide-ko.vtt" srcLang="ko" label="한국어" default />
+          </video>
+        );
+        if (compact) return video;
         return (
           <div key={item.id} className={styles.split}>
             {video}
@@ -54,6 +78,9 @@ export function HomeFilms({ compact = false }: { compact?: boolean }) {
           </div>
         );
       })}
+      {!compact && <Link className={styles.memories} href="/timemachine/memories" prefetch={false}>
+        <strong>타임머신 · 그때 그 시절</strong><span>연도별로 둘러보기 ↗</span>
+      </Link>}
       {birthday && <BirthEditionDialog home={null} onClose={() => setBirthday(false)} />}
       <dialog
         ref={dialog}

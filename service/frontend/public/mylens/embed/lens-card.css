@@ -1,0 +1,62 @@
+/* lens-card.v1 — 질문 카드 한 장의 모양. lens-card.js가 받아 카드 안쪽(shadow DOM)에만 입힌다.
+   바깥 쪽 글꼴·색을 물려받지 않고, 바깥 쪽 모양도 건드리지 않는다. 외부 글꼴·이미지를 부르지 않는다. */
+:host{display:block;margin:20px 0;color:#15314F;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+*{box-sizing:border-box;font:inherit;color:inherit}[hidden]{display:none!important}
+.ask{min-height:44px;padding:8px 16px;border:1px solid #15314F;border-radius:22px;background:#fff;font-weight:700;cursor:pointer;text-align:left}
+.ask span{font-weight:500;color:#44566B}.ask small{margin-left:8px;font-size:13px;font-weight:600;color:#B3261E}
+.box{margin-top:8px;padding:16px;border-radius:12px;background:#F6F7F9}
+.in{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.in button,.act>*{min-height:44px;padding:8px 14px;border:1px solid #C5CCD6;border-radius:8px;background:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.in button[aria-pressed=true]{background:#15314F;border-color:#15314F;color:#fff}
+.in label{display:inline-flex;align-items:center;gap:6px}.in input{width:104px;min-height:44px;padding:8px 10px;border:1px solid #C5CCD6;border-radius:8px;background:#fff;text-align:right}
+.big{margin:14px 0 2px;font-size:24px;line-height:1.35;font-weight:800;letter-spacing:-.02em;white-space:pre-line}.sub,.basis,.example,.note{margin:0 0 6px}
+.basis,.example,.note,.err{font-size:14px;color:#44566B}.err{color:#B3261E;margin:8px 0 0}.act{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}.act>*{padding:8px 12px;font-size:15px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2F6FEB;outline-offset:2px}
+.kept{margin:6px 0 0;font-size:14px;font-weight:700;color:#15314F}.kept span{font-weight:600;color:#0E6B5C}
+.act.preview a{background:#113747;color:white;border:none;font-weight:700;padding:13px 18px}
+.teaser .big{font-size:20px}.teaser .sub{font-weight:700;margin-bottom:14px}.teaser .preview a{width:100%;justify-content:center}
+:host(.travel-hero){font-family:inherit;color:#18343d;letter-spacing:-.025em}
+:host(.travel-hero) .box{background:none;padding:0;margin:0}
+.trip-title{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.trip-title{margin:0 0 16px}
+.trip-title h1{font-size:28px;font-weight:800;margin:0;letter-spacing:-.05em}
+.trip-title a,.credit{font-size:14px;color:#52636a}
+.notebook{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;background:white;border-radius:21px;overflow:hidden;box-shadow:0 0 0 1px #16343c15}
+.price{grid-row:1/3;padding:26px 30px;align-self:center}
+.stamp,.price .sub{font-size:17px;font-weight:600;margin:0}
+.price .sub{color:#006956}
+.price .big{font-size:clamp(32px,4vw,56px);line-height:1.3;letter-spacing:-.055em;margin:4px 0}
+.price .in,.trip-options{display:flex;gap:6px}
+.price .in{margin:16px 0;flex-wrap:nowrap}
+.price .in button,.trip-options button{flex:1;border:0;padding:9px 2px;justify-content:center;min-height:43px;font-weight:680;background:#eff3f2;border-radius:10px;cursor:pointer;font-size:15px}
+.trip-options button{min-width:50px;background:#fffaf1}
+.price .in button[aria-pressed=true],.trip-options button[aria-pressed=true]{background:#163943;color:white}
+ .duration{background:#f6ead8;padding:15px 22px;align-self:end}
+.duration summary,.compare-options summary,.guide summary{cursor:pointer;font-weight:620}
+.daily{font-size:15px;margin:4px 0 0}
+.price .act{display:grid;gap:4px;margin:9px 0 0}
+.price .act button{background:#133847;color:#fff;border:0;padding:12px;font-weight:700;font-size:16px;border-radius:11px;justify-content:center}
+.price .act a{justify-content:center;font-size:14px;color:#355561;text-decoration:underline;border:none;min-height:32px;padding:4px}
+.price .in{margin:12px 0}
+.price .kept{font-size:13px;margin:6px 0}
+.price .credit{display:block;margin-top:5px;font-size:13px}
+.conditions{font-size:14px;text-align:center}
+.conditions p{margin:0;color:#516369}
+.conditions a{display:block;font-weight:700}
+.compare-options summary{font-size:13px;text-decoration:underline;color:#48636a}
+.compare-options[open] .trip-options,.duration[open] .trip-options{display:flex;flex-wrap:wrap;margin-top:8px}
+.trip-options button{white-space:nowrap;padding-inline:8px}
+.trip-options button:disabled{opacity:.5;cursor:default}
+.answer-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px}
+.compare-options[open]{width:100%}
+.guide summary{font-size:14px;margin-top:13px}
+:host-context([data-theme=dark]) :is(.trip-title,.trip-title a,.guide,.guide p){color:#e6f1f4}
+@media(max-width:780px){
+.notebook{display:flex;flex-direction:column}
+.price{order:1;width:100%;padding:15px 18px}
+.duration{order:2;width:100%;padding:13px 18px}
+.trip-title h1{font-size:22px}
+.price .big{font-size:clamp(32px,10vw,43px)}
+.price .in button,.trip-options button{font-size:14px}
+.price .sub{font-size:16px}
+}

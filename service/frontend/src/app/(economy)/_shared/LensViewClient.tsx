@@ -256,6 +256,7 @@ export function LensViewClient({
             ))}
 
             <footer className="article-end">
+              <a className="underline" href={`mailto:webmaster@sedaily.com?subject=${encodeURIComponent('[AI LENS 정정·신고] ' + lens.headline)}&body=${encodeURIComponent('기사 ID ' + lens.id + '\n정정·신고 내용\n')}`}>이 기사 정정 요청·오류 신고</a>
               {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도 기준이며, 후속 내용은 레터에 반영했습니다.</p>}
               <AiDisclaimer compact sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />
             </footer>

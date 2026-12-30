@@ -1,3 +1,4 @@
+import { fetchFeed } from '@/features/living-economy/server/feeds';
 import { FeedPage } from "@/widgets/FeedPage";
 import { fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
@@ -9,18 +10,21 @@ import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 const DEFAULT_GROUP = "SF";
 
 interface HomeContentProps {
+  living?: unknown;
   initialLensPosts: CmsLens[];
   initialArchiveItems: ArchiveItem[];
   paperDates?: string[];
 }
 
 function HomeContent({
+  living,
   initialLensPosts,
   initialArchiveItems,
   paperDates,
 }: HomeContentProps) {
   return (
     <FeedPage
+      living={living}
       selectedGroup={DEFAULT_GROUP}
       initialLensPosts={initialLensPosts}
       initialArchiveItems={initialArchiveItems}
@@ -45,12 +49,14 @@ export default async function HomePage() {
     initialLensPosts,
     letters,
     allPaperDates,
+    living,
   ] = await Promise.all([
     // 홈은 최신 100건이면 충분하다(히어로 4지면 탭·카테고리 줄·최신 그리드가 최신 몇 건만 사용). 기본값 1000건은 홈 HTML에 약 1.8MB를 싣는다.
     // 100건은 LensPreviewSection의 클라이언트 조회와 같은 캐시 키(lens:100)다.
     fetchLensPosts(100),
     fetchCmsPosts('letters', undefined, 100),
     fetchPaperDates(),
+    fetchFeed('living'),
   ]);
   // "최신 뉴스" 그리드에도 lens("4가지 시선") 글을 섞는다. 그리드가 letters 채널만 보면 letters 발행이 뜸해질 때 그리드가 낡은 채로 남는다.
   // 히어로 캐러셀에서 제외하는 것은 화면에 항상 보이는 1번째(가장 최신) 슬라이드 1건뿐이다. 나머지를 통째로 빼면 신규 글이 적은 날 그리드에 쌓이지 않는다.
@@ -77,6 +83,7 @@ export default async function HomePage() {
 
   return (
     <HomeContent
+      living={living}
       initialLensPosts={lensPreviewPosts}
       initialArchiveItems={initialArchiveItems}
       paperDates={paperDates}

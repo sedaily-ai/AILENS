@@ -6,10 +6,11 @@ import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 import { LensPreviewSection } from "./sections/LensPreviewSection";
 import { LatestGridSection } from "./sections/LatestGridSection";
 import type { ReactNode } from "react";
-import { LivingSlot, useLivingFeed } from "./sections/LivingSlot";
+import { LivingSlot } from "./sections/LivingSlot";
 import { RecoverHomeFeed } from "./RecoverHomeFeed";
 
 interface Props {
+  living?: unknown;
   selectedGroup: MbtiGroupId;
   onMbtiChange?: (group: MbtiGroupId) => void;
   // 빌드타임(app/page.tsx) 서버 프리페치 값을 각 섹션에 하향 전달한다. 없으면 각 섹션이 클라이언트에서 로드한다.
@@ -27,6 +28,7 @@ interface Props {
 }
 
 export function NewsFeedTab({
+  living,
   initialLensPosts,
   paperDates,
   initialArchiveItems,
@@ -34,9 +36,7 @@ export function NewsFeedTab({
   homeIntro,
   topBanner,
 }: Props) {
-  // 지면 탭이 바뀌어도 같은 기준일과 수치를 유지한다.
-  const feed = useLivingFeed();
-  const afterLead = <LivingSlot feed={feed} />;
+
   const archiveItems = initialArchiveItems ?? [];
 
   // 홈 배경 — 흰색 대신 아주 옅은 미색(2026-12-16 시안 B). 지면(#f5f1e8)과 같은 색온도로 이어지게 한다.
@@ -61,6 +61,7 @@ export function NewsFeedTab({
         <div className={sidebar ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" : "grid grid-cols-1"} style={{ columnGap: 64 }}>
           <div style={{ gridColumn: 1 }}>
             {topBanner}
+            {initialLensPosts?.length || archiveItems.length ? <LivingSlot feed={living} /> : null}
 
             {/*
                홈은 2026-12-16부터 오늘의 지면(투표판 포함)만 둔다 — 그 아래 최신 뉴스 그리드·카테고리·타임머신·웹툰·영상·오디오·게임 섹션은 모두 뺐다(사용자 요청 "최신 뉴스 아래부터 다 삭제").
@@ -68,12 +69,12 @@ export function NewsFeedTab({
              */}
             {initialLensPosts?.length ? (
               <div style={{ paddingBottom: 'clamp(36px, 4.4vw, 52px)' }}>
-                <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={homeIntro} afterLead={afterLead} />
+                <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={homeIntro} />
               </div>
             ) : archiveItems.length ? (
-              <>{homeIntro}<LatestGridSection items={archiveItems} />{afterLead}</>
+              <>{homeIntro}<LatestGridSection items={archiveItems} /></>
             ) : (
-              <RecoverHomeFeed intro={homeIntro} afterLead={afterLead} paperDates={paperDates} />
+              <RecoverHomeFeed afterLead={<LivingSlot feed={living} />} intro={homeIntro} paperDates={paperDates} />
             )}
           </div>
 

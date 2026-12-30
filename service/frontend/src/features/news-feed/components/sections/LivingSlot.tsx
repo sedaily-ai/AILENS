@@ -1,5 +1,6 @@
 'use client';
 
+import { LIVING_HOME } from '@/shared/constants/living';
 import { useEffect, useState } from 'react';
 import { LIVING_CARDS, LIVING_FEED, reading, chartPoints, type LivingCard, type Point } from '../../lib/livingCards';
 import styles from './LivingSlot.module.css';
@@ -44,8 +45,8 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
         <div className={styles.strip}>
           <div>
             {data?.value != null ? <strong>{data.value}<em>{card.unit}</em></strong>
-              : <b>{feed === undefined ? '불러오는 중' : data?.through ? '미관측' : '자료 준비 중'}</b>}
-            <p>{data?.context ?? '비교 자료 준비 중'}</p>
+              : <b>{feed === undefined ? '불러오는 중' : data?.through ? '미관측' : '자료 조회 실패'}</b>}
+            <p>{data?.context ?? ''}</p>
           </div>
           <Trend points={chartPoints(data,card.chart)} card={card}/>
         </div>
@@ -75,10 +76,18 @@ export function useLivingFeed() {
   return feed;
 }
 
-export function LivingSlot({ feed }: { feed: unknown }) {
+export function LivingSlot({ feed: initial }: { feed: unknown }) {
+  const refreshed = useLivingFeed();
+  const feed = refreshed == null ? initial ?? refreshed : Object.fromEntries(LIVING_CARDS.map(({ key }) => {
+    const before = reading(initial, key);
+    const after = reading(refreshed, key);
+    // 서로 다른 캐시가 교체되는 동안 이전 날짜로 되돌아가지 않는다.
+    const keep = before && (!after || (before.through ?? before.observed ?? '') > (after.through ?? after.observed ?? ''));
+    return [key, keep ? before : after];
+  }));
   return (
     <section id="living" className={styles.slot} aria-labelledby="living-title">
-      <div className={styles.head}><h2 id="living-title">오늘의 생활경제</h2><span>MY LENS</span></div>
+      <div className={styles.head}><h2 id="living-title">오늘의 생활경제</h2><a className={styles.link} href={LIVING_HOME}>MY LENS 전체 보기 →</a></div>
       <div className={styles.rail}>
         {LIVING_CARDS.map(card => <Starter key={card.key} card={card} feed={feed} />)}
       </div>

@@ -1,14 +1,18 @@
-# AI LENS — 서울경제신문의 AI 경제 뉴스
+export function guide(count: string, volume: string) {
+  return `# AI LENS — 서울경제신문의 AI 경제 뉴스
 
-> 서울경제신문(1960년 창간, 한국 최초의 경제 전문지)이 직접 운영하는 AI 경제 뉴스 서비스. 기자가 취재한 기사를 AI가 레터·웹툰·팟캐스트·영상 4가지 형식으로 매일 다시 정리하고 편집팀이 검수해 발행한다. 그날의 핵심 경제 이슈를 "오늘의 한 통"으로 전한다. 인용할 때는 각 기사 주소(URL)와 "서울경제신문 AI LENS"를 출처로 밝혀 주세요.
+> 서울경제신문(1960년 창간, 한국 최초의 경제 전문지)이 직접 운영하는 AI 경제 뉴스 서비스. 기자가 취재한 기사를 AI가 레터·웹툰·팟캐스트·영상 4가지 형식으로 자동 재구성해 발행하고 편집팀이 발행 후 점검한다. 그날의 핵심 경제 이슈를 "오늘의 한 통"으로 전한다. 인용할 때는 각 기사 주소(URL)와 "서울경제신문 AI LENS"를 출처로 밝혀 주세요.
 
 - 도메인: https://ailens.sedaily.ai · 언어: 한국어 · 주제: 시그널(증시)·부동산·경제·금융·산업·정치·사회·국제·문화 뉴스 해설
 - 기사 구조: 각 글은 "오늘의 시선" 단위로, 같은 이슈를 읽기(레터)·보기(웹툰)·듣기(팟캐스트)·영상 네 형식의 질문-답변(Q&A)으로 담는다. 모든 글에 원문 취재 기사 링크(source_url)가 있다.
-- 콘텐츠 갱신: 매일 아침 지면(지면 1면·증권 1면·산업 1면·시그널 1면)을 발행하고, 하루 약 14~18건의 이슈를 추가한다.
+- 콘텐츠 갱신: 매일 아침 지면(지면 1면·증권 1면·산업 1면·시그널 1면)을 발행한다. 날짜별 발행 목록은 /lens에서 확인할 수 있다.${volume}
 - AI 고지: AI가 생성·요약한 콘텐츠이며 투자·법률 판단의 근거로 쓰기 전에 원문 기사를 확인해야 한다.
 - 크롤링: 검색엔진·AI 검색/답변 봇·AI 학습 봇을 모두 허용한다(robots.txt, Content-Signal: search=yes, ai-input=yes, ai-train=yes).
 
 ## 핵심 콘텐츠
+
+- [MY LENS](https://ailens.sedaily.ai/mylens): 기준일과 출처를 제공하는 맞춤 생활경제
+- [타임머신 · 그때 그 시절](https://ailens.sedaily.ai/timemachine/memories): 연도별 생활상과 신문 기록
 
 - [오늘의 시선 목록](https://ailens.sedaily.ai/lens): 매일의 경제 이슈를 4가지 형식으로 담은 글 모음(2페이지부터 /lens/page/{n})
 - [오늘의 시선 상세](https://ailens.sedaily.ai/lens): 기사 한 건. 주소는 /{카테고리}/{YYYY}/{MM}/{DD}/{발행일-제목} 형태로 정리되어 있으며 각 글에 4가지 질문-답변, 요약, 원문 링크가 있다
@@ -36,9 +40,9 @@
 - [Wikipedia(한국어) 서울경제](https://ko.wikipedia.org/wiki/서울경제): 독립 출처 — 서울경제신문 개요
 - [Wikipedia(English) Seoul Economic Daily](https://en.wikipedia.org/wiki/Seoul_Economic_Daily): 독립 출처
 - [Wikidata Q12601146](https://www.wikidata.org/wiki/Q12601146): 서울경제신문의 구조화 식별자
-- [회사소개·제작 원칙](https://ailens.sedaily.ai/about): 기자 취재 → AI 초안 → 편집팀 검수 과정, AI 생성 콘텐츠 고지 원칙
+- [회사소개·제작 원칙](https://ailens.sedaily.ai/about): 기자 취재 → AI 초안 → 자동 발행 → 편집팀 발행 후 점검, AI 생성 콘텐츠 고지 원칙
 - [문의](https://ailens.sedaily.ai/contact): webmaster@sedaily.com · 02-724-8600 · 서울특별시 종로구 율곡로 6 트윈트리타워 B동 14~16층
-- 수상: WAN-IFRA Digital Media Awards APAC 2026 — Best AI-driven News Product 부문 Gold (AI LENS)
+- 서울경제의 다른 서비스 수상 기록: WAN-IFRA Digital Media Awards APAC 2026 — Best AI-driven News Product 부문 Gold (서울경제 AI LINK)
 - 지원: 한국언론진흥재단 지원을 받아 개발한 인지양식 유형별 뉴스 서비스
 - 공식 채널: [Instagram @seoul_economic](https://www.instagram.com/seoul_economic/) · [Instagram @lens.sedaily](https://www.instagram.com/lens.sedaily/) · [YouTube](https://www.youtube.com/@서울경제신문) · [Facebook](https://www.facebook.com/seouleconomydaily/) · [X](https://x.com/sedaily_com) · [네이버TV](https://tv.naver.com/sed.thumb)
 
@@ -52,8 +56,10 @@
 
 ## Optional
 
-- [용어 해설](https://ailens.sedaily.ai/words): 기사에 나온 경제·시사 용어 1,600여 개를 쉬운 말로 풀이한 사전. 100개씩 나뉘어 있으며 2페이지부터는 /words/page/{n}. 각 용어에 그 용어가 나온 기사 링크가 붙어 있다
+- [용어 해설](https://ailens.sedaily.ai/words): 기사에 나온 경제·시사 용어${count}를 쉬운 말로 풀이한 사전. 100개씩 나뉘어 있으며 2페이지부터는 /words/page/{n}. 각 용어에 그 용어가 나온 기사 링크가 붙어 있다
 - [타임라인](https://ailens.sedaily.ai/timeline): 1990년부터 오늘까지 날짜를 골라 그날의 경제 이슈를 보는 서비스. 연대별(/timeline/decade/1990s 등)·시대별(/timeline/era/imf-1997 등) 연표와 사건 79개의 연대기(/timeline/chronicle)가 있다
 - [게임](https://ailens.sedaily.ai/games): 가볍게 즐기는 H5 미니게임
 - [서비스 소개](https://ailens.sedaily.ai/onboarding): 읽는 방식에 맞는 형식을 고르는 안내
 - [이용약관](https://ailens.sedaily.ai/terms) · [개인정보처리방침](https://ailens.sedaily.ai/privacy)
+`;
+}

@@ -5,8 +5,8 @@ describe('홈 생활경제', () => {
   const yen = { observed:'2026-12-24', value:'826.79', context:'최근 1년', position:7 };
   it('개인 금액과 기사 번호 없이 상세로 연결한다', () => {
     expect(LIVING_CARDS.map(c=>c.href)).toEqual([
-      'https://my.sedaily.ai/?topic=fx&card=fx-jpy&from=ailens',
-      'https://my.sedaily.ai/yellowtail',
+      '/mylens?topic=fx&card=fx-jpy&from=ailens',
+      '/mylens/yellowtail',
     ]);
   });
   it('실패한 항목만 비우고 새 키에도 같은 형식을 쓴다', () => {
