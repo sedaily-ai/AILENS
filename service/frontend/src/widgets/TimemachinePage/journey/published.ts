@@ -48,7 +48,7 @@ export function withEditions(base:typeof series, data:unknown):typeof series {
       groups.push(group);
     }
     group.cards.push({id:row.id,title:row.title,dateISO:row.dateISO,subject:row.topic,
-      image:directory+'editions/'+row.file,alt:row.title,text:'',status:'AI 재구성'});
+      image:directory+'editions/'+row.file,alt:row.title,text:''});
   }
   return base.concat(groups);
 }

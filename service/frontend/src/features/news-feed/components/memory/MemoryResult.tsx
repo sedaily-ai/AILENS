@@ -398,11 +398,6 @@ function ResultBody({
   return (
     <div className={styles.press}>
       <InkFilter />
-      <nav className={archive.mast} aria-label="타임머신">
-        <Link href={dialUrl} aria-label="타임머신 메인으로"><ArrowLeft size={17}/><b>서울경제</b><small><span className={archive.wideTitle}>그때 그 시절</span><span className={archive.phoneTitle}>타임머신</span></small></Link>
-        <Link href={MEMORY_PATHS.collections}>컬렉션</Link>
-        <Link href={MEMORY_PATHS.drawer}>내 보관함{items.length > 0 && <b> {items.length}</b>}</Link>
-      </nav>
       {series && (
         <nav aria-label="컬렉션 지면" className={archive.sequence}>
           <Link href={'/timemachine#shelf=' + from}>← 컬렉션</Link>

@@ -3,7 +3,10 @@ export const MEMORY_PATHS = {
   maker: '/timemachine',
   memories: '/timemachine/memories',
   result: '/timemachine/result',
-  collections: '/timemachine/collections',
+  /** 컬렉션은 2026-12-30부터 '그때 그 시절' 화면 아래쪽에 있다. 옛 /timemachine/collections 는 여기로 넘어간다. */
+  collections: '/timemachine/memories#collections',
+  /** '그때 그 시절' 화면의 카드 목록. */
+  cards: '/timemachine/memories#memory-cards',
   /** 내 보관함(마이페이지). 옛 /timemachine/drawer 는 여기로 넘어간다. */
   drawer: '/timemachine/my',
   /** 그날의 거리(2009.11.28 큐레이션 1날짜). */

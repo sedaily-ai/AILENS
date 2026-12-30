@@ -8,14 +8,11 @@ import { EpisodeArt } from './EpisodeArt';
 import type { Curation } from './data/curations';
 import { snackStories } from './data/snackStories';
 import { episodes, type Episode, type FeatureSection } from './data/episodes';
+import { chapterId } from './lib/chapterId';
 import { editionUrl } from './lib/editionUrl';
 import { SeriesReader, type SeriesStory } from './SeriesReader';
 import s from './topicStories.module.css';
 import a from './archiveSequence.module.css';
-
-function chapterId(topic: string, index: number) {
-  return 'story-' + (index + 1 + (topic === 'cur-snack' ? snackStories.length : 0));
-}
 
 type Feature = SeriesStory & Episode;
 

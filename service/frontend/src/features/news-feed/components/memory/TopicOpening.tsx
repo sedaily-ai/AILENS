@@ -79,7 +79,7 @@ export function TopicOpening({
   useEffect(() => {
     if (!theme.scene || !opening.current) return;
     const observer = new IntersectionObserver(([entry]) => setDim(!entry.isIntersecting), {
-      rootMargin: '-52px 0px 0px',
+      rootMargin: '-69px 0px 0px',
     });
     observer.observe(opening.current);
     return () => observer.disconnect();
