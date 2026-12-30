@@ -111,22 +111,19 @@
   .table p { max-width: 158px; }
   .hand { margin-block: 10px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .tools .motion { display: none; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .deck:not([data-still]) .card:is(:hover, :focus-visible) .back::after {
+  .deck .card:is(:hover, :focus-visible) .back::after {
     background-position: 0 0;
     transition: background-position .66s ease;
   }
-  .deck:not([data-still]) .card { transition: transform .22s ease, box-shadow .25s ease; }
-  .deck:not([data-still]) .flip { transition: transform .52s cubic-bezier(.2,.65,.22,1); }
-  .deck:not([data-still])[data-dealt] .card { animation: deal .48s var(--delay) cubic-bezier(.24,.7,.19,1.18) backwards; }
-  .deck:not([data-still]) .table[inert][data-drawn] {
+  .deck .card { transition: transform .22s ease, box-shadow .25s ease; }
+  .deck .flip { transition: transform .52s cubic-bezier(.2,.65,.22,1); }
+  .deck[data-dealt] .card { animation: deal .48s var(--delay) cubic-bezier(.24,.7,.19,1.18) backwards; }
+  .deck .table[inert][data-drawn] {
     transition: opacity .24s .5s, visibility 0s .75s, transform .24s .5s;
     transform: translateY(-14px) scale(.95);
   }
-  .deck:not([data-still]) .card:not([aria-pressed=true]):is(:hover,:focus-visible) {
+  .deck .card:not([aria-pressed=true]):is(:hover,:focus-visible) {
     transform: translateY(calc(var(--y) - 8%)) rotate(var(--tilt)) scale(1.04);
     z-index: 3;
   }

@@ -13,6 +13,7 @@ import { ArchiveSky } from './ArchiveSky';
 import { FRONT_PAGE_RULES, frontPageNotice } from '../birthday/lib/birthdayFrontPage';
 import { useBirthdayToday } from '../birthday/lib/useBirthdayToday';
 import { BirthEditionDialog } from './BirthEditionDialog';
+import { yearsAgo } from '../../lib/yearsAgo';
 import { PaperDateInput } from './PaperDateInput';
 import { PaperDateWheel } from './PaperDateWheel';
 import { frontRequestDate, loadSedailyNewspaperMonth, newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
@@ -26,13 +27,6 @@ function eraFor(date: string) {
 
 /** 서울경제 창간일 — 입력 가능한 가장 이른 날. */
 const FIRST_ISSUE = FRONT_PAGE_RULES.founded;
-
-/** N년 전 같은 날(2월 29일이면 28일). 다이얼이 가리킬 날짜. */
-function yearsAgo(date: string, years: number): string {
-  const [y, m, d] = date.split('-').map(Number);
-  const dd = Math.min(d, new Date(Date.UTC(y - years, m, 0)).getUTCDate());
-  return `${y - years}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-}
 
 function weekday(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
@@ -86,7 +80,6 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
     modeButton.current?.focus({ preventScroll: true });
   }
   const stage = useRef<HTMLElement>(null);
-  const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState('');
   const [brokenImg, setBrokenImg] = useState('');
   useEffect(() => {
@@ -143,17 +136,16 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
   const action = noImage ? '그날의 기록 보기' : '그날의 신문 펼치기';
 
   return (
-    <section ref={stage} data-era={era} data-paused={paused || undefined}
+    <section ref={stage} data-era={era}
       className={`ptm ${styles.archive}`} aria-label="타임머신 — 지난 서울경제 1면">
       <div className={styles.stage} data-drawn={!!drawn || undefined}>
         <span className={styles.scene} aria-hidden><ArchiveSky era={era} /></span>
         <TimeDeck key={date} date={date} selected={shown} view={view}
-          onPick={(issue) => jump(issue[0], issue)} onBack={() => setView('cards')}
-          paused={paused} onPause={() => setPaused(!paused)} />
+          onPick={(issue) => jump(issue[0], issue)} onBack={() => setView('cards')} />
         {/* 다이얼에는 고른 날을 남기고 결과 화면은 미리 본 신문과 같은 발행일로 연다. */}
         {showPaper && (
           <Link href={`/timemachine/result#date=${target}`} className={`ptm-link ${styles.issue}`} prefetch={false}
-            onPointerMove={paused ? undefined : tiltIssue} onPointerLeave={flattenIssue} onPointerCancel={flattenIssue}>
+            onPointerMove={tiltIssue} onPointerLeave={flattenIssue} onPointerCancel={flattenIssue}>
             <time className={styles.date} dateTime={target}>
               <span className="sr-only">{dateLabel(target)}</span>
               <span className={styles.year} key={year} aria-hidden>{year}</span>
@@ -210,6 +202,12 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
           <PaperDateWheel value={sel} first={FIRST_ISSUE} last={date} onChange={(iso) => { setView('date'); setSel(iso); }} colors={colors} />
         )}
       </div>
+      {/* 타임머신 소개 영상. 누르기 전에는 미리보기 그림만 받는다. */}
+      <video className={styles.film} src="/films/time.mp4" poster="/films/time-preview.webp"
+        controls playsInline preload="none" aria-label="타임머신 소개 영상">
+        <track kind="captions" src="/films/time-ko.vtt" srcLang="ko" label="한국어" />
+        <a href="/films/time.mp4">영상 파일 열기</a>
+      </video>
       {birthdayOpen && <BirthEditionDialog home={null} onClose={() => setBirthdayOpen(false)} />}
     </section>
   );

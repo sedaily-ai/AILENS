@@ -1,10 +1,13 @@
 import { fetchFeed } from '@/features/living-economy/server/feeds';
 import { FeedPage } from "@/widgets/FeedPage";
-import { fetchLensPosts, fetchPaperDates, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
+import { fetchLensPosts, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
-import { pickLensPostsForHome, trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
+import { trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
+import { homeEdition, type RestDay } from "@/shared/lib/content/homeEdition";
 import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
+import type { DayCards } from "@/features/news-feed";
+import { homeDayCards } from "@/widgets/TimemachinePage/journey/archiveSource";
 
 // 홈은 항상 메인 피드를 보여 준다. FeedPage는 selectedGroup: MbtiGroupId를 필수 prop으로 받지만 내부적으로 거의 쓰지 않으므로 고정 상수만 넘긴다.
 const DEFAULT_GROUP = "SF";
@@ -13,14 +16,16 @@ interface HomeContentProps {
   living?: unknown;
   initialLensPosts: CmsLens[];
   initialArchiveItems: ArchiveItem[];
-  paperDates?: string[];
+  dayCards: DayCards;
+  restDay: RestDay | null;
 }
 
 function HomeContent({
   living,
   initialLensPosts,
   initialArchiveItems,
-  paperDates,
+  dayCards,
+  restDay,
 }: HomeContentProps) {
   return (
     <FeedPage
@@ -28,7 +33,8 @@ function HomeContent({
       selectedGroup={DEFAULT_GROUP}
       initialLensPosts={initialLensPosts}
       initialArchiveItems={initialArchiveItems}
-      paperDates={paperDates}
+      dayCards={dayCards}
+      restDay={restDay}
     />
   );
 }
@@ -48,15 +54,15 @@ export default async function HomePage() {
   const [
     initialLensPosts,
     letters,
-    allPaperDates,
     living,
+    dayCards,
   ] = await Promise.all([
     // 홈은 최신 100건이면 충분하다(히어로 4지면 탭·카테고리 줄·최신 그리드가 최신 몇 건만 사용). 기본값 1000건은 홈 HTML에 약 1.8MB를 싣는다.
     // 100건은 LensPreviewSection의 클라이언트 조회와 같은 캐시 키(lens:100)다.
     fetchLensPosts(100),
     fetchCmsPosts('letters', undefined, 100),
-    fetchPaperDates(),
     fetchFeed('living'),
+    homeDayCards(),
   ]);
   // "최신 뉴스" 그리드에도 lens("4가지 시선") 글을 섞는다. 그리드가 letters 채널만 보면 letters 발행이 뜸해질 때 그리드가 낡은 채로 남는다.
   // 히어로 캐러셀에서 제외하는 것은 화면에 항상 보이는 1번째(가장 최신) 슬라이드 1건뿐이다. 나머지를 통째로 빼면 신규 글이 적은 날 그리드에 쌓이지 않는다.
@@ -75,18 +81,17 @@ export default async function HomePage() {
   // LensPreviewSection은 포맷당 question 한 줄만 쓰므로 4포맷 전체 본문 대신 축약본만 직렬화한다(cmsPostsApi.ts의 toLensPreviewSummaries() 참조).
   // buildArchiveItems()가 필요한 필드를 이미 별도 ArchiveItem[]로 만들어 두므로 축약해도 그 결과엔 영향이 없다.
   // 지면 탭 4개가 쓰는 최대 16건만 보낸다(homeFeedTrim.ts 참조).
-  const lensPreviewPosts = await withLetterLead(toLensPreviewSummaries(pickLensPostsForHome(initialLensPosts)));
-  // 홈 지면 헤더의 ◀(이전 지면)이 가는 날짜 — 지면이 있는 날 중 홈이 보여 주는 날(가장 최근) 바로 앞날. 지면이 없는 날(주말 등)은 건너뛴다.
-  const shownDate = lensPreviewPosts.reduce((m, l) => (l.date > m ? l.date : m), "");
-  const paperDates = allPaperDates.filter((d) => d <= shownDate).slice(0, 30);
-
+  // 신문이 없는 날은 최근 지면에서 다시 고른다(homeEdition.ts).
+  const edition = homeEdition(initialLensPosts);
+  const lensPreviewPosts = await withLetterLead(toLensPreviewSummaries(edition.posts));
 
   return (
     <HomeContent
       living={living}
       initialLensPosts={lensPreviewPosts}
       initialArchiveItems={initialArchiveItems}
-      paperDates={paperDates}
+      dayCards={dayCards}
+      restDay={edition.rest}
     />
   );
 }

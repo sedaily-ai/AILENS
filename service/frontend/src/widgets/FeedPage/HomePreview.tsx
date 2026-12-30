@@ -144,7 +144,7 @@ export function HomePreview({ edition, posts, children }: {
         <button aria-expanded={expanded} aria-controls="reading-options" onClick={() => setExpanded(!expanded)}>
           <MessageCircle size={16}/>{edition === 'B' ? '뉴스 습관 투표' : 'AI 질문 · 뉴스 습관'}<ChevronRight size={14}/>
         </button>
-        <HomeFilms compact />
+        <HomeFilms />
       </div>
       <div id="reading-options" hidden={!expanded}>{expanded && children}</div>
     </section>

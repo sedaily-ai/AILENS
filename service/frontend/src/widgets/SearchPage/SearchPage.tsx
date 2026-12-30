@@ -8,6 +8,7 @@ import { ArticlePageShell } from '@/widgets/ArticlePageShell';
 import { ECON_CATEGORIES } from '@ailens/domain';
 import { econSubcategoriesFor } from '@ailens/domain';
 import { lensPath } from '@ailens/domain';
+import { LensAiPanel } from '@/widgets/LensAiPanel';
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from '@/shared/lib/search/recentSearches';
 import {
   countByCategory,
@@ -27,7 +28,7 @@ import {
   type SearchSort,
 } from '@/shared/lib/search/searchIndex';
 
-// 일반 검색 결과 — 검색창 → 정렬·상세 조건(범위·기간, 접힘) → 분류 탭 → 결과(좌) / 요즘 많이 나온 키워드(우).
+// 일반 검색 결과 — 검색창 → 정렬·상세 조건(범위·기간, 접힘) → 분류 탭 → 결과(좌) / AI LENS 창·요즘 많이 나온 키워드(우).
 // 검색 조건은 모두 주소(?q=&sort=&scope=&period=&cat=)에 담아 공유·뒤로가기가 되고, 검색은 브라우저에서 바로 한다(shared/lib/search/searchIndex.ts).
 const PAGE_SIZE = 20;
 
@@ -167,7 +168,14 @@ export function SearchPage() {
   const visible = hits.slice(0, shown);
 
   return (
-    <ArticlePageShell sidebar={<KeywordRail keywords={keywords} onPick={chip} />}>
+    <ArticlePageShell
+      sidebar={
+        <aside className="hidden lg:block" style={{ paddingTop: 'clamp(12px, 3vw, 28px)', paddingBottom: 60 }}>
+          <LensAiPanel key={params.q} q={params.q.trim()} />
+          <KeywordRail keywords={keywords} onPick={chip} />
+        </aside>
+      }
+    >
       <main id="main-content" style={{ padding: '4px 0 90px' }}>
         <style>{`
           .sp-field { display: flex; align-items: center; height: 72px; padding: 0 12px 0 30px; border-radius: 999px; background: #f1f3f6; transition: box-shadow .15s ease, background .15s ease; }
@@ -460,7 +468,7 @@ function FilterRow<T extends string>({ label, options, value, onChange }: { labe
 // 오른쪽 열: 요즘 많이 나온 키워드 순위. 실제 검색 로그가 아니라 최근 사흘간 기사 제목에 자주 나온 말이며 화면에도 그렇게 밝힌다.
 function KeywordRail({ keywords, onPick }: { keywords: string[]; onPick: (k: string) => void }) {
   return (
-    <aside className="hidden lg:block" style={{ paddingTop: 'clamp(12px, 3vw, 28px)' }} aria-label="요즘 많이 나온 키워드">
+    <section style={{ marginTop: 32 }} aria-label="요즘 많이 나온 키워드">
       <h2 style={{ margin: 0, paddingTop: 16, borderTop: '1px solid #dcdcdc', fontSize: 18, fontWeight: 800, color: '#111827' }}>요즘 많이 나온 키워드</h2>
       <p style={{ margin: '6px 0 8px', fontSize: 13, color: '#6b7280' }}>최근 사흘간 기사 제목에 자주 나온 말이에요.</p>
       <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
@@ -478,6 +486,6 @@ function KeywordRail({ keywords, onPick }: { keywords: string[]; onPick: (k: str
         ))}
       </ol>
       <p style={{ margin: '10px 0 0', fontSize: 12, color: '#9ca3af' }}>검색 순위가 아니라 기사 제목 기준이에요.</p>
-    </aside>
+    </section>
   );
 }

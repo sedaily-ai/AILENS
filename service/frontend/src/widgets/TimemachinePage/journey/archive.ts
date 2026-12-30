@@ -130,6 +130,7 @@ export function buildArchive(groups:typeof series) {
     }
     return {...facets,day,items,total,page:Number(page),exact,featured:featured.slice(0,2),featureCount:featured.length};
   };
-  return Object.assign(search,{related});
+  const inYear=(year:string)=>(buckets.get(year)??[]).map(row=>row.card);
+  return Object.assign(search,{related,inYear});
 }
 export type ArchivePage = ReturnType<ReturnType<typeof buildArchive>>;

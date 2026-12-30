@@ -2,7 +2,7 @@
 
 import type { LetterGraphics } from './components/article/figures/bodyFigure';
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import Image from 'next/image';
 import { displayHeadline, seoHeadline } from '@ailens/domain';
 import Link from 'next/link';
@@ -17,6 +17,7 @@ import {
 } from '@/shared/constants/lensPerspectives';
 import type { ReadingItem } from './components/article/readingQueue';
 import { ArticlePageShell } from '@/widgets/ArticlePageShell';
+import { LensAiPanel } from '@/widgets/LensAiPanel';
 import { GoogleIcon } from '@/shared/ui/icons/SocialShareIcons';
 import { ArticleShareButton } from '@/shared/ui/article/ArticleShareButton';
 import { ArticleFontSizeControl } from '@/shared/ui/article/ArticleFontSizeControl';
@@ -62,6 +63,8 @@ export function LensViewClient({
   const { lens, active, count, dir, showDesc, mediaDur, noteDur, tabRefs, select, onTabKeyDown } = useLensFormatTabs(slug, initialLens);
   // 기사 저장 — 레일과 좁은 화면 도구 줄이 같은 상태를 쓰도록 한 번만 만든다(상태 확인 요청도 한 번).
   const save = useArticleSaveAction(lens?.id ?? '');
+  // 아래로 이어 읽는 중인 글. AI LENS 창이 지금 읽는 글을 근거로 답하게 한다.
+  const [reading, setReading] = useState<{ id: string; title: string } | null>(null);
 
   if (!slug || lens === null) {
     return (
@@ -167,6 +170,8 @@ export function LensViewClient({
           show={activeFormat === 'letter'}
           accent={READING_ACCENT}
         />
+        {/* 오른쪽 AI LENS 창(≥1240px) — 목차 버튼 아래에 고정하고, 다음 글을 이어 읽어도 그대로 둔다. */}
+        <aside className="ai-host"><LensAiPanel key={lens.id} story={reading ?? { id: lens.id, title: lens.headline }} /></aside>
 
         <div className="lw">
           <header className="edition-head">
@@ -265,7 +270,7 @@ export function LensViewClient({
         )}
 
         <div className="lw" id="read-next">
-          {queue && <ReadingQueue key={lens.id} articleId={lens.id} card={queue} />}
+          {queue && <ReadingQueue key={lens.id} articleId={lens.id} card={queue} onReading={setReading} />}
         </div>
       </main>
     </ArticlePageShell>

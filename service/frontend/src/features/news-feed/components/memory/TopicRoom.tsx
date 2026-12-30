@@ -11,6 +11,7 @@ import { DramaRoom } from './DramaRoom';
 import { VenueRoom } from './VenueRoom';
 import { ChristmasRoom } from './ChristmasRoom';
 import { SnackStories } from './SnackStories';
+import { useStoryRead } from './lib/useStoryRead';
 import r from './topicRoom.module.css';
 
 const dot = (iso: string) => iso.replaceAll('-', '.');
@@ -22,6 +23,7 @@ function subscribeToHash(update: () => void) {
 export function TopicRoom({ id }: { id: string }) {
   const item = curations.find(entry => entry.id === id);
   const profile = useCurationProfile();
+  useStoryRead(item?.id);
   const { items, save, remove } = useDrawer();
   const scene = useSyncExternalStore(subscribeToHash, () => window.location.hash === '#scene', () => false);
   if (!item) return <main className={r.missing}><p>찾는 주제가 없어요.</p><Link href="/timemachine">타임머신으로 돌아가기</Link></main>;

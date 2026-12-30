@@ -13,22 +13,28 @@ function Trend({ points, card }: { points: Point[]; card: LivingCard }) {
   const end = Date.parse(points[points.length - 1].date);
   const y = (value:number) => high === low ? 27 : 5 + 43 * (high - value) / (high - low);
   const line = card.chart === 'line';
+  // 폭은 칸에 맞춰 늘어나므로 가로를 0~100으로 그리고, 선 굵기·끝점·막대는 화면 픽셀로 고정해 찌그러지지 않게 한다.
   const path = line ? points.map((p,i) => (i ? 'L' : 'M') +
-    (3 + 134 * (Date.parse(p.date) - start) / (end - start)).toFixed(1) + ' ' + y(Number(p.value)).toFixed(1)).join('') : '';
+    (100 * (Date.parse(p.date) - start) / (end - start)).toFixed(2) + ' ' + y(Number(p.value)).toFixed(1)).join('') : '';
   const latest = points.filter(p => p.value !== null).at(-1);
+  const label = card.title+' '+card.basis+' '+points[0].date+' ~ '+points.at(-1)?.date+' 최저 '+low+card.unit+' 최고 '+high+card.unit;
   return (
     <figure>
-      <svg viewBox="0 0 142 54" role="img" aria-label={card.title+' '+card.basis+' '+points[0].date+' ~ '+points.at(-1)?.date+' 최저 '+low+card.unit+' 최고 '+high+card.unit}>
-        {line ? <>
-          <path d={path+'L137 53H3Z'} fill="currentColor" opacity=".09"/>
-          <path d={path} fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round"/>
-          <circle cx="137" cy={y(values[values.length-1])} r="3.4" fill="currentColor"/>
-        </> : points.map((p,i) => p.value === null ?
-          <circle key={p.date} cx={6+10*i} cy="51" r="1.7" fill="#949d9c"><title>{p.date} 미관측</title></circle> :
-          <rect key={p.date} x={3+10*i} y={53-48*p.value/high} width="6" height={48*p.value/high} rx="1" fill="currentColor" opacity={p===latest?1:.55}>
-            <title>{p.date} {p.value.toLocaleString('ko-KR')}{card.unit}</title>
-          </rect>)}
-      </svg>
+      {line ? (
+        <div className={styles.line} role="img" aria-label={label}>
+          <svg viewBox="0 0 100 54" preserveAspectRatio="none" aria-hidden>
+            <path d={path+'L100 53H0Z'} fill="currentColor" opacity=".09"/>
+            <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+          </svg>
+          <span className={styles.dot} style={{ top: `${100 * y(values[values.length-1]) / 54}%` }}/>
+        </div>
+      ) : (
+        <div className={styles.bars} role="img" aria-label={label}>
+          {points.map(p => p.value === null
+            ? <span key={p.date} className={styles.none} title={`${p.date} 미관측`}/>
+            : <span key={p.date} style={{ height: `${89 * p.value / high}%`, opacity: p === latest ? 1 : .55 }} title={`${p.date} ${p.value.toLocaleString('ko-KR')}${card.unit}`}/>)}
+        </div>
+      )}
       <figcaption>{line ? '최근 1년 · '+points.length+'일 관측' : '최근 '+points.length+'일 · 점은 미관측'}</figcaption>
     </figure>
   );
@@ -45,8 +51,8 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
         <div className={styles.strip}>
           <div>
             {data?.value != null ? <strong>{data.value}<em>{card.unit}</em></strong>
-              : <b>{feed === undefined ? '불러오는 중' : data?.through ? '미관측' : '자료 조회 실패'}</b>}
-            <p>{data?.context ?? ''}</p>
+              : (feed === undefined || data?.through) && <b>{feed === undefined ? '불러오는 중' : '미관측'}</b>}
+            {data?.context && <p>{data.context}</p>}
           </div>
           <Trend points={chartPoints(data,card.chart)} card={card}/>
         </div>
@@ -78,6 +84,7 @@ export function useLivingFeed() {
 
 export function LivingSlot({ feed: initial }: { feed: unknown }) {
   const refreshed = useLivingFeed();
+  const [showSource, setShowSource] = useState(false);
   const feed = refreshed == null ? initial ?? refreshed : Object.fromEntries(LIVING_CARDS.map(({ key }) => {
     const before = reading(initial, key);
     const after = reading(refreshed, key);
@@ -87,17 +94,22 @@ export function LivingSlot({ feed: initial }: { feed: unknown }) {
   }));
   return (
     <section id="living" className={styles.slot} aria-labelledby="living-title">
-      <div className={styles.head}><h2 id="living-title">오늘의 생활경제</h2><a className={styles.link} href={LIVING_HOME}>MY LENS 전체 보기 →</a></div>
-      <div className={styles.rail}>
-        {LIVING_CARDS.map(card => <Starter key={card.key} card={card} feed={feed} />)}
+      <div className={styles.head}>
+        <h2 id="living-title">까치의 생활경제</h2>
+        <div className={styles.tools}>
+          <button type="button" className={styles.source} aria-expanded={showSource} aria-controls="living-source" onClick={() => setShowSource(open => !open)}>자료 기준과 출처 <span aria-hidden>{showSource ? '－' : '＋'}</span></button>
+          <a className={styles.link} href={LIVING_HOME}>MY LENS 전체 보기 →</a>
+        </div>
       </div>
-      <details>
-        <summary>자료 기준과 출처</summary>
+      <div id="living-source" className={styles.notes} hidden={!showSource}>
         {LIVING_CARDS.map(card => {
           const data = reading(feed,card.key);
           return <p key={card.key}>{card.title} · {card.source}{data?.observed && " · "+data.observed+(data.through?" 관측":" 기준")}{data?.through && " · "+data.through+"까지 조회"} · {card.note}</p>;
         })}
-      </details>
+      </div>
+      <div className={styles.rail}>
+        {LIVING_CARDS.map(card => <Starter key={card.key} card={card} feed={feed} />)}
+      </div>
     </section>
   );
 }

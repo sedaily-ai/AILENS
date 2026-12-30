@@ -42,6 +42,10 @@ const CSS = `
     --sky-p1: #7f9bdc; --sky-p2: #5f7fd0; --sky-p3: #b9ccf2; --sky-a: #7a94cc; --sky-m: #a9bbe3; --sky-b: #d9e4f4; --sky-h: rgba(185,224,234,.65); --sky-orb: rgba(255,244,214,.5); --sky-ox: 78%; --sky-oy: 4%; --sky-st: .6; --sky-cl: .22; --sky-gr: .09;
     --sky-shadow: rgba(60,80,150,.5); --sky-rim: rgba(220,232,255,.9); --sky-wash: rgba(110,140,210,.34); --sky-ink: #1d2640; --sky-accent: #5a7fe0; }
 
+  /* 홈은 실제 시각을 따르므로 밤을 밤답게 짙은 남색으로 칠한다. 다른 화면의 'bed'는 글자가 하늘 위에 놓여 밝은 색을 그대로 쓴다. */
+  html[data-sky='bed']:has(.sky-clock) {
+    --sky-p1: #2c4a86; --sky-p2: #1f3a72; --sky-p3: #3d5f9c; --sky-a: #0b1733; --sky-m: #182c58; --sky-b: #34508a; --sky-h: rgba(96,132,190,.4); --sky-orb: rgba(255,240,200,.34); --sky-ox: 94%; --sky-oy: 14%; --sky-st: 1; --sky-cl: .07; }
+
   .sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
   /* 기사 상세 등: 시간대를 고르기 전에는 그 화면의 원래 배경 그대로, 고르면 하늘이 나타나고 바탕·본문 상자가 같은 톤으로 바뀐다(.sky-shell 바깥 바탕, .sky-panel 본문 유리판). */
   .sky-detail { opacity: 0; transition: opacity 1.4s ease; }
@@ -85,6 +89,9 @@ const CSS = `
       radial-gradient(1px 1px at 17% 30%, #fff 50%, transparent 52%), radial-gradient(1.6px 1.6px at 41% 22%, #fff 50%, transparent 52%),
       radial-gradient(1px 1px at 63% 34%, #fff 50%, transparent 52%), radial-gradient(1px 1px at 84% 6%, #fff 50%, transparent 52%),
       radial-gradient(1.4px 1.4px at 35% 44%, #fff 50%, transparent 52%); }
+  /* 홈은 지면이 가운데를 덮으므로 별 무늬를 작게 반복해 양옆에도 별이 보이게 한다. */
+  .sky-clock .sky-star i.s1 { background-size: 330px 410px; }
+  .sky-clock .sky-star i.s2 { background-size: 430px 530px; }
   .sky-grain { position: absolute; inset: 0; opacity: var(--sky-gr); mix-blend-mode: multiply; background-image: ${GRAIN}; background-size: 160px 160px; }
   @keyframes sky-sway1 { 0% { transform: translate(-7vw, 4vh) rotate(-23deg) scaleY(.88); } 50% { transform: translate(3vw, -4vh) rotate(-12deg) scaleY(1.22); } 100% { transform: translate(9vw, 7vh) rotate(-20deg) scaleY(.96); } }
   @keyframes sky-sway2 { 0% { transform: translate(8vw, -3vh) rotate(16deg) scaleY(1.1); } 50% { transform: translate(-4vw, 5vh) rotate(9deg) scaleY(.85); } 100% { transform: translate(-9vw, -5vh) rotate(18deg) scaleY(1.2); } }
@@ -101,10 +108,11 @@ const CSS = `
 `;
 
 // detail = 기사 상세 등 다른 화면용. 시간대를 고르기 전에는 보이지 않고(그 화면의 원래 배경), 고르면 같은 하늘이 천천히 나타난다.
-export function SkyBackdrop({ detail }: { detail?: boolean } = {}) {
+// clock = 홈용. 고른 시간대 대신 실제 시각에 맞춰 하늘이 바뀐다.
+export function SkyBackdrop({ detail, clock }: { detail?: boolean; clock?: boolean } = {}) {
   return (
-    <div className={detail ? 'sky sky-detail' : 'sky'} aria-hidden>
-      <SkySync />
+    <div className={`sky${detail ? ' sky-detail' : ''}${clock ? ' sky-clock' : ''}`} aria-hidden>
+      <SkySync clock={clock} />
       <style>{CSS}</style>
       <div className="sky-grad" />
       <div className="sky-horizon" />

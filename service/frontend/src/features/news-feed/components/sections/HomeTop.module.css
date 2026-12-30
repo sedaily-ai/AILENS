@@ -1,0 +1,42 @@
+.top { display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 350fr); gap: 24px; margin: 14px 0 17px; align-items: start; }
+.side { display: grid; gap: 14px; min-width: 0; }
+.birthday { --accent: #194975; position: relative; isolation: isolate; padding: 16px 22px 13px; overflow: hidden; background: #33261b; color: #fff; }
+.street { z-index: -1; object-fit: cover; object-position: left center; transform: scale(1.6); transform-origin: left center; filter: brightness(.78); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head h2 { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; }
+.head a { display: grid; place-items: center; min-height: 32px; padding: 0 18px; border-radius: 6px; background: #fff; color: var(--accent); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.head a:hover { background: #e8eff7; }
+.birthday > p { margin: 8px 0 5px; font-size: 15px; font-weight: 650; letter-spacing: -.03em; word-break: keep-all; }
+/* 날짜 다이얼(PaperDateWheel)을 사진 위 흰 띠 모양으로 바꾼다. */
+.birthday :global(.pdw.pdw)::before { background: #f5f2ed; border-radius: 8px; }
+.birthday :global(.pdw .pdw-wheel) { mask-image: none; -webkit-mask-image: none; }
+.birthday :global(.pdw .pdw-wheel:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; border-radius: 8px; }
+.birthday :global(.pdw .pdw-v) { font-size: 14px; font-weight: 650; }
+.birthday :global(.pdw .pdw-v[data-d='0']) { font-size: 20px; font-weight: 800; }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.picks a { display: block; color: inherit; }
+.crop { display: block; border: 1px solid #ddd6c7; position: relative; aspect-ratio: 167 / 106; overflow: hidden; background: #e6e0d3; }
+/* 카드는 세로로 길다. 제목과 대표 그림이 있는 위쪽을 보여 준다. */
+.crop img { object-fit: cover; object-position: center top; }
+/* 이야기 표지는 정사각형 그림이다. 폭에 맞추고 가운데를 보여 준다. */
+.crop i { position: absolute; top: 50%; left: 0; width: 100%; aspect-ratio: 1; transform: translateY(-50%); }
+.crop small { position: absolute; right: 5px; bottom: 5px; padding: 1px 5px; border-radius: 4px; background: #fffffde0; color: #55514a; font-size: 10px; line-height: 1.5; }
+.meta { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; line-height: 1.4; }
+.meta b { color: #194975; font-size: 11.5px; font-weight: 700; letter-spacing: -.02em; }
+.meta time, .meta b + span { color: #6b665c; font-size: 11px; }
+.picks strong { display: block; overflow: hidden; margin-top: 1px; font: 700 14px/1.5 'Noto Serif KR', serif; letter-spacing: -.04em; white-space: nowrap; text-overflow: ellipsis; }
+.picks a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.picks a:focus-visible, .head a:focus-visible { outline: 2px solid #194975; outline-offset: 2px; }
+@media (max-width: 1099px) {
+  .top { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .birthday { padding-block: 20px 18px; }
+}
+@media (max-width: 639px) {
+  .head a { min-height: 44px; }
+  .meta b { font-size: 12px; }
+}
+/* 영상 옆에 놓일 때는 생일 신문 칸이 남는 높이를 채워 두 칸의 아래 끝이 맞는다. */
+@media (min-width: 1100px) {
+  .side { align-self: stretch; grid-template-rows: 1fr auto; }
+  .birthday { display: flex; flex-direction: column; justify-content: space-between; }
+}

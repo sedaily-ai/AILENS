@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.DEPLOYMENT_VERSION,
   // 응답 헤더 X-Powered-By: Next.js를 내보내지 않는다(보안 점검 2026-11: 프레임워크 노출 제거).
   poweredByHeader: false,
+  // 로컬 개발 화면 왼쪽 아래의 "Compiling…/Rendering…" 표시를 끈다. 코드 오류 창은 그대로 뜬다(배포본에는 원래 없음).
+  devIndicators: false,
   // 트레이싱 루트를 이 앱 폴더로 고정한다. 제거하면 배포가 깨진다.
   // 2026-10-13 모노레포 전환 — 레포 루트로 올렸다. service/frontend 가 @ailens/domain
   // (레포 루트 packages/) 에 의존하므로, 트레이싱 루트를 앱 폴더로 좁히면 standalone 이

@@ -6,7 +6,7 @@
   color:#34435c;
   word-break:keep-all;
   overflow-wrap:anywhere;
-  scroll-margin-top:105px;
+  scroll-margin-top:calc(105px + var(--hdr-mast, 0px));
 }
 .kicker,.pair small,.scale small {font-size:.88em;color:#586987}
 .sites strong,.pair strong {display:block;color:#131f39;font-size:1.26em;letter-spacing:-.04em;margin-top:4px}

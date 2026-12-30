@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { displayHeadline } from '@ailens/domain';
 
 // 스크롤하면 상단 메뉴가 "카테고리 + 기사 제목 + 읽기 진행선"의 얇은 바로 바뀐다(영문 사이트 상세 동작을 따름).
-// 헤드라인이 화면 위로 지나간 뒤 나타나 sticky 헤더(z-100, 높이 약 57px)를 그대로 덮으므로 아래 형식 탭 바(.fmt-bar)의 top 오프셋이 유효하다.
+// 헤드라인이 화면 위로 지나간 뒤 나타나 sticky 헤더의 메뉴 줄을 덮는다. 그 위 '서울경제' 줄(--hdr-brand)은 그대로 보인다.
 // 진행선은 기사 본문(main) 기준으로 계산하고 리렌더 없이 transform으로만 갱신한다.
 // 남은 읽기 시간·"다 읽었어요"·중간 격려 문구는 스크롤 위치만으로 읽음을 단정해 2026-10-19 기능 다이어트로 제거했다. 남은 양은 진행선·챕터 칸이 보여 준다.
 
-const BAR_HEIGHT = 57;
+const BAR_HEIGHT = 57; // 헤더가 없을 때의 높이. 있으면 메뉴 줄 높이(PC 71px)에 맞춘다
 
 export function ArticleStickyBar({
   shortcuts,
@@ -35,12 +35,14 @@ export function ArticleStickyBar({
     if (!h1 || !main) return;
 
     let raf = 0;
+    const header = document.querySelector<HTMLElement>('.hdr-paper');
     const update = () => {
       raf = 0;
+      const edge = header?.offsetHeight ?? BAR_HEIGHT; // 바의 아래쪽 끝 = 헤더의 아래쪽 끝
       const covers = main.querySelector('.fmt-bar');
-      setPastCovers(!!covers && covers.getBoundingClientRect().bottom < BAR_HEIGHT);
+      setPastCovers(!!covers && covers.getBoundingClientRect().bottom < edge);
       const footer = document.getElementById('read-next');
-      setShow(h1.getBoundingClientRect().bottom < BAR_HEIGHT && (!footer || footer.getBoundingClientRect().top > BAR_HEIGHT));
+      setShow(h1.getBoundingClientRect().bottom < edge && (!footer || footer.getBoundingClientRect().top > edge));
       const m = main.getBoundingClientRect();
       const total = m.height - window.innerHeight;
       const p = total > 0 ? Math.min(1, Math.max(0, -m.top / total)) : 0;
@@ -84,10 +86,10 @@ export function ArticleStickyBar({
   return (
     <>
       <style>{`
-        .sbar { position: fixed; top: 0; left: 0; right: 0; height: ${BAR_HEIGHT}px; z-index: 110; background: var(--article-paper, #fff);
-          border-bottom: 1px solid #e5e7eb; transform: translateY(-100%); visibility: hidden;
-          transition: transform .22s ease, visibility 0s linear .22s; }
-        .sbar[data-show='true'] { transform: none; visibility: visible; transition: transform .22s ease; }
+        .sbar { position: fixed; top: var(--hdr-brand, 0px); left: 0; right: 0; height: calc(${BAR_HEIGHT}px + var(--hdr-mast, 0px) - var(--hdr-brand, 0px)); z-index: 110; background: var(--article-paper, #fff);
+          border-bottom: 1px solid #e5e7eb; opacity: 0; visibility: hidden;
+          transition: opacity .22s ease, visibility 0s linear .22s; }
+        .sbar[data-show='true'] { opacity: 1; visibility: visible; transition: opacity .22s ease; }
         .sbar-in { max-width: 720px; height: 100%; margin: 0 auto; display: flex; align-items: center; gap: 14px;
           padding: 0 clamp(20px, 4vw, 28px); }
         .sbar-cat { flex-shrink: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; color: #111827; text-decoration: none; }

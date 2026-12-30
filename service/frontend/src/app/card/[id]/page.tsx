@@ -83,7 +83,7 @@ export default async function CompareCardPage({ params }: Params) {
         style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 16, border: '1px solid #e5e7eb' }}
       />
       <section className="compare-readable" aria-labelledby="compare-readable-title" style={{ marginTop: 28 }}>
-        <h2 id="compare-readable-title" style={{ margin: '0 0 6px', scrollMarginTop: 80, fontSize: 18, fontWeight: 700, color: '#111827' }}>형식별 첫 문장 읽기</h2>
+        <h2 id="compare-readable-title" style={{ margin: '0 0 6px', scrollMarginTop: 'calc(80px + var(--hdr-mast, 0px))', fontSize: 18, fontWeight: 700, color: '#111827' }}>형식별 첫 문장 읽기</h2>
         <p style={{ margin: '0 0 16px', fontSize: 14, color: '#6b7280', wordBreak: 'keep-all' }}>카드에 담긴 문장을 편한 글자 크기로 읽고, 원하는 형식으로 이어서 보세요.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {card.entries.map((entry) => (

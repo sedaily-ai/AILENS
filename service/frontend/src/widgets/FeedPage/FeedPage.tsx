@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
 import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
@@ -9,14 +10,15 @@ import { SearchOverlay } from "@/shared/ui/search/SearchOverlay";
 import { Header } from "@/widgets/Header";
 
 // Feature Tab Components
-import { NewsFeedTab } from "@/features/news-feed";
+import { NewsFeedTab, type DayCards } from "@/features/news-feed";
 import { SkyBackdrop } from "@/features/onboarding";
-import { HomeIntro } from "./HomeIntro";
 import { HomePreview, useHomePreview } from "./HomePreview";
-import { HomeFilms } from "./HomeFilms";
-import { pickTopArticle } from "@/shared/lib/content/topArticle";
-import { lensPath } from "@ailens/domain";
+import { useDayCards } from "./useDayCards";
+import type { RestDay } from "@/shared/lib/content/homeEdition";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
+
+// 질문창·뉴스 습관 투표·오늘의 1면 카드 묶음. 2026-12-29 홈에서 뺐고(사용자 결정) 로컬 시안(HomePreview)에서만 쓴다.
+const HomeIntro = dynamic(() => import("./HomeIntro").then((m) => m.HomeIntro));
 
 interface Props {
   living?: unknown;
@@ -26,8 +28,10 @@ interface Props {
   onMbtiChange?: (group: MbtiGroupId) => void;
   // 빌드타임(app/page.tsx) 서버 프리페치 값. NewsFeedTab까지 그대로 하향 전달한다.
   initialLensPosts?: CmsLens[];
-  paperDates?: string[];
   initialArchiveItems?: ArchiveItem[];
+  /** 지면 안 '20년 전 오늘' 카드 두 장. */
+  dayCards?: DayCards;
+  restDay?: RestDay | null;
 }
 
 export function FeedPage({
@@ -35,16 +39,16 @@ export function FeedPage({
   onMbtiChange,
   living,
   initialLensPosts,
-  paperDates,
   initialArchiveItems,
+  dayCards: servedCards,
+  restDay,
 }: Props) {
+  const dayCards = useDayCards(servedCards);
   const [showSearch, setShowSearch] = useState(false);
 
   const { edition, controls } = useHomePreview();
-  const top = initialLensPosts ? pickTopArticle(initialLensPosts) : null;
-  const intro = <HomeIntro top={edition === 'original' ? top : null} formatHref={top ? (i) => `${lensPath(top)}?v=${i + 1}` : undefined} />;
   const preview = edition !== 'original' && initialLensPosts?.length
-    ? <HomePreview edition={edition} posts={initialLensPosts}>{intro}</HomePreview>
+    ? <HomePreview edition={edition} posts={initialLensPosts}><HomeIntro top={null} /></HomePreview>
     : null;
 
   // 옛 주소 정리(2026-10-19 기능 다이어트). 옛 홈 서랍·'나의 DNA(준비 중)' 탭은 제거됐다.
@@ -75,8 +79,8 @@ export function FeedPage({
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex flex-col isolate">
-      {/* 홈 배경 하늘 — 투표 질문 1의 시간대에 따라 배경색만 바뀐다(isolate: 하늘이 이 박스 배경 위, 내용 아래에 깔리게 한다). */}
-      <SkyBackdrop />
+      {/* 홈 배경 하늘 — 실제 시각(아침·점심·노을·밤)에 따라 배경만 바뀐다(isolate: 하늘이 이 박스 배경 위, 내용 아래에 깔리게 한다). */}
+      <SkyBackdrop clock />
       {/* Header - 1단 통합 */}
       {/* 탭 배열은 headerTabs.ts의 buildHeaderTabs()를 그대로 쓴다. 이 배열의 항목은 모두 href 이동이라 onClick 전환이 없으며,
           별도 사본을 두면 상단 탭 개편 때 옛 링크가 남는다(SiteFooter.tsx CONTENT_LINKS는 아직 별도 사본이므로 주의).
@@ -106,13 +110,13 @@ export function FeedPage({
         {(
           <NewsFeedTab
             living={living}
-            topBanner={preview ?? <HomeFilms />}
-            homeIntro={preview ? null : intro}
+            topBanner={preview}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
             initialLensPosts={initialLensPosts}
-            paperDates={paperDates}
             initialArchiveItems={initialArchiveItems}
+            dayCards={dayCards}
+            restDay={restDay}
           />
         )}
 

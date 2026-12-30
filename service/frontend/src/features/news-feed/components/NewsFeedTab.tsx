@@ -6,6 +6,9 @@ import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 import { LensPreviewSection } from "./sections/LensPreviewSection";
 import { LatestGridSection } from "./sections/LatestGridSection";
 import type { ReactNode } from "react";
+import type { DayCards } from "../lib/dayCard";
+import type { RestDay } from "@/shared/lib/content/homeEdition";
+import { HomeTop } from "./sections/HomeTop";
 import { LivingSlot } from "./sections/LivingSlot";
 import { RecoverHomeFeed } from "./RecoverHomeFeed";
 
@@ -15,9 +18,12 @@ interface Props {
   onMbtiChange?: (group: MbtiGroupId) => void;
   // 빌드타임(app/page.tsx) 서버 프리페치 값을 각 섹션에 하향 전달한다. 없으면 각 섹션이 클라이언트에서 로드한다.
   initialLensPosts?: CmsLens[];
-  paperDates?: string[];
   // "최신 뉴스" 그리드와 카테고리 레일이 공유하는 letters 원본. 한 번만 fetch해 최신순 슬라이스와 카테고리별 필터에 함께 사용한다(app/page.tsx 참조).
   initialArchiveItems?: ArchiveItem[];
+  /** 지면 안 '20년 전 오늘' 카드 두 장. 카드 목록은 widgets에 있어 FeedPage가 넘긴다. */
+  dayCards?: DayCards;
+  /** 신문이 없는 날이면 그날 정보. 지면이 있는 날은 null. */
+  restDay?: RestDay | null;
   // 우측 사이드바(HomeSideBar) — features 레이어는 widgets를 직접 import할 수 없으므로(FSD 단방향 규칙) 렌더된 엘리먼트를 받는다.
   // 조립은 호출부(widgets/FeedPage/FeedPage.tsx)가 담당한다.
   sidebar?: ReactNode;
@@ -30,17 +36,18 @@ interface Props {
 export function NewsFeedTab({
   living,
   initialLensPosts,
-  paperDates,
   initialArchiveItems,
+  dayCards,
+  restDay,
   sidebar,
   homeIntro,
   topBanner,
 }: Props) {
 
   const archiveItems = initialArchiveItems ?? [];
+  const top = (date: string) => <><HomeTop date={date} dayCards={dayCards} /><LivingSlot feed={living} /></>;
 
-  // 홈 배경 — 흰색 대신 아주 옅은 미색(2026-12-16 시안 B). 지면(#f5f1e8)과 같은 색온도로 이어지게 한다.
-  // 색은 FeedPage의 SkyBackdrop이 칠한다(기본 #f3f2ee, 투표에서 시간대를 고르면 하늘색으로 변함). 여기는 투명으로 둔다.
+  // 배경은 FeedPage의 SkyBackdrop이 칠한다. 여기는 투명으로 둔다.
   return (
     <div className="min-h-screen">
       {/* Noto Serif KR 로딩은 layout.tsx <head>의 <link> 하나로 통합했으므로 여기서 @import하지 않는다. */}
@@ -57,24 +64,23 @@ export function NewsFeedTab({
          모든 섹션은 본문 칼럼(gridColumn:1)에 두고, 사이드바는 gridColumn:2 하나로 본문 전체 높이만큼 늘어난다.
          홈은 2026-12-16 '최신 글' 사이드바를 뺐다(FeedPage가 sidebar를 넘기지 않음). sidebar가 없으면 1열로 본문이 전체 폭을 쓴다.
        */}
-      <div className="mx-auto" style={{ maxWidth: 1320, padding: 'clamp(8px, 2vw, 16px) var(--feed-gutter, clamp(24px, 3.5vw, 44px)) 0' }}>
+      <div className="mx-auto" style={{ maxWidth: 1320, padding: 'clamp(12px, 1.4vw, 20px) var(--feed-gutter, clamp(24px, 3.5vw, 44px)) 0' }}>
         <div className={sidebar ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]" : "grid grid-cols-1"} style={{ columnGap: 64 }}>
           <div style={{ gridColumn: 1 }}>
             {topBanner}
-            {initialLensPosts?.length || archiveItems.length ? <LivingSlot feed={living} /> : null}
 
             {/*
-               홈은 2026-12-16부터 오늘의 지면(투표판 포함)만 둔다 — 그 아래 최신 뉴스 그리드·카테고리·타임머신·웹툰·영상·오디오·게임 섹션은 모두 뺐다(사용자 요청 "최신 뉴스 아래부터 다 삭제").
+               홈은 2026-12-16부터 오늘의 지면만 둔다. 2026-12-30부터 소개 영상·생일 신문·생활경제도 지면 안(top)에 싣는다 — 그 아래 최신 뉴스 그리드·카테고리·타임머신·웹툰·영상·오디오·게임 섹션은 모두 뺐다(사용자 요청 "최신 뉴스 아래부터 다 삭제").
                지면 데이터가 없는 날만 예전 최신 뉴스 그리드로 대신한다(홈이 비지 않게).
              */}
             {initialLensPosts?.length ? (
               <div style={{ paddingBottom: 'clamp(36px, 4.4vw, 52px)' }}>
-                <LensPreviewSection initialItems={initialLensPosts} paperDates={paperDates} intro={homeIntro} />
+                <LensPreviewSection initialItems={initialLensPosts} restDay={restDay} intro={homeIntro} top={top} />
               </div>
             ) : archiveItems.length ? (
-              <>{homeIntro}<LatestGridSection items={archiveItems} /></>
+              <>{homeIntro}<LivingSlot feed={living} /><LatestGridSection items={archiveItems} /></>
             ) : (
-              <RecoverHomeFeed afterLead={<LivingSlot feed={living} />} intro={homeIntro} paperDates={paperDates} />
+              <RecoverHomeFeed fallback={<LivingSlot feed={living} />} intro={homeIntro} top={top} />
             )}
           </div>
 

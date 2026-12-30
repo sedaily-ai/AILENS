@@ -80,7 +80,7 @@ a.pt-item:is(:hover,:focus-visible) { text-decoration: underline; text-underline
 .pt-link { white-space: nowrap; color: var(--editor-ink); }
 .pt-link::before { content: '\\2060'; }
 .pt-link svg { display: inline-block; vertical-align: -.12em; margin-left: 2px; }
-@container (max-width: 234px) {
+@container (max-width: 214px) {
   .pt-head { gap: 8px; }
   .pt-av { width: 34px; height: 34px; }
   .pt-talk span { display: none; }

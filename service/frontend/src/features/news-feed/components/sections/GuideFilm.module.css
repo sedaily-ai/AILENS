@@ -1,0 +1,39 @@
+.film { position: relative; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #eef1f8; }
+.film video { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  align-items: center;
+  height: 45px;
+  padding: 0 12px 10px;
+  background: #39404e;
+  color: #fff;
+}
+.bar button { display: grid; place-items: center; width: 28px; height: 32px; border-radius: 6px; cursor: pointer; }
+.bar button:hover { background: #ffffff1f; }
+.bar button[aria-pressed='true'] { color: #ffd98a; }
+.bar :is(button, input):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.time { padding-left: 4px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 누르는 자리는 12px로 넉넉히 두고 줄은 3px로 그린다. */
+.bar input {
+  position: absolute;
+  inset: auto 15px 4px;
+  width: calc(100% - 30px);
+  height: 12px;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(90deg, #fff var(--played), #8b909b var(--played)) center / 100% 3px no-repeat;
+}
+.bar input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; }
+.bar input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; opacity: 0; }
+.bar input:is(:hover, :focus-visible)::-webkit-slider-thumb { opacity: 1; }
+.bar input:is(:hover, :focus-visible)::-moz-range-thumb { opacity: 1; }
+.film:fullscreen { aspect-ratio: auto; background: #000; }
+.film:fullscreen video { object-fit: contain; }
+@media (hover: none) and (pointer: coarse) {
+  .bar { height: 58px; padding: 0 6px 14px; }
+  .bar button { width: 44px; height: 44px; }
+}

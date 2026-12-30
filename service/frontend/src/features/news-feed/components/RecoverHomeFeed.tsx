@@ -1,24 +1,24 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { fetchLensPosts, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
-import { pickLensPostsForHome } from '@/shared/lib/content/homeFeedTrim';
+import { fetchLensPosts } from '@/shared/lib/api/cmsPostsApi';
+import { homeEdition } from '@/shared/lib/content/homeEdition';
 import { LensPreviewSection } from './sections/LensPreviewSection';
 
 // 서버에서 지면과 대체 기사 둘 다 못 받았을 때만 실행한다.
 // 정상 홈에는 추가 요청이 없고, 발행 취소된 글을 브라우저 저장소에 남기지 않는다.
-export function RecoverHomeFeed({ intro, paperDates, afterLead }: { intro?: ReactNode; afterLead?: ReactNode; paperDates?: string[] }) {
-  const [posts, setPosts] = useState<CmsLens[] | null>(null);
+export function RecoverHomeFeed({ intro, top, fallback }: { intro?: ReactNode; top?: (date: string) => ReactNode; /** 지면을 받지 못한 동안 안내 아래에 보이는 구역. */ fallback?: ReactNode }) {
+  const [edition, setEdition] = useState<ReturnType<typeof homeEdition> | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        const result = pickLensPostsForHome(await fetchLensPosts(100));
-        if (active) setPosts(result);
+        const result = homeEdition(await fetchLensPosts(100));
+        if (active) setEdition(result);
       } catch {
-        if (active) setPosts([]);
+        if (active) setEdition({ posts: [], rest: null });
       }
     }, attempt === 0 ? 1200 : 0);
     return () => {
@@ -27,23 +27,23 @@ export function RecoverHomeFeed({ intro, paperDates, afterLead }: { intro?: Reac
     };
   }, [attempt]);
 
-  if (posts?.length) {
-    return <LensPreviewSection initialItems={posts} paperDates={paperDates} intro={intro} afterLead={afterLead} />;
+  if (edition?.posts.length) {
+    return <LensPreviewSection initialItems={edition.posts} restDay={edition.rest} intro={intro} top={top} />;
   }
 
   return (
     <>
       {intro}
       <div className="py-10 text-center" role="status">
-        <p>{posts ? '지금 표시할 지면이 없습니다.' : '오늘의 지면을 불러오고 있습니다.'}</p>
-        {posts && (
+        <p>{edition ? '지금 표시할 지면이 없습니다.' : '오늘의 지면을 불러오고 있습니다.'}</p>
+        {edition && (
           <button className="mt-3 rounded-full border px-5 py-2" type="button"
-            onClick={() => { setPosts(null); setAttempt((value) => value + 1); }}>
+            onClick={() => { setEdition(null); setAttempt((value) => value + 1); }}>
             다시 불러오기
           </button>
         )}
       </div>
-      {afterLead}
+      {fallback}
     </>
   );
 }

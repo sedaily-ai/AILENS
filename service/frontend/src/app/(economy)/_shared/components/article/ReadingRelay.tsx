@@ -13,6 +13,9 @@ import type { ReadingItem } from './readingQueue';
 
 type Entry = {card: ReadingItem; data: NonNullable<Awaited<ReturnType<typeof loadRelay>>>};
 
+/** 이어 읽는 글 가운데 지금 화면에서 읽는 글. 처음 연 기사를 읽는 중이면 null. */
+export type OnReading = (story: {id: string; title: string} | null) => void;
+
 function showEntry(index: number, positions: Map<string, number>) {
   const target = document.getElementById('relay-' + index);
   if (!target) return;
@@ -38,7 +41,7 @@ function RelayBody({entry}: {entry: Entry}) {
   </>;
 }
 
-export function useReadingRelay(root: string) {
+export function useReadingRelay(root: string, onReading?: OnReading) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [pending, setPending] = useState<ReadingItem>();
   const [failed, setFailed] = useState<ReadingItem>();
@@ -70,7 +73,16 @@ export function useReadingRelay(root: string) {
     const marker = tail.current;
     if (!marker || !entries.length) return;
     const main = marker.closest('main');
-    const sync = () => main?.toggleAttribute('data-in-relay', marker.getBoundingClientRect().top < 100);
+    const header = document.querySelector<HTMLElement>('.hdr-paper');
+    let reading = -1;
+    const sync = () => {
+      main?.toggleAttribute('data-in-relay', marker.getBoundingClientRect().top < (header?.offsetHeight ?? 57) + 43);
+      // 화면 위에서 40% 지점을 지난 마지막 글을 읽는 중으로 본다.
+      const now = entries.findLastIndex((_,i) => (document.getElementById('relay-' + (i+1))?.getBoundingClientRect().top ?? Infinity) < window.innerHeight * .4);
+      if (now === reading) return;
+      reading = now;
+      onReading?.(now < 0 ? null : {id: entries[now].card.id, title: entries[now].card.title});
+    };
     sync();
     window.addEventListener('scroll',sync,{passive:true});
     if (jump.current) {
@@ -79,9 +91,10 @@ export function useReadingRelay(root: string) {
     }
     return () => {
       main?.removeAttribute('data-in-relay');
+      onReading?.(null);
       window.removeEventListener('scroll',sync);
     };
-  },[entries]);
+  },[entries,onReading]);
 
   async function append(event: MouseEvent<HTMLAnchorElement>, card: ReadingItem) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;

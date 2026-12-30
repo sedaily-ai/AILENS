@@ -34,4 +34,5 @@ export type { DayItem } from './lib/paperLenses';
 export { BirthEditionDialog } from './components/sections/BirthEditionDialog';
 export { BirthdayInvitation, BirthdayDeck } from './components/sections/BirthdayInvitation';
 export { FrontStory } from './components/sections/ArticleLenses';
+export type { DayCard, DayCards, DayStory } from './lib/dayCard';
 export { LivingSlot } from './components/sections/LivingSlot';

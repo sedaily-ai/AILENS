@@ -65,7 +65,7 @@
  .edition .lread[data-tpl] > p,.edition .lread[data-tpl] > p.lread-lead {font-size:calc(17px * var(--lens-font-scale,1));line-height:1.78}
  .edition .lread .lread-sub .ch-t{font-size:calc(23px * var(--lens-font-scale,1))}
 }
-.edition .exhibit {scroll-margin-top:82px}
+.edition .exhibit {scroll-margin-top:calc(82px + var(--hdr-mast, 0px))}
 .edition .exhibit>:only-child {grid-column:1/-1}
 .edition .exhibit>.press-photo:only-child {aspect-ratio:2.3;min-height:0}
 @media(max-width:639px){
@@ -90,7 +90,7 @@ html[data-sky] .sky-panel:has(> .edition), .sky-shell:has(.edition)::after {back
 .edition .edition-head b {padding:4px 9px;border-radius:7px;background:#eaf1ff}
 .edition .edition-head time {border:0;padding:0;color:#697388}
 .edition-credit .lnk,.edition-credit summary {color:#4f596c;font-weight:600;text-decoration:none;font-size:13px}
-.edition .fmt-bar {border:0;scroll-margin-top:78px}
+.edition .fmt-bar {border:0;scroll-margin-top:calc(78px + var(--hdr-mast, 0px))}
 .edition .fmt-row {gap:clamp(8px,1.3vw,14px)}
 .edition .fmt-thumb {display:none}
 .edition .fmt-row .fmt {display:flex;flex-flow:row wrap;gap:8px;justify-content:flex-start;align-items:baseline;padding:0;background:none;border-radius:14px;transition:color .2s}
@@ -130,7 +130,7 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition .compact-formats {display:flex;width:100%;align-items:center;gap:4px}
 .edition .compact-formats button {font:inherit;font-size:14px;font-weight:650;flex:1;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#545c69;background:none;border:0;border-radius:10px;height:40px;padding:0}
 .edition .compact-formats button[aria-pressed=true] {background:#ebf3ff;color:#1557cf}
-.edition .cut-sample {margin:36px 0;scroll-margin-top:90px;min-width:0}
+.edition .cut-sample {margin:36px 0;scroll-margin-top:calc(90px + var(--hdr-mast, 0px));min-width:0}
 .edition .cut-tools,.edition .cut-tools strong,.edition .open-cuts,.edition .cut-nav,.edition .cut-nav span[aria-hidden] {display:flex;align-items:center}
 .edition .cut-tools {justify-content:space-between;margin-bottom:10px}
 .edition .cut-tools strong {gap:7px;font-size:18px;letter-spacing:-.04em;color:#10192b}
@@ -166,12 +166,12 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition .sbar-title {font-family:inherit}
 .edition .fmt:focus-visible {outline:2px solid #0c327d;outline-offset:5px}
 
-.edition #story-figure {scroll-margin-top: 82px}
+.edition #story-figure {scroll-margin-top: calc(82px + var(--hdr-mast, 0px))}
 .edition .lread .reading-line {display:block}
 .edition .lread .reading-line + .reading-line {margin-top:.58em}
 
 .reader-poll {
-  margin:36px 0 24px;scroll-margin-top:86px;padding:clamp(16px,4vw,30px);
+  margin:36px 0 24px;scroll-margin-top:calc(86px + var(--hdr-mast, 0px));padding:clamp(16px,4vw,30px);
   border-radius:22px;background:linear-gradient(125deg,#edf3ff,#f5f5ff 75%,#f0f7ff);
   color:#14213d;letter-spacing:-.02em
 }
@@ -218,7 +218,7 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition .reading-tools {display:flex;align-items:center;justify-content:space-evenly;padding-top:10px;border-top:1px solid #dde4ef}
 .edition .reading-tools a {display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#516077;min-width:66px;min-height:48px}
 .edition .reading-tools a:hover {color:#1857c6}
-.edition .rail {gap:clamp(4px,1.5vh,18px);top:76px;max-height:calc(100dvh - 90px);overflow-y:auto;scrollbar-width:none}
+.edition .rail {gap:clamp(4px,1.5vh,18px);top:calc(76px + var(--hdr-mast, 0px));max-height:calc(100dvh - 90px - var(--hdr-mast, 0px));overflow-y:auto;scrollbar-width:none}
 .rail .reading-tools {flex-direction:column;gap:10px}
 .edition-credit details.tools-inline>div {flex-wrap:wrap;width:min(300px,90vw);gap:12px;justify-content:space-around;border-radius:14px}
 .tools-inline .reading-tools {width:100%}
@@ -247,7 +247,7 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
  @keyframes lens-bar {from {transform:scaleX(0)}}
 }
 .edition .loss-scene>strong {color:#f5f9ff;font-weight:700}
-.edition .lens-paths,.edition .data-scene {scroll-margin-top:94px}
+.edition .lens-paths,.edition .data-scene {scroll-margin-top:calc(94px + var(--hdr-mast, 0px))}
 .edition .loss-scene>strong {display:block;word-break:keep-all;text-wrap:balance}
 
 /* 읽기 화면에서는 본문과 한 가지 강조색만 전면에 둔다. */
@@ -373,4 +373,18 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
   background: linear-gradient(transparent 70%, #e2ebff 70%);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+/* 오른쪽 AI LENS 창 — 본문(752px)과 창(280px)이 함께 들어가는 폭에서만 보인다. 목차 버튼(메뉴 줄 기준 위 110px, 높이 40px) 아래에 고정한다. */
+.edition .ai-host {display:none}
+@media screen and (min-width:1240px) {
+  .edition .ai-host {display:block;position:absolute;top:0;bottom:0;left:calc(50% + 400px);width:280px;pointer-events:none}
+  .edition .ai-host > section {position:sticky;top:calc(152px + var(--hdr-mast, 0px));pointer-events:auto;--ai-panel-max:calc(100dvh - 250px - var(--hdr-mast, 0px))}
+  /* 펼친 목차는 AI 창 위에 뜬다. */
+  .edition .chn-host {z-index:2}
+  .edition .chn details[open] ol {margin-top:4px;padding:8px 14px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px #dbe3f3,0 16px 32px -20px #11223a73}
+}
+/* 가운데 둔 본문 옆에 창이 다 들어가지 않는 폭에서는 본문을 왼쪽으로 100px 옮긴다. */
+@media screen and (min-width:1240px) and (max-width:1439px) {
+  .art-main.edition {margin-right:200px}
 }

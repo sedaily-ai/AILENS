@@ -40,10 +40,11 @@ def make_token(key=_KEY, **over) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _public_key(monkeypatch):
+def _public_key(monkeypatch, tmp_path):
     monkeypatch.setattr(cognito_auth, "_signing_key", lambda token: _KEY.public_key())
     monkeypatch.setattr(routes_lens_chat, "_CHAT_LIMIT", SlidingWindowLimiter(per_key=2, total=10))
     monkeypatch.setattr(routes_lens_chat, "_REPORT_LIMIT", SlidingWindowLimiter(per_key=1, total=10))
+    monkeypatch.setattr(routes_lens_chat.guest_quota, "_PATH", str(tmp_path / "quota.sqlite3"))
     monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", lambda m, h=None, p=None, persona="default", gate=None, pinned=None: {"text": f"답:{m}", "chips": []})
     monkeypatch.setattr(routes_lens_chat.lens_report, "generate_report", lambda e, t=None: {"sections": [], "sources": []})
 
@@ -174,3 +175,99 @@ def test_editor_chat_rejects_a_question_that_differs_from_the_message(client):
         headers=bearer(make_token()),
     )
     assert response.status_code == 400
+
+
+# ---- 로그인 없이 3번까지(AI LENS 창) -------------------------------------------
+
+_GUEST = "11111111-2222-4333-8444-555555555555"
+_GUEST_2 = "11111111-2222-4333-8444-666666666666"
+
+
+@pytest.fixture()
+def guest(client, monkeypatch):
+    monkeypatch.setattr(routes_lens_chat, "_CHAT_LIMIT", SlidingWindowLimiter(per_key=100, total=1000))
+
+    def send(guest_id=_GUEST, headers=None, **body):
+        return client.post("/api/v2/lens-chat", json={"message": "질문", "guest_id": guest_id, **body}, headers=headers)
+
+    return send
+
+
+def test_guest_gets_three_answers_then_must_log_in(guest):
+    replies = [guest() for _ in range(4)]
+    assert [r.status_code for r in replies] == [200, 200, 200, 401]
+    assert [r.json()["guest_remaining"] for r in replies] == [2, 1, 0, 0]
+    assert guest(_GUEST_2).status_code == 200  # 다른 기기는 영향 없음
+    logged_in = guest(headers=bearer(make_token()))
+    assert logged_in.status_code == 200 and "guest_remaining" not in logged_in.json()
+
+
+def test_guest_count_is_kept_on_the_next_day(guest, monkeypatch):
+    real = routes_lens_chat.guest_quota.datetime
+    for _ in range(3):
+        guest()
+
+    class Tomorrow(real):
+        @classmethod
+        def now(cls, tz=None):
+            return real.now(tz) + routes_lens_chat.guest_quota.timedelta(days=1)
+
+    monkeypatch.setattr(routes_lens_chat.guest_quota, "datetime", Tomorrow)
+    assert guest().status_code == 401
+
+
+@pytest.mark.parametrize("guest_id", [None, "", "abc", 7, ["x"], _GUEST + "x"])
+def test_guest_needs_a_device_uuid(guest, guest_id):
+    assert guest(guest_id).status_code == 401
+
+
+def test_bad_token_and_editor_talk_are_not_treated_as_guests(guest):
+    assert guest(headers=bearer("garbage")).status_code == 401
+    assert guest(editor_question="질문").status_code == 401
+
+
+def test_rejected_or_failed_questions_are_not_counted(guest, monkeypatch):
+    assert guest(message="").status_code == 400
+    assert guest(message="가" * 301).status_code == 400
+
+    def boom(*a, **k):
+        raise RuntimeError("model down")
+
+    with monkeypatch.context() as m:
+        m.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", boom)
+        with pytest.raises(RuntimeError):
+            guest()
+    assert guest().json()["guest_remaining"] == 2
+
+
+def test_guest_daily_caps_per_ip_and_in_total(guest, monkeypatch):
+    monkeypatch.setattr(routes_lens_chat.guest_quota, "IP_DAILY", 1)
+    monkeypatch.setattr(routes_lens_chat.guest_quota, "TOTAL_DAILY", 2)
+    ids = [f"11111111-2222-4333-8444-00000000000{i}" for i in range(4)]
+    a, b, c = ({"X-Forwarded-For": f"9.9.9.9, 10.0.0.{i}"} for i in range(3))
+    assert guest(ids[0], headers=a).status_code == 200
+    over = guest(ids[1], headers=a)  # 기기를 바꿔도 같은 IP
+    assert over.status_code == 401 and "guest_remaining" not in over.json()  # 이 기기가 다 쓴 것은 아니다
+    assert guest(ids[2], headers=b).status_code == 200
+    assert guest(ids[3], headers=c).status_code == 401  # 서버 전체 한도
+
+
+def test_guest_is_refused_when_the_count_cannot_be_saved(guest, monkeypatch, tmp_path):
+    monkeypatch.setattr(routes_lens_chat.guest_quota, "_PATH", str(tmp_path / "no-dir" / "q.sqlite3"))
+    assert guest().status_code == 401
+
+
+def test_simultaneous_questions_cannot_pass_the_limit():
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(12) as pool:
+        taken = list(pool.map(lambda _: routes_lens_chat.guest_quota.take(_GUEST, "1.1.1.1"), range(12)))
+    assert sorted(t[0] for t in taken)[-4:] == [-1, 0, 1, 2]
+
+
+def test_guest_never_uses_the_agent_path(guest, monkeypatch):
+    seen = []
+    monkeypatch.setattr(routes_lens_chat.lens_chat, "generate_lens_reply", lambda m, h, p, persona, gate, pinned: seen.append(gate) or {"text": "x"})
+    monkeypatch.setattr(routes_lens_chat.lens_agent, "in_rollout", lambda uid, percent=None: True)
+    assert guest().status_code == 200
+    assert seen == [None]

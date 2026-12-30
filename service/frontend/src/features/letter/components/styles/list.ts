@@ -31,7 +31,7 @@ export const LIST_CSS = `
   .lt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 288px; grid-template-areas: 'main aside'; gap: 48px; align-items: start; }
   .lt-main { grid-area: main; min-width: 0; }
   .lt-aside-all { padding-left: 24px; border-left: 1px solid var(--line); }
-  .lt-aside { grid-area: aside; min-width: 0; position: sticky; top: 84px; display: grid; gap: 24px; }
+  .lt-aside { grid-area: aside; min-width: 0; position: sticky; top: calc(84px + var(--hdr-mast, 0px)); display: grid; gap: 24px; }
   .lt-toolbar, .lt-main .lt-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(160px,240px); grid-template-areas: 'heading saved search'; align-items: center; gap: 12px; margin: 0 0 6px; }
   .lt-toolbar-r { display: contents; }
   .lt-sec-inline { grid-area: heading; margin: 0; color: var(--ink); font-size: 14px; font-weight: 600; }

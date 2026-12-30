@@ -155,7 +155,7 @@
   --tower-y: 0px;
   --moon-right: 52%;
 }
-.archive:is([data-paused], [data-away]) { --sky-motion: paused; }
+.archive[data-away] { --sky-motion: paused; }
 .date {
   display: flex;
   align-items: center;
@@ -282,11 +282,11 @@
   .caption b + span:not(.more) { display: block; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .archive:not([data-paused]) .scene::before,
-  .archive:not([data-paused]) .scene::after { transition: opacity .65s ease; }
+  .archive .scene::before,
+  .archive .scene::after { transition: opacity .65s ease; }
   .paper { transition: transform .32s ease-out; }
   @media (hover: hover) and (pointer: fine) {
-    .archive:not([data-paused]) .issue:hover .paper {
+    .archive .issue:hover .paper {
       transform: translateY(-2px) rotateX(var(--turn-x, 0deg)) rotateY(var(--turn-y, 0deg));
     }
   }
@@ -295,15 +295,23 @@
   .tabs button, .more svg:last-child { transition: transform .25s ease; }
   .tabs button:active { transform: scale(.97); }
   .issue:is(:hover, :focus-visible) .more svg:last-child { transform: translateX(4px); }
-  .archive:not([data-paused]) .stage[data-drawn] .issue { animation: turn .32s .58s ease-out backwards; }
-  .archive:not([data-paused]) .stage[data-drawn] .scene { transition: bottom .32s .52s ease; }
-  .archive:not([data-paused]) .stage[data-drawn] .paper[data-loaded] { animation-delay: .58s; animation-fill-mode: backwards; }
+  .archive .stage[data-drawn] .issue { animation: turn .32s .58s ease-out backwards; }
+  .archive .stage[data-drawn] .scene { transition: bottom .32s .52s ease; }
+  .archive .stage[data-drawn] .paper[data-loaded] { animation-delay: .58s; animation-fill-mode: backwards; }
   .year { animation: turn .45s cubic-bezier(.2,.7,.2,1); }
   .paper[data-loaded] { animation: arrive .55s cubic-bezier(.2,.7,.2,1); }
-  .archive[data-paused] :is(.year, .paper[data-loaded]) { animation-duration: 0s; }
 }
 @keyframes turn {
   from { visibility: hidden; opacity: 0; transform: translateY(.3em); }
   to { visibility: visible; opacity: 1; }
 }
 @keyframes arrive { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+
+.film {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #000;
+}

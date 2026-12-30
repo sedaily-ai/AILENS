@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, History, Pause, Play, Shuffle, Volume2, VolumeX } from 'lucide-react';
+import { ChevronLeft, History, Shuffle, Volume2, VolumeX } from 'lucide-react';
 import { issues } from '../memory/data/dialIssues';
 import styles from './TimeDeck.module.css';
 
@@ -78,14 +78,12 @@ export function CardArt({ index }: { index: number }) {
   );
 }
 
-export function TimeDeck({ date, selected, view, onPick, onBack, paused, onPause }: {
+export function TimeDeck({ date, selected, view, onPick, onBack }: {
   date: string;
   selected: string;
   view: TimeView;
   onPick: (issue: Issue) => void;
   onBack: () => void;
-  paused: boolean;
-  onPause: () => void;
 }) {
   const [hand, setHand] = useState<readonly Issue[]>([]);
   const [opened, setOpened] = useState<number[]>([]);
@@ -142,7 +140,7 @@ export function TimeDeck({ date, selected, view, onPick, onBack, paused, onPause
 
 
   return (
-    <div ref={deck} className={styles.deck} data-still={paused || undefined}>
+    <div ref={deck} className={styles.deck}>
       <div className={styles.tools}>
         {showing ? (
           <button ref={backButton} className={styles.backToCards} type="button" onClick={goBack}><ChevronLeft size={16} aria-hidden />카드로</button>
@@ -151,11 +149,6 @@ export function TimeDeck({ date, selected, view, onPick, onBack, paused, onPause
         <button type="button" aria-label="카드 효과음" aria-pressed={sound} title={sound ? '카드 소리 끄기' : '카드 소리 켜기'}
           onClick={() => { setSound(!sound); if (!sound) swish(1); }}>
           {sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
-        </button>
-        <button type="button" className={styles.motion} onClick={onPause}
-          aria-label={paused ? '배경 움직임 재생' : '배경 움직임 멈추기'}
-          title={paused ? '배경 움직임 재생' : '배경 움직임 멈추기'}>
-          {paused ? <Play size={16} /> : <Pause size={16} />}
         </button>
       </div>
       <div className={styles.table} inert={showing} data-drawn={typeof view !== 'string' || undefined}>
