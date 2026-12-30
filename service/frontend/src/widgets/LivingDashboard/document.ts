@@ -26,7 +26,7 @@ gtag('js',new Date());gtag('config','${GA_ID}',{page_location:location.origin+lo
       '<!-- unavailable -->',
       valid
         ? ''
-        : '<p class="wrap" role="status">생활경제 자료를 불러오지 못했습니다. <a href="/mylens">다시 시도</a></p>',
+        : '<p class="feed-error" role="status">생활경제 자료를 불러오지 못했습니다. <a href="/mylens">다시 시도</a></p>',
     )
     .replace('<!-- payload -->', () => json);
 }

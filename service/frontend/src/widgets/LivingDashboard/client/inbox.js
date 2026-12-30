@@ -1,10 +1,8 @@
-import { DATA } from './catalog.js';
 import { esc, dateKey, formatDate } from './format.js';
 import { icon, pic } from './icons.js';
 import { state, account } from './state.js';
 import { usesMyConditions } from './ranking.js';
 import { noticeList, renderNoticeBadge } from './notices.js';
-import { detailLinks } from './appearance.js';
 import { openDialog, closeDialog } from './dialog.js';
 import { clearAccount } from './accountState.js';
 import { accountRequest } from '../../../features/living-economy/account/accountRequest.ts';
@@ -128,35 +126,4 @@ async function mailSettings(enable) {
       '수신 동의하고 신청',
     );
 }
-function openMenu() {
-  state.dialogParent = null;
-  const menuIcons = {
-    home: 'home',
-    wallet: 'wallet',
-    stocks: 'chart',
-    town: 'location',
-    house: 'house',
-    calendar: 'calendar',
-  };
-  const body = `<p class="dialog-sub"><strong>까치 · 생활경제 AI</strong><br>MY LENS · 실데이터 연동</p>
-    <div class="menu-grid">${Object.values(detailLinks).join('')}
-      ${DATA.menus
-        .map(
-          (menu) => `
-        <button class="btn ${state.activeMenu === menu.id ? 'active' : ''}" data-do="nav" data-id="${menu.id}"${state.activeMenu === menu.id ? ' aria-current="page"' : ''}>
-          ${icon(menuIcons[menu.id])}${esc(menu.label)}
-        </button>`,
-        )
-        .join('')}
-    </div>
-    <div class="list-stack">
-      <button class="list-button" data-do="profile">${icon('settings')}<span><strong>내 조건 수정</strong><small>대출·종목·지역·마감 기준</small></span>${icon('right')}</button>
-      ${account.available ? `<button class="list-button" data-do="account">${icon('check')}<span><strong>${account.me ? '내 계정' : '로그인'}</strong><small>${account.me ? '조건 동기화·로그아웃' : '다른 기기에서도 조건 이어 쓰기'}</small></span>${icon('right')}</button>` : ''}
-      <button class="list-button" data-do="notices">${icon('bell')}<span><strong>알림센터</strong><small>안 읽은 알림 ${noticeList().filter((r) => r.unread).length}건</small></span>${icon('right')}</button>
-      <button class="list-button" data-do="chooseEvent">${icon('calendar')}<span><strong>일정·마감 추가</strong><small>주요 일정 선택 후 .ics 다운로드</small></span>${icon('right')}</button>
-      <button class="list-button" data-do="theme">${icon(state.theme === 'dark' ? 'sun' : 'moon')}<span><strong>${state.theme === 'dark' ? '라이트' : '다크'} 테마로 전환</strong></span>${icon('right')}</button>
-      <button class="list-button" data-do="info">${icon('info')}<span><strong>서비스·데이터 안내</strong></span>${icon('right')}</button>
-    </div>`;
-  openDialog('전체 메뉴', body, 'menu');
-}
-export { openNotices, mailSettings, openMenu };
+export { openNotices, mailSettings };

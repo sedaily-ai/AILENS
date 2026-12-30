@@ -307,7 +307,7 @@ class LensCard extends HTMLElement {
               ? '환전 금액 고르기 ↑'
               : store.last(slot)
                 ? '변경한 조건 저장하기'
-                : '오늘의 나에 저장하기'
+                : 'MY LENS 홈에 저장하기'
           : kept()
             ? '기록 지우기'
             : '이 기기에 기록';
@@ -427,7 +427,7 @@ class LensCard extends HTMLElement {
       home.href = '/mylens';
       title.append(home);
       const conditions = el('div', 'conditions');
-      const toHome = el('a', '', '오늘의 나에서 보기 →');
+      const toHome = el('a', '', 'MY LENS 홈에서 보기 →');
       toHome.href = '/mylens';
       conditions.append(summary, toHome);
       price.append(caption, big, line, input, err, act, conditions, keptLine);

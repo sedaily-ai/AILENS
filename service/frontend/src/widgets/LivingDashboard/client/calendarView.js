@@ -5,7 +5,6 @@ import {
   pad,
   dateKey,
   weekNames,
-  eventById,
   dateParts,
   formatDate,
   isoDate,
@@ -14,7 +13,7 @@ import {
 } from './format.js';
 import { icon } from './icons.js';
 import { state } from './state.js';
-import { resolveEvent, calendarEvents } from './context.js';
+import { calendarEvents } from './context.js';
 
 function chooseCalendarDate(key) {
   const date = dateParts(key);
@@ -29,17 +28,30 @@ function changeMonth(step) {
   state.calDay = 1;
   renderCalendar();
 }
+function eventInfo(event) {
+  const { year, month, day, weekday } = dateParts(event.date);
+  const provider = DATA.providers[event.provider]?.name || '';
+  const date = `${year}. ${month}. ${day}. (${weekNames[weekday]})`;
+  const caption = event.provider === 'fed' ? '미국 현지 기준' : provider;
+  return `<span class="event-info">
+      <span class="event-name">
+        <strong>${esc(event.title)}</strong>
+        <em class="${event.kind === 'deadline' ? 'due' : ''}">${esc(event.dday)}</em>
+      </span>
+      <small><time datetime="${esc(event.date)}">${date}</time>${caption ? ' · ' + esc(caption) : ''}</small>
+    </span>`;
+}
 function agendaRow(event) {
   const available = isEligibleEvent(event);
   return `<div class="agenda-item">
-    <button class="agenda-open" data-do="event" data-event="${event.id}" aria-label="${esc(event.title + ', ' + formatDate(event.date, 'full') + ' 일정 상세 보기')}">
+    <button class="agenda-open" data-do="event" data-event="${esc(event.id)}" aria-label="${esc(event.title + ', ' + formatDate(event.date, 'full') + ' 일정 상세 보기')}">
       <span class="agenda-date">${formatDate(event.date, 'compact')}</span>
       <span>
         <strong>${esc(event.title)}</strong>
-        <small>${esc(event.description)}</small>
+        <small>${event.provider === 'fed' ? '미국 현지 기준' : esc(DATA.providers[event.provider]?.name || '자세히 보기')}</small>
       </span>
     </button>
-    <button class="icon-button agenda-download" data-do="downloadEvent" data-event="${event.id}" ${available ? '' : 'disabled'} aria-label="${esc(event.title)} ${available ? '.ics 다운로드' : '지난 일정, 다운로드 불가'}" title="${available ? '내 캘린더에 추가 (.ics 다운로드)' : '지난 일정은 다운로드할 수 없습니다.'}">
+    <button class="icon-button agenda-download" data-do="downloadEvent" data-event="${esc(event.id)}" ${available ? '' : 'disabled'} aria-label="${esc(event.title)} ${available ? '.ics 다운로드' : '지난 일정, 다운로드 불가'}" title="${available ? '내 캘린더에 추가 (.ics 다운로드)' : '지난 일정은 다운로드할 수 없습니다.'}">
       ${icon('download')}
     </button>
   </div>`;
@@ -52,15 +64,12 @@ function renderCalendar() {
   const prefix = `${state.calYear}-${pad(state.calMonth + 1)}-`;
   const selectedKey = isoDate(state.calYear, state.calMonth, state.calDay);
   $('monthTitle').textContent = `${state.calYear}년 ${state.calMonth + 1}월`;
-  $('calendarRecommendations').innerHTML = DATA.meta.featuredEvents
-    .filter((id) => eventById.has(id))
-    .map((id) => {
-      const event = resolveEvent(eventById.get(id));
-      return `<button class="recommended-event" data-do="event" data-event="${event.id}">
-      <span>
-        <small>${esc(event.date)} · ${esc(event.dday)}</small>
-        <strong>${esc(event.title)}</strong>
-      </span>
+  const featured = events.filter((event) => DATA.meta.featuredEvents.includes(event.id) && isEligibleEvent(event));
+  $('calendarRecommendations').closest('.calendar-recommend').hidden = !featured.length;
+  $('calendarRecommendations').innerHTML = featured
+    .map((event) => {
+      return `<button class="recommended-event" data-do="event" data-event="${esc(event.id)}">
+      ${eventInfo(event)}
       ${icon('right')}
     </button>`;
     })
@@ -101,4 +110,4 @@ function renderCalendar() {
   $('calendarNote').textContent =
     `${formatDate(dateKey, 'full')} 기준. ${DATA.meta.calendarNotice}${later ? ' 현재 기기의 한국 날짜보다 이전인 일정은 다운로드에서 제외됩니다.' : ''}`;
 }
-export { chooseCalendarDate, changeMonth, renderCalendar };
+export { eventInfo, chooseCalendarDate, changeMonth, renderCalendar };

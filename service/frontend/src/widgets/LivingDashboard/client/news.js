@@ -1,6 +1,6 @@
 import { DATA } from './catalog.js';
 import { LIVE, LIVE_ON } from './observations.js';
-import { $, esc, tileById, searchUrl } from './format.js';
+import { $, esc, tileById, safeUrl, searchUrl } from './format.js';
 import { ICONS, icon } from './icons.js';
 import { state } from './state.js';
 import { resolveTile } from './context.js';
@@ -192,22 +192,40 @@ function newsArt(id, index) {
     <rect width="112" height="100" fill="url(#${gid})"/>${shape}
   </svg>`;
 }
-function renderNews(animate = false) {
+// 홈에는 서로 다른 생활경제 주제에서 한 건씩만 보여 준다.
+function homeIssues() {
+  if (!liveArticlesOn()) return [];
+  const stories = [];
+  const seen = new Set();
+  for (const tile of state.homeTiles) {
+    const hit = liveArticlesFor(resolveTile(tile.id)).find(({ link, title }) =>
+      title && safeUrl(link) && !seen.has(link) && !seen.has(title));
+    if (!hit) continue;
+    stories.push({ ...hit, tile: tile.id });
+    seen.add(hit.link);
+    seen.add(hit.title);
+    if (stories.length === 3) break;
+  }
+  return stories;
+}
+function renderNews(animate = false, related = false) {
   const model = resolveTile(state.selected);
-  const articles = articlesFor(model);
+  const issues = state.activeMenu === 'home' && !related ? homeIssues() : [];
+  const articles = issues.length ? issues : articlesFor(model);
+  $('newsHeading').textContent = issues.length ? '생활경제 이슈' : '함께 볼 뉴스';
   const other = articles.some((article) => article.other);
   const provider = other ? 'bigkinds' : 'sedaily';
-  $('newsTopic').textContent = model.name;
+  $('newsTopic').textContent = issues.length ? '' : model.name;
   $('newsMore').href = searchUrl(model.newsQuery, provider);
   $('newsMore').innerHTML = (other ? '빅카인즈 검색' : '관련 기사 검색') + icon('external');
   $('newsMore').setAttribute('aria-label', `${model.name} 관련 기사 검색, 새 창`);
-  $('newsMore').hidden = !articles.length;
+  $('newsMore').hidden = !!issues.length || !articles.length;
   $('newsGrid').innerHTML = articles.length
     ? articles
         .map(
           (article, index) => `
     <a class="news-card" href="${esc(article.link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(article.title + ', ' + article.publisher + ', 기사 시각 ' + article.basis + ', ' + article.reason + '. 기사 원문, 새 창')}">
-      <div class="news-art">${newsArt(state.selected, index)}</div>
+      <div class="news-art">${newsArt(article.tile || state.selected, index)}</div>
       <div class="news-copy">
         <div class="news-source">
           <strong>${esc(article.publisher)}</strong>

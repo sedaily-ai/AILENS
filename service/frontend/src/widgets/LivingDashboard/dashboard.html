@@ -3,13 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#f3f6f8">
+<meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://ailens.sedaily.ai/mylens">
 <meta name="description" content="서울경제 MY LENS에서 생활경제 지표와 관련 보도를 출처와 기준일별로 확인하세요.">
-<title>까치 · 생활경제 AI | MY LENS</title>
+<title>MY LENS · 생활경제</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%230D2B40'/%3E%3Cpath d='M23 28L42 36L30 35L38 42L19 32Z' fill='%2323B8AF'/%3E%3Cpath d='M14 17C18 14 24 16 27 21L34 30C29 35 20 36 14 31C9 27 9 21 14 17Z' fill='%23F5FFFC'/%3E%3Cpath d='M11 23C10 17 15 13 20 14C24 14 27 18 27 22L22 26L16 23Z' fill='%23267E91'/%3E%3Cpath d='M19 24C23 14 30 9 41 7C39 17 34 24 25 28L20 28Z' fill='%2347E0C3'/%3E%3Cpath d='M22 26C30 23 35 17 41 7C40 20 35 28 27 30Z' fill='%2313A59E'/%3E%3Cpath d='M12 20L5 23L13 25Z' fill='%23FFC66B'/%3E%3Ccircle cx='16' cy='19.5' r='1.8' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/widget/pretendard.css">
 <link rel="stylesheet" href="/mylens/dashboard.css">
 <link rel="stylesheet" href="/mylens/detail.css">
+<link rel="stylesheet" href="/mylens/home.css">
+<link rel="stylesheet" href="/mylens/dialogs.css">
 <meta property="og:title" content="MY LENS · 내 생활경제">
 <meta property="og:url" content="https://ailens.sedaily.ai/mylens">
 <meta property="og:image" content="https://ailens.sedaily.ai/og-image.png">
@@ -18,55 +21,60 @@
 <body>
 <a class="skip-link" href="#mainContent">본문으로 바로가기</a>
 
-<div class="wrap lens-return">
-  <a href="/">← AI LENS로 돌아가기</a>
-  <span>AI가 공공데이터와 기사를 요약합니다. 오류가 있을 수 있으니 원자료와 기준일을 확인하세요.</span>
-</div>
-<!-- unavailable -->
 <header class="site-header">
   <div class="wrap header-inner">
-    <button class="brand" id="brandButton" data-do="nav" data-id="home" aria-label="까치 · 생활경제 AI · MY LENS 홈">
-      <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true">
-        <defs>
-          <linearGradient id="logoBlue" x1="0" y1="0" x2="1" y2="1">
-            <stop stop-color="#0D2B40"/><stop offset="1" stop-color="#0D2B40"/>
-          </linearGradient>
-        </defs>
-        <rect width="48" height="48" rx="14" fill="#0D2B40"/>
-        <path d="M23 28L42 36L30 35L38 42L19 32Z" fill="#23B8AF"/>
-        <path d="M14 17C18 14 24 16 27 21L34 30C29 35 20 36 14 31C9 27 9 21 14 17Z" fill="#F5FFFC"/>
-        <path d="M11 23C10 17 15 13 20 14C24 14 27 18 27 22L22 26L16 23Z" fill="#267E91"/>
-        <path d="M19 24C23 14 30 9 41 7C39 17 34 24 25 28L20 28Z" fill="#47E0C3"/>
-        <path d="M22 26C30 23 35 17 41 7C40 20 35 28 27 30Z" fill="#13A59E"/>
-        <path d="M12 20L5 23L13 25Z" fill="#FFC66B"/>
-        <circle cx="16" cy="19.5" r="1.8" fill="#fff"/>
-      </svg>
-      <span class="brand-text">
-        <span class="paper-name">까치</span>
-        <span class="brand-dot" aria-hidden="true">·</span>
-        <span class="brand-service"><span>생활경제 AI<span class="brand-middle"> · </span></span><b>MY LENS</b></span>
-      </span>
-    </button>
-    <nav class="main-nav" id="mainNav" aria-label="주요 메뉴"></nav>
+    <div class="home-brand">
+      <button id="brandButton" data-do="nav" data-id="home" aria-label="MY LENS 홈">
+        <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+          <circle cx="16" cy="19" r="12" stroke="currentColor" stroke-width="6" fill="none"/>
+          <path d="M28 0Q29 7 36 8Q29 9 28 16Q27 9 20 8Q27 7 28 0" fill="#39cba2" stroke="var(--surface)" stroke-width="1.6" paint-order="stroke"/>
+        </svg>
+        <span>MY LENS</span>
+      </button>
+    </div>
+    <nav class="living-nav" id="livingNav" aria-label="생활경제">
+      <a href="/mylens#indicators" data-do="nav" data-id="indicators">경제 지표</a>
+      <a href="/mylens#calendar" data-do="nav" data-id="calendar">경제 달력</a>
+    </nav>
     <div class="tools">
-      <button class="icon-button" id="themeButton" data-do="theme" title="다크 테마로 전환" aria-label="다크 테마로 전환"></button>
       <button class="icon-button" id="notificationButton" data-do="notices" title="알림센터" aria-label="알림센터">
         <span id="notificationIcon"></span>
         <span class="notification-dot" id="notificationDot" hidden></span>
       </button>
-      <button class="icon-button mobile-tool" data-do="nav" data-id="calendar" aria-label="경제 달력 열기" title="경제 달력" id="mobileCalendar"></button>
       <button class="header-profile" data-do="account" id="accountButton" hidden></button>
-      <button class="header-profile" data-do="profile" id="headerProfile"></button>
-      <button class="icon-button mobile-tool" data-do="menu" id="mobileMenu" aria-label="전체 메뉴 열기" title="전체 메뉴"></button>
     </div>
   </div>
 </header>
 
 <main class="wrap main-content" id="mainContent">
-  <section id="todayShelf" aria-label="오늘의 나" hidden></section>
+  <!-- unavailable -->
   <div id="dashboard">
-    <section class="hero-panel" aria-label="까치의 오늘 맞춤 브리핑">
-      <button hidden class="home-fold" id="homeBrief" aria-controls="hero" data-do="toggleBrief"><span id="briefPreview"></span></button>
+    <div id="homeOverview">
+      <div class="overview-columns">
+        <section aria-labelledby="todayTitle">
+          <div class="home-heading">
+            <h1 id="todayTitle">오늘의 브리핑</h1>
+            <time id="homeDate"></time>
+          </div>
+          <div id="agentRows" aria-live="polite" aria-atomic="true"></div>
+        </section>
+        <section id="homePins" aria-labelledby="interestsTitle">
+          <div class="home-heading">
+            <h2 id="interestsTitle">내 관심 지표</h2>
+            <button id="editPins" data-do="editPins" aria-label="관심 지표 편집">편집</button>
+          </div>
+          <div id="summaryItems"></div>
+          <button id="profileButton" data-do="profile">
+            <span id="profileHint">내 조건</span><span id="profileSummary"></span>
+          </button>
+        </section>
+      </div>
+      <section class="topic-directory" aria-labelledby="topicTitle">
+        <div class="home-heading"><h2 id="topicTitle">주제별 보기</h2></div>
+        <div id="topicLinks"></div>
+      </section>
+    </div>
+    <section class="hero-panel" id="topicBrief" aria-label="주제 브리핑" hidden>
       <div class="hero" id="hero">
         <svg class="hero-sky" viewBox="0 0 1200 310" preserveAspectRatio="none" aria-hidden="true">
           <defs>
@@ -135,16 +143,13 @@
               <span id="briefLabel">내 조건으로 바로 계산</span>
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
             </button>
-            <button class="hero-secondary" data-do="info" aria-label="서비스 안내" title="서비스 안내">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5 16 12l-6 3.5Z"/></svg>
-              <span>서비스 안내</span>
-            </button>
+            <button class="hero-secondary" data-do="profile" id="editConditions" aria-label="내 조건 수정"></button>
           </div>
         </div>
 
         <div class="hero-visual">
           <div class="mascot-frame">
-            <picture><source srcset="/mylens/images/kkachi-hero.webp" type="image/webp"><img id="heroMascot" src="/mylens/images/kkachi-hero.jpg" alt="까치" width="960" height="640" decoding="async" fetchpriority="high" onload="this.classList.add('ready')" onerror="this.hidden=true"></picture>
+            <picture><source srcset="/mylens/images/kkachi-hero.webp" type="image/webp"><img id="heroMascot" src="/mylens/images/kkachi-hero.jpg" alt="까치" width="960" height="640" decoding="async" loading="lazy" onload="this.classList.add('ready')" onerror="this.hidden=true"></picture>
             <svg class="mascot-fallback" viewBox="0 0 420 320" role="img" aria-label="맞춤 경제 브리핑을 전하러 날아오는 청록빛 날개의 까치">
               <defs>
                 <linearGradient id="birdBody" x1=".12" y1="0" x2=".75" y2="1">
@@ -262,54 +267,18 @@
         </div>
       </div>
 
-      <section class="agent-strip" aria-labelledby="agentHeading">
-        <div class="agent-heading">
-          <div class="agent-title">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M13.5 2 4 14h7l-1 8 10-13h-7Z" fill="currentColor" fill-opacity=".18"/>
-            </svg>
-            <h2 id="agentHeading">오늘의 주요 변화와 할 일</h2>
-            <span class="count-badge" id="agentCount"></span>
-          </div>
-          <div class="agent-tools">
-            <span class="profile-hint" id="profileHint"></span>
-            <button class="text-button accent" id="profileButton" data-do="profile" aria-label="내 기준 조건 수정"></button>
-          </div>
-        </div>
-        <div id="agentRows" aria-live="polite" aria-atomic="true"></div>
-      </section>
-
-      <section id="homePins" class="pinned-bar" aria-label="고정한 관심사 요약">
-        <div class="pinned-intro">
-          <svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.2L5.8 21 7 14.1 2 9.2l6.9-1Z"/></svg>
-          <strong>고정 요약</strong>
-          <span class="pin-count" id="pinCount">3/3</span>
-        </div>
-        <div class="summary-items" id="summaryItems"></div>
-        <button class="text-button" data-do="editPins" id="editPins" aria-label="고정 요약 편집"></button>
-      </section>
     </section>
 
-    <button hidden class="home-fold" id="homeMore" aria-controls="homeTopics" data-do="toggleTopics">생활·경제 지표와 관련 뉴스</button>
-    <div id="homeTopics">
-    <section class="radar-section" id="radarSection" aria-labelledby="radarTitle">
-      <div class="section-heading">
-        <div class="section-title">
-          <h2 id="radarTitle">생활·경제 레이더</h2>
-          <span class="count-badge" id="radarCount" aria-live="polite" aria-atomic="true">12</span>
-        </div>
-        <div class="radar-filters" id="radarFilters" role="group" aria-label="레이더 필터"></div>
-        <div class="section-actions" id="radarActions">
-          <div class="legend" id="statusLegend" aria-label="상태 색상 안내"></div>
-          <button class="text-button accent" data-do="showAll" id="showAllButton" hidden>전체 12개 보기</button>
-        </div>
+    <section class="radar-section" hidden id="radarSection" aria-labelledby="radarTitle">
+      <div class="section-heading" id="indicatorHeading">
+        <h1 id="indicatorTitle">경제 지표 <span id="indicatorCount"></span></h1>
+        <h2 id="radarTitle">주요 지표</h2>
+        <button class="text-button" id="pinFilter" data-do="pinFilter" aria-controls="radarGrid" aria-pressed="false">내 관심만 보기</button>
       </div>
       <div class="radar-grid" id="radarGrid"></div>
-      <p class="radar-note">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
-        <span>카드를 누르면 보고서나 계산기가 열려요. 별을 눌러 관심 주제를 3개까지 고정할 수 있어요.</span>
-      </p>
     </section>
+
+    <section id="todayShelf" aria-label="저장한 관심사와 최근 본 항목" hidden></section>
 
     <section class="news-section" id="newsSection" aria-labelledby="newsHeading">
       <div class="section-heading">
@@ -324,17 +293,12 @@
     </section>
 
     <section class="action-bar" id="bottomActions" aria-label="선택한 주제의 다음 행동"></section>
-    </div>
   </div>
 
   <section class="calendar-page" id="calendarPage" hidden aria-labelledby="calendarHeading">
     <div class="calendar-title">
-      <div>
-        <h1 id="calendarHeading">경제 달력</h1>
-        <p>까치가 미리 고른 금리·세금·청약 일정을 확인하고 캘린더에 담으세요.</p>
-      </div>
+      <h1 id="calendarHeading">경제 달력</h1>
       <div class="calendar-actions">
-        <button class="text-button" data-do="nav" data-id="home" id="backHome"></button>
         <button class="btn primary" data-do="chooseEvent" id="addCalendar"></button>
       </div>
     </div>
@@ -372,14 +336,12 @@
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <div>
-      <div class="footer-brand">
-        <b>까치</b>
-        <span>생활경제 AI · MY LENS</span>
-      </div>
-      <p class="footer-copy">개인 맞춤형 경제·생활 브리핑.<br> 원자료가 없는 항목은 숫자를 표시하지 않습니다. 실제 금융 거래·투자·신청 전 공식 정보와 적용 조건을 확인하세요.</p>
-      <span class="footer-powered">powered by <strong>서울경제신문</strong></span>
+      <div class="footer-brand"><b>MY LENS</b><span>서울경제신문</span></div>
+      <p class="footer-copy">AI가 공공데이터와 기사를 요약합니다. 금융 거래나 신청 전에는 원자료와 기준일, 적용 조건을 확인하세요.</p>
     </div>
     <div class="footer-tools">
+      <a href="/" class="text-button" aria-label="AI LENS로 돌아가기">AI LENS ↗</a>
+      <button class="text-button" id="themeButton" data-do="theme"></button>
       <button class="text-button" data-do="info">서비스 안내</button>
       <button class="text-button top-button" data-do="top" id="topButton">맨 위로 ↑</button>
     </div>
@@ -405,7 +367,7 @@
 
 <noscript>
   <div class="wrap" style="padding:24px 0;color:#b93649">
-    까치의 맞춤 계산과 경제 달력을 사용하려면 브라우저의 자바스크립트를 활성화해 주세요.
+    생활경제 맞춤 계산과 경제 달력을 사용하려면 브라우저의 자바스크립트를 활성화해 주세요.
   </div>
 </noscript>
 

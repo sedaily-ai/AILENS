@@ -60,7 +60,7 @@ export default async function Page() {
         ← AI LENS로 돌아가기
       </Link>
       <header>
-        <a href={LIVING_HOME} aria-label="오늘의 나로 돌아가기" style={{ color: 'inherit' }}>
+        <a href={LIVING_HOME} aria-label="MY LENS 홈으로 돌아가기" style={{ color: 'inherit' }}>
           <b>MY LENS</b>
         </a>
         <span>생활경제　/　수산물</span>
@@ -85,7 +85,7 @@ export default async function Page() {
         </p>
       </div>
       <div className="today-actions">
-        <a href={LIVING_HOME}>오늘의 나로 돌아가기 ←</a>
+        <a href={LIVING_HOME}>MY LENS 홈으로 돌아가기 ←</a>
         <button hidden id="saveFish" type="button">
           방어 시세 저장
         </button>
@@ -278,7 +278,7 @@ export default async function Page() {
         </ol>
       </aside>
       <a className={s.back} href={LIVING_HOME}>
-        ← 오늘의 나로 돌아가기
+        ← MY LENS 홈으로 돌아가기
       </a>
     </main>
   );

@@ -63,7 +63,7 @@ function renderAccountButton() {
         error: '다시 확인',
         loading: '확인 중',
       }[account.sync] || '';
-    button.innerHTML = `<span aria-hidden="true" style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;font-size:12px;font-weight:700">${esc(name.slice(0, 1).toUpperCase())}</span>${hint}`;
+    button.innerHTML = `<span aria-hidden="true" class="account-avatar">${esc(name.slice(0, 1).toUpperCase())}</span><span class="account-hint">${hint || '내 계정'}</span>`;
     button.setAttribute('aria-label', hint ? '내 계정 · ' + hint : '내 계정');
   } else {
     button.textContent = '로그인';

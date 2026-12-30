@@ -7,7 +7,8 @@ import { recalculate } from './ranking.js';
 import { noticeKey, renderNoticeBadge } from './notices.js';
 import { applyTheme, showToast } from './appearance.js';
 import { setupStaticUI, updateNavigation, fitHero, renderAgent } from './dashboard.js';
-import { renderDashboard, rerenderAll, shiftTopic } from './navigation.js';
+import { navigate, currentRoute, renderDashboard, rerenderAll, shiftTopic } from './navigation.js';
+import { closeDialog } from './dialog.js';
 import { dismissDialog, handleAction } from './actions.js';
 import { openBrief } from './reports.js';
 import { updateCalculator } from './calculatorForm.js';
@@ -32,6 +33,7 @@ function updateTownView(district) {
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-do]');
   if (!button || button.disabled) return;
+  if (button.matches('a') && (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) return;
   event.preventDefault();
   handleAction(button);
 });
@@ -73,7 +75,6 @@ $('dialogBody').addEventListener('change', (event) => {
     }
     updateProfilePreview();
   } else if (state.dialogMode === 'eventPicker' && event.target.name === 'eventChoice') {
-    state.selectedEventId = event.target.value;
     updateEventSelection();
   } else if (state.dialogMode === 'calculate') {
     updateCalculator();
@@ -177,6 +178,14 @@ applyTheme(state.theme, false);
 recalculate();
 updateNavigation();
 renderDashboard(false);
+function restoreMenu() {
+  const menu = currentRoute();
+  if (menu === state.activeMenu) return;
+  if ($('dialog').open) closeDialog();
+  navigate(menu, { restore: true, scroll: false });
+}
+restoreMenu();
+window.addEventListener('popstate', restoreMenu);
 prefetchTown();
 const mailLink = new URLSearchParams(location.search).get('settings') === 'email';
 initAccount().then(() => {

@@ -1,35 +1,39 @@
-import { DATA } from './catalog.js';
 import {
   $,
   pad,
   scrollBehavior,
   dateKey,
   maxPins,
-  tiles,
   tileById,
   eventById,
   calcIds,
   isEligibleEvent,
 } from './format.js';
 import { state } from './state.js';
-import { groupTiles, calendarEvents } from './context.js';
+import { calendarEvents } from './context.js';
 import { noticeList, readNotices } from './notices.js';
 import { applyTheme, showToast, goTop } from './appearance.js';
-import { syncHomeSections, fitHero } from './dashboard.js';
-import { renderDashboard, navigate, selectTopic, shiftTopic } from './navigation.js';
+import { renderNews } from './news.js';
+import { renderTiles } from './dashboard.js';
+import { navigate, selectTopic, shiftTopic } from './navigation.js';
 import { closeDialog } from './dialog.js';
 import { openBrief, openTopic, refreshSnapshot } from './reports.js';
 import { openCalculator, updateCalculator, saveCalc, switchCalcTab } from './calculatorForm.js';
 import { openProfile, resetProfile, saveProfile } from './preferences.js';
-import { commitPins, togglePin, openReplacement, openPinEditor, updateDraftPins } from './pins.js';
+import { commitPins, togglePin, openReplacement, openPinEditor, chooseDraftPin, updateDraftPins } from './pins.js';
 import { openInfo } from './help.js';
-import { openNotices, mailSettings, openMenu } from './inbox.js';
+import { openNotices, mailSettings } from './inbox.js';
 import { chooseCalendarDate, changeMonth, renderCalendar } from './calendarView.js';
-import { openCalendarEvent, openEventPicker } from './calendar.js';
+import { openCalendarEvent, openEventPicker, selectedEvents, updateEventSelection } from './calendar.js';
 import { downloadCalendar, downloadEvent } from './calendarExport.js';
 import { accountRefresh, openAccount, accountSave, accountApply, accountLogout } from './account.js';
 
 function dismissDialog() {
+  if (state.dialogMode === 'editPins' && state.pendingPin) {
+    state.pendingPin = null;
+    updateDraftPins();
+    return;
+  }
   const parent = state.dialogParent;
   state.dialogParent = null;
   if (parent?.mode === 'notices') {
@@ -62,40 +66,12 @@ function handleAction(button) {
       navigate(id);
       break;
     }
-    case 'toggleBrief':
-      state.briefOpen = !state.briefOpen;
-      syncHomeSections();
-      if (state.briefOpen) requestAnimationFrame(fitHero);
-      break;
-    case 'toggleTopics':
-      state.topicsOpen = !state.topicsOpen;
-      syncHomeSections();
-      break;
-    case 'radarFilter': {
-      if (state.activeMenu !== 'home' || state.radarFilter === id) return;
-      state.radarFilter = id;
-      state.manualTopic = false;
-      const list = groupTiles();
-      state.selected = id === 'all' && state.homeTiles === tiles ? DATA.meta.defaultTopic : list[0].id;
-      renderDashboard(false);
-      break;
-    }
-    case 'showAll':
-      navigate('home', {
-        keep: true,
-        scroll: false,
-      });
-      $('radarSection').scrollIntoView({
-        behavior: scrollBehavior,
-        block: 'start',
-      });
-      break;
-    case 'menu':
-      openMenu();
+    case 'pinFilter':
+      state.onlyPins = !state.onlyPins;
+      renderTiles();
       break;
     case 'theme':
       applyTheme(state.theme === 'dark' ? 'light' : 'dark');
-      if (state.dialogMode === 'menu') openMenu();
       break;
     case 'info':
       openInfo();
@@ -186,6 +162,12 @@ function handleAction(button) {
     case 'saveCalc':
       saveCalc();
       break;
+    case 'amount': {
+      const field = $(id);
+      field.value = button.dataset.value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      break;
+    }
     case 'presetRent':
       $('calcRentPrincipal').value = String(Number(button.dataset.value));
       updateCalculator();
@@ -217,29 +199,24 @@ function handleAction(button) {
       commitPins(wasPinned ? state.pins.filter((pin) => pin !== id) : [...state.pins, id]);
       openBrief(id);
       $('dialogBody').scrollTop = oldScroll;
-      showToast(wasPinned ? '고정을 해제했어요.' : '상단에 고정했어요.');
+      showToast(wasPinned ? '관심 지표에서 뺐어요.' : '관심 지표에 추가했어요.');
       break;
     }
     case 'editPins':
       openPinEditor();
       break;
     case 'draftPin':
-      if (state.draftPins.includes(id)) state.draftPins = state.draftPins.filter((pin) => pin !== id);
-      else if (state.draftPins.length < maxPins) state.draftPins.push(id);
-      else {
-        updateDraftPins(true);
-        break;
-      }
-      updateDraftPins();
+      chooseDraftPin(id);
       break;
     case 'clearPins':
-      state.draftPins = [];
+      if (state.pendingPin) state.pendingPin = null;
+      else state.draftPins = [];
       updateDraftPins();
       break;
     case 'savePins': {
       const next = state.draftPins.slice();
       closeDialog();
-      commitPins(next, '고정 요약을 저장했어요.');
+      commitPins(next, '관심 지표를 저장했어요.');
       break;
     }
     case 'replacePin': {
@@ -253,8 +230,7 @@ function handleAction(button) {
     }
     case 'related':
       closeDialog();
-      state.topicsOpen = true;
-      syncHomeSections();
+      renderNews(false, true);
       requestAnimationFrame(() =>
         $('newsSection').scrollIntoView({
           behavior: scrollBehavior,
@@ -296,9 +272,19 @@ function handleAction(button) {
     case 'chooseEvent':
       openEventPicker(eventId);
       break;
-    case 'downloadChoice':
-      downloadEvent(state.selectedEventId);
+    case 'clearEvents': {
+      const inputs = $('dialogBody').querySelectorAll('input[name="eventChoice"]');
+      inputs.forEach((input) => { input.checked = false; });
+      updateEventSelection();
+      inputs[0]?.focus();
       break;
+    }
+    case 'downloadChoice': {
+      const events = selectedEvents();
+      if (events.length === 1) downloadEvent(events[0].id);
+      else downloadCalendar(events, 'MYLENS_경제일정');
+      break;
+    }
     case 'downloadEvent':
       downloadEvent(eventId);
       break;
