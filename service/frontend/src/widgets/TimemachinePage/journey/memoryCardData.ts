@@ -1,4 +1,8 @@
-export const series = [
+export type MemoryCard = {
+  id:string; title:string; text:string; dateISO:string; alt:string; image?:string;
+  ref?:string; status?:string; section?:string; subject?:string; variants?:number;
+};
+export const series: {name:string;title:string;topic:string;cards:MemoryCard[]}[] = [
   { name: '싸이월드', title: '내 미니홈피를 기억하나요?', topic: '', cards: [
     { dateISO: '2005-11-06', image: '2005', title: '내 미니홈피엔 무슨 노래가 흘렀지?', id: '20160317192501027',
     text: '2005년 11월 보도 당시 싸이월드 미니홈피 배경음악 누적 판매 1위는 박효신의 ‘눈의 꽃’(54만 건). 윤도현의 ‘사랑했나봐’가 뒤를 이었다.',
@@ -75,4 +79,4 @@ export const seriesForTopic = (topic?: string) =>
   topic ? series.filter(item => item.topic === topic) : series;
 
 export const cardImage = (card: { id: string; image?: string }) =>
-  card.image?.startsWith('/timemachine-newspaper/cards/') ? card.image : '/timemachine/cards/' + (card.image ?? card.id) + '.webp';
+  (card.image?.startsWith('/timemachine-newspaper/cards/') || card.image?.startsWith('/api/memory-preview?ref=')) ? card.image : '/timemachine/cards/' + (card.image ?? card.id) + '.webp';

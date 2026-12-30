@@ -40,6 +40,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: new URL(SITE_URL).hostname, pathname: '/timemachine-newspaper/img/**' },
+      { protocol: 'https', hostname: new URL(SITE_URL).hostname, pathname: '/timemachine-newspaper/cards/**' },
       { protocol: 'https', hostname: 'wimg.sedaily.com' },
       { protocol: 'https', hostname: 'sedaily-mbti-cms-media-dev.s3.us-east-1.amazonaws.com' },
       { protocol: 'https', hostname: 'img.youtube.com' },
