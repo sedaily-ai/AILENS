@@ -115,10 +115,12 @@ export function IssueCollection({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (hash === '#topics') {
-      window.scrollTo(0, 0);
-      document.getElementById('topics')?.focus({ preventScroll: true });
+      // 컬렉션 위에 다른 내용이 있으므로 화면 맨 위가 아니라 컬렉션 자리로 간다.
+      const topics = document.getElementById('topics');
+      topics?.scrollIntoView();
+      topics?.focus({ preventScroll: true });
     } else if (hash.startsWith('#issue/')) {
-      window.scrollTo(0, 0);
+      root.current?.scrollIntoView();
       root.current?.focus({ preventScroll: true });
     }
   }, [hash]);

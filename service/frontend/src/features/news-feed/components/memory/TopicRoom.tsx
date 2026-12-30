@@ -2,7 +2,7 @@
 import { topicTheme } from './data/topicThemes';
 import { useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, Check, Plus } from 'lucide-react';
+import { ArrowUpRight, Check, Plus } from 'lucide-react';
 import { TopicStories } from './TopicStories';
 import { curations, type Curation } from './data/curations';
 import { useCurationProfile } from './lib/curationProfile';
@@ -30,7 +30,6 @@ export function TopicRoom({ id }: { id: string }) {
   if (scene && item.id === 'cur-drama') return <DramaRoom item={item} born={born} />;
   if (scene && (item.interest === 'movies' || item.interest === 'baseball')) return <VenueRoom key={id} item={item} born={born} />;
   if (scene && id === 'cur-christmas') return <ChristmasRoom born={born} />;
-  const title = born && item.kind === 'yearly' ? `${born}년생의 ${item.title.replace(/는 어땠을까$/, '')}` : item.title;
   const others = curations.filter(entry => entry.id !== item.id && !entry.team && (entry.interest === item.interest || entry.category === item.category)).slice(0, 3);
   const more = others.length < 3 ? [...others, ...curations.filter(entry => entry.id !== item.id && !entry.team && !others.includes(entry)).slice(0, 3 - others.length)] : others;
   const saved = (day: string) => items.find(entry => entry.date === day && entry.original);
@@ -43,13 +42,7 @@ export function TopicRoom({ id }: { id: string }) {
   const Stories = item.id === 'cur-snack' ? SnackStories : TopicStories;
   const theme = topicTheme(item);
   const colors = { '--accent': theme.ink, '--paper': theme.paper } as CSSProperties;
-  return <main className={r.root} id="scene" data-setting={theme.scene} style={colors}>
-    <header className={r.bar}>
-      <Link href="/timemachine" className={r.back}><ArrowLeft size={16} /> 타임머신</Link>
-      <span className={r.barTitle}>{title}</span>
-      <Link href="/timemachine/collections" className={r.barLink}>다른 주제</Link>
-    </header>
-
+  return <main className={r.root} data-setting={theme.scene} style={colors}>
     <Stories item={item} key={id}>
       <details id={item.id === 'cur-snack' ? 'snack-papers' : 'papers'} className={r.papers}>
         <summary>함께 볼 신문 {item.days.length}장</summary>

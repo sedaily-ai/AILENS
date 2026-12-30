@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Minus, Newspaper, Plus, Power, Tv } from 'lucide-react';
 import type { Curation } from './data/curations';
-import { Issue, Reader, Ticket, useSceneSwipe, VenueHeader } from './VenueRoom';
+import { Issue, Reader, Ticket, useSceneSwipe, BackToStories } from './VenueRoom';
 import s from './venueRoom.module.css';
 import tv from './dramaRoom.module.css';
 
@@ -36,7 +36,7 @@ export function DramaRoom({ item, born }: { item: Curation; born: number | null 
   const display = !power ? 'TV 켜기' : paper ? '서울경제 1면 펼치기' : '그날 신문으로 전환';
 
   return <main className={s.room} data-venue="drama">
-    <VenueHeader />
+    <BackToStories />
     <div className={s.wrap} onKeyDown={e => {
       if (reading || e.altKey || e.metaKey || e.ctrlKey) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

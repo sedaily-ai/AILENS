@@ -1,5 +1,6 @@
 import {SITE_URL} from '@/shared/constants/site';
 import {buildArchive} from '@/widgets/TimemachinePage/journey/archive';
+import {similarStories} from '@/widgets/TimemachinePage/journey/similarStory';
 import {withPreview} from '@/widgets/TimemachinePage/journey/preview';
 import {directory,withPublished,withEditions} from '@/widgets/TimemachinePage/journey/published';
 
@@ -36,6 +37,11 @@ export async function GET(request:Request) {
   }
   try {
     const search=await archive(preview);
+    const card=params.get('card');
+    if (card!==null) {
+      const found=search.related(card);
+      return found ? Response.json({...found,...similarStories(found.card,found.topic)},{headers}) : Response.json({error:'not_found'},{status:404,headers});
+    }
     return Response.json(search(params),{headers});
   } catch(error) {
     return Response.json({error:error instanceof RangeError?'invalid_query':'unavailable'},

@@ -63,23 +63,6 @@ export function useDrawer() {
   return { items, save, remove };
 }
 
-// 사람들의 컬렉션에서 '나도 그날 기억나요'를 누른 서랍 — 이 기기에만 기억한다(서버가 생기면 집계로 바꾼다).
-const EMPATHY_KEY = 'lens-memory-empathy';
-const EMPTY_IDS: readonly string[] = [];
-const empathyStore = createStore<readonly string[]>(() => safe(() => {
-  const value: unknown = JSON.parse(window.localStorage.getItem(EMPATHY_KEY) ?? '[]');
-  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string').slice(0, 200) : EMPTY_IDS;
-}, EMPTY_IDS), EMPTY_IDS);
-export function useEmpathy() {
-  const ids = useSyncExternalStore(empathyStore.subscribe, empathyStore.get, empathyStore.server);
-  const toggle = useCallback((id: string) => {
-    const current = empathyStore.get();
-    const next = current.includes(id) ? current.filter(item => item !== id) : [...current, id];
-    empathyStore.set(next, value => window.localStorage.setItem(EMPATHY_KEY, JSON.stringify(value)));
-  }, []);
-  return { ids, toggle };
-}
-
 /** 퀵 칩에 쓰는 내 생일·기념일. 값은 YYYY-MM-DD이고 검증을 통과한 것만 쓴다. */
 export const parseSavedDate = (raw: string | null) => (raw && parseDate(raw) ? raw : null);
 

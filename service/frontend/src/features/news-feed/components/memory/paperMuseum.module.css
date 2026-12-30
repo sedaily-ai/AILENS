@@ -2,7 +2,7 @@
   width: min(1100px, 84%);
   margin: 0 auto;
   padding: 44px 0 56px;
-  scroll-margin-top: 52px;
+  scroll-margin-top:0;
   word-break: keep-all;
   font: 16px/1.65 Pretendard, 'Apple SD Gothic Neo', sans-serif;
 }

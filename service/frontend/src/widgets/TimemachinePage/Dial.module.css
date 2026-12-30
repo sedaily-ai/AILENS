@@ -305,6 +305,9 @@
   border-bottom: 3px double #272015;
   padding-bottom: 14px;
 }
+.shelfHead.shelfNext{
+  padding-top: clamp(36px, 4vw, 60px);
+}
 .shelfHead h2{
   margin: 0;
   font: 900 clamp(28px, 2.6vw, 40px) var(--serif);
@@ -316,8 +319,20 @@
   gap: 8px;
   font-size: 15px;
 }
-.shelfHead a:hover{
-  color: #9a6b35;
+.shelfHead .shelfMore{
+  flex: none;
+  align-self: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #27201566;
+  border-radius: 4px;
+  background: #fffaf0;
+  font-weight: 700;
+  transition: background .2s, color .2s;
+}
+.shelfHead .shelfMore:hover{
+  background: #272015;
+  color: #fffaf0;
 }
 .shelfHead svg{
   width: 18px;
@@ -1047,7 +1062,7 @@
 .landscape .credit { bottom:24px; }
 @supports (animation-timeline: view()) {
   @media(prefers-reduced-motion:no-preference) {
-    .dial[data-still="false"] .landscape .scene {
+    .dial .landscape .scene {
       animation:toPaper linear both;
       animation-timeline:view();
       animation-range:exit 0% exit 85%;
@@ -1081,17 +1096,12 @@
 .leaf { position:absolute; left:18%; top:9%; width:.8%; aspect-ratio:1.9; background:#9b541f; border-radius:100% 0; opacity:0; }
 .leaf:nth-child(4) { left:26%; top:12%; background:#97712a; }
 .leaf:nth-child(5) { left:12%; top:13%; background:#6b6324; }
-.root .pauseScene {
-  position:absolute; top:14px; right:2%; background:#fff6e1db; padding:7px 11px; border:none;
-  font-size:12px; color:#523920; z-index:2;
-}
 @media(prefers-reduced-motion:no-preference){
   .tram { animation:arrival 14s cubic-bezier(.17,.53,.38,1) both; }
   .cloud { animation:breeze 34s linear infinite alternate; }
   .leaf { animation:driftLeaf 14s 1s ease-in-out infinite; }
   .leaf:nth-child(4){ animation-delay:6s; }
   .leaf:nth-child(5){ animation-delay:11s; }
-  .dial[data-still="true"] .street i { animation-play-state:paused; }
 }
 @keyframes arrival {
   from { transform:translate(19%,-12%) scale(.76); }
@@ -1129,15 +1139,11 @@
   .landscape .yearText b { font-size:56px; }
   .landscape .stage { margin-top:10px; }
   .landscape .credit { margin-top:2px; }
-  .root .pauseScene { top:auto; bottom:12px; font-size:10px; padding:5px; }
   .dial .scrub { margin-block:6px; }
   .root .dial .controls { row-gap:5px; }
   .root .dial { --w:min(44vw,22svh); }
   .root .dial { padding-bottom:30px; }
   .root .controls .draw > * { padding:0 7px; }
-}
-@media(prefers-reduced-motion:reduce){
-  .pauseScene { display:none; }
 }
 
 /* 지면을 읽는 두 가지 동작 */
@@ -1174,14 +1180,14 @@
 @media(prefers-reduced-motion:no-preference) {
   .magnifier span { transition:max-width .2s,opacity .2s; }
   .flipGuide span { transition:opacity .18s; }
-  .dial[data-still="false"] .flipGuide > svg { animation:handCue 2.4s ease-in-out 2; }
+  .dial .flipGuide > svg { animation:handCue 2.4s ease-in-out 2; }
 }
 @keyframes handCue {
   0%,80%,100% { transform:none; }
   25% { transform:translateX(-5px) rotate(-10deg); }
   55% { transform:translateX(5px) rotate(10deg); }
 }
-.reader,.pauseScene svg,.flipGuide em{display:none}
+.reader,.flipGuide em{display:none}
 @media(max-width:720px){
  :global(html:not([data-classic])) .root {
   & .head {padding:4px max(12px,4vw);height:54px}
@@ -1189,15 +1195,13 @@
   & .head nav {font-size:14px;font-weight:600}
   & .head .brand small {font-size:12px}
   & .dial {--w:min(52vw,25svh,245px);padding-bottom:12px;background:linear-gradient(#fff3d9 74%,#f5efe3 100%)}
-  & .dial > .scrub, & [data-wide-controls], & .pauseScene span, & .flipGuide>svg, & .flipGuide span {display:none}
+  & .dial > .scrub, & [data-wide-controls], & .flipGuide>svg, & .flipGuide span {display:none}
   & .dial .landscape {padding:clamp(12px,2.4svh,24px) 0 0}
   & .landscape .kicker {font:700 12px/1.5 'Pretendard',sans-serif;letter-spacing:.075em}
   & .landscape .yearText b {font-size:clamp(50px,8svh,76px);line-height:1.06}
   & .landscape .yearText span {font-size:clamp(17px,4.8vw,21px);letter-spacing:-.035em}
   & .landscape .stage {margin-top:clamp(10px,2.2svh,22px)}
   & .dial .scene {mask-image:linear-gradient(#000 0%,#000 78%,transparent 100%)}
-  & .landscape .pauseScene {display:grid;place-items:center;width:44px;height:44px;top:6px;right:8px;background:none;color:#18343a}
-  & .pauseScene svg {display:block}
   & .landscape .credit {position:absolute;bottom:58px;left:8px;font-size:10px;padding:3px 6px;background:#fff3d9dc}
   & .flipGuide {height:44px;box-shadow:none;gap:0;margin:14px 0 2px;background:#fff3d9d9}
   & .flipGuide em {display:block;font:600 13px 'Pretendard',sans-serif;letter-spacing:-.02em}
@@ -1343,7 +1347,6 @@
   .landscape[data-annual] :is(.year,.kicker) { position:relative; left:8%; }
   .landscape[data-annual] .yearText span { background:#fff1d8f5; padding:2px 9px; border-radius:3px; }
   .root .dial .landscape[data-annual] .stage { margin-top:clamp(18px,5vw,30px); }
-  .root .dial .landscape[data-annual] .pauseScene { background:#fff3d9cf; border-radius:50%; }
 }
 
 .root .storyPin {

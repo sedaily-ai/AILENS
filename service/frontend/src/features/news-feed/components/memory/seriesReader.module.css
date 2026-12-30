@@ -2,7 +2,7 @@
   max-width: 1220px;
   margin: 0 auto 48px;
   padding: 0 20px;
-  scroll-margin-top: 60px;
+  scroll-margin-top: 8px;
   border-bottom: 1px solid #e7eaef;
 }
 .contents { align-self: start; }
@@ -14,7 +14,7 @@
 .contents { padding-top:clamp(16px,3vw,40px); }
 .menu {
   position: sticky;
-  top: 52px;
+  top: var(--memory-nav, 0px);
   z-index: 5;
   background: white;
   border-bottom: 1px solid #eaedf1;
@@ -22,7 +22,7 @@
   font-weight: 650;
 }
 .menu a { color: var(--accent); }
-.stories article { scroll-margin-top: 114px; padding: 12px 0 48px; }
+.stories article { scroll-margin-top: 62px; padding: 12px 0 48px; }
 .cover {
   border-top: 3px solid var(--accent);
   display: flex;

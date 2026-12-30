@@ -3,7 +3,7 @@
   isolation: isolate;
   background: #14303a;
   color: #fff9e6;
-  scroll-margin-top: 52px;
+  scroll-margin-top:0;
   outline: none;
 }
 .viewport {

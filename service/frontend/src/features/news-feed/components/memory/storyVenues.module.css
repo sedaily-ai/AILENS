@@ -7,7 +7,7 @@
 }
 .shop,
 .drive {
-  min-height: calc(100svh - 52px);
+  min-height: calc(100svh - 69px);
   display: flex;
 }
 .shop ol,

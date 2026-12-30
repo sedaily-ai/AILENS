@@ -1,16 +1,8 @@
 import { sources } from '@/features/news-feed/components/memory/data/dialStories';
 
-export const milestones = [0,7,13,19,25,30,40,50,60];
-
-export function journey(counts: Record<string,number>, birth: number | null) {
-  const available = [...new Set([...sources.keys(),...Object.keys(counts).map(Number)])]
-    .sort((a,b)=>a-b);
-  const last = available[available.length-1];
-  const stops = birth === null ? [1960,1988,1995,2002,2009,2018,last] :
-    [...milestones.map(offset=>birth+offset),last];
-  const years = [...new Set(stops)].filter(y=>available.includes(y));
-  return { available, years, last };
-}
+/** 고를 수 있는 연도. 지면 그림이나 카드가 있는 해를 이른 순서로. */
+export const availableYears = (counts: Record<string, number>) =>
+  [...new Set([...sources.keys(), ...Object.keys(counts).map(Number)])].sort((a, b) => a - b);
 
 /** Prefer the selected year. Only fall back when it has no published cards. */
 export function yearCards<T extends { dateISO: string }>(cards: T[], year: number) {

@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Pause, Play, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Hand, ZoomIn, X } from 'lucide-react';
+import { ChevronDown, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Hand, ZoomIn, X } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
-import { CurationShelf, MemoryNav, useDrawer } from '@/features/news-feed';
+import { CurationShelf, MEMORY_PATHS, MemoryNav, useDrawer } from '@/features/news-feed';
 import { issues as curated } from './TimemachinePage';
 import { DIAL_YEAR_DATES } from './dialYears';
 import { frontArticleHref } from '@/features/news-feed/components/birthday/lib/birthdayFrontPage';
@@ -14,6 +14,7 @@ import { sources, archiveYears, sceneImage } from '@/features/news-feed/componen
 import { DateReels, InkIcon } from './InkControls';
 import { drawDate, scrollTarget } from '@/features/news-feed/components/memory/data/paperCalendar';
 import { PageTurn } from './PageTurn';
+import { CardPreview } from './journey/CardPreview';
 import s from './Dial.module.css';
 import controls from './DialControls.module.css';
 
@@ -91,7 +92,6 @@ export function TimemachineDial() {
   const flight = useRef<Animation | null>(null);
   const [landing, setLanding] = useState<string | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
-  const [still, setStill] = useState(false);
   useEffect(() => () => flight.current?.cancel(), []);
   const [zoom, setZoom] = useState(false);
   const [full, setFull] = useState(false);
@@ -125,7 +125,7 @@ export function TimemachineDial() {
   const [turn, setTurn] = useState<{ from: string; dir: 1 | -1; key: number } | null>(null);
   if (prevDate !== date) {
     setPrevDate(date);
-    setTurn(loaded[prevDate] && !still ? { from: prevDate, dir: date > prevDate ? 1 : -1, key: (turn?.key ?? 0) + 1 } : null);
+    setTurn(loaded[prevDate] ? { from: prevDate, dir: date > prevDate ? 1 : -1, key: (turn?.key ?? 0) + 1 } : null);
   }
   const endTurn = useCallback(() => setTurn(null), []);
   const tag = exact ? '' : dialTag;
@@ -219,7 +219,7 @@ export function TimemachineDial() {
     const source = zoom ? zoomPaper.current : stage.current?.querySelector<HTMLImageElement>('[data-center] img');
     const folder = mobileFolder.current;
     const target = zoom ? zoomSave.current : folder?.offsetWidth ? folder : saveButton.current;
-    if (!source || !target || still || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!source || !target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const from = source.getBoundingClientRect();
     const to = target.getBoundingClientRect();
     if (!from.width || !to.width || to.bottom < 0) return;
@@ -332,7 +332,7 @@ export function TimemachineDial() {
       void applyDate(day);
       setPicked(true);
     };
-    if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) return reveal();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return reveal();
     drawingRef.current = true;
     setReel(day);
     timers.current.push(window.setTimeout(reveal, 1800));
@@ -444,7 +444,7 @@ export function TimemachineDial() {
     <main id="main-content" className={s.root}>
       <MemoryNav current="maker" />
 
-      <section id="dial" className={s.dial} data-still={still} aria-label="연도 다이얼">
+      <section id="dial" className={s.dial} aria-label="연도 다이얼">
         <div className={s.landscape} data-print={print} data-annual={annual ? year : undefined}>
           <div key={era} className={s.scene} aria-hidden="true" style={{ backgroundImage: artwork }}>
             {print && <div className={s.street}>
@@ -453,8 +453,6 @@ export function TimemachineDial() {
               {(!annual || year <= 1965) && <><i className={s.leaf} /><i className={s.leaf} /><i className={s.leaf} /></>}
             </div>}
           </div>
-          {print && <button type="button" className={s.pauseScene}
-            aria-label={still ? '움직임 켜기' : '움직임 끄기'} onClick={() => setStill(!still)}><span>{still ? '움직임 켜기' : '움직임 끄기'}</span>{still ? <Play size={15}/> : <Pause size={15}/>}</button>}
           <p className={s.kicker}><strong>{annual ? date.replaceAll('-', '.') : tag === '창간' ? '서울경제 창간호' : tag || '서울경제 1면'}</strong><span>{date.replaceAll('-', ' . ')}{tag && '　/　' + tag}</span></p>
           <div className={s.year} aria-live="polite">
             <div key={date} className={s.yearText}>
@@ -781,12 +779,15 @@ export function TimemachineDial() {
 
       <section className={s.shelf}>
         <div id="curation" className={s.shelfHead}>
-          <h2>컬렉션</h2>
-          <Link href="/timemachine/collections">
-            전체 보기 <ArrowRight />
-          </Link>
+          <h2>그 시절 이야기</h2>
+          <Link prefetch={false} href={MEMORY_PATHS.collections} className={s.shelfMore} aria-label="그 시절 이야기 더 둘러보기">더 둘러보기 <ArrowRight aria-hidden="true" /></Link>
         </div>
         <CurationShelf />
+        <div className={`${s.shelfHead} ${s.shelfNext}`}>
+          <h2>그 시절 카드 뉴스</h2>
+          <Link prefetch={false} href={MEMORY_PATHS.cards} className={s.shelfMore} aria-label="그 시절 카드 뉴스 더 둘러보기">더 둘러보기 <ArrowRight aria-hidden="true" /></Link>
+        </div>
+        <CardPreview />
       </section>
       {zoom && (
         <div className={s.zoom} role="dialog" aria-modal="true" aria-label={date + ' 지면 크게 보기'} onClick={() => setZoom(false)}>

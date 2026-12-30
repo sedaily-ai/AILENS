@@ -74,14 +74,9 @@ export function Ticket({ item, index, born, open }: { item: Curation; index: num
   </section>;
 }
 
-export function VenueHeader() {
-  return (
-    <header className={s.header}>
-      <a href="#stories"><ArrowLeft size={17} /> 글 읽기</a>
-      <Link href="/timemachine" className={s.brand}>서울경제</Link>
-      <Link href="/timemachine/my">내 보관함</Link>
-    </header>
-  );
+/** 장면에서 같은 주제의 글 목록으로 돌아가는 링크. */
+export function BackToStories() {
+  return <a className={s.stories} href="#stories"><ArrowLeft size={17} /> 글 읽기</a>;
 }
 
 export function useSceneSwipe(step: (direction: number) => void) {
@@ -126,7 +121,7 @@ export function VenueRoom({ item, born }: { item: Curation; born: number | null 
   }, [playing, index, count]);
 
   return <main className={s.room} data-venue={cinema ? 'cinema' : 'park'}>
-    <VenueHeader />
+    <BackToStories />
 
     <div className={s.wrap} onKeyDown={e => {
       if (reading || e.altKey || e.metaKey || e.ctrlKey) return;

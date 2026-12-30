@@ -11,14 +11,17 @@ import { useBirthdayToday } from '../birthday/lib/useBirthdayToday';
 import { MemoryFrontPage } from './MemoryFrontPage';
 import { ArticleModal } from './ArticleModal';
 import { hintQuestion, loadDayArticles, type ArticlesState, type MemoryArticle } from './lib/dayArticles';
-import { SEED_COLLECTIONS } from './data/seedCollections';
 import { DEFAULT_HEADLINE, HEADLINE_MAX, STORY_MAX, type MemoryPhoto } from './lib/memoryModel';
 import { useSavedDate, writeDraft, type SavedDateKind } from './lib/memoryStore';
 import { convertPhoto, validatePhoto } from './lib/photoConvert';
 import styles from './memory.module.css';
 
 type Parts = [string, string, string];
-const EVENT_CHIPS = ['2009-11-28', '2002-05-31', '2018-02-09'].map(date => SEED_COLLECTIONS.find(seed => seed.date === date)).filter((seed): seed is NonNullable<typeof seed> => Boolean(seed));
+const EVENT_CHIPS = [
+  { date: '2009-11-28', headline: '아이폰 3GS 국내 출시' },
+  { date: '2002-05-31', headline: '한일 월드컵 개막' },
+  { date: '2018-02-09', headline: '평창 동계올림픽 개막' },
+];
 // '링크 복사'가 만든 주소(/timemachine#date=YYYY-MM-DD)로 들어오면 그 날짜로 시작한다. 서버 렌더에서는 비어 있다.
 const readHashDate = () => { const match = /(?:^|[#&])date=(\d{4}-\d{2}-\d{2})/.exec(window.location.hash); return match ? match[1] : ''; };
 const subscribeHash = (callback: () => void) => { window.addEventListener('hashchange', callback); return () => window.removeEventListener('hashchange', callback); };
@@ -127,7 +130,7 @@ export function MemoryMaker({initial,done}:{initial?:MemoryDraft;done?:()=>void}
           <SavedDateChip kind="anniversary" label="기념일" today={today} onPick={setDate} />
         </div>
         <div className={`${styles.chips} ${styles.eventChips}`} aria-label="사건일 예시">
-          {EVENT_CHIPS.map(seed => <button key={seed.id} aria-pressed={iso === seed.date} type="button" className={styles.chip} onClick={() => setDate(seed.date)}>{seed.headline} <span className={styles.chipNote}>{seed.date}</span></button>)}
+          {EVENT_CHIPS.map(event => <button key={event.date} aria-pressed={iso === event.date} type="button" className={styles.chip} onClick={() => setDate(event.date)}>{event.headline} <span className={styles.chipNote}>{event.date}</span></button>)}
         </div>
       </section>
 

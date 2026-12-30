@@ -2,7 +2,6 @@
 
 import { IssueCollection } from './IssueCollection';
 import { CollectionIndex } from './CurationShelf';
-import index from './collectionIndex.module.css';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import Link from 'next/link';
@@ -10,7 +9,6 @@ import { weekdayOf } from '../birthday/lib/birthdayFrontPage';
 import { newspaperThumbUrl } from '../birthday/lib/birthdayNewspaper';
 import { InkFilter } from '../birthday/InkFilter';
 import { MEMORY_PATHS } from './data/memoryRoutes';
-import { SEED_COLLECTIONS, type SeedCollection } from './data/seedCollections';
 import type { Journey } from './data/journeys';
 import { MemoryFrontPage } from './MemoryFrontPage';
 import { MemoryReceipt } from './MemoryReceipt';
@@ -18,48 +16,23 @@ import { ArticleModal } from './ArticleModal';
 import { loadDayArticles, type ArticlesState, type MemoryArticle } from './lib/dayArticles';
 import { indicatorRows, loadYearFile, type IndicatorRow } from './lib/indicators';
 import { type DrawerItem } from './lib/memoryModel';
-import { useDrawer, useEmpathy } from './lib/memoryStore';
+import { useDrawer } from './lib/memoryStore';
 import { PaperStack } from './PaperStack';
 import styles from './memory.module.css';
 import viewer from './collectionViewer.module.css';
 
 const koDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
-const illustrations: Record<string,string> = {
-  imf: '1997', worldcup: '2002', iphone: '2009', pyeongchang: '2018',
-  summit: '0% 0%', lehman: '100% 0%', g20: '0% 50%', alphago: '100% 50%',
-  impeach: '0% 100%', pandemic: '100% 100%',
-};
 
-/** 열려 있는 서랍 하나 — 시드(서울경제 큐레이션) 또는 내 기록. */
-type Open = { kind: 'seed'; seed: SeedCollection } | { kind: 'mine'; item: DrawerItem } | { kind: 'journey'; journey: Journey; index: number };
+/** 열려 있는 서랍 하나 — 내 기록 또는 묶음. */
+type Open = { kind: 'mine'; item: DrawerItem } | { kind: 'journey'; journey: Journey; index: number };
 
-/** 사람들의 컬렉션(스펙 3.3) — 신문·영수증이 겹쳐 쌓인 덱 그리드. 덱을 누르면 서랍이 열린다. */
+/** 주제별 컬렉션 — 주제를 고르는 목록과 특집 글(#issue/날짜/주제). */
 export function MemoryCollections() {
-  const [open, setOpen] = useState<Open | null>(null);
   return <div>
     <InkFilter />
     <IssueCollection>
-    <div id="topics" tabIndex={-1}><CollectionIndex /></div>
-    <details className={index.examples}>
-      <summary>독자의 하루 컬렉션 <small>예시</small></summary>
-    <ul className={styles.deckGrid}>
-      {SEED_COLLECTIONS.map(seed => <li key={seed.id}>
-        <button type="button" className={styles.deck} onClick={() => setOpen({ kind: 'seed', seed })} aria-label={`${seed.headline} 서랍 열기`}>
-          <Deck date={seed.date} headline={seed.headline} cover={null} art={illustrations[seed.id]} count={seed.count} pages={[seed.date]} />
-          <span className={styles.deckMeta}>
-            <span className={styles.wax} aria-label={`수집가 Lv.${seed.level}`}>Lv.{seed.level}</span>
-            <span>
-              <span className={styles.deckTitle}>수집 {seed.count}장 · Lv.{seed.level}</span>
-              <br /><span className={styles.deckBy}>by. {seed.nickname}</span>
-            </span>
-            <span className={styles.deckArrow} aria-hidden="true">→</span>
-          </span>
-        </button>
-      </li>)}
-    </ul>
-    </details>
+      <div id="topics" tabIndex={-1}><CollectionIndex /></div>
     </IssueCollection>
-    {open && open.kind === 'seed' && <Drawer open={open} level={open.seed.level} onClose={() => setOpen(null)} />}
   </div>;
 }
 
@@ -130,18 +103,17 @@ function Deck({ date, headline, cover, art, count, pages }: { date: string; head
 
 /** 서랍 상세 — 신문 1면 · 영수증 · 기억 한 줄 메모 · 그날 서울경제 기사 링크(스펙 3.3). */
 function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open: Open; level: number; vault?: boolean; onClose: () => void; onRemove?: () => void; onDay?: (index: number) => void }) {
-  const date = open.kind === 'seed' ? open.seed.date : open.kind === 'journey' ? open.journey.days[open.index] : open.item.date;
-  const headline = open.kind === 'seed' ? open.seed.headline : open.kind === 'journey' ? open.journey.title : open.item.headline;
+  const date = open.kind === 'journey' ? open.journey.days[open.index] : open.item.date;
+  const headline = open.kind === 'journey' ? open.journey.title : open.item.headline;
   const dayNote = open.kind === 'journey' ? open.journey.notes?.[open.index] : undefined;
   const curated = open.kind === 'journey' && !!open.journey.curated;
-  const memo = dayNote ? dayNote : open.kind === 'seed' ? open.seed.memo : open.kind === 'journey' ? `${vault ? '내 보관함' : '묶음'} ${open.journey.days.length}장 중 ${open.index + 1}번째 지면` : open.item.story;
+  const memo = dayNote ? dayNote : open.kind === 'journey' ? `${vault ? '내 보관함' : '묶음'} ${open.journey.days.length}장 중 ${open.index + 1}번째 지면` : open.item.story;
   const serial = open.kind === 'mine' ? open.item.serial : `${date.replaceAll('-', '')}-000000`;
-  const owner = open.kind === 'seed' ? `${open.seed.nickname}님의 컬렉션` : open.kind === 'journey' ? (curated ? open.journey.title : vault ? '내 보관함' : open.journey.reader ? `${open.journey.reader}님의 컬렉션` : '서울경제 컬렉션') : '내 기록';
+  const owner = open.kind === 'journey' ? (curated ? open.journey.title : vault ? '내 보관함' : open.journey.reader ? `${open.journey.reader}님의 컬렉션` : '서울경제 컬렉션') : '내 기록';
   const [rows, setRows] = useState<IndicatorRow[] | null>(null);
   const [articles, setArticles] = useState<ArticlesState>({ status: 'loading' });
   const [article, setArticle] = useState<MemoryArticle | null>(null);
   const close = useRef<HTMLButtonElement>(null);
-  const { ids, toggle } = useEmpathy();
 
   useEffect(() => {
     let cancelled = false;
@@ -160,8 +132,8 @@ function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, article]);
 
-  // 시드 영수증의 시각은 한국 시간 0시로 맞춘다(만든 시각이 따로 없다).
-  const seedCreatedAt = new Date(Date.parse(`${date}T00:00:00Z`) - 9 * 3_600_000).toISOString();
+  // 묶음 영수증의 시각은 한국 시간 0시로 맞춘다(만든 시각이 따로 없다).
+  const dayCreatedAt = new Date(Date.parse(`${date}T00:00:00Z`) - 9 * 3_600_000).toISOString();
   const { items, save, remove } = useDrawer();
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -187,7 +159,7 @@ function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open
     <div className={viewer.scrim} onClick={onClose}>
       <div className={viewer.sheet} role="dialog" aria-modal="true" aria-label={`${owner}: ${headline}`} onClick={event => event.stopPropagation()}>
         <div className={viewer.head}>
-          <h2>{owner}<small>{koDate(date)}{open.kind === 'seed' ? ' · 서울경제 예시 컬렉션' : curated ? ' · 서울경제 큐레이션' : ''}</small></h2>
+          <h2>{owner}<small>{koDate(date)}{curated ? ' · 서울경제 큐레이션' : ''}</small></h2>
           <button ref={close} type="button" className={viewer.close} onClick={onClose} aria-label="닫기"><X /></button>
         </div>
         {dayNote && <p className={viewer.dayNote}>{dayNote}<span>검수 전 예시</span></p>}
@@ -203,8 +175,8 @@ function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open
           <div className={`${styles.sheetBody} ${viewer.recordGrid}`}>
             <div>
               <p className={styles.sheetLabel}>영수증</p>
-              <MemoryReceipt date={date} serial={serial} createdAt={open.kind === 'mine' ? open.item.savedAt : seedCreatedAt} visibility={open.kind === 'mine' ? open.item.visibility : 'public'}
-                handle={open.kind === 'seed' ? open.seed.nickname : open.kind === 'journey' ? open.journey.reader : undefined} photo={open.kind === 'mine' ? open.item.photo?.receipt ?? null : null} rows={rows} level={level} />
+              <MemoryReceipt date={date} serial={serial} createdAt={open.kind === 'mine' ? open.item.savedAt : dayCreatedAt} visibility={open.kind === 'mine' ? open.item.visibility : 'public'}
+                handle={open.kind === 'journey' ? open.journey.reader : undefined} photo={open.kind === 'mine' ? open.item.photo?.receipt ?? null : null} rows={rows} level={level} />
             </div>
             <div>
               <p className={styles.sheetLabel}>기억 한 줄</p>
@@ -213,7 +185,6 @@ function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open
                 {memo ? memo.split('\n').map((line, index) => <p key={index}>{line}</p>) : <p>남긴 메모가 없어요.</p>}
                 <p className={styles.noteDate}>— {date.replaceAll('-', '.')} —</p>
               </div>
-              {open.kind === 'seed' && <Empathy count={open.seed.empathy} stamped={ids.includes(open.seed.id)} onToggle={() => toggle(open.seed.id)} />}
             </div>
           </div>
           <div className={styles.sheetArticles}>
@@ -228,15 +199,4 @@ function Drawer({ open, level, vault = false, onClose, onRemove, onDay }: { open
     </div>
     {article && <ArticleModal article={article} date={date} onClose={() => setArticle(null)} />}
   </>;
-}
-
-/** '나도 그날 기억나요' — 남의 서랍에 공감 스탬프를 찍는다. 다시 누르면 지운다. 스탬프 수에 내 것이 더해져 보인다. */
-function Empathy({ count, stamped, onToggle }: { count: number; stamped: boolean; onToggle: () => void }) {
-  return <div className={styles.empathy}>
-    <button type="button" className={styles.empathyButton} aria-pressed={stamped} onClick={onToggle}>
-      {stamped ? <span className={styles.empathyMark} aria-hidden="true">기억나요</span> : null}
-      나도 그날 기억나요
-    </button>
-    <p className={styles.empathyCount}>공감 스탬프 <b>{count + (stamped ? 1 : 0)}</b></p>
-  </div>;
 }

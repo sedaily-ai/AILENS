@@ -1,20 +1,17 @@
 .header {
   --active: #a3321d;
   display:flex;
-  position:relative;
-  z-index:2;
+  position:sticky;
+  top:0;
+  z-index:50;
   align-items:center;
   justify-content:space-between;
   gap:16px;
   padding:0 clamp(20px,4.5vw,64px);
   color:#162f38;
+  background:#faf7ef;
   font:600 16px/1.4 'Pretendard','Apple SD Gothic Neo',sans-serif;
   border-bottom:1px solid #43372236;
-}
-.header[data-dark] {
-  --active:#f4c987;
-  color:#fff6e4;
-  border-color:#fff3;
 }
 .header a.brand,.header nav a {
   display:flex;
@@ -29,11 +26,14 @@
 .brand small{font-size:14px;font-weight:500;opacity:.8}
 .header nav{display:flex;gap:clamp(18px,3vw,40px)}
 .header nav a{min-height:68px;position:relative}
-.header nav a[aria-current],.header nav a:hover{color:var(--active)}
+.header nav a[aria-current],.header nav a:hover{color:var(--active);text-decoration:none}
 .header nav a[aria-current]{font-weight:800}
 .header nav a[aria-current]::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:currentColor}
 .header a:focus-visible{outline:2px solid var(--active);outline-offset:-2px}
+/* 헤더가 늘 위에 붙어 있으므로, 화면 안 이동과 다른 고정 메뉴는 이 높이만큼 아래에 선다. */
+:global(html):has(.header){--memory-nav:69px;scroll-padding-top:var(--memory-nav)}
 @media(max-width:740px){
+  :global(html):has(.header){--memory-nav:89px}
   .header{flex-direction:column;align-items:flex-start;gap:0;padding:0 4vw}
   .header a.brand{font-size:16px}
   .brand small{font-size:13px}

@@ -6,7 +6,6 @@ import { parseDate } from '../birthday/lib/birthdayModel';
 import { dateFromDigits } from '../birthday/lib/birthdayDial';
 import { barcodeBackground } from '../birthday/lib/dayReceipt';
 import { useBirthdayToday } from '../birthday/lib/useBirthdayToday';
-import { SEED_COLLECTIONS } from './data/seedCollections';
 import { loadDayArticles, summarize, type MemoryArticle } from './lib/dayArticles';
 import { indicatorRows, loadYearFile, type IndicatorRow } from './lib/indicators';
 import { levelOf, serialOf } from './lib/memoryModel';
@@ -19,7 +18,7 @@ import styles from './memoryPrinter.module.css';
 
 // 첫 화면 — 영수증을 먼저 뽑는 발행기. 날짜 하나만 고르고 [영수증 뽑기]를 누르면 슬롯에서 영수증이 밀려 나온다.
 // 사진·헤드라인·사연은 그다음 단계([사진 얹어 1면 만들기])에서만 열린다(MemoryMaker 재사용).
-const EXAMPLE = SEED_COLLECTIONS.find(seed => seed.date === '2009-11-28')?.date ?? '2009-11-28';
+const EXAMPLE = '2009-11-28';
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const readHashDate = () => { const match = /(?:^|[#&])date=(\d{4}-\d{2}-\d{2})/.exec(window.location.hash); return match ? match[1] : ''; };
 const subscribeHash = (callback: () => void) => { window.addEventListener('hashchange', callback); return () => window.removeEventListener('hashchange', callback); };

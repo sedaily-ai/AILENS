@@ -80,3 +80,6 @@ export const seriesForTopic = (topic?: string) =>
 
 export const cardImage = (card: { id: string; image?: string }) =>
   (card.image?.startsWith('/timemachine-newspaper/cards/') || card.image?.startsWith('/api/memory-preview?ref=')) ? card.image : '/timemachine/cards/' + (card.image ?? card.id) + '.webp';
+
+/** 카드 한 장을 가리키는 짧은 이름. 공유 주소와 비슷한 카드 찾기에 쓴다. */
+export const cardKey = (card: { id: string; image?: string }) => (card.image ?? card.id).replace(/^\/.*\//, '').replace(/\.webp$/, '');
