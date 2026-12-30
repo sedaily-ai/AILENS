@@ -784,8 +784,8 @@ export function TimemachineDial() {
         </div>
         <CurationShelf />
         <div className={`${s.shelfHead} ${s.shelfNext}`}>
-          <h2>그 시절 카드</h2>
-          <Link prefetch={false} href={MEMORY_PATHS.cards} className={s.shelfMore} aria-label="그 시절 카드 더 둘러보기">더 둘러보기 <ArrowRight aria-hidden="true" /></Link>
+          <h2>그 시절 카드 뉴스</h2>
+          <Link prefetch={false} href={MEMORY_PATHS.cards} className={s.shelfMore} aria-label="그 시절 카드 뉴스 더 둘러보기">더 둘러보기 <ArrowRight aria-hidden="true" /></Link>
         </div>
         <CardPreview />
       </section>

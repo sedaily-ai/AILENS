@@ -11,7 +11,7 @@ import s from './cardPreview.module.css';
 
 const COUNT = 4;
 
-/** 타임머신 첫 화면의 '그 시절 카드' 네 장. 누르면 그때 그 시절에서 그 카드를 연다. */
+/** 타임머신 첫 화면의 '그 시절 카드 뉴스' 네 장. 누르면 그때 그 시절에서 그 카드를 연다. */
 export function CardPreview() {
   const root = useRef<HTMLDivElement>(null);
   const [cards, setCards] = useState<MemoryCard[] | null>(null);
