@@ -8,63 +8,55 @@ import { pct } from './observationsView.js';
 import { calculateState } from './ranking.js';
 import { showToast } from './appearance.js';
 import { openDialog } from './dialog.js';
-import { numericField, selectField, readNumericForm, saveConditions } from './forms.js';
+import { syncAmounts, numericField, selectField, readNumericForm, saveConditions } from './forms.js';
 
 function profileFormHTML(context) {
   const stocks = Object.entries(DATA.stocks).map(([code, stock]) => [code, stock.company]);
-  return `<p class="dialog-sub">원금과 달러 금액의 초기값은 예시입니다. 관심 기준을 바꾸면 <strong>오늘 할 일과 계산 결과</strong>를 저장 전에 미리 확인할 수 있어요.</p>
+  return `<p class="dialog-sub">관심 있는 항목만 열어 보세요. 바꾼 내용은 저장하기 전에 미리 볼 수 있어요.</p>
     <form id="profileForm" autocomplete="off">
-      <fieldset class="profile-section">
-        <legend>${icon('shield')}대출·관심 금리</legend>
+      <details class="profile-section" id="pref-loan">
+        <summary>${icon('shield')}<span>대출·관심 금리</span><small></small>${icon('right')}</summary>
         <div class="field-grid">
-          ${selectField(
-            'loanType',
-            '대출 유형',
-            [
-              ['variable', '변동금리'],
-              ['fixed', '고정금리'],
-              ['none', '대출 없음'],
-            ],
-            context.loanType,
-          )}
+          <div class="loan-options" role="radiogroup" aria-label="대출 유형">
+            ${[['variable', '변동금리'], ['fixed', '고정금리'], ['none', '대출 없음']].map(([value, label]) =>
+              `<label><input type="radio" name="loanType" value="${value}" ${context.loanType === value ? 'checked' : ''}><span>${label}</span></label>`
+            ).join('')}
+          </div>
           ${numericField('principal', context)}
           ${numericField('currentRate', context)}
-          ${numericField('targetRate', context)}
-          ${numericField('compareRate', context, {
+          ${numericField('compareRate', context)}
+          ${numericField('targetRate', context, {
             full: true,
           })}
         </div>
         <p class="field-help" id="loanHelp"></p>
-      </fieldset>
-      <fieldset class="profile-section">
-        <legend>${icon('chart')}관심 종목</legend>
+      </details>
+      <details class="profile-section" id="pref-stock">
+        <summary>${icon('chart')}<span>관심 종목</span><small></small>${icon('right')}</summary>
         <div class="field-grid">
-          ${selectField('stockCode', '관심 종목 선택', stocks, context.stockCode)}
-
+          ${selectField('stockCode', '관심 종목 선택', stocks, context.stockCode, true)}
         </div>
         <p class="field-help" id="stockHelp"></p>
-      </fieldset>
-      <fieldset class="profile-section">
-        <legend>${icon('location')}내 동네·이동</legend>
+      </details>
+      <details class="profile-section" id="pref-district">
+        <summary>${icon('location')}<span>내 동네·이동</span><small></small>${icon('right')}</summary>
         <div class="field-grid">
           ${selectField('district', '거주·관심 구', Object.keys(DATA.districts), context.district)}
-
-
           ${numericField('parkingTarget', context)}
         </div>
         <p class="field-help" id="districtHelp"></p>
-      </fieldset>
-      <fieldset class="profile-section">
-        <legend>${icon('house')}전세·청약</legend>
+      </details>
+      <details class="profile-section" id="pref-housing">
+        <summary>${icon('house')}<span>전세·청약</span><small></small>${icon('right')}</summary>
         <div class="field-grid">
           ${selectField('housingDistrict', '전세·청약 관심 지역', Object.keys(DATA.housing), context.housingDistrict, true)}
           ${numericField('rentPrincipal', context)}
           ${numericField('rentRate', context)}
         </div>
         <p class="field-help" id="housingHelp"></p>
-      </fieldset>
-      <fieldset class="profile-section">
-        <legend>${icon('exchange')}환율·환전</legend>
+      </details>
+      <details class="profile-section" id="pref-exchange">
+        <summary>${icon('exchange')}<span>환율·환전</span><small></small>${icon('right')}</summary>
         <div class="field-grid">
           ${numericField('dollars', context)}
           ${numericField('exchangeRate', context)}
@@ -72,9 +64,9 @@ function profileFormHTML(context) {
           ${numericField('exchangeFeeRate', context)}
         </div>
         <p class="field-help" id="exchangeHelp"></p>
-      </fieldset>
-      <fieldset class="profile-section">
-        <legend>${icon('calendar')}오늘 할 일에 반영할 마감</legend>
+      </details>
+      <details class="profile-section" id="pref-deadlines">
+        <summary>${icon('calendar')}<span>세금·청약 마감</span><small></small>${icon('right')}</summary>
         <label class="setting-toggle">
           <span>${LIVE_ON ? '세금 법정 납기' : '생활지원금 신청 마감'}</span>
           <input type="checkbox" id="field_benefitsEnabled" name="benefitsEnabled" role="switch" ${context.benefitsEnabled ? 'checked' : ''}>
@@ -83,12 +75,12 @@ function profileFormHTML(context) {
           <span>관심 지역 청약 접수 마감</span>
           <input type="checkbox" id="field_housingEnabled" name="housingEnabled" role="switch" ${context.housingEnabled ? 'checked' : ''}>
         </label>
-      </fieldset>
+      </details>
       <div class="profile-preview">
-        <h3>${icon('spark')}지금 조건으로 고른 할 일</h3>
+        <h3>${icon('spark')}브리핑 미리보기</h3>
         <div id="profilePreview" aria-live="polite"></div>
       </div>
-      <p class="field-help">여기서 바꾼 조건은 이 기기에 저장됩니다. 로그인 후 내 계정에서 직접 선택하면 동네·집 볼 동네·관심 종목·대출 유형을 계정에 저장할 수 있습니다. 금액과 금리는 이 기기에만 남습니다.</p>
+      <p class="field-help">처음 표시되는 원금과 달러 금액은 예시예요. 금액과 금리는 이 기기에만 저장돼요. 로그인 후 내 계정에서 지역·종목·대출 유형을 동기화할 수 있어요.</p>
       <button type="button" class="text-button" data-do="resetProfile">${icon('refresh')}처음 조건으로 되돌리기</button>
     </form>`;
 }
@@ -104,36 +96,29 @@ function openProfile(returnId = '') {
     <button class="btn" data-do="close">취소</button>
     <button class="btn primary" data-do="saveProfile" id="saveProfile">${icon('check')}내 조건 저장</button>
   </div>`;
-  openDialog('내 기준 조건 수정', profileFormHTML(state.profileDraft), 'profile', fixed);
+  openDialog('내 조건 설정', profileFormHTML(state.profileDraft), 'profile', fixed);
   updateProfilePreview();
-  const fieldMap = {
-    interest: 'loanType',
-    stock: 'stockCode',
-    disclosure: 'stockCode',
-    commute: 'district',
-    fuel: 'district',
-    parking: 'district',
-    housing: 'housingDistrict',
-    market: 'dollars',
-    benefits: 'benefitsEnabled',
-  };
-  if (returnId && fieldMap[returnId]) {
-    requestAnimationFrame(() => {
-      const field = $('field_' + fieldMap[returnId]);
-      if (!field) return;
-      const box = $('dialogBody');
-      const offset = field.getBoundingClientRect().top - box.getBoundingClientRect().top - 60;
-      box.scrollTop = Math.max(0, offset);
-    });
+  const group = {
+    interest: 'loan', stock: 'stock', profitability: 'stock', disclosure: 'stock',
+    commute: 'district', fuel: 'district', parking: 'district', housing: 'housing',
+    market: 'exchange', benefits: 'deadlines',
+  }[returnId];
+  if (group) {
+    const section = $('pref-' + group);
+    section.open = true;
+    $('dialogBody').scrollTop = section.offsetTop - $('dialogBody').offsetTop;
   }
 }
 function readProfileForm() {
   const form = $('profileForm');
   if (!form || !state.profileDraft) return null;
-  const type = $('field_loanType').value;
+  const type = form.elements.loanType.value;
+  syncAmounts(form);
   const off = type === 'none';
   ['principal', 'currentRate', 'targetRate', 'compareRate'].forEach((key) => {
-    $('field_' + key).disabled = off;
+    const input = $('field_' + key);
+    input.disabled = off;
+    (input.closest('.amount-input') || input.closest('.field')).hidden = off;
   });
   const base = clone(state.profileDraft);
   base.loanType = type;
@@ -150,20 +135,33 @@ function updateProfilePreview() {
   const next = readProfileForm();
   if (!next) {
     $('profilePreview').innerHTML =
-      '<div class="preview-row">모든 항목에 허용 범위 안의 숫자를 입력하면 결과가 표시됩니다.</div>';
+      '<div class="preview-row">표시된 입력값을 수정하면 브리핑을 미리 볼 수 있어요.</div>';
+    const invalid = $('profileForm').querySelector('input:invalid');
+    if (invalid) invalid.closest('details').open = true;
     $('saveProfile').disabled = true;
     return;
   }
   $('saveProfile').disabled = false;
   state.profileDraft = next;
+  const summaries = {
+    loan: { variable: '변동금리', fixed: '고정금리', none: '대출 없음' }[next.loanType],
+    stock: DATA.stocks[next.stockCode]?.company,
+    district: next.district,
+    housing: next.housingDistrict,
+    exchange: '$' + next.dollars.toLocaleString('en-US'),
+    deadlines: [next.benefitsEnabled && '세금', next.housingEnabled && '청약'].filter(Boolean).join(' · ') || '꺼짐',
+  };
+  for (const [id, value] of Object.entries(summaries)) {
+    $('pref-' + id).querySelector('summary small').textContent = value || '선택하기';
+  }
   const result = calculateState(next);
   const loan = result.models.get('interest');
   const stock = result.models.get('stock');
   $('loanHelp').textContent =
     next.loanType === 'none'
-      ? '대출 관련 변화를 오늘 할 일에서 제외합니다.'
+      ? '대출 관련 변화를 오늘의 브리핑에서 제외합니다.'
       : next.loanType === 'fixed'
-        ? `고정금리 · 금리 변화는 오늘 할 일에서 제외합니다. 비교 계산: ${loan.calcResult.summary}`
+        ? `고정금리 · 금리 변화는 오늘의 브리핑에서 제외합니다. 비교 계산: ${loan.calcResult.summary}`
         : `${money(next.principal)} 기준 · ${loan.calcResult.summary} · 참고용 금융감독원 ${LIVE_ON ? LIVE.interest?.bankMonth || '' : ''} 은행 최저 ${loan.values.mortgageLower == null ? '확인 전' : rate(loan.values.mortgageLower) + '%'}`;
   $('stockHelp').textContent =
     tileState('stock') === 'live'

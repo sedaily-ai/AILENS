@@ -1,7 +1,6 @@
 import { DATA } from './catalog.js';
-import { LIVE, LIVE_ON } from './observations.js';
 import { tileState, badge } from './availability.js';
-import { $, esc, clone, tileById, calcIds, calcNames, rate, won, money } from './format.js';
+import { $, esc, clone, tileById, calcIds, calcNames, won, money } from './format.js';
 import { icon } from './icons.js';
 import { state } from './state.js';
 import { resolveTile } from './context.js';
@@ -9,11 +8,10 @@ import { calculation } from './calculators.js';
 import { externalLink } from './dashboard.js';
 import { openDialog } from './dialog.js';
 import { metricsHTML, extraNoticeHTML, detailNewsHTML } from './reportFields.js';
-import { numericField, readNumericForm, saveConditions } from './forms.js';
+import { syncAmounts, numericField, readNumericForm, saveConditions } from './forms.js';
 
 function calculatorFields(id, context) {
   if (id === 'interest') {
-    const v = tileById.get('interest').values;
     return `
       <div class="field-grid">
         ${numericField('principal', context, {
@@ -28,8 +26,6 @@ function calculatorFields(id, context) {
           label: '비교 금리 (연 %)',
         })}
       </div>
-      <p class="calc-baseline">현재 적용금리와 같은 조건으로 제안받은 금리를 입력하세요. 공시 지표는 참고용입니다.</p>
-      ${LIVE_ON && LIVE.interest ? `<p class="field-help">한국은행 ECOS ${esc(LIVE.interest.ecosMonth)} 주담대 신규 평균 ${rate(LIVE.interest.ecosLatest)}%<br>금융감독원 ${esc(LIVE.interest.bankMonth || '')} 은행권 아파트 분할상환 최저 ${v.mortgageLower == null ? '자료 미확인' : rate(v.mortgageLower) + '%'}</p>` : ''}
       ${context.loanType === 'none' ? '<p class="field-help">대출 없음으로 설정되어 있어요. 계산은 가능하며 오늘의 금리 변화 항목에는 반영하지 않습니다.</p>' : ''}`;
   }
   if (id === 'housing') {
@@ -95,6 +91,7 @@ function openCalculator(id = 'interest', keepDraft = false) {
   if (!calcIds.includes(id)) id = 'interest';
   if (!keepDraft || !state.calcDraft) {
     state.calcDraft = clone(state.profile);
+    state.calcInputs = {};
     state.dialogParent = null;
   }
   state.calcTopic = id;
@@ -104,42 +101,57 @@ function openCalculator(id = 'interest', keepDraft = false) {
     <div class="calc-tabs" aria-label="계산 항목">
       ${calcIds.map((key) => `<button class="calc-tab${key === id ? ' active' : ''}" data-do="calcTab" data-id="${key}" aria-pressed="${key === id}">${esc(calcNames[key])}</button>`).join('')}
     </div>
-    <div class="dialog-notice">
-      ${badge(true)}
-      <span>원금과 달러 금액의 초기값은 예시입니다. 주담대 비교에는 직접 입력하거나 저장한 금리만 사용합니다. 빈칸은 직접 입력하세요.</span>
-    </div>
+    <p class="dialog-sub">${id === 'interest' ? '현재 금리와 제안받은 금리를 입력하면 월 이자 차이를 바로 볼 수 있어요.' : id === 'housing' ? '추가로 빌릴 금액과 금리를 입력하면 월 이자를 계산해요.' : '달러 금액과 두 환율을 입력해 원화 비용을 비교해 보세요.'}</p>
     <form id="calculatorForm" autocomplete="off">
       ${calculatorFields(id, context)}
       <div id="calcResult" aria-live="polite" aria-atomic="true"></div>
     </form>
-    <div class="brief-tip">
-      <strong>${icon('info')}계산 방법</strong>
+    <details class="reading-details" id="formulaDetails" hidden>
+      <summary>계산 방법과 유의사항</summary>
       <p id="calcFormula"></p>
       <p class="field-help" id="calcCaution"></p>
-    </div>
-    ${calculatorReference(id)}
+    </details>
+    <details class="reading-details">
+      <summary>${id === 'interest' ? '공시 금리' : id === 'market' ? '환율·코스피' : '전세·청약'} 참고 자료</summary>
+      ${calculatorReference(id)}
+    </details>
     ${id === 'housing' ? extraNoticeHTML(id) : ''}
     ${detailNewsHTML(model)}
-    <p class="field-help">입력한 조건은 저장 전까지 계산기에서만 사용됩니다. 세 계산 항목을 전환하면서 값을 비교할 수 있습니다.</p>`;
+    <p class="field-help">초기 원금과 달러 금액은 예시예요. 입력한 금액과 금리는 저장을 누르면 이 기기에만 남아요.</p>`;
   const fixed = `<div class="dialog-footer">
     <button class="btn" data-do="close">닫기</button>
     <button class="btn primary" data-do="saveCalc" id="saveCalc">${icon('check')}내 조건 저장</button>
   </div>`;
   openDialog('내 조건으로 바로 계산', body, 'calculate', fixed, true);
+  for (const input of $('calculatorForm').querySelectorAll('input[type="number"]')) {
+    const raw = state.calcInputs[id]?.[input.name];
+    if (raw !== undefined) input.value = raw;
+  }
   updateCalculator();
+}
+// 빈칸이 있는 입력은 창을 닫기 전까지만 유지하고 저장용 조건과 분리한다.
+function rememberCalculatorFields() {
+  state.calcInputs[state.calcTopic] = Object.fromEntries(new FormData($('calculatorForm')));
 }
 function updateCalculator() {
   const form = $('calculatorForm');
   if (!form || !state.calcDraft) return false;
+  syncAmounts(form);
   const next = readNumericForm(form, state.calcDraft);
   if (!next) {
-    $('calcResult').innerHTML =
-      `<div class="calc-result invalid"><p>모든 입력칸에 허용 범위 안의 숫자를 입력해 주세요. 금리와 환율은 소수점 둘째 자리까지 입력할 수 있습니다.</p></div>`;
+    const invalid = Array.from(form.querySelectorAll('input:invalid'));
+    const error = invalid.find((input) => !input.validity.valueMissing || input.validity.badInput);
+    const message = error
+      ? '표시된 입력값을 확인해 주세요.'
+      : '빈칸을 채우면 여기에 계산 결과가 표시돼요.';
+    $('calcResult').innerHTML = `<div class="calc-result ${error ? 'invalid' : 'pending'}"><p>${esc(message)}</p></div>`;
+    $('formulaDetails').hidden = true;
     $('saveCalc').disabled = true;
     return false;
   }
   state.calcDraft = next;
   const c = calculation(state.calcTopic, next);
+  $('formulaDetails').hidden = false;
   $('saveCalc').disabled = false;
   $('calcResult').innerHTML = `
     <div class="calc-result">
@@ -162,10 +174,7 @@ function saveCalc() {
 }
 function switchCalcTab(id) {
   if (!calcIds.includes(id) || id === state.calcTopic) return;
-  if (!updateCalculator() && !calculation(state.calcTopic, state.calcDraft).pending) {
-    $('calculatorForm').reportValidity();
-    return;
-  }
+  rememberCalculatorFields();
   openCalculator(id, true);
 }
-export { openCalculator, updateCalculator, saveCalc, switchCalcTab };
+export { openCalculator, rememberCalculatorFields, updateCalculator, saveCalc, switchCalcTab };

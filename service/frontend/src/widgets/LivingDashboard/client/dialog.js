@@ -8,6 +8,7 @@ function openDialog(title, body, mode = 'normal', fixed = '', drawer = false) {
     document.body.classList.add('modal-open');
   }
   state.dialogMode = mode;
+  dialog.dataset.mode = mode;
   dialog.classList.toggle('drawer', drawer);
   $('dialogTitle').textContent = title;
   $('dialogBody').innerHTML = body;
@@ -23,10 +24,11 @@ function closeDialog() {
   if ($('dialog').open) $('dialog').close();
   document.body.classList.remove('modal-open');
   state.dialogMode = '';
+  state.pendingPin = null;
   state.dialogParent = null;
   state.profileDraft = null;
   state.calcDraft = null;
-  state.selectedEventId = '';
+  state.calcInputs = {};
   clearTimeout(state.dialogToastTimer);
   $('dialogToast').hidden = true;
   if (state.lastFocus && state.lastFocus.isConnected)

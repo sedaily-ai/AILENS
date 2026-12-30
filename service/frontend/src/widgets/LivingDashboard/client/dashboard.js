@@ -1,6 +1,6 @@
 import { DATA } from './catalog.js';
 import { LIVE, LIVE_ON } from './observations.js';
-import { tileState, exTag, splitCaption, badge, statusLegend } from './availability.js';
+import { tileState, splitCaption, badge } from './availability.js';
 import {
   stampLabel,
   $,
@@ -8,92 +8,56 @@ import {
   pad,
   dateKey,
   timeKey,
-  maxPins,
-  tiles,
-  tileById,
   menuById,
   formatDate,
   safeUrl,
   searchUrl,
 } from './format.js';
 import { icon, pic } from './icons.js';
-import { local, state } from './state.js';
+import { state } from './state.js';
 import { groupTiles, resolveTile } from './context.js';
-import { usesMyConditions } from './ranking.js';
+import { setupHome, renderToday, renderInterests } from './home.js';
 import { renderNoticeBadge } from './notices.js';
-import { animateIn, detailLinks } from './appearance.js';
+import { animateIn } from './appearance.js';
 
 function setupStaticUI() {
-  $('mainNav').innerHTML =
-    DATA.menus
-      .map(
-        (menu) => `<button class="nav-link" data-do="nav" data-id="${menu.id}">${esc(menu.label)}</button>`,
-      )
-      .join('') +
-    `<details class="ml-nav"><summary>여행·수산물</summary><div>${Object.values(detailLinks).join('')}</div></details>`;
+  setupHome();
   $('notificationIcon').innerHTML = icon('bell');
-  $('mobileCalendar').innerHTML = icon('calendar');
-  $('mobileMenu').innerHTML = icon('menu');
-  $('headerProfile').innerHTML = icon('settings') + '내 조건';
-  $('profileButton').innerHTML = icon('settings') + '내 조건';
-  $('editPins').innerHTML = icon('edit') + '편집';
+  $('editConditions').innerHTML = icon('settings') + '<span>내 조건 수정</span>';
+  $('editPins').innerHTML = '편집' + icon('edit');
   $('prevBrief').innerHTML = icon('left');
   $('nextBrief').innerHTML = icon('right');
   $('prevMonth').innerHTML = icon('left');
   $('nextMonth').innerHTML = icon('right');
   $('dialogClose').innerHTML = icon('close');
-  $('statusLegend').innerHTML = statusLegend();
-  const filters = {
-    all: '전체',
-    pinned: '고정',
-    wallet: '지갑',
-    stocks: '종목',
-    town: '동네',
-    house: '주거',
-  };
-  $('radarFilters').innerHTML = Object.entries(filters)
-    .map(
-      ([id, label]) =>
-        `<button class="radar-filter" data-do="radarFilter" data-id="${id}" aria-controls="radarGrid">${id === 'pinned' ? icon('star') : ''}${label}</button>`,
-    )
-    .join('');
-  $('showAllButton').innerHTML = '전체 12개 보기' + icon('right');
-  $('addCalendar').innerHTML = icon('plus') + '일정·마감 추가';
-  $('backHome').innerHTML = icon('left') + '레이더로 돌아가기';
-  $('recommendTitle').innerHTML = icon('spark') + '까치가 미리 고른 주요 일정 ' + badge(false);
+  $('pinFilter').innerHTML = icon('star') + '내 관심만 보기';
+  $('addCalendar').innerHTML = icon('plus') + '내 캘린더에 추가';
+  $('recommendTitle').innerHTML = '주요 일정 ' + badge(false);
   $('topButton').innerHTML = '맨 위로' + icon('up');
   const mascot = $('heroMascot');
   if (mascot.complete && mascot.naturalWidth > 0) mascot.classList.add('ready');
 }
-function syncHomeSections() {
-  const home = state.activeMenu === 'home';
-  for (const [toggle, panel, expanded] of [
-    ['homeBrief', 'hero', state.briefOpen],
-    ['homeMore', 'homeTopics', state.topicsOpen],
-  ]) {
-    $(toggle).hidden = !home;
-    $(panel).hidden = home && !expanded;
-    $(toggle).setAttribute('aria-expanded', String(!$(panel).hidden));
-  }
-  const custom = local.get('pins', [])?.length > 0;
-  $('homePins').hidden = home && !state.topicsOpen && !custom;
-  $('homeMore').setAttribute('aria-controls', custom ? 'homeTopics' : 'homePins homeTopics');
-}
 function updateNavigation() {
-  syncHomeSections();
-  $('mainNav')
-    .querySelectorAll('[data-id]')
-    .forEach((button) => {
-      const active = button.dataset.id === state.activeMenu;
-      button.classList.toggle('active', active);
-      if (active) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
-    });
-  $('todayShelf').hidden = state.activeMenu !== 'home' || !$('todayShelf').childElementCount;
-  $('dashboard').hidden = state.activeMenu === 'calendar';
-  $('calendarPage').hidden = state.activeMenu !== 'calendar';
   const menu = menuById.get(state.activeMenu);
-  document.title = `${menu.label} · 까치 | 생활경제 AI · MY LENS`;
+  const home = menu.id === 'home';
+  const indicators = menu.id === 'indicators';
+  const calendar = menu.id === 'calendar';
+  const topic = !home && !indicators && !calendar;
+  $('dashboard').hidden = calendar;
+  $('calendarPage').hidden = !calendar;
+  $('homeOverview').hidden = !home;
+  $('topicBrief').hidden = !topic;
+  $('bottomActions').hidden = !topic;
+  $('radarSection').hidden = home || calendar;
+  $('radarSection').setAttribute('aria-labelledby', indicators ? 'indicatorTitle' : 'radarTitle');
+  $('indicatorTitle').hidden = !indicators;
+  $('pinFilter').hidden = !indicators;
+  $('radarTitle').hidden = !topic;
+  for (const link of $('livingNav').children) {
+    if (link.dataset.id === menu.id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  document.title = `${menu.label} · MY LENS`;
 }
 function externalLink(providerId, label = '', className = 'btn', customUrl = '') {
   const provider = DATA.providers[providerId];
@@ -162,34 +126,22 @@ function renderHero(animate = true) {
   const model = resolveTile(state.selected);
   if (!model) return;
   const list = groupTiles();
-  const lead =
-    state.activeMenu === 'home' && state.homeTiles !== tiles && state.selected === state.homeTiles[0].id;
-  const item = lead && state.todayItems.find((row) => row.id === state.selected);
-  $('briefBasis').textContent = lead
-    ? usesMyConditions() || local.get('pins', [])?.length
-      ? '내 조건 브리핑'
-      : '기본 브리핑'
-    : '오늘의 숫자';
-  $('briefPreview').textContent = $('briefBasis').textContent + ' · ' + tileById.get(state.selected).name;
-  const headline = lead && model.headline;
-  const number = headline ? headline.number : model.heroNumber;
+  $('editConditions').dataset.id = model.id;
+  $('briefBasis').textContent = menuById.get(state.activeMenu).label;
+  const number = model.heroNumber;
   const numericLength = String(number).length;
   const size = numericLength >= 13 ? 'extra-long' : numericLength >= 9 ? 'long' : '';
   $('heroTitle').innerHTML =
-    `<span>${esc(headline ? headline.label : model.heroLabel)}</span> <b class="${size}">${esc(number)}</b>`;
+    `<span>${esc(model.heroLabel)}</span> <b class="${size}">${esc(number)}</b>`;
   const [caption, detail] = LIVE_ON ? splitCaption(model.caption) : [model.caption, ''];
-  $('heroCaption').textContent = headline ? (model.id === 'benefits' ? '' : headline.basis) : caption;
+  $('heroCaption').textContent = caption;
   $('heroTitle').classList.toggle('pending', tileState(model.id) !== 'live');
   const desc = document.querySelector('.hero-description');
   if (!desc.dataset.base) desc.dataset.base = desc.textContent;
-  const reason = item
-    ? item.text
-    : state.selected === 'stock' && tileState('stock') === 'live'
+  const reason = state.selected === 'stock' && tileState('stock') === 'live'
       ? '최근 분기 영업이익을 전년 동기와 비교했어요.'
       : '';
-  desc.textContent = headline
-    ? headline.reason
-    : [reason, detail, model.heroNote].filter(Boolean).join(' · ') || desc.dataset.base;
+  desc.textContent = [reason, detail, model.heroNote].filter(Boolean).join(' · ') || desc.dataset.base;
   $('heroTime').textContent = LIVE_ON ? formatDate(dateKey, 'weekday') : '자료 확인 중';
   $('heroTime').title = LIVE_ON
     ? `화면 생성 ${timeKey}${LIVE.pipelineAt ? ' · 정기판 ' + stampLabel(LIVE.pipelineAt) : ''}`
@@ -230,70 +182,11 @@ function fitHero() {
   }
 }
 function renderAgent() {
-  $('agentCount').hidden = !state.todayItems.length;
-  $('agentCount').textContent = state.todayItems.length;
-  $('agentHeading').textContent = state.todayItems.length
-    ? '오늘의 주요 변화와 할 일'
-    : '새로 확인된 변화가 없어요';
-  $('agentHeading').closest('.agent-strip').classList.toggle('quiet', !state.todayItems.length);
-  const loan =
-    state.profile.loanType === 'variable'
-      ? '변동금리'
-      : state.profile.loanType === 'fixed'
-        ? '고정금리'
-        : '대출 제외';
-  $('profileHint').hidden = !state.todayItems.length;
-  $('profileHint').textContent =
-    (usesMyConditions() ? '' : '기본 설정 · ') +
-    `${loan} · ${DATA.stocks[state.profile.stockCode].company} · ${state.profile.district}`;
-  $('agentRows').innerHTML = state.todayItems
-    .map((item) => {
-      const model = resolveTile(item.id);
-      const deadline = item.kind === 'deadline';
-      const detailAction = item.kind === 'schedule' ? 'event' : 'detail';
-      return `<div class="agent-row">
-      <button class="agent-main" data-do="${detailAction}" data-id="${item.id}"${item.eventId ? ` data-event="${item.eventId}"` : ''} aria-label="${esc(exTag(item.id) + item.text + ' · ' + item.reason + ' · 상세 보기')}">
-        ${pic(item.id, 'mini')}
-        <span class="agent-tag ${deadline ? 'deadline' : ''}">${esc(item.tag)}</span>
-        <span class="agent-text">
-          <strong>${esc(item.text)}</strong>
-          <span class="agent-reason">${esc(exTag(item.id) + item.reason)}</span>
-        </span>
-        ${icon('right')}
-      </button>
-      ${actionHTML(item.action, model, {
-        quick: true,
-        label: item.label,
-        eventId: item.eventId,
-      })}
-    </div>`;
-    })
-    .join('');
+  if (state.activeMenu === 'home') renderToday(actionHTML);
   renderNoticeBadge();
 }
 function renderSummary() {
-  syncHomeSections();
-  const models = state.pins.map((id) => resolveTile(id));
-  const allWaiting = models.length > 0 && models.every((m) => m.pinValue === '자료 미확인');
-  const count = `${state.pins.length}/${maxPins}`;
-  $('pinCount').textContent = allWaiting ? count + ' · 자료 미확인' : count;
-  let html = models
-    .map((model) => {
-      const long = model.pinValue.length >= 10 ? 'long' : '';
-      const muted = ['확인 중', '확인 전', '자료 미확인'].includes(model.pinValue);
-      const value = allWaiting
-        ? ''
-        : `<strong class="summary-value ${muted ? 'muted' : model.pinTone} ${long}">${esc(model.pinValue)}</strong>`;
-      return `<button class="summary-item" data-do="detail" data-id="${model.id}" aria-label="${esc(model.pinLabel + ' ' + model.pinValue + (model.calc ? ', 계산기 열기' : ', 보고서 열기'))}">
-      ${pic(model.id, 'tiny')}
-      <span class="summary-text"><span class="summary-label">${esc(model.pinLabel)}</span>${value}</span>
-    </button>`;
-    })
-    .join('');
-  for (let index = state.pins.length; index < maxPins; index++) {
-    html += `<button class="summary-item summary-empty" data-do="editPins" aria-label="고정 관심사 추가">${icon('plus')}관심사 추가</button>`;
-  }
-  $('summaryItems').innerHTML = html;
+  if (state.activeMenu === 'home') renderInterests();
 }
 const tilePreview = {
   interest: '금리별 월 이자 차이',
@@ -338,58 +231,38 @@ function tileValueHTML(value) {
   return due ? esc(due[1]) + ' <span class="tile-due">' + esc(due[2]) + '</span>' : esc(value);
 }
 function renderTiles() {
-  const list = groupTiles();
-  $('radarTitle').textContent = menuById.get(state.activeMenu).title;
-  $('radarCount').textContent = list.length;
-  $('radarFilters').hidden = state.activeMenu !== 'home';
-  for (const button of $('radarFilters').children) {
-    button.setAttribute('aria-pressed', String(button.dataset.id === state.radarFilter));
-    button.disabled = button.dataset.id === 'pinned' && !state.pins.length;
+  const pinned = state.activeMenu === 'indicators' && state.onlyPins;
+  const list = pinned ? state.pins.map(resolveTile) : groupTiles();
+  $('indicatorCount').textContent = list.length;
+  $('pinFilter').setAttribute('aria-pressed', String(pinned));
+  $('radarTitle').textContent = menuById.get(state.activeMenu).label + ' 지표';
+  if (!list.length) {
+    $('radarGrid').innerHTML = '<button class="interest-add" data-do="editPins">관심 지표를 선택해 주세요 ' + icon('plus') + '</button>';
+    return;
   }
-  $('showAllButton').hidden = state.activeMenu === 'home';
-  $('radarActions').classList.toggle('filtered', state.activeMenu !== 'home');
-  const layout = {
-    1: 'single',
-    2: 'two',
-    3: 'three',
-  }[list.length];
-  $('radarGrid').className = layout ? 'radar-grid ' + layout : 'radar-grid';
   $('radarGrid').innerHTML = list
     .map((tile) => {
       const model = resolveTile(tile.id);
       const id = model.id;
       const isPinned = state.pins.includes(id);
-      const current = state.selected === id;
       const { waiting, value, note, state: statusLabel } = tileContent(model);
-      const style = waiting ? 'waiting' : model.valueTone + (value.length >= 12 ? ' long' : '');
-      const pinLabel = `${model.name} ${isPinned ? '고정 해제' : '상단에 고정'}`;
+      const style = waiting ? 'waiting' : model.valueTone;
+      const pinLabel = `${model.name} ${isPinned ? '관심 지표에서 삭제' : '관심 지표에 추가'}`;
       const tileLabel = [model.name, value, note, statusLabel, model.calc ? '계산기 열기' : '보고서 열기']
         .filter(Boolean)
         .join(', ');
-      return `<div class="tile${current ? ' selected' : ''}" data-tile="${id}" data-status="${model.status}">
-      <button class="tile-action" data-do="detail" data-id="${id}" aria-pressed="${current}" aria-label="${esc(tileLabel)}">
-        <span class="tile-top">
-          ${pic(id)}
-          <span class="tile-name">${esc(model.name)}</span>
-        </span>
+      const status = waiting || model.status !== 'safe' ? statusLabel : '';
+      return `<div class="tile" data-tile="${id}" data-status="${model.status}">
+      <button class="tile-action" data-do="detail" data-id="${id}" aria-label="${esc(tileLabel)}">
+        ${pic(id)}
+        <span class="tile-name">${esc(model.name)}${status ? `<small class="tile-state">${esc(status)}</small>` : ''}</span>
         <strong class="tile-value ${style}">${tileValueHTML(value)}</strong>
-        <span class="tile-foot">
-          <span class="tile-delta">${esc(note)}</span>
-          ${!statusLabel ? '' : waiting ? `<span class="tile-wait">${icon('clock')}${esc(statusLabel)}</span>` : `<span class="tile-state"><span class="status-dot ${model.status}"></span>${esc(statusLabel)}</span>`}
-        </span>
+        <span class="tile-delta">${esc(note)}</span>
       </button>
-      ${detailLinks[id] || ''}
       <button class="pin-button${isPinned ? ' pinned' : ''}" data-do="pin" data-id="${id}" aria-pressed="${isPinned}" aria-label="${esc(pinLabel)}" title="${esc(pinLabel)}">${icon('star')}</button>
     </div>`;
     })
     .join('');
-}
-function updateTileSelection() {
-  document.querySelectorAll('[data-tile]').forEach((tile) => {
-    const active = tile.dataset.tile === state.selected;
-    tile.classList.toggle('selected', active);
-    tile.querySelector('.tile-action').setAttribute('aria-pressed', String(active));
-  });
 }
 const TILE_TOPICS = {
   market: ['fx'],
@@ -402,7 +275,6 @@ const TILE_TOPICS = {
 };
 export {
   setupStaticUI,
-  syncHomeSections,
   updateNavigation,
   externalLink,
   actionHTML,
@@ -411,6 +283,5 @@ export {
   renderAgent,
   renderSummary,
   renderTiles,
-  updateTileSelection,
   TILE_TOPICS,
 };

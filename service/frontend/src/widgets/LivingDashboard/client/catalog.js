@@ -25,7 +25,8 @@ export const DATA = {
     featuredEvents: ['bankRates'],
   },
   menus: [
-    { id: 'home', label: '오늘의 나', title: '생활·경제 레이더', initial: 'stock' },
+    { id: 'home', label: '홈', initial: 'stock' },
+    { id: 'indicators', label: '경제 지표' },
     { id: 'wallet', label: '내 지갑', title: '내 지갑 레이더', initial: 'interest' },
     { id: 'stocks', label: '내 종목', title: '내 종목 레이더', initial: 'stock' },
     { id: 'town', label: '내 동네', title: '내 동네 레이더', initial: 'commute' },

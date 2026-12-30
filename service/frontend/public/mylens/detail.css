@@ -1,10 +1,5 @@
 .ml-hero{position:relative;isolation:isolate;background:#113747;color:#fff;border-radius:20px 20px 0 0;padding:36px 34px;overflow:hidden}
 @media(max-width:760px){.ml-hero{padding:22px 18px}}
-.ml-link{display:block;color:#095c60;background:#e8f6f2;border-radius:10px;padding:12px;font-size:14px;font-weight:700;text-decoration:none;word-break:keep-all}
-.ml-link:hover{background:#ceeee7}
-.tile:has(.ml-link){display:flex;flex-direction:column}
-.tile:has(.ml-link) .tile-action{height:auto;flex:1}
-.tile .ml-link{margin:0 8px 8px;text-align:center;position:relative}
 .ml-nav{position:relative;align-self:center;color:#113747;font-size:15px;font-weight:700}
 .ml-nav summary,.ml-card summary{cursor:pointer}
 .ml-nav div{position:absolute;top:32px;right:0;background:white;padding:10px;box-shadow:0 6px 30px #11374725;border-radius:14px;z-index:10}
@@ -32,9 +27,7 @@
 .travel-panel{padding:20px 16px;font-size:15px}
 .travel-panel h2{font-size:20px}
 
-.tile .ml-link{font-size:13px;padding:10px 3px}
 }
-.menu-grid .ml-link{display:flex;align-items:center;justify-content:center;font-size:13px;padding:12px 5px}
 html[data-theme="dark"] .ml-nav summary{color:#dbf1f4}
 html[data-theme="dark"] .travel-panel{background:#122638;color:#edf6fa;border-color:#34505e}
 html[data-theme="dark"] .ml-card{background:#193446}
@@ -115,13 +108,6 @@ html[data-theme=dark] :is(.yen-plot,.trip-news,.trip-pending){color:#abd9d4}
 .today-card.memo .memo-note{color:#e1eef1;font-size:13px}
 .today-card.memo .memo-link{font-weight:700;margin-top:7px;border-top:1px solid #ffffff42;padding-top:10px}
 
-.home-fold{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:12px clamp(16px,3vw,34px);background:var(--surface);color:var(--ink);font-size:15px;font-weight:700;text-align:left}
-.home-fold::after{content:"펼치기 ⌄";color:var(--muted);font-size:13px;white-space:nowrap}
-.home-fold[aria-expanded=true]::after{content:"접기 ⌃"}
-.home-fold:focus-visible{outline:2px solid var(--primary);outline-offset:-4px}
-#homeBrief{border-bottom:1px solid var(--line)}
-#homeMore{margin-top:14px;border-radius:18px;border:1px solid var(--line)}
-#homeMore:not([hidden]) + #homeTopics{margin-top:14px}
 .today-recent a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
 @media(max-width:600px){
   .today-recent{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
@@ -129,13 +115,6 @@ html[data-theme=dark] :is(.yen-plot,.trip-news,.trip-pending){color:#abd9d4}
   .today-recent button{grid-area:1/2}
   #todayShelf{margin-bottom:16px}
 }
-@media(max-width:600px){
-  .today-card.suggestion{padding-block:13px}
-  .today-card.suggestion :is(small,span){display:none}
-  .today-card.suggestion strong{font-size:15px}
-  .today-card.suggestion.yen:after{top:9px}
-}
-
 .today-card.fish{padding-right:18px}
 .today-card.fish small{padding-right:26px}
 .fish-prices{display:grid;grid-template-columns:1fr 1fr;background:#ffffffa6;border-radius:12px;padding:10px 0;margin:3px 0}
@@ -145,7 +124,3 @@ html[data-theme=dark] :is(.yen-plot,.trip-news,.trip-pending){color:#abd9d4}
 .today-card .fish-prices span{font-size:13px;color:#145750}
 .today-card .fish-period,.today-card .fish-source{font-size:13px}
 .fish-source{font-weight:700}
-@media(max-width:600px){
-  .today-card.fish.suggestion{padding-right:36px}
-  .today-card.fish.suggestion .fish-prices{display:none}
-}
