@@ -3,7 +3,15 @@ import { useSyncExternalStore } from 'react';
 import type { InterestId, RegionId, TeamId } from '../data/curations';
 
 /** 큐레이션 취향(로그인 없이 이 기기에만 저장). */
-export interface CurationProfile { interests: InterestId[]; born: number | null; home: RegionId | null; team: TeamId | null }
+export interface CurationProfile {
+  interests: InterestId[];
+  /** 예전에 저장한 출생연도. 이제는 묻지 않는다. */
+  born: number | null;
+  /** 검색 연도. 이 해와 가까운 이야기를 앞에 둔다. */
+  year?: number | null;
+  home: RegionId | null;
+  team: TeamId | null;
+}
 const KEY = 'lens-curation-profile';
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; value: CurationProfile | null } = { raw: null, value: null };

@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowDown, Bookmark, Check, PenLine, X, ZoomIn } from 'lucid
 import { newspaperPreviewUrl } from '../birthday/lib/birthdayNewspaper';
 import { ITEM_PRICES, itemMultiples, itemValue } from '../birthday/lib/birthdayItemPrices';
 import { eves } from './data/christmas';
+import { MEMORY_PATHS } from './data/memoryRoutes';
 import { useDrawer } from './lib/memoryStore';
 import { useVaultNotes } from './lib/vaultNotes';
 import { VaultNoteEditor } from './VaultNoteEditor';
@@ -57,11 +58,7 @@ export function ChristmasRoom({ born }: { born: number | null }) {
   }, []);
 
   return <main className={s.page}>
-    <header className={s.header}>
-      <a href="#stories"><ArrowLeft size={17}/> 글 읽기</a>
-      <Link href="/timemachine">서울경제</Link>
-      <Link href="/timemachine/my">내 보관함</Link>
-    </header>
+    <div className={s.header}><a href="#stories"><ArrowLeft size={17}/> 글 읽기</a></div>
     <section className={s.hero}>
       <div className={s.cover} aria-hidden="true"><i/></div>
       <div className={s.inner}>
@@ -87,7 +84,7 @@ export function ChristmasRoom({ born }: { born: number | null }) {
     <footer className={s.finale}>
       <h2>당신의 크리스마스는<br/>어떤 장면으로 남았나요?</h2>
       <Link href="/timemachine/my">내 보관함 열기 →</Link>
-      <Link href="/timemachine/collections">다른 주제 보기</Link>
+      <Link href={MEMORY_PATHS.collections}>다른 주제 보기</Link>
       <p className={s.credit}>배경은 AI로 그린 삽화입니다. 신문은 해당 날짜의 서울경제 1면입니다.</p>
     </footer>
   </main>;

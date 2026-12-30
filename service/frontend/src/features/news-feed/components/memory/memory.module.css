@@ -241,13 +241,6 @@
 .removeLink:hover{ color: var(--stamp); }
 
 /* 공감 스탬프 */
-.empathy{ margin-top: 18px; display: grid; gap: 6px; justify-items: center; }
-.empathyButton{ position: relative; min-height: 48px; padding: 0 22px; border: 1px solid var(--ink); background: transparent; font-size: 14.5px; font-weight: 700; }
-.empathyButton:hover{ background: var(--ink); color: var(--paper); }
-.empathyButton[aria-pressed='true']{ background: #fbf9f3; color: var(--ink); }
-.empathyMark{ position: absolute; right: -14px; top: -16px; padding: 2px 8px; border: 2px solid var(--stamp); color: var(--stamp); background: transparent; font-family: var(--serif); font-size: 12px; font-weight: 900; letter-spacing: .06em; transform: rotate(8deg); filter: url(#lens-ink); mix-blend-mode: multiply; }
-.empathyCount{ font-size: 13px; color: var(--muted); }
-.empathyCount b{ font-family: var(--serif); font-size: 16px; color: var(--ink); }
 /* 입력 화면 — 그날 1면 톱기사에서 나온 한 줄 질문 */
 .hint{ margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--ink); background: #fffdf6; display: grid; gap: 6px; }
 .hintLabel{ font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--muted); }

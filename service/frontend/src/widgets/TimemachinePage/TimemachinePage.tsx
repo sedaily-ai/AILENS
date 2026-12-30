@@ -6,7 +6,7 @@ import { Archive, ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperImageUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
 import { useBirthdayToday } from '@/features/news-feed/components/birthday/lib/useBirthdayToday';
-import { JourneyDecks, JourneyDrawer, memoryRootClass } from '@/features/news-feed';
+import { JourneyDecks, JourneyDrawer, MEMORY_PATHS, memoryRootClass } from '@/features/news-feed';
 import type { Journey } from '@/features/news-feed/components/memory/data/journeys';
 import { journeys } from '@/features/news-feed/components/memory/data/journeys';
 import { TIMEMACHINE_CONTENTS } from './contents';
@@ -209,7 +209,7 @@ export function TimemachinePage() {
         <p className={s.kicker}>SEOUL ECONOMIC DAILY　 /　 COLLECTIONS</p>
         <h2>시간을 모은 사람들</h2>
         <nav aria-label="컬렉션 더보기">
-          <Link href="/timemachine/collections">
+          <Link href={MEMORY_PATHS.collections}>
             컬렉션 더보기 <ArrowRight />
           </Link>
         </nav>

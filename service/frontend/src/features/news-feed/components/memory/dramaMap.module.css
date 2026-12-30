@@ -1,5 +1,5 @@
 .room {
-  scroll-margin-top: 52px;
+  scroll-margin-top:0;
   background: radial-gradient(ellipse at center, #794626, #1e110e 80%);
   padding-bottom: 32px;
 }
@@ -194,11 +194,11 @@
   }
 }
 .city {
-  scroll-margin-top: 52px;
+  scroll-margin-top:0;
   background:radial-gradient(ellipse at 30% 30%,#fff4cf 0%,transparent 56%),linear-gradient(164deg,#ffc8a8,#fff1cd 36%,#a6d9d1 86%,#82bfbd);
   padding-bottom:22px;
 }
-.theater {scroll-margin-top:52px;background:#1e0b09}
+.theater {scroll-margin-top:0;background:#1e0b09}
 .theater .reading > header {background:#531b13}
-.venue {scroll-margin-top:52px;background:var(--night);padding-bottom:24px}
+.venue {scroll-margin-top:0;background:var(--night);padding-bottom:24px}
 .venue .reading > header {background:var(--accent)}

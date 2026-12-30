@@ -1,0 +1,17 @@
+/* 양옆 칸의 폭이 같아, 오른쪽에 선택 칸이 있어도 번호가 화면 가운데에 온다 */
+.pager {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:38px 0;color:#142f3b;font-weight:650;font-variant-numeric:tabular-nums}
+.numbers {grid-column:2;display:flex;gap:4px}
+.pager .numbers button {background:#fff;border:1px solid #cfcbbd;display:grid;place-items:center;position:relative;min-width:28px;height:30px;padding:0 5px;border-radius:3px;font-size:12px;color:inherit}
+/* 보이는 크기는 작아도 손가락으로 누를 수 있게 위아래 누르는 영역을 넓힌다 */
+.pager .numbers button::after {content:"";position:absolute;inset:-7px -2px}
+.pager .numbers button:disabled {opacity:1;color:#142f3b59;cursor:default}
+.pager .numbers button:hover:not(:disabled) {background:#eae4d6}
+.pager .numbers button[aria-current=page],.pager .numbers button[aria-current=page]:hover:not(:disabled) {background:#142f3b;border-color:#142f3b;color:white}
+/* 쓰는 화면의 select 기본 모양(투명 바탕, 낮은 높이)보다 앞서도록 .pager를 함께 쓴다 */
+.pager .jump {justify-self:start;field-sizing:content;height:30px;min-height:0;padding:0 5px;border:1px solid #cfcbbd;border-radius:3px;background:#fff;color:inherit;font-size:12px;cursor:pointer}
+@media(max-width:740px){
+  .pager {grid-template-columns:1fr;justify-items:center}
+  .pager {gap:14px}
+  .numbers {grid-column:1;gap:6px}
+  .pager .jump {justify-self:center}
+}

@@ -10,14 +10,12 @@
   display: grid;
   gap: 22px;
 }
-.pickHead {display:flex;align-items:center;gap:18px}
-.kicker {font-size:12px;letter-spacing:.06em;font-weight:700;color:var(--red);padding-right:18px;border-right:1px solid var(--rule)}
-.pickHead h3 {font:800 clamp(20px,2vw,25px)/1.45 var(--serif);letter-spacing:-.04em;word-break:keep-all}
 .step {min-width:0;border:0;margin:0;padding:0}
 .step legend {padding:0;margin-bottom:10px;font-size:14px;font-weight:700}
 .step small {font-size:12px;color:#706555;margin-left:8px;font-weight:400}
-.stamps {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
-.stamps button {position:relative;display:grid;gap:8px;text-align:center;font-size:13px;font-weight:600;letter-spacing:-.03em}
+.stamps {display:grid;grid-template-columns:repeat(var(--cols,12),minmax(0,1fr));gap:12px}
+.stamps[data-many] {grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:10px}
+.stamps button {align-content:start;word-break:keep-all;position:relative;display:grid;gap:8px;text-align:center;font-size:13px;font-weight:600;letter-spacing:-.03em}
 .art {
   display:block;
   aspect-ratio:1;
@@ -29,18 +27,23 @@
 .stamps button[aria-pressed=true] {color:var(--red);font-weight:800}
 .stamps button[aria-pressed=true] .art {box-shadow:0 0 0 2px var(--red)}
 .stamps svg {position:absolute;top:-6px;right:-5px;width:22px;height:22px;padding:4px;background:var(--red);color:white;stroke-width:3;border-radius:50%}
-.stepRow {display:grid;grid-template-columns:auto 1fr;gap:32px;border-top:1px dashed var(--rule);padding-top:18px}
+.stepRow {display:grid;grid-template-columns:auto 1fr;gap:32px;border-bottom:1px dashed var(--rule);padding-bottom:22px}
 .picker .year {width:115px;font:700 19px var(--serif);letter-spacing:.15em;text-align:center;background:transparent;border:0;border-bottom:1px solid var(--blue);height:38px}
+.yearField {display:flex;align-items:center;align-self:center;gap:16px;font-size:14px;font-weight:700;white-space:nowrap}
+.yearField small {font-size:12px;color:#706555;margin-left:8px;font-weight:400}
 .pills {display:flex;flex-wrap:wrap;gap:6px}
 .pills button {min-height:38px;padding:0 15px;font-size:14px;border:1px solid var(--rule);font-weight:500}
 .pills button:hover {border-color:var(--blue)}
 .pills button[aria-pressed=true] {background:var(--blue);color:#fff9eb}
-.pickFoot {display:flex;align-items:center;gap:16px;border-top:1px solid var(--rule);padding-top:16px}
+.pickFoot {display:flex;align-items:center;gap:8px;border-top:1px solid var(--rule);padding-top:16px}
 .count {margin-right:auto;color:#625645;font-size:13px}
 .count b {color:var(--red);font-size:16px}
-.pickFoot .ghost {font-size:14px;min-height:44px;padding:0 6px}
-.pickFoot .primary {background:var(--red);color:#fffaf0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:16px;padding:0 20px;min-height:44px}
-.primary:disabled {background:#ded7c8;color:#665e52;cursor:default}
+.pickFoot :is(.apply,.cancel) {display:flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;background:#fff;border:1px solid var(--rule);font-size:14px;font-weight:600}
+.pickFoot .reset {min-height:44px;padding:0 12px;font-size:14px;font-weight:600;color:#625645}
+.pickFoot .reset:hover {color:var(--red);text-decoration:underline;text-underline-offset:4px}
+.pickFoot .apply {background:var(--blue);border-color:var(--blue);color:#fff}
+.pickFoot .apply:hover {background:#24495e}
+.pickFoot .cancel:hover {border-color:var(--blue)}
 .picker :focus-visible {outline:2px solid var(--blue);outline-offset:4px}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
   .art {transition:transform .18s}
@@ -48,28 +51,23 @@
 }
 @media(max-width:990px){
   .stamps {grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+  .stamps[data-many] {grid-template-columns:repeat(7,minmax(0,1fr));gap:16px 12px}
   .pills button {padding:0 11px}
   .stepRow {gap:18px}
 }
 @media(max-width:700px){
-  .pickHead {display:grid;gap:5px}
-  .kicker {border:none}
   .stepRow {grid-template-columns:1fr}
   .picker {gap:18px;padding:18px 12px;margin-bottom:22px}
-  .stamps {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px}
+  .stamps,.stamps[data-many] {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px}
   .stamps button {font-size:12px;gap:5px}
   .pills button {font-size:13px}
-  .pickFoot {gap:8px}
-  .pickFoot .primary {font-size:14px;gap:8px;padding:0 12px}
   .count {font-size:12px}
 }
 @media(max-width:360px){
-  .stamps {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stamps,.stamps[data-many] {grid-template-columns:repeat(3,minmax(0,1fr))}
   .count {font-size:11px}
-  .pickFoot .primary {padding:0 8px;gap:4px}
 }
 @media(max-width:700px){
-  .pickHead h3 {text-wrap:balance}
   .stepRow .pills {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .stepRow .pills button {padding:0 3px}
   .stepRow .pills button:last-child {grid-column:span 2}

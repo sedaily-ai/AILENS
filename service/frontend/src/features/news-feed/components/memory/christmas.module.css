@@ -3,8 +3,7 @@
 .page button{border:none;padding:0;background:none}
 .header,.inner,.reader{width:min(1100px,90%);margin:auto}
 .header,.header a,.intro button,.links,.actions,.actions>*{display:flex;align-items:center;gap:9px}
-.header{justify-content:space-between;height:66px;font-weight:600}
-.header a:nth-child(2){font:900 23px var(--serif);letter-spacing:-.06em}
+.header{height:52px;font-weight:600}
 .hero{background:#102740;color:#fff2d9;overflow:hidden;position:relative}
 .inner{position:relative;display:flex;align-items:flex-start;min-height:40vw}
 .cover{position:absolute;inset:0;background:linear-gradient(90deg,#061b36a8,#061b365e 36%,transparent 58%),url(/timemachine/christmas-seoul.webp) center top/cover}
@@ -17,7 +16,7 @@
 .intro p{font-size:17px;line-height:1.85}
 .intro button{margin-top:20px;border:1px solid #fff0d37a;background:#102740dd;padding:9px 16px;font-weight:600;gap:20px}
 .intro button:hover{color:#ffcf84}
-.reader nav{display:flex;justify-content:space-between;border-bottom:1px solid #182c3359;position:sticky;top:0;z-index:4;background:#f7f2e7f5;backdrop-filter:blur(9px)}
+.reader nav{display:flex;justify-content:space-between;border-bottom:1px solid #182c3359;position:sticky;top:var(--memory-nav,0px);z-index:4;background:#f7f2e7f5;backdrop-filter:blur(9px)}
 .reader nav button{position:relative;flex:1;padding:21px 0;font:normal 22px Georgia,serif}
 .reader nav button[aria-current=step]{color:var(--red);font-weight:bold;box-shadow:inset 0 -3px}
 .reader button:hover,.reader a:hover,.header a:hover{color:var(--red)}
@@ -152,7 +151,7 @@
   .spread{scroll-margin-top:0}
 }
 @media(max-width:760px){
-.header{height:55px;font-size:13px}.header a:nth-child(2){font-size:19px}
+.header{height:48px;font-size:13px}
 .inner{min-height:0;display:block;padding-bottom:76vw}
 .cover{background:linear-gradient(#102740 0%,transparent 15%),url(/timemachine/christmas-seoul.webp) right bottom/auto 100%;top:auto;height:80vw}
 .intro{padding:32px 0 0}

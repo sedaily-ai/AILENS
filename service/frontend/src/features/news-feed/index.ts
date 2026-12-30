@@ -20,6 +20,8 @@ export { CurationShelf } from './components/memory/CurationShelf';
 export { TopicRoom } from './components/memory/TopicRoom';
 export { PaperStack } from './components/memory/PaperStack';
 export { useDrawer } from './components/memory/lib/memoryStore';
+export { FilterPanel } from './components/memory/FilterPanel';
+export { Pager } from './components/memory/Pager';
 export { MemoryNav } from './components/memory/MemoryNav';
 export { MEMORY_PATHS } from './components/memory/data/memoryRoutes';
 export { memoryRootClass, memoryPageClass } from './components/memory/memoryTheme';
