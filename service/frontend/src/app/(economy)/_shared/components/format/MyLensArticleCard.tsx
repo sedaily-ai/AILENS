@@ -26,7 +26,7 @@ export function MyLensArticleCard({entry}: {entry: MyLensEntry}) {
       <div style={{fontSize:14,fontWeight:700}}>{entry.basis}</div>
       <div style={{fontSize:18,marginTop:4}}>{entry.question}</div>
       <div ref={slot}/>
-      <Script src="https://my.sedaily.ai/embed/lens-card.js" onReady={() => { void mount().catch(() => undefined); }}/>
+      <Script src="/mylens/embed/lens-card.js" onReady={() => { void mount().catch(() => undefined); }}/>
     </aside>
   );
 }

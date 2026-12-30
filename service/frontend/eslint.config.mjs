@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // 서드파티 미니파이 게임 에셋은 소스코드가 아니라 빌드 산출물이므로 린트 대상에서 제외한다(no-unused-expressions 등 대량 노이즈 방지).
     "public/games/**/*.js",
+    "public/mylens/dashboard.js",
+    "public/mylens/embed/lens-card.js",
   ]),
   // FSD Boundaries rules
   {

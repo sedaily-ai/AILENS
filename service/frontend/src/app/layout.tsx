@@ -5,8 +5,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { ConditionalFooter } from "@/widgets/SiteFooter";
 
-// GA4 Measurement ID — ailens.sedaily.ai 전용 속성.
-const GA_ID = "G-BJZ09B6PB6";
+import { GA_ID } from '@/shared/constants/analytics';
 
 // Pretendard는 동적 서브셋 CSS(pretendard.css)로 로드한다. 글자 조각별 약 12KB 파일을 필요한 만큼만 받아, 전체 글리프 woff2(굵기당 약 780KB)를 받는 것보다 모바일 용량·LCP에 유리하다.
 import { SITE_URL } from "@/shared/constants/site";

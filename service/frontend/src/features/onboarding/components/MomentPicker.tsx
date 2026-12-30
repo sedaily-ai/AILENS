@@ -192,7 +192,7 @@ function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 �
       </div>
       <span className="mpk-composer-hint">
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        기사 근거와 함께 답해 드려요
+        로그인 후 AI에게 질문을 보낼 수 있어요.
       </span>
     </div>
   );
@@ -643,7 +643,7 @@ export function MomentPicker({ frontStory, birthdayInvite, formatHref, askAs, co
           .mpk { row-gap: 6px; margin-bottom: 6px; }
           .mpk-welcome { margin-bottom: 4px; }
           .mpk-welcome img { display:none !important; }
-          .mpk .mpk-composer-hint { display:none; }
+          .mpk .mpk-composer-hint { font-size:12px; }
           .mpk-welcome h2 { max-width:none; font-size:clamp(17px, 5vw, 20px); }
           .mpk .mpk-composer { box-shadow: 0 4px 16px -6px #11223a40; }
           .mpk .xv { margin-top:0; }

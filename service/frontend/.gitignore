@@ -39,3 +39,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+/public/mylens/dashboard.js
+/public/mylens/embed/lens-card.js

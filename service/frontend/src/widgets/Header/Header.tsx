@@ -337,6 +337,7 @@ function DesktopTab({ tab }: { tab: HeaderTab }) {
   const warm = () => {
     try { router.prefetch(href); } catch { /* noop */ }
   };
+  if (tab.key === "mylens") return <a href={href} className={cls}><TabLabel tab={tab} /></a>;
   if (tab.external) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
@@ -448,7 +449,9 @@ function MobileDrawer({
             // (동기로 close 하면 panel unmount → navigation race cancel 가능)
             const deferClose = () => requestAnimationFrame(onClose);
             const rowStyle = { '--i': i } as React.CSSProperties;
-            const row = tab.external ? (
+            const row = tab.key === "mylens" ? (
+              <a href={tab.href} onClick={deferClose} className={`${cls} hdr-row-in`} style={rowStyle}><TabLabel tab={tab} /></a>
+            ) : tab.external ? (
               <a href={tab.href} target="_blank" rel="noopener noreferrer" onClick={deferClose} className={`${cls} hdr-row-in`} style={rowStyle}>
                 <TabLabel tab={tab} />
               </a>

@@ -155,3 +155,7 @@ html:has(.dialog[open]) { overflow: hidden; }
   .compact { gap: 14px; }
   .compact .cover .play { font-size: 0; gap: 0; }
 }
+
+.intro { display:block; width:100%; height:clamp(156px,17vw,235px); background:#10262e; border-radius:12px; }
+.memories { display:flex; grid-column:1/-1; justify-content:space-between; align-items:center; gap:10px; background:#133b42; color:white; border-radius:12px; padding:15px 18px; font-size:clamp(14px,1.6vw,19px); }
+.memories span { font-size:13px; color:#b2eee4; }

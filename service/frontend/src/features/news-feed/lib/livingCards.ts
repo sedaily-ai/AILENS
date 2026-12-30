@@ -1,4 +1,4 @@
-export const LIVING_FEED = process.env.NEXT_PUBLIC_LIVING_FEED || 'https://my.sedaily.ai/embed/living';
+export const LIVING_FEED = '/mylens/data/living';
 
 export interface LivingCard {
   key: string;
@@ -18,13 +18,13 @@ export const LIVING_CARDS: LivingCard[] = [
     key: 'yen', title: '일본 여행', basis: '100엔당', chart: 'line', source: '한국은행 ECOS',
     unit: '원', note: '매매기준율 · 환전 수수료 제외',
     action: '내 예산 계산하기',
-    href: 'https://my.sedaily.ai/?topic=fx&card=fx-jpy&from=ailens',
+    href: '/mylens?topic=fx&card=fx-jpy&from=ailens',
   },
   {
     key: 'yellowtail', title: '포항 방어', basis: '마리당 최저 위판가', chart: 'bars', source: '해양수산부',
     unit: '원', note: '포항수협 판매1과 · 활어 · 규격 ‘대’ · 월별 일일 저가 중앙값(2021.12.27~2026.12.26)',
     action: '위판 기록 보기',
-    href: 'https://my.sedaily.ai/yellowtail',
+    href: '/mylens/yellowtail',
   },
 ];
 

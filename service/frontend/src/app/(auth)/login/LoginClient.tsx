@@ -492,13 +492,7 @@ export function LoginClient() {
           </button>
           <span className="inline-flex items-center gap-2 text-[15px] font-bold text-gray-900 tracking-tight">
             <Image src="/icon.svg" alt="" width={20} height={20} priority />
-            AI LENS
-          </span>
-          <span
-            className="text-[9.5px] font-bold tracking-[0.14em] uppercase rounded px-1.5 py-[3px] leading-none"
-            style={{ background: '#dbeafe', color: '#1d4ed8' }}
-          >
-            Beta
+            LENS
           </span>
         </div>
       </header>

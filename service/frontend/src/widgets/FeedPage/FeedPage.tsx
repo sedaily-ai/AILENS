@@ -19,6 +19,7 @@ import { lensPath } from "@ailens/domain";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
 
 interface Props {
+  living?: unknown;
   selectedGroup: MbtiGroupId;
   onChangeGroup?: () => void;
   onSwitchToStory?: () => void;
@@ -32,6 +33,7 @@ interface Props {
 export function FeedPage({
   selectedGroup,
   onMbtiChange,
+  living,
   initialLensPosts,
   paperDates,
   initialArchiveItems,
@@ -103,6 +105,7 @@ export function FeedPage({
         {/* 피드 - NewsFeedTab 컴포넌트 */}
         {(
           <NewsFeedTab
+            living={living}
             topBanner={preview ?? <HomeFilms />}
             homeIntro={preview ? null : intro}
             selectedGroup={selectedGroup}
