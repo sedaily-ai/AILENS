@@ -174,6 +174,6 @@ export function CollectionIndex() {
       {topics.slice(page * TOPICS_PER_PAGE, (page + 1) * TOPICS_PER_PAGE)
         .map(item => <Card key={item.id} item={item} describe />)}
     </ul>
-    {pageCount > 1 && <Pager label="그때 이야기 페이지" page={page} count={pageCount} onChange={goPage} />}
+    {pageCount > 1 && <Pager label="그 시절 이야기 페이지" page={page} count={pageCount} onChange={goPage} />}
   </section>;
 }

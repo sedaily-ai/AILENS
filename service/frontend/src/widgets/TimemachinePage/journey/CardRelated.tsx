@@ -15,7 +15,7 @@ export interface Related { items: MemoryCard[]; match: CardMatch; stories: Simil
 
 const curationOf = (id: string) => curations.find(item => item.id === id);
 
-/** 카드 설명 아래: 함께 볼 카드와 그때 이야기. 서버가 늘 두 개씩 채우고, 얼마나 가까운 내용인지에 따라 제목이 달라진다. 카드가 바뀌면 key로 새로 만든다. */
+/** 카드 설명 아래: 함께 볼 카드와 그 시절 이야기. 서버가 늘 두 개씩 채우고, 얼마나 가까운 내용인지에 따라 제목이 달라진다. 카드가 바뀌면 key로 새로 만든다. */
 export function CardRelated({ card, load, onOpen }: {
   card: MemoryCard;
   load: (key: string, signal: AbortSignal) => Promise<Related>;
@@ -42,7 +42,7 @@ export function CardRelated({ card, load, onOpen }: {
       </li>)}</ul>
     </section>}
     {stories.length > 0 && <section>
-      <h3>{storyMatch === 'similar' ? '비슷한 그때 이야기' : '함께 볼 그때 이야기'}</h3>
+      <h3>{storyMatch === 'similar' ? '비슷한 그 시절 이야기' : '함께 볼 그 시절 이야기'}</h3>
       <ul>{stories.map(story => {
         const curation = curationOf(story.topic);
         return <li key={story.href}><Link href={story.href}>

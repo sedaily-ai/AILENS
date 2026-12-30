@@ -354,8 +354,8 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
           </div>}
         </div>
       </section>
-      <section aria-label="그때 이야기" id="collections" className={s.archive}>
-        <div className={s.toolbar}><h2>그때 이야기</h2></div>
+      <section aria-label="그 시절 이야기" id="collections" className={s.archive}>
+        <div className={s.toolbar}><h2>그 시절 이야기</h2></div>
         <div className={`${memoryRootClass} ${s.collections}`}><MemoryCollections /></div>
       </section>
       <footer className={s.foot}>서울경제 기사와 지면을 바탕으로 AI로 그린 삽화입니다. 당시 모습과 다를 수 있습니다.</footer>
