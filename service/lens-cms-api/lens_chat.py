@@ -284,8 +284,22 @@ def edition_posts(date: Optional[str] = None) -> List[Dict[str, Any]]:
     return rows
 
 
-_STORY_NOTE_CHARS = 600  # 대화방 사안(고정 근거)의 요지 — 이 글이 답의 중심이라 다른 근거보다 길게 싣는다
+# 대화방 사안(고정 근거)의 본문 길이 — 이 글이 답의 중심이고, 대화방의 추천 질문이 소제목마다 하나씩이라 본문 끝까지 싣는다.
+_STORY_NOTE_CHARS = 2400
 _STORY_CACHE = TTLCache(max_items=64, ttl_seconds=300)
+
+
+def _story_text(post: Dict[str, Any]) -> str:
+    """대화방 사안의 본문 — 부제 + 레터 요약 + 레터 본문(투표 앞까지). 레터 본문이 없으면 지면 요지를 쓴다."""
+    body = post.get("body_inline")
+    lenses = (body.get("lenses") if isinstance(body, dict) else None) or []
+    letter = next((x for x in lenses if isinstance(x, dict) and (x.get("format") == "letter" or x.get("label") == "레터")), {})
+    paragraphs = [p for p in letter.get("paragraphs") or [] if isinstance(p, str)]
+    vote = next((i for i, p in enumerate(paragraphs) if re.match(r"^\W*투표\s*[:：]", p)), len(paragraphs))
+    if not paragraphs[:vote]:
+        return _edition_text(post)
+    parts = [post.get("subtitle") or "", *(b for b in letter.get("bullets") or [] if isinstance(b, str)), *paragraphs[:vote]]
+    return re.sub(r"\s+", " ", " ".join(p for p in parts if p)).strip()
 
 
 def story_evidence(story_id: Any, story_title: Any = None) -> Optional[Dict[str, Any]]:
@@ -309,7 +323,7 @@ def story_evidence(story_id: Any, story_title: Any = None) -> Optional[Dict[str,
             import cms_posts_repo  # 늦게 불러온다(단위 테스트에서는 이 함수를 대체한다)
             post = cms_posts_repo.get_published_post_by_slug(sid, "lens")
         if post and (post.get("headline") or "").strip():
-            text = _edition_text(post)
+            text = _story_text(post)
             card = {"title": post.get("headline") or "", "date": _short_date(post.get("publish_date") or post.get("published_at") or ""), "note": text[:_STORY_NOTE_CHARS], "link": post.get("source_url") or ""}
         elif title:
             for row in edition_posts():

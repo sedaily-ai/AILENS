@@ -4,6 +4,8 @@ import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { stripMarks } from '@ailens/domain';
+import { Marked } from '@/shared/ui/article/Marked';
 import { isPenguinEpisode } from '@/shared/ui/media/PenguinQuiz';
 import { lensFormatFor, lensTabId } from '@/shared/constants/lensPerspectives';
 
@@ -77,9 +79,9 @@ export function InlineWebtoon({ lens, start = 0, relayHref }: { lens: CmsLens; s
           return <div key={i} data-cut={i} className="cut-panel" aria-current={i === index}
             onClick={e => { if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === 'touch') go(i); }}>
             <div className="cut-art">
-              <Image src={cut.url} alt={cut.text_caption || line ? '' : cut.caption} draggable={false} fill sizes="(max-width: 639px) 78vw, 490px" />
+              <Image src={cut.url} alt={cut.text_caption || line ? '' : stripMarks(cut.caption ?? '')} draggable={false} fill sizes="(max-width: 639px) 78vw, 490px" />
             </div>
-            {cut.caption && (cut.text_caption || line) && <div className="cut-copy">{line && <b>{speaker}</b>}{line || cut.caption}</div>}
+            {cut.caption && (cut.text_caption || line) && <div className="cut-copy">{line && <b>{stripMarks(speaker)}</b>}<Marked text={line || cut.caption} /></div>}
           </div>;
         })}
       </div>

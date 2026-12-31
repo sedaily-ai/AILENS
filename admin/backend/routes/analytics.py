@@ -20,7 +20,7 @@ import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from repo import ga4_repo
+from repo import ga4_repo, post_votes_repo
 from shared import bigquery_client, response
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,10 @@ ARTICLE_WINDOW_DAYS = 30
 ARTICLE_MIN_READS = 10
 LIST_SIZE = 5
 SOURCE_LIST_SIZE = 6
+# GA4 내보내기는 60일 뒤 지워진다(ga4_repo 참고).
+POLL_WINDOW_DAYS = 60
+# GA4는 이벤트 값을 100자까지만 남긴다.
+GA4_VALUE_MAX = 100
 # 이 수보다 적은 분모로 낸 비율은 화면에 "표본 적음"을 붙인다.
 LOW_SAMPLE = 30
 # GA4 내부 트래픽 규칙(회사 와이파이 IP) 등록일 — 이 날 이전 기록에는 직원 방문이 섞여 있다.
@@ -213,6 +217,66 @@ def _features(rows: list[dict]) -> dict:
     return {"total_sessions": total, "items": sorted(items, key=lambda x: x["sessions"], reverse=True)}
 
 
+def _polls(exported: list[str], daily: list[dict], posts: list[dict], table: dict | None, first: str, last: str) -> list[dict]:
+    """날짜별 독자 투표(최근 날짜가 먼저). None은 '기록이 없어 모름'이고 0과 다르다."""
+    known = {d for d in exported if first <= d <= last}
+    by_day = {r["d"]: r for r in daily}
+    # '화면에 보인 횟수'는 이 기록을 남기기 시작한 날부터만 안다.
+    views_since = min((r["d"] for r in daily if r.get("views")), default=None)
+    titles = {slug[:GA4_VALUE_MAX]: title for slug, title in ((table or {}).get("titles") or {}).items()}
+    saved = {r["date"]: r for r in (table or {}).get("days") or [] if r["date"] <= last}
+
+    def top(rows: list[dict], key: str) -> list[dict]:
+        return [{"title": titles.get(r[key][:GA4_VALUE_MAX]) or r[key], "voters": r["voters"]} for r in rows]
+
+    dates = known | set(saved)
+    if not dates:
+        return []
+    day, start = dt.date.fromisoformat(last), dt.date.fromisoformat(min(dates))
+    out = []
+    while day >= start:
+        d = day.isoformat()
+        day -= dt.timedelta(days=1)
+        ga, has = by_day.get(d) or {}, d in known
+        out.append({
+            "date": d,
+            "views": (ga.get("views") or 0) if has and views_since and d >= views_since else None,
+            "voters": (ga.get("voters") or 0) if has else None,
+            "home": (ga.get("home") or 0) if has else None,
+            "article": (ga.get("article") or 0) if has else None,
+            # 표에 저장된 값: 마지막 투표일 기준이고 직원도 들어 있다. 표를 못 읽었으면 모른다.
+            "saved": saved.get(d, {}).get("voters", 0) if table else None,
+            "top": top([r for r in posts if r["d"] == d], "post") if has else top(saved.get(d, {}).get("top", []), "slug"),
+            "top_from": "visits" if has else "saved",
+            # 규칙을 등록한 당일은 등록 전 기록이 섞여 있어 다음 날부터 뺀 것으로 본다.
+            "staff_excluded": has and d > INTERNAL_FILTER_SINCE,
+        })
+    return out
+
+
+def _saved_votes() -> dict | None:
+    try:
+        return post_votes_repo.daily()
+    except Exception as e:  # noqa: BLE001 — 투표 표를 못 읽어도 나머지 통계는 보여야 한다
+        logger.warning("post votes daily failed: %s", e)
+        return None
+
+
+def build_polls(latest: dt.date) -> list[dict] | None:
+    """실패하면 None. 투표 기록 때문에 다른 통계까지 막히지 않게 한다."""
+    first = latest - dt.timedelta(days=POLL_WINDOW_DAYS - 1)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_dates = pool.submit(ga4_repo.export_dates)
+        f_daily = pool.submit(ga4_repo.poll_daily, first, latest)
+        f_posts = pool.submit(ga4_repo.poll_posts, first, latest, LIST_SIZE)
+        f_table = pool.submit(_saved_votes)
+        try:
+            return _polls(f_dates.result(), f_daily.result(), f_posts.result(), f_table.result(), first.isoformat(), latest.isoformat())
+        except bigquery_client.BigQueryError as e:
+            logger.warning("poll stats failed: %s", e)
+            return None
+
+
 def _span(a: dt.date, b: dt.date) -> dict:
     return {"from": a.isoformat(), "to": b.isoformat()}
 
@@ -229,7 +293,7 @@ def build_summary() -> dict | None:
     ret_prev = (latest - 20 * day, latest - 14 * day)
     month = (latest - (ARTICLE_WINDOW_DAYS - 1) * day, latest)
 
-    with ThreadPoolExecutor(max_workers=9) as pool:
+    with ThreadPoolExecutor(max_workers=10) as pool:
         f_eng = pool.submit(ga4_repo.engagement_by_period, cur, prev)
         f_ret = pool.submit(ga4_repo.week_retention, ret_cur, ret_prev)
         f_art = pool.submit(ga4_repo.article_stats, month[0], month[1], ARTICLE_MIN_READS)
@@ -239,6 +303,7 @@ def build_summary() -> dict | None:
         f_land = pool.submit(ga4_repo.landing_stats, month[0], month[1])
         f_hour = pool.submit(ga4_repo.hourly_sessions, month[0], month[1])
         f_feat = pool.submit(ga4_repo.feature_usage, month[0], month[1])
+        f_poll = pool.submit(build_polls, latest)
         eng = _by_period(f_eng.result())
         ret = _by_period(f_ret.result())
         articles = f_art.result()
@@ -248,6 +313,7 @@ def build_summary() -> dict | None:
         landing = f_land.result()
         hourly = f_hour.result()
         features = f_feat.result()
+        polls = f_poll.result()
 
     return {
         "as_of": latest.isoformat(),
@@ -271,6 +337,7 @@ def build_summary() -> dict | None:
         "landing": _landing(landing),
         "hourly": _hourly(hourly),
         "features": _features(features),
+        "polls": polls,
     }
 
 

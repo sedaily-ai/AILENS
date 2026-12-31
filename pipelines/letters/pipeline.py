@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 import letter_revision
 from bedrock_client import call_text
-from claim_guard import build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
+from claim_guard import CERTAINTY_GUARDRAIL, build_numeric_guardrail, build_party_guardrail, unsupported_numeric_claims, unsupported_party_terms
 from content_rules import build_content_rules
 from content_style import exaggeration_problems
 from letter_editing import editing_note, normalize_letter, plan_letter
@@ -84,7 +84,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
     print(f"{tag} letters 프롬프트 로드")
     guide = ddb_prompt.load_prompt("letters") + "\n" + GUIDE
 
-    base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{build_content_rules()}{editing_note(article, use_plan=use_plan, local_edit=local_edit)}"
+    base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{CERTAINTY_GUARDRAIL}{build_content_rules()}{editing_note(article, use_plan=use_plan, local_edit=local_edit)}"
     base_message += planning_note(article)
     feedback: str | None = None
     for attempt in range(1, LETTER_ATTEMPTS + 1):

@@ -263,6 +263,20 @@ export interface AnalyticsSummary {
   landing: AnalyticsLandingRow[];
   hourly: number[]; // 0~23시(한국 시간) 방문 시작 수
   features: { total_sessions: number; items: { k: string; sessions: number; rate: number | null }[] };
+  polls?: AnalyticsPollDay[] | null; // 날짜별 독자 투표. null이면 불러오지 못함
+}
+
+/* null은 "기록이 없어 모름"이고 0과 다르다. */
+export interface AnalyticsPollDay {
+  date: string;
+  views: number | null;
+  voters: number | null;
+  home: number | null;
+  article: number | null;
+  saved: number | null; // 투표 표에 남은 수(마지막 투표일 기준, 직원 포함)
+  top: { title: string; voters: number }[];
+  top_from: "visits" | "saved";
+  staff_excluded: boolean;
 }
 
 export interface AnalyticsBreakdownRow {
@@ -793,10 +807,19 @@ export interface IssueLetterDetail extends IssueLetterSummary {
   poll: { kind: string; question: string; options: { key: string; label: string; hint?: string | null }[] } | null;
 }
 
+/** 발행 전 점검 결과. note는 원문을 못 읽은 이유. */
+export interface PublishPrecheck {
+  marks: { format: string; text: string }[];
+  overstated: { format: string; output: string; source: string }[];
+  note: string | null;
+}
+
 export interface IssueLetterDetailResponse {
   letter: IssueLetterDetail;
   /** 서버의 발행 규칙 점검 결과. 비어 있으면 발행 가능. */
   publish_problems: string[];
+  /** 강조 기호가 글자 그대로 보일 곳. 알림일 뿐 발행을 막지 않는다. */
+  mark_warnings?: string[];
 }
 
 /** 빅카인즈 검색 결과(타임머신 API)의 기사 항목. 서울경제 기사만 나오며 original_link 가 없는 기사는 출처로 쓸 수 없다. */

@@ -5,11 +5,11 @@ import { useReadingRelay, type OnReading } from './ReadingRelay';
 import { NextPaths } from './NextPaths';
 import './readingQueue.css';
 
-export function ReadingQueue({articleId,card,onReading}: {articleId:string;card:ReadingItem;onReading?:OnReading}) {
-  const {append,stream,prepare,expanded} = useReadingRelay(articleId,onReading);
+export function ReadingQueue({articleId,cards,onReading}: {articleId:string;cards:ReadingItem[];onReading?:OnReading}) {
+  const {append,stream} = useReadingRelay(articleId,onReading);
   return (
     <div className="rq">
-      <NextPaths root prepare={prepare} expanded={expanded} card={card} articleId={articleId} open={append}/>
+      <NextPaths root cards={cards} articleId={articleId} open={append}/>
       {stream}
     </div>
   );

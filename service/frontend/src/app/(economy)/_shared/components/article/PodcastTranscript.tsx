@@ -1,3 +1,5 @@
+import { Marked } from '@/shared/ui/article/Marked';
+
 // 팟캐스트 대본 — 재생 화면과 같은 "요즘 앱" 톤.
 // - 제목은 본문과 같은 고딕 "대본", 설명 한 줄
 // - 첫 문단만 조금 굵고 크게(도입), 나머지는 읽기 좋은 폭(38em)과 넉넉한 줄 간격
@@ -31,10 +33,10 @@ export function PodcastTranscript({ text }: { text: string }) {
       <div className="ptx-body">
         {body.map((p, i) => (
           <p key={i} className={i === 0 ? 'ptx-p ptx-lead' : 'ptx-p'}>
-            {p}
+            <Marked text={p} />
           </p>
         ))}
-        {hasSignOff && <p className="ptx-sign">{last}</p>}
+        {hasSignOff && <p className="ptx-sign"><Marked text={last} /></p>}
       </div>
     </section>
   );

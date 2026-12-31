@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/adminClient";
+import { usePublishCheck } from "@/components/PublishCheck";
 import { useToast } from "@/components/Toast";
 import { PostForm } from "@/components/PostForm";
 import { EMPTY_LENSES } from "@/components/PostForm/LensMode";
@@ -53,6 +54,7 @@ function LensEditPage() {
   const [saved, setSaved] = useState<CmsPost | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const publishCheck = usePublishCheck();
   const [remakeOpen, setRemakeOpen] = useState(false);
   // 영상 다시 만들기로 영상을 바꾼 뒤 편집 폼이 새 영상 주소를 보여 주도록 다시 불러온다.
   const [reloadKey, setReloadKey] = useState(0);
@@ -224,8 +226,8 @@ function LensEditPage() {
           {saved && saved.status !== "published" && (
             <button
               type="button"
-              disabled={busy}
-              onClick={() => act(() => adminApi.publishPost(saved.id), "발행했습니다")}
+              disabled={busy || publishCheck.checking}
+              onClick={() => void publishCheck.check(saved.id, () => void act(() => adminApi.publishPost(saved.id), "발행했습니다"))}
               className="ui-btn ui-btn-ok-soft rounded-lg px-4 py-2 text-sm font-semibold"
             >
               발행
@@ -261,6 +263,7 @@ function LensEditPage() {
       ) : (
         <FormSkeleton />
       )}
+      {publishCheck.dialog}
 
       {remakeOpen && saved && (
         <VideoRemakePanel

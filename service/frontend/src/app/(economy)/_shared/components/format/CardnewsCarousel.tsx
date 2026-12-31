@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, type TouchEvent as ReactTouchEvent } fro
 import Image from 'next/image';
 import { LENS_CARD_BORDER, LENS_CARD_SHADOW } from '@/shared/constants/lensPerspectives';
 import type { LucideIcon } from 'lucide-react';
+import { Marked } from '@/shared/ui/article/Marked';
 
 /**
  * 카드뉴스 목업 — 인스타 카드뉴스처럼 한 장씩 크게 보여주고 화살표(또는 스와이프)로 넘긴다.
@@ -200,10 +201,10 @@ export function CardnewsCarousel({
                       margin: 0,
                     }}
                   >
-                    {cards[index - 1]?.hook}
+                    <Marked text={cards[index - 1]?.hook ?? ''} />
                   </p>
                 )}
-                <p style={{ fontSize: 14, color: '#4b5563', lineHeight: 1.65, wordBreak: 'keep-all', margin: 0 }}>{cards[index - 1]?.caption}</p>
+                <p style={{ fontSize: 14, color: '#4b5563', lineHeight: 1.65, wordBreak: 'keep-all', margin: 0 }}><Marked text={cards[index - 1]?.caption ?? ''} /></p>
               </div>
             </div>
           )}

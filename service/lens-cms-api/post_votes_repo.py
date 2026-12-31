@@ -38,6 +38,24 @@ def vote(slug: str, raw_voter_id: str, option_key: str) -> Tuple[Dict[str, Any],
         return {"my_choice": option_key, "counts": _tally(cur, slug)}, changed
 
 
+def daily_totals(top: int = 5) -> Dict[str, Any]:
+    """관리자용 날짜별 집계(읽기만 한다). 다시 고르면 voted_at이 새 날짜로 바뀌므로 각 표의 '마지막 투표일' 기준이다.
+    독자 해시는 사람 수를 세는 데만 쓰고 밖으로 내보내지 않는다."""
+    with get_cursor() as cur:
+        cur.execute("SELECT to_char(voted_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS d, COUNT(DISTINCT voter_hash) AS n "
+                    "FROM post_votes GROUP BY 1 ORDER BY 1")
+        days = {r["d"]: {"date": r["d"], "voters": int(r["n"]), "top": []} for r in cur.fetchall()}
+        cur.execute("SELECT to_char(voted_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS d, slug, COUNT(*) AS n "
+                    "FROM post_votes GROUP BY 1, 2 ORDER BY 1, 3 DESC, 2")
+        for r in cur.fetchall():
+            day = days.get(r["d"])
+            if day and len(day["top"]) < top:
+                day["top"].append({"slug": r["slug"], "voters": int(r["n"])})
+        cur.execute("SELECT slug, title FROM publications WHERE slug IN (SELECT slug FROM post_votes)")
+        titles = {r["slug"]: r["title"] for r in cur.fetchall()}
+    return {"days": list(days.values()), "titles": titles}
+
+
 def my_vote(slug: str, raw_voter_id: str) -> Dict[str, Any]:
     """내 투표 여부. 투표한 사람에게만 집계를 보여준다."""
     h = voter_hash(raw_voter_id)

@@ -13,9 +13,11 @@ import { ChevronDown } from 'lucide-react';
 import { MyLensArticleCard } from './MyLensArticleCard';
 import { myLensPlacement } from './myLensPlacement';
 import { InlineWebtoon } from './InlineWebtoon';
-import { PostVote, parseVoteChoices } from './PostVote';
+import { pollOf, stripMarks } from '@ailens/domain';
+import { PostVote } from '@/shared/ui/form/PostVote';
 import { renderInline } from './renderInline';
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
+import { usePickedLine } from '../../hooks/usePickedLine';
 import { chapterId } from './lensChapters';
 import { BADGE_HEAD, type LetterBlock } from './lensBlocks';
 import { SentenceSelectionPopover } from '@/widgets/SentenceSelectionPopover';
@@ -23,7 +25,13 @@ import { READING_ACCENT } from '@/shared/constants/lensPerspectives';
 import type { CmsLens, CmsLensItem } from '@/shared/lib/api/cmsPostsApi';
 
 // 좌우 비교 칸 안의 글은 문장마다 문단으로 나눠 샘플 HTML처럼 짧게 끊어 보여 준다.
-const splitSentences = (text: string) => text.split(/(?<=[.!?다요죠])\s+(?=[가-힣A-Z0-9"'“‘(])/u).map((t) => t.trim()).filter(Boolean);
+// 강조 표시(==…==)가 두 문장에 걸치면 짝이 끊기지 않게 한 덩어리로 둔다.
+const splitSentences = (text: string) => text.split(/(?<=[.!?다요죠])\s+(?=[가-힣A-Z0-9"'“‘(=])/u).reduce<string[]>((out, t) => {
+  const last = out.at(-1);
+  if (last && last.split('==').length % 2 === 0) out[out.length - 1] = `${last} ${t}`;
+  else out.push(t);
+  return out;
+}, []).map((t) => t.trim()).filter(Boolean);
 
 /** 레터 형식의 본문(읽기 폭 상한·1분 요약·소제목 번호·비교/투표 박스·사인오프). LensFormatPanel.tsx 에서 분리(리팩토링 5단계, 내용 불변). */
 export function LetterReadingBody({
@@ -47,8 +55,10 @@ export function LetterReadingBody({
   letterBlocks: LetterBlock[] | null;
   isNewFormat: boolean;
 }) {
+  const root = useRef<HTMLElement>(null);
+  usePickedLine(root, on && !relay);
   return (
-  <article data-letter-body={relay ? undefined : true}>
+  <article ref={root} data-letter-body={relay ? undefined : true}>
     <div className="lread" data-tpl={isNewFormat ? 'v2' : undefined} style={{ ['--lc' as string]: READING_ACCENT } as CSSProperties}>
       {/* 본문 블록 렌더 — parseLetterBlocks가 소제목·목록·인용·구분선을 읽어 풀어 주므로 프롬프트 출력 형식이 바뀌어도 기호가 그대로 노출되지 않는다.
           소제목 id는 오른쪽 구간 목차의 앵커이다. */}
@@ -97,7 +107,7 @@ export function LetterReadingBody({
           const illustration = illustrations?.find(item => item.text === b.text);
           if (illustration) {
             return <Image key={bi} src={`/letters/${illustration.edition ?? '20261225'}/${illustration.file}`} unoptimized
-              width={720} height={illustration.height} alt={b.text}
+              width={720} height={illustration.height} alt={stripMarks(b.text)}
               style={{ display: 'block', width: '100%', height: 'auto', marginBlock: '1.5rem' }} />;
           }
           const beat = graphic?.beats?.find(item => item.text === b.text);
@@ -139,13 +149,13 @@ export function LetterReadingBody({
                 {b.intro && <p>{renderInline(b.intro, kw, { seen })}</p>}
                 <div className="lread-compare-cols">
                   <div className="lread-compare-col lread-compare-a">
-                    <div className="lread-box-title">{b.a.label}</div>
+                    <div className="lread-box-title">{stripMarks(b.a.label)}</div>
                     {splitSentences(b.a.text).map((t, ti) => (
                       <p key={ti}>{renderInline(t, kw, { numbers: true, seen })}</p>
                     ))}
                   </div>
                   <div className="lread-compare-col lread-compare-b">
-                    <div className="lread-box-title">{b.b.label}</div>
+                    <div className="lread-box-title">{stripMarks(b.b.label)}</div>
                     {splitSentences(b.b.text).map((t, ti) => (
                       <p key={ti}>{renderInline(t, kw, { numbers: true, seen })}</p>
                     ))}
@@ -155,8 +165,7 @@ export function LetterReadingBody({
               </div>
             );
           case 'box': {
-            const choices = b.kind === 'vote' ? parseVoteChoices(b.children.flatMap((c) => (c.type === 'p' ? [c.text] : []))) : null;
-            const title = [b.head, b.question].filter(Boolean).join(b.kind === 'vote' ? ' ' : ': ');
+            const title = stripMarks([b.head, b.question].filter(Boolean).join(': '));
             if (b.kind === 'more') {
               const extraTerms = new Set(seen);
               return (
@@ -168,15 +177,8 @@ export function LetterReadingBody({
             }
             // 투표는 선택지 3개 이상일 때만 그린다. 0~2개면 빈 투표가 노출되므로 블록 자체를 숨긴다(2026-12-20 레터 점검 기준선 3-5).
             if (b.kind === 'vote') {
-              let voteTitle = title;
-              let filled = (choices ?? []).filter((c) => c && c.trim());
-              // 질문과 보기가 소제목 한 줄에 붙어 온 글("투표: 질문 ① … ② … ③ …")은 ① 앞까지를 질문으로, 뒤를 보기로 나눈다.
-              const mark = b.question.search(/[①-⑨]/);
-              if (filled.length === 0 && mark >= 0) {
-                filled = parseVoteChoices([b.question.slice(mark)]);
-                voteTitle = [b.head, b.question.slice(0, mark).trim()].filter(Boolean).join(' ');
-              }
-              return filled.length >= 3 ? <PostVote relay={relay} key={bi} slug={lens.id} title={voteTitle} choices={filled} /> : null;
+              const poll = pollOf(b);
+              return poll && <PostVote relay={relay} place="article" key={bi} slug={lens.id} title={poll.title} choices={poll.choices} />;
             }
             return (
               <div key={bi} className={`lread-box lread-box-${b.kind}`}>
@@ -231,12 +233,9 @@ export function LetterReadingBody({
         }
         });
         const firstHeading = blocks.findIndex(block => block.type === 'sub');
-        const secondHeading = blocks.findIndex(block => block.type === 'sub' && block.no === 1);
-        const previewBefore = secondHeading > 0 ? secondHeading : blocks.findIndex(
-          (block, i) => i > 0 && block.type === 'box' && block.kind === 'vote'
-        );
-        // 소제목·투표가 없는 짧은 레터도 본문 중간의 문단 경계에 한 번만 넣는다.
-        const previewIndex = previewBefore > 0 ? previewBefore : Math.ceil(blocks.length / 2);
+        // 웹툰 미리보기는 독자 투표 바로 아래에 둔다. 투표가 없으면 본문 맨 끝.
+        const voteIndex = blocks.findIndex(block => block.type === 'box' && block.kind === 'vote');
+        const previewIndex = voteIndex >= 0 ? voteIndex + 1 : blocks.length;
         const preview = <InlineWebtoon relayHref={relayHref} start={sampleStart} key={lens.id} lens={lens} />;
         const detail = graphic?.detail;
         const figureIndex = detail
@@ -268,7 +267,7 @@ export function LetterReadingBody({
         const placement = !relay && on ? myLensPlacement(lens, blocks) : null;
         if (placement) {
           const {index, entry} = placement;
-          const offset = hasPreview && previewIndex < index ? 1 : 0;
+          const offset = hasPreview && previewIndex <= index ? 1 : 0;
           content.splice(index + offset, 0, [<MyLensArticleCard key={entry.anchorId} entry={entry} />]);
         }
         return content.flat();

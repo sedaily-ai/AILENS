@@ -346,6 +346,67 @@ def feature_usage(date_from: dt.date, date_to: dt.date) -> list[dict]:
     return bigquery_client.query(sql, params)
 
 
+def export_dates() -> list[str]:
+    """내보내기 테이블이 남아 있는 날짜(YYYY-MM-DD). 여기 없는 날은 '0'이 아니라 '모름'이다."""
+    rows = bigquery_client.query(
+        f"""
+        SELECT table_id AS t FROM `{DATASET}.__TABLES__`
+        WHERE REGEXP_CONTAINS(table_id, r'^events_\\d{{8}}$') ORDER BY t
+        """
+    )
+    return [f"{r['t'][7:11]}-{r['t'][11:13]}-{r['t'][13:15]}" for r in rows]
+
+
+def _poll_cte(date_from: dt.date, date_to: dt.date) -> tuple[str, dict]:
+    """p: 독자 투표 기록. place 값이 없던 때의 기록은 투표한 페이지 주소로 메인·기사를 가린다."""
+    base, params = _base_cte(date_from, date_to)
+    params["article_re"] = ARTICLE_PATH_RE
+    sql = f"""{base},
+    p AS (
+      SELECT d, event_name, user_pseudo_id,
+        (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'post') AS post,
+        COALESCE(
+          (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'place'),
+          IF(path = '/', 'home', IF(REGEXP_CONTAINS(path, @article_re), 'article', NULL))
+        ) AS place
+      FROM ev WHERE event_name IN ('poll_view', 'post_vote')
+    )"""
+    return sql, params
+
+
+def poll_daily(date_from: dt.date, date_to: dt.date) -> list[dict]:
+    """날짜별 투표가 보인 횟수와 참여한 사람 수. 같은 사람이 여러 번 투표해도 하루에 한 명."""
+    cte, params = _poll_cte(date_from, date_to)
+    sql = f"""
+    WITH {cte}
+    SELECT d,
+      COUNTIF(event_name = 'poll_view') AS views,
+      COUNT(DISTINCT IF(event_name = 'post_vote', user_pseudo_id, NULL)) AS voters,
+      COUNT(DISTINCT IF(event_name = 'post_vote' AND place = 'home', user_pseudo_id, NULL)) AS home,
+      COUNT(DISTINCT IF(event_name = 'post_vote' AND place = 'article', user_pseudo_id, NULL)) AS article
+    FROM p GROUP BY d ORDER BY d
+    """
+    return bigquery_client.query(sql, params)
+
+
+def poll_posts(date_from: dt.date, date_to: dt.date, top: int) -> list[dict]:
+    """날짜별 참여한 사람이 많은 기사 top개."""
+    cte, params = _poll_cte(date_from, date_to)
+    params["top"] = top
+    sql = f"""
+    WITH {cte},
+    c AS (
+      SELECT d, post, COUNT(DISTINCT user_pseudo_id) AS voters
+      FROM p WHERE event_name = 'post_vote' AND post IS NOT NULL
+      GROUP BY d, post
+    )
+    SELECT d, post, voters FROM c WHERE voters > 0
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY d ORDER BY voters DESC, post) <= @top
+    ORDER BY d, voters DESC, post
+    """
+    return bigquery_client.query(sql, params)
+
+
 def webtoon_completion(date_from: dt.date, date_to: dt.date) -> list[dict]:
     """웹툰 방식(v1/v2)별 시작·완주 수. 같은 사람이 같은 웹툰을 여러 번 봐도 1번."""
     base, params = _base_cte(date_from, date_to)

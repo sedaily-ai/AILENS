@@ -24,6 +24,7 @@ import core  # noqa: E402
 ATTEMPTS_PER_CLUSTER = int(os.environ.get("ISSUELETTER_ATTEMPTS", "1"))  # 묶음당 시도 횟수. 재시도는 토큰 낭비라 기본 한 번에 끝낸다(안 되면 그 묶음은 접는다)
 MAX_CLUSTERS_TRIED = int(os.environ.get("ISSUELETTER_CLUSTERS", "1"))
 from bedrock_models import profile_arn  # noqa: E402
+from prepublish_check import raw_marks  # noqa: E402
 LETTERS_PROFILE = os.environ.get("ISSUELETTER_MODEL") or profile_arn("letters_sonnet5")  # lens-letters-sonnet-5 (2026-10-11 Sonnet 4.6 → Sonnet 5: 입력 $2/출력 $10, 레터 본문 시험 통과)
 MAX_PER_DAY = int(os.environ.get("ISSUELETTER_MAX_PER_DAY", "1"))
 LOOKBACK_DAYS = int(os.environ.get("ISSUELETTER_LOOKBACK_DAYS", "7"))
@@ -237,6 +238,14 @@ def _run_cluster(cluster: Dict[str, Any], result: Dict[str, Any], live: bool) ->
             continue
         letter = saved.get("letter", saved)
         log("draft_saved", id=letter["id"], slug=letter.get("slug"), editors=slugs, attempt=attempt)
+        texts = [draft.get("title"), draft.get("deck"), draft.get("editor_note"), *(draft.get("summary") or [])]
+        for sec in draft.get("sections") or []:
+            texts += [sec.get("heading"), sec.get("key_line")]
+            # 링크가 낀 문단은 조각마다 따로 그려지므로 조각마다 본다.
+            texts += [seg if isinstance(seg, str) else json.dumps(seg, ensure_ascii=False) for para in sec.get("paragraphs") or [] for seg in para]
+        marks = [m for t in texts if t for m in raw_marks(t)]
+        if marks:  # 알려 주기만 한다
+            log("raw_marks_warning", id=letter["id"], detail=" / ".join(marks)[:300])
         if not live:
             return {**result, "stopped": "드라이런 — 초안만 저장", "letter_id": letter["id"], "slug": letter.get("slug")}
         c6, _ = api("POST", f"/admin/issue-letters/{letter['id']}/submit", {})

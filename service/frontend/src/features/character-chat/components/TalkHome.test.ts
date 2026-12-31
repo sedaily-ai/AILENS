@@ -12,6 +12,7 @@ const props = {
   stories: [story], topics: { haeun: { storyId: story.id, line: '한 줄' } },
   likes: ['haeun'], selected: 'haeun',
   onPrepare: vi.fn(), onLike: vi.fn(), onProfile: vi.fn(), onStory: vi.fn(),
+  picks: {}, onPick: vi.fn(),
   onStart: vi.fn(), scene: 'spring' as const, onScene: vi.fn(), hasChat: () => false, onSelect: vi.fn(),
 };
 
@@ -39,8 +40,16 @@ it('기사가 없을 때도 소개와 펭귄을 볼 수 있고 질문을 자동�
 
 it('담당 기사가 없는 에디터를 고르면 다른 기사를 직접 고를 수 있다', () => {
   const html = renderToStaticMarkup(createElement(TalkHome, { ...props, selected: 'junseo' }));
-  expect(html).toContain('준서 실용주의자 소개 보기');
+  expect(html).toContain('준서 · 실용주의자 소개 보기');
   expect(html).toContain('함께 읽을 기사');
   expect(html).toContain('준서에게 이 기사 물어보기');
   expect(html).not.toContain('하은과 대화하기');
+});
+
+it('메인과 같은 세 문장을 기사 제목과 함께 보이고 이름을 똑같이 쓴다', () => {
+  const picks = { haeun: [1, 2, 3].map(n => ({ storyId: 'today', title: `기사 제목 ${n}`, href: `/a#line=${n}`, line: `고른 문장 ${n}` })) };
+  const html = renderToStaticMarkup(createElement(TalkHome, { ...props, picks }));
+  for (const { title, line, href } of picks.haeun) for (const text of [title, line, href]) expect(html).toContain(text);
+  expect(html).toContain('하은 · 이야기꾼');
+  expect(html).toContain('AI가 만든 가상 인물이며 답변도 AI가 씁니다.');
 });

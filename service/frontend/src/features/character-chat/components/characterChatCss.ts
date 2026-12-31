@@ -150,6 +150,17 @@ export const CHARACTER_CHAT_CSS = `
 .cc-tools { display:flex; justify-content:space-between; }
 .cc-sit,.cc-sug { display:flex; flex-wrap:wrap; gap:6px; max-height:18dvh; overflow-y:auto; margin:0 0 10px; }
 .cc-sit [aria-pressed=true] { color:var(--highlight); }
+.cc-picked { display:block; margin:2px 0 6px; font-size:12.5px; font-weight:650; }
+.cc-login-footer .cc-sug { flex:1 0 100%; margin:0; max-height:none; }
+.cc-login-footer .cc-notice { flex:1 0 100%; font-size:11.5px; }
+.cc-stage-copy h1 small { font-size:.42em; font-weight:750; letter-spacing:-.045em; white-space:nowrap; }
+.cc-picks { list-style:none; margin:0; padding:0; }
+.cc-picks li { padding:14px 0 6px; border-top:1px solid var(--line); }
+.cc-pick-title { display:inline-block; color:var(--talk-muted,#cecad5); font-size:13.5px; font-weight:600; line-height:1.5; text-decoration:none; word-break:keep-all; }
+.cc-pick-title svg { display:inline; vertical-align:-2px; }
+.cc-pick-title:hover { text-decoration:underline; text-underline-offset:4px; }
+.cc .cc-pick-line { display:block; width:100%; margin-top:5px; padding:0; text-align:left; font-size:18px; font-weight:700; line-height:1.55; letter-spacing:-.035em; word-break:keep-all; }
+.cc .cc-pick-line:hover { text-decoration:underline; text-underline-offset:5px; text-decoration-thickness:1px; }
 .cc-notice { font-size:11px; color:#aeaabb; margin:8px 0 0; text-align:center; }
 .cc-retry { display:flex; align-items:center; gap:6px; }
 .cc-retry a { text-decoration:underline; }
@@ -178,6 +189,8 @@ export const CHARACTER_CHAT_CSS = `
 .cc-stage-art::after { content:''; position:absolute; inset:0; background:linear-gradient(0deg,#101012 0%,transparent 24%),linear-gradient(90deg,#101012,transparent 50%); }
 .cc .cc-stage-art:focus-visible { outline-offset:-5px; }
 .cc-stage-copy { width:51%; padding:44px 0; min-width:0; }
+.cc-ai { display:inline-block; vertical-align:middle; padding:3px 7px; border:1px solid currentColor; border-radius:6px; font-size:11.5px; font-style:normal; font-weight:700; line-height:1.2; letter-spacing:0; white-space:nowrap; }
+.cc .cc-ai-note { display:block; margin-top:8px; font-size:13px; line-height:1.5; opacity:.85; }
 .cc-kicker { display:flex; align-items:center; gap:10px; font-size:14px; color:#c5c3c9; font-weight:550; }
 .cc-kicker i { width:3px; height:3px; background:currentColor; border-radius:50%; }
 .cc-stage-copy h1 { margin:18px 0 14px -4px; font-size:clamp(62px,5.8vw,84px); line-height:1.05; font-weight:850; letter-spacing:-.08em; color:#fff; display:flex; align-items:center; gap:18px; }

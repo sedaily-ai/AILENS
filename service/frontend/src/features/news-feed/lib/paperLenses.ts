@@ -1,6 +1,8 @@
 // 지면 기사 하나에 대한 '네 가지 시선' 순수 로직. 1단계는 생성 없이 기사 문장에서 뽑는다(비용 0) —
 // 분석가는 수치가 든 문장, 이야기꾼은 사람이 나오는 문장, 실용주의자는 생활에 닿는 변화가 든 문장, 공감러는 가장 짧고 읽기 쉬운 문장을 고른다.
 // 만든 문장이 아니라 기사에 있는 문장이므로 사실과 어긋날 수 없다. 근거 낱말에는 표시(marks)를 단다.
+import { EDITOR_FIT, isHollow } from './editorRules';
+
 export type LensId = 'mincheol' | 'haeun' | 'junseo' | 'soyul';
 export const LENS_ORDER: LensId[] = ['mincheol', 'haeun', 'junseo', 'soyul'];
 
@@ -13,6 +15,10 @@ const MAX = 110;
 
 const found = (re: RegExp, s: string) => [...new Set([...s.matchAll(new RegExp(re.source, re.flags))].map((m) => m[0].replace(/\s/g, '')))];
 const clip = (s: string) => (s.length > MAX ? `${s.slice(0, MAX - 1).trimEnd()}…` : s);
+
+/** 문장에서 표시할 낱말을 찾는 식. 낱말의 뒷부분만 칠하지 않게 앞에 붙은 한글까지 넓힌다('신청' → '이의신청', '월세' → '전월세'). */
+export const markPattern = (marks: string[]) =>
+  new RegExp(`(${marks.map((m) => (/^[가-힣]/.test(m) ? '[가-힣]*' : '') + [...m].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s?')).join('|')})`, 'g');
 
 interface Rule { label: string; score: (s: string) => { score: number; marks: string[] } }
 const RULES: Record<LensId, Rule> = {
@@ -43,7 +49,7 @@ export function takesOf(headline: string, sentences: string[], shown: string[] =
   return out;
 }
 
-export interface DayItem { key: string; headline: string; sentences: string[] }
+export interface DayItem { key: string; headline: string; sentences: string[]; /** 오늘 기사가 아니라 지난 기사. 오늘 기사에 맞는 문장이 없을 때만 쓴다. */ past?: boolean }
 export interface DayTake extends LensTake { key: string; source: string }
 
 // ── 오늘 지면 취향 분류 — 에디터 4명이 오늘 지면의 모든 문장에서 각자의 취향대로 고른다(문장 단위 점수, 생성 없음) ──
@@ -92,20 +98,6 @@ export function dayListOf(items: DayItem[], id: LensId, n = 5): DayTake[] {
   return picked.map((r) => { const text = clip(r.s); return { id, key: r.key, source: r.source, label: DAY_RULES[id].label, text, marks: r.marks.filter((m) => text.includes(m)) }; });
 }
 
-/** 오늘 지면 띠 — 에디터마다 한 줄. 같은 문장·가능하면 같은 기사가 겹치지 않게 하고, 취향에 맞는 문장이 없으면 빈 칸(text '')으로 둔다. */
-export function dayTakesOf(items: DayItem[]): DayTake[] {
-  if (dayPoolOf(items).length === 0) return [];
-  const usedS = new Set<string>(), usedK = new Set<string>();
-  return LENS_ORDER.map((id) => {
-    const list = dayListOf(items, id, 20);
-    const pick = list.find((t) => !usedS.has(t.text) && !usedK.has(t.key)) ?? list.find((t) => !usedS.has(t.text));
-    if (!pick) return { id, key: '', source: '', label: DAY_RULES[id].label, text: '', marks: [] };
-    usedS.add(pick.text); usedK.add(pick.key);
-    return pick;
-  });
-}
-
-const FULL_MAX = 64;
 /** 3줄 요약용 문장 — 자르지 않고 문장 끝(~다/~요)까지 그대로 쓴다. 끝 마침표만 뗀다. */
 export function wholeLine(s: string): string {
   return s.split(/(?<=[다요])\.\s+/)[0].replace(/\.$/, '');
@@ -123,51 +115,87 @@ export function shortLine(s: string): string {
   return `${head.slice(0, sp > 14 ? sp : CLAUSE_MAX).trimEnd()}…`;
 }
 
-// 홈에 이미 내려온 레터 본문은 문단 단위다. 점수를 매기기 전에 문장으로 나눠
-// 강조한 낱말과 링크에 표시되는 문장이 일치하게 한다.
+// ── 에디터 톡에서 보일 문장 ──
+/** 카드의 대표 문장 길이(한글 한 글자를 1로 친 폭). 카드 폭에서 세 줄을 넘지 않는다. */
+const CARD_MAX = 46;
+const LINE_MAX = 100;
+// 고르는 순서: 오늘의 짧은 문장 → 오늘 쓴 기사의 다른 문장 → 지난 기사 → (대표 문장만) 세 줄이 넘는 문장.
+const REUSED = 30, PAST = 40, LONG = 55;
+const widthOf = (s: string) => [...s].reduce((sum, ch) => sum + (/[가-힣]/.test(ch) ? 1 : 0.5), 0);
+/** 카드에서 세 줄 안에 다 들어오는 문장. */
+export const fitsCard = (s: string) => widthOf(s) <= CARD_MAX;
+/** 혼자 읽으면 누구 이야기인지 알 수 없는 말. 앞 문장을 받는 말, 성만 쓴 직함("조 회장"), 이름 없는 관계자다. */
+const NAMELESS = new RegExp([
+  '이들', '양사', '양측', '양국', '양쪽', '각사', '해당', '본인', '당사자', '전자[는가의]', '후자', '이날', '이곳', '이번', '이는', '이를', '이와', '이에', '여기',
+  '이 [가-힣]', '그 [가-힣]', '그[는가의]\\s', '그녀', '[두세네] [가-힣]', '회사[는가]?\\s', '사측', '신제품', '같은 (?:기간|날)', '다른 ', '이런', '그런', '이렇', '이처럼', '문제는', '합산', '이미', '이후', '모회사', '\\d+위',
+  '[가-힣] (?:부?회장|부?사장|대표|변호사|의원|장관|차관|총리|대통령|교수|원장|위원장|이사장|행장|총재|본부장|연구원|감독|씨|시장|지사|청장|실장|센터장|후보자?|최고경영자)',
+].map((w) => `(?:^|[\\s“"'‘(])${w}`).join('|') + '|관계자');
+/** 제목에 나온 이름(회사·사람·대상)이 문장에도 있는지. 문장 첫머리에 있으면 2, 뒤에 있으면 1, 없으면 0. */
+function namesSubject(text: string, headline: string): number {
+  // 조사가 붙은 낱말은 끝 글자를 떼고 견준다.
+  const at = (headline.match(/[가-힣A-Za-z][가-힣A-Za-z0-9&]+/g) ?? [])
+    .map((w) => { const i = text.indexOf(w); return i < 0 && w.length >= 4 ? text.indexOf(w.slice(0, -1)) : i; })
+    .filter((i) => i >= 0);
+  return !at.length ? 0 : Math.min(...at) <= 14 ? 2 : 1;
+}
+const quotesClosed = (s: string) => (s.match(/"/g) ?? []).length % 2 === 0 && s.split('“').length === s.split('”').length;
+
+interface Line { key: string; source: string; text: string; named: number; past: boolean }
+/** 제목의 이름이 없어도 무엇에 관한 말인지 첫머리에서 밝히는 문장. */
+const hasSubject = (s: string) => /^.{2,16}[은는이가] /.test(s);
+type Choice = Line & { score: number; marks: string[] };
+
+/** 에디터마다 한 줄씩, 기사가 서로 겹치지 않으면서 전체 점수가 가장 높은 나눔을 찾는다. 줄 수가 점수보다 먼저다. */
+function shareOut(lists: Choice[][]): (Choice | undefined)[] {
+  let best: (Choice | undefined)[] = [];
+  let top = -1;
+  const walk = (at: number, taken: (Choice | undefined)[], sum: number) => {
+    if (at === lists.length) { if (sum > top) { top = sum; best = taken; } return; }
+    for (const c of lists[at]) if (!taken.some((t) => t?.key === c.key)) walk(at + 1, [...taken, c], sum + 100 + c.score);
+    walk(at + 1, [...taken, undefined], sum);
+  };
+  walk(0, [], 0);
+  return best;
+}
+
+/** 에디터마다 문장 n개. 자기소개에 맞고 알맹이가 있는 문장만 고르며, 한 기사는 한 에디터만 쓴다. 모두 기사에 있는 문장 그대로다.
+ * 첫 문장(카드의 대표 문장)은 세 줄 안에 들어오는 것을 먼저 고른다. 맞는 문장이 모자라면 채우지 않고 있는 만큼만 돌려준다. */
 export function dayTripletsOf(items: DayItem[], n = 3): Record<LensId, DayTake[]> {
   const out: Record<LensId, DayTake[]> = { mincheol: [], haeun: [], junseo: [], soyul: [] };
-  if (n < 1) return out;
-  const pool = items.flatMap(({ key, headline, sentences }) => {
-    const lines = sentences.flatMap((s) => s.trim().split(/(?<=[다요]\.["”]?)\s+/))
-      .map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => isWhole(s) && standsAlone(s));
-    if (headline.trim() && !headline.includes('…')) lines.push(headline.trim());
-    return lines.map((s) => ({ key, source: headline, text: wholeLine(s) }));
-  });
+  const pool: Line[] = items.flatMap(({ key, headline, sentences, past = false }) => sentences
+    .flatMap((s) => s.trim().split(/(?<=[다요]\.["”]?)\s+/))
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter((s) => isWhole(s) && standsAlone(s) && quotesClosed(s) && !NAMELESS.test(s))
+    .map((s) => wholeLine(s))
+    .filter((s) => s.length <= LINE_MAX && !isHollow(s))
+    .map((text) => ({ key, source: headline, text, named: namesSubject(text, headline), past })));
+  // 하은의 문장은 말한 사람이 문장 안에 있으므로 제목의 이름이 없어도 뜻이 통한다.
+  const ranked = LENS_ORDER.map((id) => pool
+    .map((line): Choice => { const fit = EDITOR_FIT[id](line.text); return { ...line, ...fit, score: fit.score && (fit.score + line.named * 2) }; })
+    .filter((c) => c.score > 0 && (c.named > 0 || id === 'haeun' || hasSubject(c.text)))
+    .map((c) => (c.past ? { ...c, score: c.score - PAST } : c))
+    .sort((a, b) => b.score - a.score || a.text.length - b.text.length));
+  const owner = new Map<string, LensId>();
   const used = new Set<string>();
-  const articles = new Set<string>();
-  const ranked = LENS_ORDER.map((id) => {
-    const choices = pool.map((line) => ({ ...line, ...DAY_RULES[id].score(line.text) }))
-      .filter((line) => line.score > 0)
-      .sort((a, b) => Number(a.text.length > FULL_MAX) - Number(b.text.length > FULL_MAX) || b.score - a.score);
-    return { id, choices };
-  }).sort((a, b) => a.choices.length - b.choices.length);
 
-  // 후보가 적은 에디터부터 한 줄씩 배분한 뒤 두 번째, 세 번째 줄을 고른다.
   for (let round = 0; round < n; round++) {
-    for (const { id, choices } of ranked) {
-      const fresh = choices.filter((t) => !used.has(t.text));
-      const pick = fresh.find((t) => t.text.length <= FULL_MAX && !articles.has(t.key))
-        ?? fresh.find((t) => !out[id].some((prev) => prev.key === t.key))
-        ?? fresh[0];
-      if (!pick) continue;
+    const lists = LENS_ORDER.map((id, i) => {
+      if (round > 0 && !out[id].length) return [];
+      const open = ranked[i].filter((c) => !used.has(c.text) && (owner.get(c.key) ?? id) === id)
+        .map((c) => (round === 0 && !fitsCard(c.text) ? { ...c, score: c.score - LONG } : c)).sort((a, b) => b.score - a.score);
+      // 기사마다 가장 좋은 문장 하나만 견준다. 이미 쓴 기사는 새 기사가 없을 때만 다시 쓴다.
+      const perArticle = open.filter((c, at) => open.findIndex((o) => o.key === c.key) === at);
+      const fresh = perArticle.filter((c) => !owner.has(c.key));
+      return [...fresh.slice(0, 10), ...perArticle.filter((c) => owner.has(c.key)).map((c) => ({ ...c, score: c.score - REUSED }))];
+    });
+    shareOut(lists).forEach((pick, i) => {
+      if (!pick) return;
+      const id = LENS_ORDER[i];
       const { key, source, text, marks } = pick;
-      out[id].push({ id, key, source, text, marks, label: DAY_RULES[id].label });
+      out[id].push({ id, key, source, text, marks: marks.filter((m) => text.includes(m)), label: DAY_RULES[id].label });
       used.add(text);
-      articles.add(key);
-    }
-    // 새벽 등 기사가 적을 때도 같은 날짜의 다른 원문을 먼저 보여 준다.
-    if (round === 0) {
-      for (const id of LENS_ORDER) {
-        if (out[id].length) continue;
-        const fresh = pool.filter((t) => !used.has(t.text)).sort((a, b) => a.text.length - b.text.length);
-        const pick = fresh.find((t) => !articles.has(t.key)) ?? fresh[0];
-        if (!pick) break;
-        out[id].push({ ...pick, id, marks: [], label: '지면 한 줄' });
-        used.add(pick.text);
-        articles.add(pick.key);
-      }
-    }
+      owner.set(key, id);
+    });
   }
   return out;
 }

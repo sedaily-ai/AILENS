@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { displayHeadline } from '@ailens/domain';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -8,7 +8,6 @@ import { ArticlePending } from '@/shared/ui/effects/ArticlePending';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fetchLensPosts, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
-import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
@@ -17,6 +16,7 @@ import { PaperGraphic } from './PaperGraphic';
 import { PaperBundles } from './PaperBundles';
 import { PhotoFormats, ARTICLE_LENSES_CSS } from './ArticleLenses';
 import { PaperTakes, PAPER_TAKES_CSS } from './PaperTakes';
+import type { EditorPicks } from '../../lib/editorPicks';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
 // 차가운 Tailwind 회색(#6b7280 등)과 CI 파랑을 지면 안에서 걷어내 색온도를 따뜻한 쪽으로 통일한다.
@@ -189,8 +189,6 @@ function FillBody({ children }: { children: ReactNode }) {
     </>
   );
 }
-// 네 가지 시선이 뽑아 쓸 기사 문장 — 부제 줄과 본문 문장.
-const lensSentences = (l: CmsLens) => [...bodySentences(l), ...deckLines(l.context)];
 const lensFormats = (l: CmsLens) => (l.lenses ?? []).map((f) => f.label);
 // 지면 날짜 띠 — "2026년 12월 16일 수요일"
 function fullPaperDate(iso?: string): string {
@@ -203,15 +201,16 @@ function fullPaperDate(iso?: string): string {
 // "오늘의 이슈, 4가지 시선" 홈 티저 — 지면 특별 코너(전체·증권·산업·시그널 4탭, 고른 지면의 기사 최대 4건: 히어로 1 + 작은 카드 3).
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
+import { completeFirst } from '@/features/news-feed/lib/readyFormats';
 import type { RestDay } from '@/shared/lib/content/homeEdition';
-import { PaperCards } from './PaperCards';
+import { PaperDashboard } from './PaperDashboard';
 import { PaperTimeMachine } from './PaperTimeMachine';
 import { PAPER_TUNE_CREAM, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
 /** 지면 '묶음' 보기 공개 여부. 공개 전에는 버튼을 COMING SOON 으로 흐리게 두고 누를 수 없게 한다. */
 const BUNDLE_OPEN = false;
 
-export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro, top, below, restDay = null }: { /** 신문이 없는 날의 홈이면 그날 정보. 날짜와 안내 문구를 바꾼다. */ restDay?: RestDay | null; /** 홈 지면의 날짜 띠와 지면 탭 사이에 넣는 구역. 지면 날짜를 받는다. */ top?: (date: string) => ReactNode; /** 기사 카드와 에디터 카드 사이에 넣는 구역. */ below?: (date: string) => ReactNode; /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** 날짜 띠의 "전체 보기" 자리에 들어가는 요소(지난 지면은 날짜 선택 달력). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
+export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro, tail, side, below, restDay = null, editorPicks }: { /** 에디터 톡 카드의 문장. 에디터 톡 화면과 같은 값이다. */ editorPicks?: EditorPicks; /** 홈 기사 카드 오른쪽 칸(좁은 화면은 카드 아래). */ side?: ReactNode; /** 신문이 없는 날의 홈이면 그날 정보. 날짜와 안내 문구를 바꾼다. */ restDay?: RestDay | null; /** 에디터 톡 아래, 홈 지면의 마지막 구역. 지면 날짜를 받는다. */ tail?: (date: string) => ReactNode; /** 기사 카드와 에디터 카드 사이에 넣는 구역. */ below?: (date: string) => ReactNode; /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** 날짜 띠의 "전체 보기" 자리에 들어가는 요소(지난 지면은 날짜 선택 달력). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
   const items = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
   // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
@@ -250,6 +249,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     setPaperModeState(m);
     try { localStorage.setItem('lens-paper-mode', m); } catch { /* 무시 */ }
   }
+  /** 홈 대표 자리에 세운 기사의 순번. 면이나 날짜를 바꾸면 첫 기사로 돌아간다. */
+  const [articleAt, setArticleAt] = useState(0);
   const [turnDir, setTurnDir] = useState<1 | -1>(1);
 
   // 홈에서 날짜를 넘긴다. dayIdx 0 = 서버가 보내 준 오늘의 지면이며, 이전 날짜는 클릭 시 한 번 받아 날짜별로 캐시하고 같은 카드에 갈아 끼운다.
@@ -266,6 +267,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     ready.then(() => {
       setTurnDir(next < dayIdx ? 1 : -1);
       setDayIdx(next);
+      setArticleAt(0);
     });
   }
   // 그날의 지면 16건을 서버가 줄여 준 API(/api/paper/[date])에서 받아 날짜별로 보관한다.
@@ -305,22 +307,20 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     if (i === activeTab) return;
     setTurnDir(i > activeTab ? 1 : -1);
     setActiveTab(i);
+    setArticleAt(0);
   }
 
   // 탭(지면) 하나 안의 기사 최대 4건 — display_order가 있으면 같은 날짜 안에서 오름차순, 날짜는 최신 우선.
   // 이 4건을 "히어로 1 + 작은 카드 3"으로 동시에 보여 준다.
   const activeSection = SECTIONS[activeTab];
-  const sectionArticles = pickSection(allItems ?? [], activeTab);
+  const picked = pickSection(allItems ?? [], activeTab);
+  // 홈은 네 형식을 모두 갖춘 글을 먼저 보인다.
+  const sectionArticles = homePaper ? completeFirst(picked) : picked;
 
   const hero = sectionArticles[0] ?? null;
-  const paperDate = viewDay ?? hero?.date;
-  const dayPool = useMemo(() => (allItems ?? []).filter((l) => l.paper_section && (restDay || l.date === paperDate)), [allItems, paperDate, restDay]);
   // 신문이 없는 날은 띠에 그날 날짜를 쓰고, 지난 지면 링크는 가장 최근 지면으로 보낸다.
   const shownDate = viewDay ?? restDay?.day ?? hero?.date;
   const issueDate = viewDay ?? restDay?.paper ?? hero?.date;
-  const editorItems = useMemo(() => dayPool.map((l) => ({
-    key: l.id, headline: paperHeadline(l.headline), sentences: lensSentences(l),
-  })), [dayPool]);
   if (!items?.length || !allItems?.length) return null;
 
   // 한 면의 내용을 그리는 함수. 날짜 전환 중 두 날짜의 면을 동시에 그려야 해서 분리했다.
@@ -332,8 +332,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const pageBody = (sa: CmsLens[]) => {
     const h = sa[0];
     if (!h) return null;
-    // 홈은 카드 4장을 2열 2행으로, 지난 지면은 아래의 신문 조판으로 보인다.
-    if (homePaper) return <PaperCards posts={sa} hrefOf={articleHref} titleOf={paperHeadline} excerptOf={cardExcerpt} />;
+    // 홈은 대표 기사 중심의 대시보드로, 지난 지면은 아래의 신문 조판으로 보인다.
+    if (homePaper) return <PaperDashboard posts={sa} at={articleAt} titleOf={paperHeadline} excerptOf={cardExcerpt} side={side} />;
     const hHref = articleHref(h);
     // 사진은 반드시 그 기사 자신의 사진만 쓴다. 다른 기사 사진을 톱기사 옆에 두면 그 기사 사진으로 오해된다(2026-12-16, 산업면에서 확인).
     // 한 면 안에서 같은 사진은 한 번만 — 읽는 순서(톱 → 둘째·셋째 → 오른쪽 톱)로 먼저 나온 기사에만 붙이고, 뒤 기사는 사진 없이 제목형으로 둔다(2026-12-21).
@@ -685,7 +685,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           .lz-home .sp-photo .lv-slip { padding:2px 4px; }
           .lz-home .sp-photo .lv-words { border:0; padding:0; }
           .lz-home .sp-photo .lv-words > span { width:44px; height:44px; color:#fff; }
-          .lz-home .pt-head { min-height:44px; }
         }
         @media screen and (max-width: 639px) {
           .lz-home .lz-paper {
@@ -722,45 +721,27 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           color: PAPER.ink,
         }}
       >
-        {/* 홈 지면은 제호 오른쪽에 창간일만, 지난 지면은 왼쪽에 면수만 둔다. */}
-        <div className="lz-np" aria-hidden>
-          {!homePaper && (
-            <span className="lz-ear lz-ear-l">
-              <span className="lz-ear-k">{viewDay ? '지난 지면' : '오늘의 지면'}</span>
-              <span className="lz-ear-v">{SECTIONS.length}개 면 · 기사 {SECTIONS.reduce((n, _s, i) => n + Math.min(4, pickSection(allItems, i).length), 0)}건</span>
-            </span>
-          )}
-          <span className="lz-np-center">
-            <span className="lz-np-title">
-              {/* 신문 보는 펭귄 — 제호에 마우스를 올리면 손을 흔든다. 두 그림은 크기와 발 위치가 같아 겹쳐 두고 바꾼다. */}
-              {homePaper && (
-                <span className={styles.penguin}>
-                  {(['read', 'idle'] as const).map((pose) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img key={pose} src={optimizedImageUrl(`/mascot/${pose}.webp`, 200)} alt="" width={560} height={655} draggable={false} />
-                  ))}
-                </span>
-              )}
-              LENS
-            </span>
-            {!homePaper && <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>}
+        {/* 홈은 헤더 가운데의 LENS가 제호라 여기에 다시 두지 않는다. 지난 지면은 왼쪽에 면수를 둔다. */}
+        {!homePaper && <div className="lz-np" aria-hidden>
+          <span className="lz-ear lz-ear-l">
+            <span className="lz-ear-k">{viewDay ? '지난 지면' : '오늘의 지면'}</span>
+            <span className="lz-ear-v">{SECTIONS.length}개 면 · 기사 {SECTIONS.reduce((n, _s, i) => n + Math.min(4, pickSection(allItems, i).length), 0)}건</span>
           </span>
-          {homePaper && (
-            <span className="lz-ear">
-              <span className="lz-ear-k">서울경제신문</span>
-              <span className="lz-ear-v">1960년 8월 1일 창간</span>
-            </span>
-          )}
-        </div>
-        <div className="lz-mast">
+          <span className="lz-np-center">
+            <span className="lz-np-title">LENS</span>
+            <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>
+          </span>
+        </div>}
+        {/* 홈은 날짜 줄을 두지 않는다. 화면 낭독기용 제목만 남긴다. */}
+        {homePaper ? <h2 className="sr-only">{restDay ? fullPaperDate(shownDate) : paperTitle(shownDate)}</h2> : <div className="lz-mast">
           <div className="lz-mast-l">
             {/* 실제 날짜를 제목으로 사용해 날짜를 넘겨도 제목이 맞도록 한다. 화면에는 지면처럼 연도까지 쓴 날짜를 보인다. */}
-            <h2 className="lz-kick"><span className="sr-only">{restDay ? fullPaperDate(shownDate) : paperTitle(shownDate)}</span>{homePaper && hero ? <Link href={`/paper/${issueDate}`} prefetch={false} title="지난 지면 보기">{fullPaperDate(shownDate)}</Link> : <span aria-hidden>{fullPaperDate(shownDate)}</span>}</h2>
+            <h2 className="lz-kick"><span className="sr-only">{restDay ? fullPaperDate(shownDate) : paperTitle(shownDate)}</span><span aria-hidden>{fullPaperDate(shownDate)}</span></h2>
           </div>
           {/* 지난 지면 목록 페이지로 이동하는 "전체보기 →" 링크. /paper는 리다이렉트라 전환 중 빈 화면이 비치므로 지면 날짜로 직접 이동한다. 날짜 이동은 해당 페이지에서 한다. */}
           <div className="flex items-center flex-shrink-0" style={{ gap: 6 }}>
             {/* 실제 서울경제 지면의 날짜 띠 오른쪽 창간일 표기 */}
-            {!homePaper && <span className="lz-founded" aria-hidden>1960년 8월 1일 창간</span>}
+            <span className="lz-founded" aria-hidden>1960년 8월 1일 창간</span>
             {/* ◀ 어제 · ▶ 다음 날 — 지면이 있는 날만 오가고(주말 등은 건너뜀) 홈에서 바로 갈아 끼운다. 가장 최근이면 ▶, 가장 오래됐으면 ◀가 비활성. */}
             {days.length > 1 && (
               <>
@@ -779,11 +760,21 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               </Link>
             )}
           </div>
-        </div>
-        {variant === 'home' && hero && top?.(shownDate ?? hero.date)}
+        </div>}
+        {/* 화면 맨 아래(SiteFooter)의 같은 이름 링크와 주소가 같다. */}
+        {homePaper && (
+          <nav className={styles.about} aria-label="서비스 안내">
+            <div>
+              <Link href="/onboarding" prefetch={false}>서비스 소개</Link>
+              <Link href="/about" prefetch={false}>회사소개</Link>
+            </div>
+          </nav>
+        )}
         {restDay && (
           <p className={styles.rest}>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일은 새 지면이 없어요. {restDay.fresh ? '종합은 그날 나온 기사, 나머지 면은 최근 지면에서 다시 골랐어요.' : '최근 지면에서 다시 볼 만한 기사를 골랐어요.'}</p>
         )}
+        <div>
+        <div className="min-w-0">
         {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
         <div className="lz-tabbar">
         {paperMode === 'single' ? (
@@ -808,6 +799,22 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         ) : (
           <p className="lz-bundle-label">묶음 1면<span className="lz-bundle-sub"> · 여러 기사를 한 주제로 묶은 이야기</span></p>
         )}
+          {homePaper && paperMode === 'single' && (
+            <div className={styles.right}>
+            {/* 오늘 날짜가 아니라 지금 보이는 기사들의 지면 날짜. 신문이 없는 날에는 마지막 지면 날짜가 그대로 남는다. */}
+            {issueDate && (
+              <time dateTime={issueDate}>
+                <span className={styles.full}>{fullPaperDate(issueDate)} 지면</span>
+                <span className={styles.brief}>{Number(issueDate.slice(5, 7))}.{Number(issueDate.slice(8))} 지면</span>
+              </time>
+            )}
+            {sectionArticles.length > 1 && <div className={styles.pager} role="group" aria-label="대표 기사 넘기기">
+              <span aria-live="polite">기사 {articleAt + 1} / {sectionArticles.length}</span>
+              <button type="button" aria-label="이전 기사" disabled={articleAt === 0} onClick={() => setArticleAt(articleAt - 1)}><ChevronLeft size={18} aria-hidden /></button>
+              <button type="button" aria-label="다음 기사" disabled={articleAt >= sectionArticles.length - 1} onClick={() => setArticleAt(articleAt + 1)}><ChevronRight size={18} aria-hidden /></button>
+            </div>}
+            </div>
+          )}
           {/* 묶음을 열기 전에는 보기 방식 선택을 보이지 않는다. */}
           {BUNDLE_OPEN && (
             <div className="lz-mode" role="group" aria-label="보기 방식">
@@ -836,15 +843,14 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         </div>
         </>
         )}
+        </div>
+        </div>
         {variant === 'home' && hero && below?.(shownDate ?? hero.date)}
-        {/* 오늘 지면 한 줄 — 에디터 4명이 각자의 시선으로 오늘 지면에서 한 줄씩(홈의 '1건' 모드 오늘 지면에서만). */}
+        {/* 오늘 지면 한 줄 — 에디터 4명이 오늘 기사에서 고른 문장(홈의 '1건' 모드 오늘 지면에서만). */}
         {variant === 'home' && paperMode === 'single' && hero && (
-          <PaperTakes
-            key={paperDate}
-            items={editorItems}
-            hrefOf={(key) => { const a = dayPool.find((x) => x.id === key); return a ? articleHref(a) : null; }}
-          />
+          <PaperTakes picks={editorPicks} />
         )}
+        {variant === 'home' && hero && tail?.(shownDate ?? hero.date)}
       </div>
 
     </section>

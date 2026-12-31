@@ -1,3 +1,4 @@
+import { AWARDS } from '@/shared/constants/awards';
 import type { Metadata } from 'next';
 import { StaticPageShell } from '@/widgets/StaticPageShell';
 
@@ -75,31 +76,17 @@ export default function AboutPage() {
         디지털 프로덕트 혁신 부문에 걸쳐 여러 차례 수상·본선에 올랐습니다.
       </p>
       <div style={awardTable}>
-        <div>
-          <strong>APAC Gold — Best Newsletter</strong>
-          <br />
-          WAN-IFRA Digital Media Awards APAC 2026 · AI PRISM
-        </div>
-        <div>
-          <strong>APAC Silver — Most Innovative Digital Product</strong>
-          <br />
-          WAN-IFRA Digital Media Awards APAC 2026 · AI NOVA
-        </div>
-        <div>
-          <strong>Finalist — Best Newsletter</strong>
-          <br />
-          WAN-IFRA Digital Media Awards 2026 · AI PRISM
-        </div>
-        <div>
-          <strong>Winner — AI LINK</strong>
-          <br />
-          WAN-IFRA Digital Media Awards 2026
-        </div>
+        {AWARDS.map((a) => (
+          <div key={a.event + a.category}>
+            <strong>{a.result} — {a.category}</strong>
+            <br />
+            {a.event} · {a.service}
+          </div>
+        ))}
       </div>
       <p style={{ marginTop: 10 }}>
-        Best Newsletter 부문 Gold는 서울경제신문의 영문 뉴스레터 AI PRISM이, Most Innovative
-        Digital Product 부문 Silver는 AI NOVA가 받았습니다 — 한국 경제 저널리즘을 디지털로
-        확장하려는 서울경제신문의 투자가 인정받은 결과입니다.
+        AI PRISM, AI LINK, AI NOVA는 서울경제신문이 만드는 다른 디지털 서비스입니다. AI LENS가 받은 상이 아니라,
+        같은 회사가 만든 서비스의 수상 기록입니다.
       </p>
 
       <h2 style={h2}>운영 방식 — AI가 만들고, 사람이 점검합니다</h2>

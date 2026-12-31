@@ -10,12 +10,12 @@ import { SearchOverlay } from "@/shared/ui/search/SearchOverlay";
 import { Header } from "@/widgets/Header";
 
 // Feature Tab Components
-import { NewsFeedTab, pickSection, type DayCards } from "@/features/news-feed";
-import { SkyBackdrop } from "@/features/onboarding";
+import { NewsFeedTab, pickSection, type DayCards, type EditorPicks } from "@/features/news-feed";
 import { HomePreview, useHomePreview } from "./HomePreview";
 import { NewsTasteBanner } from "./NewsTasteBanner";
 import { SeoulBanner } from "./SeoulBanner";
 import { useDayCards } from "./useDayCards";
+import type { LatestItem } from "@/features/news-feed";
 import type { RestDay } from "@/shared/lib/content/homeEdition";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
 
@@ -34,6 +34,11 @@ interface Props {
   /** 지면 안 '20년 전 오늘' 카드 두 장. */
   dayCards?: DayCards;
   restDay?: RestDay | null;
+  /** 서버가 화면을 만든 날(KST). */
+  /** 기사 카드 오른쪽 '최신 글' 목록. */
+  latest?: LatestItem[];
+  /** 에디터 톡 카드의 문장. */
+  editorPicks?: EditorPicks;
 }
 
 export function FeedPage({
@@ -44,6 +49,8 @@ export function FeedPage({
   initialArchiveItems,
   dayCards: servedCards,
   restDay,
+  latest,
+  editorPicks,
 }: Props) {
   const dayCards = useDayCards(servedCards);
   const [showSearch, setShowSearch] = useState(false);
@@ -80,9 +87,7 @@ export function FeedPage({
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col isolate">
-      {/* 홈 배경 하늘 — 실제 시각(아침·점심·노을·밤)에 따라 배경만 바뀐다(isolate: 하늘이 이 박스 배경 위, 내용 아래에 깔리게 한다). */}
-      <SkyBackdrop clock />
+    <div className="min-h-screen bg-white flex flex-col isolate">
       {/* Header - 1단 통합 */}
       {/* 탭 배열은 headerTabs.ts의 buildHeaderTabs()를 그대로 쓴다. 이 배열의 항목은 모두 href 이동이라 onClick 전환이 없으며,
           별도 사본을 두면 상단 탭 개편 때 옛 링크가 남는다(SiteFooter.tsx CONTENT_LINKS는 아직 별도 사본이므로 주의).
@@ -90,6 +95,7 @@ export function FeedPage({
       <Header
         searchOpen={showSearch} onSearch={() => setShowSearch((open) => !open)}
         tabs={buildHeaderTabs()}
+        intro
       />
 
       <SearchOverlay open={showSearch} onClose={() => setShowSearch(false)} />
@@ -104,15 +110,15 @@ export function FeedPage({
         .tab-fade-in { animation: tabFadeIn 0.25s ease-out both; }
       `}</style>
       <main id="main-content" tabIndex={-1} className="flex-1">
-        {/* 홈(/)에는 sr-only h1로 페이지 주제 신호를 준다. 각 섹션이 h2부터 동등한 weight로 시작해 하나를 h1으로 승격하면
-            시각 위계가 깨지므로, title/og:title과 같은 문구를 시각적으로 숨겨 추가한다(GEO·접근성). */}
-        <h1 className="sr-only">AI LENS — 서울경제신문의 AI 경제 뉴스</h1>
+        {/* 페이지의 대표 제목. 화면에는 보이지 않고(사용자 결정) 검색 사이트와 화면을 읽어 주는 프로그램만 읽는다. */}
+        <h1 className="sr-only">하나의 기사를 네 가지 방식으로</h1>
         <div className="tab-fade-in">
         {/* 피드 - NewsFeedTab 컴포넌트 */}
         {(
           <NewsFeedTab
             living={living}
             topBanner={preview}
+            editorPicks={editorPicks}
             banners={<><SeoulBanner /><NewsTasteBanner top={pickSection(initialLensPosts ?? [], 0)[0] ?? null} /></>}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
@@ -120,6 +126,7 @@ export function FeedPage({
             initialArchiveItems={initialArchiveItems}
             dayCards={dayCards}
             restDay={restDay}
+            latest={latest}
           />
         )}
 

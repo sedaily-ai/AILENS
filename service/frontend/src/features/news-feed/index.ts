@@ -1,4 +1,5 @@
 export { NewsFeedTab } from './components/NewsFeedTab';
+export type { LatestItem } from './components/sections/HomeLatest';
 // 레터 본문 퀴즈·투표 블록. 관리자 에디터의 AI 퀴즈(admin aiQuizExtension·AiQuizFields)가 이 모양에 맞춰 저장한다.
 // 지금 웹에서 렌더하는 곳은 없지만, 관리자 기능이 기대하는 렌더러라 2026-10-20 기능 다이어트에서 남겼다.
 export { InteractiveBlock } from './components/cards/InteractiveBlock';
@@ -27,9 +28,10 @@ export { MemoryNav } from './components/memory/MemoryNav';
 export { MEMORY_PATHS } from './components/memory/data/memoryRoutes';
 export { memoryRootClass, memoryPageClass } from './components/memory/memoryTheme';
 
-// 캐릭터 챗(app 레이어가 조립)이 에디터별 '지금 이야기 중인 주제'를 고를 때 쓰는 취향 분류 — 순수 함수.
-export { dayTakesOf } from './lib/paperLenses';
-export type { DayItem } from './lib/paperLenses';
+// 에디터 톡(app 레이어가 조립)이 메인과 같은 문장을 보이게 하는 함수.
+export { loadEditorPicks } from './lib/editorPicks';
+export { plainHeadline } from './lib/plainHeadline';
+export type { EditorPick, EditorPicks } from './lib/editorPicks';
 
 export { BirthEditionDialog } from './components/sections/BirthEditionDialog';
 export { BirthdayInvitation, BirthdayDeck } from './components/sections/BirthdayInvitation';

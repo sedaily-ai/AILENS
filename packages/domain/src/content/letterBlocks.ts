@@ -7,6 +7,8 @@
 // 빈 줄·빈 소제목(무시). 인라인 **굵게** / *기울임*은 렌더 단계(inline.tsx)가 처리한다.
 // UI 프레임워크에 의존하지 않는 순수 함수라 노드 스크립트로 바로 시험할 수 있다(scripts/test-lens-blocks.mjs).
 
+import { stripMarks } from './inlineText.js';
+
 export type LetterBlock =
   | { type: 'lead'; text: string }
   | { type: 'sub'; no: number; head: string; question: string }
@@ -194,8 +196,9 @@ export function parseLetterBlocks(paragraphs: string[] | null | undefined, opts:
   const firstBlock = blocks[0];
   if (firstIdx === 0 && firstBlock.type === 'p') {
     let t = firstBlock.text.replace(/^\s*(?:증권|증시|시그널|부동산|경제|금융|산업|정치|사회|국제|세계|문화|생활|스포츠|오피니언|IT|과학|건강|교육|환경|노동)\s*[|｜]\s*/, '');
-    const h = (opts.headline ?? '').replace(/^\s*(?:증권|증시|시그널|부동산|경제|금융|산업|정치|사회|국제|세계|문화|생활|스포츠|오피니언|IT|과학|건강|교육|환경|노동)\s*[|｜]\s*/, '').trim();
-    if (h && t.startsWith(h)) t = t.slice(h.length).trim();
+    const h = stripMarks(opts.headline ?? '').replace(/^\s*(?:증권|증시|시그널|부동산|경제|금융|산업|정치|사회|국제|세계|문화|생활|스포츠|오피니언|IT|과학|건강|교육|환경|노동)\s*[|｜]\s*/, '').trim();
+    const plain = stripMarks(t);
+    if (h && plain.startsWith(h)) t = (t.startsWith(h) ? t : plain).slice(h.length).trim();
     if (!t) {
       blocks.shift();
       // 제목 반복 문단을 숨기면 그다음 첫 일반 문단이 도입이 된다.
@@ -217,6 +220,22 @@ export function parseVoteChoices(texts: string[]): string[] {
     .slice(0, 9);
 }
 
+export interface LetterPoll { title: string; choices: string[] }
+
+/** 투표 박스 → 질문과 보기. 보기가 3개 미만이면 null(투표를 그리지 않는다). 보기 순서가 서버의 번호(o1~o9)다. */
+export function pollOf(block: LetterBlock): LetterPoll | null {
+  if (block.type !== 'box' || block.kind !== 'vote') return null;
+  let title = [block.head, block.question].filter(Boolean).join(' ');
+  let choices = parseVoteChoices(block.children.flatMap((c) => (c.type === 'p' ? [c.text] : [])));
+  // 질문과 보기가 소제목 한 줄에 붙어 온 글("투표: 질문 ① … ② … ③ …")은 ① 앞까지를 질문으로, 뒤를 보기로 나눈다.
+  const mark = block.question.search(/[①-⑨]/);
+  if (choices.length === 0 && mark >= 0) {
+    choices = parseVoteChoices([block.question.slice(mark)]);
+    title = [block.head, block.question.slice(0, mark).trim()].filter(Boolean).join(' ');
+  }
+  return choices.length >= 3 ? { title: stripMarks(title), choices: choices.map(stripMarks) } : null;
+}
+
 export function readMinutes(chars: number): number {
   return Math.max(1, Math.round(chars / 500));
 }
@@ -236,7 +255,7 @@ export const chapterId = (n: number) => `lens-ch-${n}`;
 export function letterChapters(paragraphs?: string[] | null): LensChapter[] {
   return parseLetterBlocks(paragraphs).flatMap((b) =>
     b.type === 'sub'
-      ? [{ id: chapterId(b.no), label: b.head, full: b.question ? `${b.head}: ${b.question}` : b.head }]
+      ? [{ id: chapterId(b.no), label: stripMarks(b.head), full: stripMarks(b.question ? `${b.head}: ${b.question}` : b.head) }]
       : [],
   );
 }

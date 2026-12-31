@@ -890,3 +890,11 @@ def test_editor_can_correct_an_unverified_amount_mentioned_by_the_reader(editor_
     reply = lens_chat.generate_lens_reply(question, pinned=_SUPPORT, editor_question=question)
     assert len(calls) == 1
     assert (clause in reply["text"]) is kept
+
+
+def test_story_text_reads_letter_body_before_the_poll():
+    letter = {"label": "레터", "bullets": ["요약."], "paragraphs": ["첫 문단.", "◾ 전환 폭", "본문 끝 수치 42%.", "◾ 투표: 무엇이 중요합니까", "① 가 ② 나 ③ 다"]}
+    toon = {"label": "웹툰", "bullets": ["펭귄 대사"]}
+    text = lens_chat._story_text({"subtitle": "부제", "body_inline": {"lenses": [letter, toon]}})
+    assert text == "부제 요약. 첫 문단. ◾ 전환 폭 본문 끝 수치 42%."
+    assert "요약." in lens_chat._story_text({"subtitle": "부제", "body_inline": {"lenses": [{"label": "레터", "bullets": ["요약."]}]}})

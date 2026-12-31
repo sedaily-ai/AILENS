@@ -1415,3 +1415,18 @@
   :global(html:not([data-classic])) .root .dial .landscape {padding-bottom:0}
   :global(html:not([data-classic])) .root .reader {padding-top:5px}
 }
+
+/* 넓은 창(브라우저 배율을 줄였을 때 포함)에서 LENS 홈과 똑같이 작아지게, 내용 폭을 홈과 같은 1232px로 고정한다. */
+@media(min-width:1190px) {
+  .root { background:#f5efe3; }
+  .root .dial { --w:clamp(204px,min(30vw,34svh),290px); }
+  .landscape .yearText b { font-size:clamp(70px,10svh,90px); }
+  .root .shelf { padding-inline:max(clamp(20px,6vw,96px),calc(50% - 616px)); }
+}
+@media(min-width:1537px) {
+  .root .dial .landscape { max-width:1536px; }
+  .landscape .scene {
+    mask-image:linear-gradient(#000 0%,#000 75%,#000c 87%,transparent 100%),linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+    mask-composite:intersect;
+  }
+}

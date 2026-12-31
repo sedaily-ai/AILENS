@@ -12,8 +12,8 @@ const FILMS = [
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /**
- * 홈 지면 맨 위의 소개 영상. LENS 영상과 그때 그 시절 영상을 번갈아 계속 틀고, 양옆 화살표로도 넘긴다.
- * 화면에 보일 때 소리 없이 저절로 재생되고, 벗어나면 멈춘다.
+ * 홈 지면 아래쪽의 소개 영상. LENS 영상과 그때 그 시절 영상을 번갈아 계속 틀고, 양옆 화살표로도 넘긴다.
+ * 화면에 들어오기 전에는 파일을 받지도 틀지도 않는다. 들어오면 소리 없이 저절로 재생되고, 벗어나면 멈춘다.
  */
 export function GuideFilm() {
   const box = useRef<HTMLDivElement>(null);
@@ -21,6 +21,7 @@ export function GuideFilm() {
   const track = useRef<HTMLTrackElement>(null);
   /** 사용자가 직접 멈춘 뒤에는 다시 저절로 재생하지 않는다. */
   const held = useRef(false);
+  const inView = useRef(false);
   const [index, setIndex] = useState(0);
   const film = FILMS[index];
   const [playing, setPlaying] = useState(false);
@@ -36,6 +37,7 @@ export function GuideFilm() {
     if (saveData || window.matchMedia('(prefers-reduced-motion: reduce)').matches) held.current = true;
     el.muted = true;
     const observer = new IntersectionObserver(([entry]) => {
+      inView.current = entry.isIntersecting;
       if (!entry.isIntersecting) el.pause();
       else if (!held.current) el.play().catch(() => { /* 자동 재생을 막은 브라우저에서는 재생 버튼으로 시작한다 */ });
     }, { threshold: 0.4 });
@@ -66,7 +68,7 @@ export function GuideFilm() {
   useEffect(() => {
     if (shown.current === index) return;
     shown.current = index;
-    video.current?.play().catch(() => {});
+    if (inView.current) video.current?.play().catch(() => {});
   }, [index]);
 
   function toggle() {
@@ -91,7 +93,7 @@ export function GuideFilm() {
   return (
     <div ref={box} className={s.film} role="group" aria-label="소개 영상">
       <video
-        ref={video} src={`/films/${film.id}.mp4`} poster={`/films/${film.id}-preview.webp`} muted playsInline preload="metadata"
+        ref={video} src={`/films/${film.id}.mp4`} poster={`/films/${film.id}-preview.webp`} muted playsInline preload="none"
         aria-label={film.label}
         onClick={toggle}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}

@@ -44,3 +44,25 @@ export function scrollTarget(target: string, step: number) {
   }
   return '1960-08-01';
 }
+
+/** 그날 1면이 없으면 가장 가까운 발행일(같은 거리면 앞날). 보관 목록보다 뒤의 날짜는 알 수 없어 그대로 돌려주고, 앞뒤 7일 안에 없으면 null. */
+export function nearestPaper(date: string): string | null {
+  if (date.slice(0, 7) > keys[keys.length - 1]) return date;
+  for (let gap = 0; gap <= 7; gap++) {
+    for (const step of gap ? [-gap, gap] : [0]) {
+      const day = new Date(Date.parse(date + 'T00:00:00Z') + step * 86_400_000).toISOString().slice(0, 10);
+      if ((months[day.slice(0, 7)] ?? 0) & (1 << (Number(day.slice(8)) - 1))) return day;
+    }
+  }
+  return null;
+}
+
+/** 그날 1면, 없으면 그 앞의 가장 가까운 발행일. 14일 안에 없으면 null. 보관 목록보다 뒤의 날짜는 그대로 돌려준다. */
+export function previousPaper(date: string): string | null {
+  if (date.slice(0, 7) > keys[keys.length - 1]) return date;
+  for (let gap = 0; gap <= 14; gap++) {
+    const day = new Date(Date.parse(date + 'T00:00:00Z') - gap * 86_400_000).toISOString().slice(0, 10);
+    if ((months[day.slice(0, 7)] ?? 0) & (1 << (Number(day.slice(8)) - 1))) return day;
+  }
+  return null;
+}

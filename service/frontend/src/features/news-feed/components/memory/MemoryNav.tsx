@@ -1,4 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { MEMORY_PATHS } from './data/memoryRoutes';
 import styles from './memoryNav.module.css';
@@ -15,8 +14,13 @@ type Current = typeof tabs[number][0];
 export function MemoryNav({ current }: { current: Current }) {
   return (
     <header className={styles.header}>
-      <Link className={styles.brand} href="/" aria-label="서울경제 AI LENS 홈">
-        <ArrowLeft size={17} aria-hidden="true" />서울경제 <small>타임머신</small>
+      <Link className={styles.lens} href="/" aria-label="LENS 홈으로 이동">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/sedaily-symbol.png" alt="" width={127} height={228} draggable={false} />LENS
+      </Link>
+      <Link className={styles.brand} href={MEMORY_PATHS.maker} prefetch={false}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/sedaily-logo.svg" alt="서울경제" width={180} height={46} draggable={false} /> <small>타임머신</small>
       </Link>
       <nav aria-label="타임머신 메뉴">
         {tabs.map(([key, name, href]) => (

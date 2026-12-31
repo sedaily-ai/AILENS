@@ -171,7 +171,7 @@ export async function buildRssResponse(category?: EconCategoryConfig): Promise<R
   const title = category ? `AI LENS ${category.label} — 서울경제신문` : 'AI LENS — 서울경제신문';
   const description = category
     ? `서울경제신문 AI LENS ${category.label} — ${category.description}`
-    : '서울경제신문이 만드는 AI 경제 뉴스. 그날의 핵심 이슈를 매일 정리해 전합니다.';
+    : '서울경제신문이 만드는 AI 경제 뉴스. 그날의 핵심 이슈를 정리해 전합니다.';
   // 가장 최신 글의 발행 시각 — 글이 없으면 요청 시각으로 폴백.
   const lastBuild = merged.length > 0 ? toRfc822(merged[0].date) : new Date().toUTCString();
 

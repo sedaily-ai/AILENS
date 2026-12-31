@@ -1,4 +1,8 @@
-.slot{--ink:#102d46;--meta:#586368;--accent:#086962;--rule:#d2cfc5;font:14px/1.5 'Pretendard',sans-serif;word-break:keep-all;color:var(--ink);letter-spacing:-.025em;text-align:left;margin:14px 0 26px}
+.slot{--ink:#102d46;--meta:#586368;--accent:#2a5bd0;--rule:#d2cfc5;font:14px/1.5 'Pretendard',sans-serif;word-break:keep-all;color:var(--ink);letter-spacing:-.025em;text-align:left;margin:34px 0 26px;padding:20px 0 24px;background:#dcefee}
+/* MY LENS 카드의 연한 청록을 구역 전체에 깐다. 그림자로 화면 양 끝까지 칠하고 위아래는 잘라, 안의 내용은 본문 폭 그대로다. */
+.slot{box-shadow:0 0 0 100vmax #dcefee;clip-path:inset(0 -100vmax)}
+/* 색 띠가 구역을 나누므로 바로 아래 구역의 윗줄은 뺀다. */
+.slot+section{padding-top:0;border-top:0}
 .slot :is(p,h2,h3,figure,figcaption,small){margin:0}
 .slot .head,.slot .row,.slot .bottom,.slot .strip{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .slot h2{color:#1c1a17;font:750 20px/1.35 'Pretendard',sans-serif;letter-spacing:-.04em}

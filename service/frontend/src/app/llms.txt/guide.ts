@@ -1,3 +1,5 @@
+import { AWARDS, awardLine } from '@/shared/constants/awards';
+
 export function guide(count: string, volume: string) {
   return `# AI LENS — 서울경제신문의 AI 경제 뉴스
 
@@ -5,7 +7,7 @@ export function guide(count: string, volume: string) {
 
 - 도메인: https://ailens.sedaily.ai · 언어: 한국어 · 주제: 시그널(증시)·부동산·경제·금융·산업·정치·사회·국제·문화 뉴스 해설
 - 기사 구조: 각 글은 "오늘의 시선" 단위로, 같은 이슈를 읽기(레터)·보기(웹툰)·듣기(팟캐스트)·영상 네 형식의 질문-답변(Q&A)으로 담는다. 모든 글에 원문 취재 기사 링크(source_url)가 있다.
-- 콘텐츠 갱신: 매일 아침 지면(지면 1면·증권 1면·산업 1면·시그널 1면)을 발행한다. 날짜별 발행 목록은 /lens에서 확인할 수 있다.${volume}
+- 콘텐츠 갱신: 신문이 나오는 날 아침 지면(지면 1면·증권 1면·산업 1면·시그널 1면)을 발행한다. 휴간일에는 새 지면이 없다. 날짜별 발행 목록은 /lens에서 확인할 수 있다.${volume}
 - AI 고지: AI가 생성·요약한 콘텐츠이며 투자·법률 판단의 근거로 쓰기 전에 원문 기사를 확인해야 한다.
 - 크롤링: 검색엔진·AI 검색/답변 봇·AI 학습 봇을 모두 허용한다(robots.txt, Content-Signal: search=yes, ai-input=yes, ai-train=yes).
 
@@ -14,10 +16,10 @@ export function guide(count: string, volume: string) {
 - [MY LENS](https://ailens.sedaily.ai/mylens): 기준일과 출처를 제공하는 맞춤 생활경제
 - [타임머신 · 그때 그 시절](https://ailens.sedaily.ai/timemachine/memories): 연도별 생활상과 신문 기록
 
-- [오늘의 시선 목록](https://ailens.sedaily.ai/lens): 매일의 경제 이슈를 4가지 형식으로 담은 글 모음(2페이지부터 /lens/page/{n})
+- [오늘의 시선 목록](https://ailens.sedaily.ai/lens): 그날의 경제 이슈를 4가지 형식으로 담은 글 모음(2페이지부터 /lens/page/{n})
 - [오늘의 시선 상세](https://ailens.sedaily.ai/lens): 기사 한 건. 주소는 /{카테고리}/{YYYY}/{MM}/{DD}/{발행일-제목} 형태로 정리되어 있으며 각 글에 4가지 질문-답변, 요약, 원문 링크가 있다
-- [레터](https://ailens.sedaily.ai/letter): 하나의 이슈를 서울경제 보도 여러 건으로 엮어 소식·실체·다른 시각 3축으로 읽는 글. 매일 올라오며 좋아하는 에디터의 새 레터를 이메일로 받을 수 있다. 상세는 /letter/{slug}, 각 글에 쓰인 서울경제 기사 출처와 투표가 있다
-- [날짜별 지면](https://ailens.sedaily.ai/paper/{YYYY-MM-DD}): 그날 편집된 지면 4개(지면 1면·증권 1면·산업 1면·시그널 1면)의 기사 모음, 날짜별 최대 16건. /paper 는 가장 최근 지면 날짜로 이동
+- [레터](https://ailens.sedaily.ai/letter): 하나의 이슈를 서울경제 보도 여러 건으로 엮어 소식·실체·다른 시각 3축으로 읽는 글. 수시로 올라오며 좋아하는 에디터의 새 레터를 이메일로 받을 수 있다. 상세는 /letter/{slug}, 각 글에 쓰인 서울경제 기사 출처와 투표가 있다
+- [날짜별 지면](https://ailens.sedaily.ai/paper/{YYYY-MM-DD}): 그날 편집된 지면 4개(지면 1면·증권 1면·산업 1면·시그널 1면)의 기사 모음, 날짜별 최대 16건. 신문이 없는 날에는 지면 주소가 열리지 않는다(404). /paper 는 가장 최근 지면 날짜로 이동
 - 웹툰·영상·오디오: 별도 목록 없이 각 기사 페이지의 형식 탭으로 제공한다. 전용 상세 페이지는 없으며, 옛 주소(/webtoon/{slug}, /video/{slug}, /listen/{slug})는 해당 기사 페이지로 영구 이동(308)한다. 목록은 /lens 에서 찾는다
 - [브리핑·인사이트](https://ailens.sedaily.ai/lens): 원본 기사를 AI가 정리한 경제 브리핑과 관점 있는 칼럼(기사 페이지의 레터 탭). 목록은 아래 카테고리로 모아 본다
 
@@ -42,7 +44,7 @@ export function guide(count: string, volume: string) {
 - [Wikidata Q12601146](https://www.wikidata.org/wiki/Q12601146): 서울경제신문의 구조화 식별자
 - [회사소개·제작 원칙](https://ailens.sedaily.ai/about): 기자 취재 → AI 초안 → 자동 발행 → 편집팀 발행 후 점검, AI 생성 콘텐츠 고지 원칙
 - [문의](https://ailens.sedaily.ai/contact): webmaster@sedaily.com · 02-724-8600 · 서울특별시 종로구 율곡로 6 트윈트리타워 B동 14~16층
-- 서울경제의 다른 서비스 수상 기록: WAN-IFRA Digital Media Awards APAC 2026 — Best AI-driven News Product 부문 Gold (서울경제 AI LINK)
+- 서울경제의 다른 서비스 수상·본선 기록(AI LENS의 수상이 아님): ${AWARDS.map(awardLine).join(' · ')}
 - 지원: 한국언론진흥재단 지원을 받아 개발한 인지양식 유형별 뉴스 서비스
 - 공식 채널: [Instagram @seoul_economic](https://www.instagram.com/seoul_economic/) · [Instagram @lens.sedaily](https://www.instagram.com/lens.sedaily/) · [YouTube](https://www.youtube.com/@서울경제신문) · [Facebook](https://www.facebook.com/seouleconomydaily/) · [X](https://x.com/sedaily_com) · [네이버TV](https://tv.naver.com/sed.thumb)
 

@@ -3,7 +3,7 @@ import { EditorPortrait } from '@/entities/editor';
 import { OPEN_CAST } from '../lib/cast';
 import { portraitOf } from '../lib/editorScript';
 import { EDITOR_PROFILES } from '../lib/editorProfiles';
-import { editorName } from '../lib/editorTheme';
+import { editorFullName, editorName } from '../lib/editorTheme';
 
 export function EditorProfileNotes({ editorId }: { editorId: string }) {
   const profile = EDITOR_PROFILES[editorId];
@@ -35,7 +35,7 @@ export function OtherEditorProfiles({ editorId, onSelect }: { editorId: string; 
           <li key={editor.id}>
             <button onClick={() => onSelect(editor.id)} aria-label={editorName(editor) + ' 프로필 보기'}>
               <EditorPortrait editorId={editor.id} src={portraitOf(editor.id) ?? editor.image} size={34} className="cc-face" active={false} />
-              <span><b>{editorName(editor)}</b><small>{editor.nickname}</small></span>
+              <span><b>{editorFullName(editor)}</b></span>
               <ChevronRight size={15} aria-hidden />
             </button>
           </li>

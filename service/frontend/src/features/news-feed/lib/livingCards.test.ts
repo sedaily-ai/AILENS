@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIVING_CARDS, reading, chartPoints } from './livingCards';
+import { LIVING_CARDS, reading, chartPoints, basketOf, profitOf } from './livingCards';
 
 describe('홈 생활경제', () => {
   const yen = { observed:'2026-12-24', value:'826.79', context:'최근 1년', position:7 };
@@ -34,4 +34,15 @@ it('시계열 순서와 마지막 관측값을 확인하고 결측을 유지한�
   const line = series.slice(0,-1).map(p=>({...p,value:43000}));
   expect(chartPoints({...row,series:line},'line')).toEqual(line);
   expect(chartPoints({...row,series:[line[0],...line]},'line')).toEqual([]);
+});
+
+it('세 번째 칸은 회사 이름이 있는 실적과 값이 온전한 장바구니만 읽는다', () => {
+  const profit = { company: '카카오', change: 5, year: 2026, quarter: 4, amounts: null, filed: '2027-02-07' };
+  expect(profitOf({ profit })?.company).toBe('카카오');
+  expect(profitOf({ profit: { ...profit, company: undefined } })).toBeNull();
+  const basket = { name: '애호박', unit: '1개', date: '2026-12-30', price: 3463, before: 1920, change: 80.4 };
+  expect(basketOf({ basket })).toEqual(basket);
+  expect(basketOf({ basket: { ...basket, before: 0 } })).toBeNull();
+  expect(basketOf({ basket: { ...basket, date: '어제' } })).toBeNull();
+  expect(basketOf(null)).toBeNull();
 });

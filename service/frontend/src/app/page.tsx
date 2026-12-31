@@ -6,7 +6,9 @@ import { trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
 import { homeEdition, type RestDay } from "@/shared/lib/content/homeEdition";
 import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import type { DayCards } from "@/features/news-feed";
+import { loadEditorPicks, type DayCards, type EditorPicks } from "@/features/news-feed";
+import type { LatestItem } from "@/features/news-feed";
+import { buildLatestItems } from "./(content)/lens/lensListShared";
 import { homeDayCards } from "@/widgets/TimemachinePage/journey/archiveSource";
 
 // 홈은 항상 메인 피드를 보여 준다. FeedPage는 selectedGroup: MbtiGroupId를 필수 prop으로 받지만 내부적으로 거의 쓰지 않으므로 고정 상수만 넘긴다.
@@ -18,6 +20,8 @@ interface HomeContentProps {
   initialArchiveItems: ArchiveItem[];
   dayCards: DayCards;
   restDay: RestDay | null;
+  latest: LatestItem[];
+  editorPicks: EditorPicks;
 }
 
 function HomeContent({
@@ -26,6 +30,8 @@ function HomeContent({
   initialArchiveItems,
   dayCards,
   restDay,
+  latest,
+  editorPicks,
 }: HomeContentProps) {
   return (
     <FeedPage
@@ -35,6 +41,8 @@ function HomeContent({
       initialArchiveItems={initialArchiveItems}
       dayCards={dayCards}
       restDay={restDay}
+      latest={latest}
+      editorPicks={editorPicks}
     />
   );
 }
@@ -83,7 +91,10 @@ export default async function HomePage() {
   // 지면 탭 4개가 쓰는 최대 16건만 보낸다(homeFeedTrim.ts 참조).
   // 신문이 없는 날은 최근 지면에서 다시 고른다(homeEdition.ts).
   const edition = homeEdition(initialLensPosts);
-  const lensPreviewPosts = await withLetterLead(toLensPreviewSummaries(edition.posts));
+  const [lensPreviewPosts, editorPicks] = await Promise.all([
+    withLetterLead(toLensPreviewSummaries(edition.posts), { brief: true }),
+    loadEditorPicks(initialLensPosts),
+  ]);
 
   return (
     <HomeContent
@@ -92,6 +103,8 @@ export default async function HomePage() {
       initialArchiveItems={initialArchiveItems}
       dayCards={dayCards}
       restDay={edition.rest}
+      latest={buildLatestItems(initialLensPosts, 5)}
+      editorPicks={editorPicks}
     />
   );
 }

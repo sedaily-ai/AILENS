@@ -16,8 +16,12 @@ it('KST 기준 오늘과 중복을 제외하며 불완전한 조회 결과로 �
     const text = await (await GET()).text();
     expect(text).toContain('2026-12-02~2026-12-08 지면일 기준 오늘의 시선 2건');
     expect(text).toContain('용어 1개');
-    expect(text).toContain('서울경제 AI LINK');
+    expect(text).toContain('(Winner, AI LINK)');
     expect(text).toContain('발행 후 점검');
+    // 레터는 정해진 날 없이 올라오고, 지면은 휴간일에 없다.
+    expect(text).toContain('수시로 올라오며');
+    expect(text).toContain('신문이 없는 날에는 지면 주소가 열리지 않는다');
+    expect(text).not.toContain('매일');
     vi.mocked(fetchLensPosts).mockResolvedValueOnce([]);
     const unavailable = await (await GET()).text();
     expect(unavailable).not.toMatch(/하루 평균|용어 \d/);

@@ -20,6 +20,7 @@ import type {
   NewsletterStatsResponse,
   CmsPost,
   CmsPostInput,
+  PublishPrecheck,
   AiLetter,
   AiLetterInput,
   PresignResponse,
@@ -467,6 +468,8 @@ export const adminApi = {
         body: JSON.stringify(input),
       }
     ),
+  precheckPost: (id: string) =>
+    request<{ post: CmsPost; precheck: PublishPrecheck }>(`/admin/posts/${encodeURIComponent(id)}?precheck=1`),
   publishPost: (id: string) =>
     request<{ post: CmsPost }>(`/admin/posts/${encodeURIComponent(id)}/publish`, {
       method: "POST",

@@ -33,6 +33,13 @@ def post_post_vote(slug: str, payload: Dict[str, Any] = Body(...), x_voter_id: O
     return JSONResponse({**result, "changed": changed}, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/admin/post-votes/daily")
+def admin_post_votes_daily(x_internal_token: Optional[str] = Header(default=None)):
+    """1기사 레터 투표 날짜별 참여 수(관리자 통계 화면용, 읽기 전용)."""
+    _check_admin_token(x_internal_token)
+    return JSONResponse(_letter_call(post_votes_repo.daily_totals), headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/v2/issue-letters")
 def list_issue_letters(category: Optional[str] = Query(default=None), limit: int = Query(default=20),
                        before: Optional[str] = Query(default=None)):

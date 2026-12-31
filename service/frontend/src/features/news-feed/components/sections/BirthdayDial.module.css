@@ -1,0 +1,86 @@
+.root {
+  --accent: #194975;
+  --line: #d8d1c4;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 22px 13px;
+  overflow: hidden;
+  background: #17346a;
+  color: #fff;
+}
+.art { z-index: -1; object-fit: cover; object-position: center bottom; }
+/* 그림 속 물건 — 신문·케이크·선물은 제자리에서 움직이고, 풍선은 아래에서 위로 올라간다. */
+.party { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.party img { height: auto; }
+.party > img { position: absolute; bottom: -3px; transform-origin: 50% 100%; }
+.news { left: 0; width: 52px; rotate: -8deg; }
+.cake { left: 34%; width: 66px; }
+.gift { left: 65%; width: 50px; }
+.balloon { position: absolute; top: 0; height: 100%; }
+.balloon img { width: 42px; transform-origin: 50% 20%; }
+.yellow { left: -8px; transform: translateY(24%); }
+.pink { right: 7%; transform: translateY(28%); }
+.green { right: 0; transform: translateY(46%); }
+.green img, .yellow img { width: 35px; }
+@media (prefers-reduced-motion: no-preference) {
+  .balloon { animation: rise 11s linear -4s infinite; }
+  .green { animation-duration: 14s; animation-delay: -10s; }
+  .yellow { animation-duration: 17s; animation-delay: -1s; }
+  .balloon img { animation: sway 3.2s ease-in-out infinite alternate; }
+  .cake { animation: bounce 1.8s ease-in-out infinite; }
+  .gift { animation: shake 2.6s ease-in-out infinite; }
+  .news { animation: sway 1.7s ease-in-out infinite alternate; }
+}
+@keyframes rise { from { transform: translateY(102%); } to { transform: translateY(-110px); } }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes bounce { 0%, 100% { transform: scale(1.04, .95); } 45% { transform: translateY(-6px) scale(.98, 1.03); } }
+@keyframes shake { 0%, 45%, 100% { transform: none; } 55%, 75% { transform: translateY(-5px) rotate(-8deg); } 65%, 85% { transform: translateY(-5px) rotate(8deg); } }
+.root :is(strong, p), .head button { text-shadow: 0 1px 3px #0d1d42, 0 0 6px #0d1d42; }
+.head { display: flex; align-items: center; gap: 12px; }
+.head strong { display: flex; align-items: center; gap: 6px; margin-right: auto; font-size: 16px; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; }
+.head :is(a, button) { display: flex; align-items: center; min-height: 32px; font-size: 12.5px; letter-spacing: -.02em; white-space: nowrap; }
+/* 게임기 단추 — 아래쪽 두께(--deep)만큼 떠 있다가 누르면 내려간다. */
+.head a { --deep: 4px; gap: 5px; padding: 0 14px; border: 2px solid #0d1d42; border-radius: 11px; background: linear-gradient(#ffe37a, #ffc02e 55%, #ffae1c); color: #4a2500; font-weight: 800; box-shadow: inset 0 2px 0 #fff6cf, inset 0 -2px 0 #f08f0c, 0 var(--deep) 0 #b85f00, 0 var(--deep) 0 2px #0d1d42; translate: 0 calc(var(--deep) / -2); transition: translate .08s, box-shadow .08s, filter .15s; }
+.head a:hover { filter: brightness(1.06) saturate(1.05); }
+.head a:active { translate: 0 calc(var(--deep) / 2); box-shadow: inset 0 2px 0 #fff6cf, inset 0 -2px 0 #f08f0c, 0 0 0 #b85f00, 0 0 0 2px #0d1d42; }
+.head a:hover svg { animation: roll .5s ease; }
+@keyframes roll { 40% { transform: rotate(-24deg) scale(1.15); } 75% { transform: rotate(16deg); } }
+@media (prefers-reduced-motion: reduce) { .head a { transition: none; } .head a:hover svg { animation: none; } }
+.head button { gap: 4px; padding: 0; border: 0; background: none; color: #fff; font-weight: 600; cursor: pointer; }
+.head button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.head :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.root > p { margin: 8px 0 5px; font-size: 15px; font-weight: 650; letter-spacing: -.03em; word-break: keep-all; }
+/* 다이얼과 숫자 입력이 같은 높이를 써서 바꿔도 아래가 움직이지 않는다. */
+.date { display: grid; align-items: center; min-height: 102px; }
+/* 날짜 다이얼(PaperDateWheel)을 사진 위 흰 띠 모양으로 바꾼다. */
+.date :global(.pdw.pdw)::before { background: #f5f2ed; border-radius: 8px; }
+.date :global(.pdw .pdw-wheel) { mask-image: none; -webkit-mask-image: none; }
+.date :global(.pdw .pdw-wheel:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; border-radius: 8px; }
+.date :global(.pdw .pdw-v) { color: #fff; font-size: 14px; font-weight: 700; text-shadow: 0 0 3px #0d1d42, 0 0 5px #0d1d42, 0 0 7px #0d1d42; }
+.date :global(.pdw .pdw-v[data-d='0']) { color: var(--accent); font-size: 20px; font-weight: 800; text-shadow: none; }
+/* 숫자 입력(PaperDateInput)은 칸 셋과 적용 단추를 한 줄에 둔다. */
+.date :global(.ptm-typed) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+.date :global(.ptm-typed) input { min-height: 44px; font-size: 18px; }
+.date :global(.ptm-typed [role='alert']) { grid-row: 2; grid-column: 1 / -1; color: #ffd9cf; font-size: 13px; }
+.date :global(.ptm-go) { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: #fff; color: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; }
+.date :global(.ptm-go) :is(span, svg) { display: none; }
+@media (max-width: 1099px) {
+  .root { padding-block: 20px 18px; }
+}
+@media (max-width: 639px) {
+  .head { gap: 10px; }
+  .head :is(a, button) { min-height: 44px; }
+  .head a { padding: 0 11px; }
+}
+/* 휴대폰은 누른 단추 바로 아래에 열리도록 지면보다 앞에 놓는다. */
+@media (max-width: 767px) {
+  .root { order: -1; }
+}
+/* 1면 옆에서는 높이가 남아 질문과 다이얼을 가운데 모은다. */
+@media (min-width: 768px) {
+  .root > p { margin: auto 0 12px; font-size: 17px; }
+  .date { margin-bottom: auto; }
+}

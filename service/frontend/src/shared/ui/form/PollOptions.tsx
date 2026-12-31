@@ -22,6 +22,10 @@ interface Props {
   onPick: (key: string) => void;
   note: string;
   ariaLabel?: string;
+  /** 보기를 누를 수 없게 한다(결과를 보는 동안). */
+  frozen?: boolean;
+  /** 결과 단위. people이면 '5명 중 3명'처럼 사람 수로 쓴다. */
+  unit?: 'percent' | 'people';
 }
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -48,12 +52,17 @@ export const POLL_CSS = `
 .pl-l { font-size: 15px; font-weight: 600; line-height: 1.45; color: #111827; transition: color .25s, opacity .3s; }
 .pl-row[data-mine='true'] .pl-l { font-weight: 700; }
 .pl-h { font-size: 12.5px; color: #6b7280; }
-.pl-p { flex: none; min-width: 44px; text-align: right; font-size: 15px; font-weight: 700; color: #9ca3af; font-variant-numeric: tabular-nums; opacity: 0; transform: translateX(6px); transition: opacity .35s, transform .5s ${EASE}, color .25s; transition-delay: var(--d, 0ms); }
+.pl-p { flex: none; min-width: 44px; white-space: nowrap; text-align: right; font-size: 15px; font-weight: 700; color: #9ca3af; font-variant-numeric: tabular-nums; opacity: 0; transform: translateX(6px); transition: opacity .35s, transform .5s ${EASE}, color .25s; transition-delay: var(--d, 0ms); }
 .pl[data-done='true'] .pl-p { opacity: 1; transform: none; }
 .pl-row[data-mine='true'] .pl-p { color: var(--c); }
 .pl[data-wait='true'] .pl-row:not([data-pending='true']) { opacity: 0.62; }
 .pl[data-done='true'] .pl-row:not([data-mine='true']) .pl-l { color: #4b5563; font-weight: 500; }
 .pl-note { margin: 10px 0 0; min-height: 18px; font-size: 12.5px; color: #9ca3af; transition: opacity .25s; }
+button.pl-btn.pl-btn { display: block; width: 100%; min-height: 46px; margin-top: 12px; padding: 6px 12px; border: 1px solid #1f5fd0; border-radius: 10px; background: #1f5fd0; color: #fff; font: inherit; font-size: 14.5px; font-weight: 700; letter-spacing: -.02em; cursor: pointer; }
+button.pl-btn.pl-btn:hover { background: #174bab; }
+button.pl-btn.pl-btn[data-quiet='true'] { background: #fff; color: #1f5fd0; }
+button.pl-btn.pl-btn[data-quiet='true']:hover { background: #eef3fd; }
+button.pl-btn.pl-btn:focus-visible { outline: 2px solid #1f5fd0; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pl-row, .pl-fill, .pl-mark, .pl-mark svg, .pl-p, .pl-l, .pl-note { transition: none !important; } }
 `;
 
@@ -84,9 +93,9 @@ function useCountUp(target: number, run: boolean, delay: number): number {
   return run ? v : 0;
 }
 
-function Row({ opt, i, pct, done, mine, pending, disabled, onPick }: { opt: PollOption; i: number; pct: number; done: boolean; mine: boolean; pending: boolean; disabled: boolean; onPick: () => void }) {
+function Row({ opt, i, pct, people, done, mine, pending, disabled, onPick }: { opt: PollOption; i: number; pct: number; /** 사람 수로 보일 때만 준다: [고른 사람, 전체] */ people?: [number, number]; done: boolean; mine: boolean; pending: boolean; disabled: boolean; onPick: () => void }) {
   const delay = i * 70;
-  const shown = useCountUp(pct, done, delay);
+  const shown = useCountUp(people ? people[0] : pct, done, delay);
   return (
     <button type="button" className="pl-row" data-tone={opt.tone ?? 'b'} data-mine={mine} data-pending={pending} aria-pressed={mine} disabled={disabled} onClick={onPick} style={{ ['--d' as string]: `${delay}ms` } as React.CSSProperties}>
       <span className="pl-fill" style={{ ['--s' as string]: pct / 100 } as React.CSSProperties} aria-hidden />
@@ -97,24 +106,24 @@ function Row({ opt, i, pct, done, mine, pending, disabled, onPick }: { opt: Poll
         <span className="pl-l">{opt.label}</span>
         {opt.hint && <span className="pl-h">{opt.hint}</span>}
       </span>
-      <span className="pl-p" aria-hidden={!done}>{shown}%</span>
+      <span className="pl-p" aria-hidden={!done}>{people ? `${people[1]}명 중 ${shown}명` : `${shown}%`}</span>
     </button>
   );
 }
 
-export function PollOptions({ options, myChoice, counts, pending, onPick, note, ariaLabel }: Props) {
+export function PollOptions({ options, myChoice, counts, pending, onPick, note, ariaLabel, frozen = false, unit = 'percent' }: Props) {
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
   const done = !!myChoice && !!counts; // 집계가 도착하면 CSS 애니메이션이 0%에서 시작해 차오른다
-  const locked = !!pending; // 투표한 뒤에도 다른 보기를 눌러 바꿀 수 있다(응답을 기다리는 동안만 잠근다)
+  const locked = !!pending || frozen; // 투표한 뒤에도 다른 보기를 눌러 바꿀 수 있다(응답을 기다리는 동안만 잠근다)
   return (
     <>
       <style href="poll-options" precedence="default">{POLL_CSS}</style>
       <div className="pl" role="group" aria-label={ariaLabel ?? '투표'} data-done={done} data-wait={!!pending && !myChoice}>
         {options.map((o, i) => (
-          <Row key={o.key} opt={o} i={i} pct={total > 0 ? Math.round(((counts?.[o.key] ?? 0) / total) * 100) : 0} done={done} mine={myChoice === o.key} pending={pending === o.key && !myChoice} disabled={locked || myChoice === o.key} onPick={() => onPick(o.key)} />
+          <Row key={o.key} opt={o} i={i} pct={total > 0 ? Math.round(((counts?.[o.key] ?? 0) / total) * 100) : 0} people={unit === 'people' && done ? [counts?.[o.key] ?? 0, total] : undefined} done={done} mine={myChoice === o.key} pending={pending === o.key && !myChoice} disabled={locked || myChoice === o.key} onPick={() => onPick(o.key)} />
         ))}
       </div>
-      <p className="pl-note" role="status" aria-live="polite">{note}</p>
+      <p className="pl-note" hidden={!note} role="status" aria-live="polite">{note}</p>
     </>
   );
 }
