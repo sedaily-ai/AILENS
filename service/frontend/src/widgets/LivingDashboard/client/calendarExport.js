@@ -1,5 +1,5 @@
 import { DATA } from './catalog.js';
-import { dateKey, eventById, formatDate, nextDate, isEligibleEvent, safeUrl } from './format.js';
+import { $, dateKey, eventById, formatDate, nextDate, isEligibleEvent, safeUrl } from './format.js';
 import { state } from './state.js';
 import { resolveEvent } from './context.js';
 import { showToast } from './appearance.js';
@@ -104,7 +104,10 @@ function downloadCalendar(events, filename) {
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast(`일정 ${valid.length}건의 .ics 파일을 만들었어요. 캘린더에서 열어 주세요.`);
+    const message = `일정 ${valid.length}개를 담은 .ics 파일을 만들었어요. 캘린더에서 열어 주세요.`;
+    const guide = $('eventGuide');
+    if (guide) guide.textContent = message;
+    else showToast(message);
     return true;
   } catch {
     showToast('일정 파일을 생성할 수 없습니다. 브라우저 다운로드 설정을 확인하세요.');

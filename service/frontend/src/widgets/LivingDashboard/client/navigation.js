@@ -6,14 +6,12 @@ import { groupTiles, resolveTile } from './context.js';
 import { recalculate } from './ranking.js';
 import { goTop } from './appearance.js';
 import {
-  syncHomeSections,
   updateNavigation,
   actionHTML,
   renderHero,
   renderAgent,
   renderSummary,
   renderTiles,
-  updateTileSelection,
 } from './dashboard.js';
 import { renderNews } from './news.js';
 import { renderCalendar } from './calendarView.js';
@@ -40,12 +38,12 @@ function renderBottomActions() {
     </div>`;
 }
 function renderDashboard(animate = false) {
-  renderHero(animate);
+  if (!$('topicBrief').hidden) renderHero(animate);
   renderAgent();
   renderSummary();
-  renderTiles();
+  if (!$('radarSection').hidden) renderTiles();
   renderNews(animate);
-  renderBottomActions();
+  if (!$('bottomActions').hidden) renderBottomActions();
 }
 function rerenderAll(animate = false) {
   recalculate();
@@ -56,6 +54,15 @@ function rerenderAll(animate = false) {
     renderDashboard(animate);
   }
 }
+// 주제 화면만 주소에 남긴다. 계산 입력값이나 개인 조건은 기록하지 않는다.
+function currentRoute() {
+  const key = location.hash.slice(1);
+  if (!location.search && menuById.has(key)) return key;
+  return 'home';
+}
+function routeUrl(key) {
+  return location.pathname + (key === 'home' ? '' : '#' + key);
+}
 function navigate(menu, options = {}) {
   if (!menuById.has(menu)) return;
   if ($('mainContent').classList.contains('ml-trip')) {
@@ -65,13 +72,11 @@ function navigate(menu, options = {}) {
       .forEach((el) => el.remove());
     history.replaceState(null, '', location.pathname);
   }
-  if (menu === 'home') {
-    state.briefOpen = !!options.topic;
-    state.topicsOpen = !!options.keep;
+  if (!options.restore && menu !== currentRoute()) {
+    history.pushState(null, '', routeUrl(menu));
   }
   state.activeMenu = menu;
-  state.radarFilter = 'all';
-  state.manualTopic = !!options.topic || !!options.keep;
+  state.manualTopic = !!options.topic;
   updateNavigation();
   if (menu === 'calendar') {
     renderCalendar();
@@ -80,9 +85,9 @@ function navigate(menu, options = {}) {
     const ids = list.map((tile) => tile.id);
     if (options.topic && ids.includes(options.topic)) {
       state.selected = options.topic;
-    } else if (!options.keep || !ids.includes(state.selected)) {
+    } else {
       state.selected =
-        menu === 'home' && state.homeTiles !== tiles ? ids[0] : menuById.get(menu).initial || ids[0];
+        menu === 'indicators' || (menu === 'home' && state.homeTiles !== tiles) ? ids[0] : menuById.get(menu).initial || ids[0];
     }
     renderDashboard(true);
   }
@@ -98,16 +103,11 @@ function selectTopic(id) {
     });
     return;
   }
-  if (state.activeMenu === 'home' && !state.briefOpen) {
-    state.briefOpen = true;
-    syncHomeSections();
-  }
   const changed = state.selected !== id;
   state.selected = id;
-  renderHero(changed);
-  updateTileSelection();
+  if (!$('topicBrief').hidden) renderHero(changed);
   renderNews(changed);
-  renderBottomActions();
+  if (!$('bottomActions').hidden) renderBottomActions();
 }
 function shiftTopic(direction) {
   const ids = groupTiles().map((tile) => tile.id);
@@ -115,4 +115,4 @@ function shiftTopic(direction) {
   const index = ids.indexOf(state.selected);
   selectTopic(ids[(index + direction + ids.length) % ids.length]);
 }
-export { renderDashboard, rerenderAll, navigate, selectTopic, shiftTopic };
+export { currentRoute, renderDashboard, rerenderAll, navigate, selectTopic, shiftTopic };

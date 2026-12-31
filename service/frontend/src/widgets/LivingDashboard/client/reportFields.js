@@ -15,18 +15,13 @@ function dialogFooter(leftAction, leftText, rightAction, rightText) {
 function metricsHTML(metrics) {
   return `<div class="metric-row">${metrics.map(([label, value]) => `<div class="metric-item"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('')}</div>`;
 }
-function nextActionsHTML(model) {
-  return `<div class="next-head"><h3>${icon('bolt')}다음 행동</h3><span>NEXT ACTION</span></div>
-    <div class="next-buttons ${model.actions.length === 3 ? 'three' : model.actions.length === 1 ? 'single' : ''}">
-      ${model.actions
-        .map((action, index) =>
-          actionHTML(action, model, {
-            primary: index === 0,
-          }),
-        )
-        .join('')}
-    </div>
-    <p class="action-note">${esc(DATA.meta.actionNotice)}</p>
+function nextActionsHTML(model, primary = true) {
+  if (!primary) {
+    const secondary = model.actions.slice(1).map((action) => actionHTML(action, model)).join('');
+    return `<div class="next-buttons">${secondary}</div>
+      <p class="action-note">${esc(DATA.meta.actionNotice)}</p>`;
+  }
+  return `<div class="dialog-footer">${actionHTML(model.actions[0], model, { primary: true })}</div>
     ${model.investmentNotice ? `<p class="investment-notice">${esc(DATA.meta.investmentNotice)}</p>` : ''}`;
 }
 function extraNoticeHTML(id) {

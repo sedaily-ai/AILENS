@@ -1,0 +1,181 @@
+/* 보고서와 입력 화면의 공통 읽기 폭, 글자와 여백 */
+.dialog {
+  --dialog-gutter: 30px;
+  --button-bg: var(--primary);
+  --button-ink: var(--surface);
+  --button-hover: var(--primary-deep);
+  width: min(620px, calc(100% - 36px));
+  border: 0; border-radius: 22px;
+  font-size: 16px; line-height: 1.65; letter-spacing: -.02em;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.dialog.drawer { width: min(640px, 100%); max-width: 100%; }
+.dialog::backdrop { background: rgba(17,29,41,.36); backdrop-filter: blur(3px); }
+.dialog-head { padding: 20px var(--dialog-gutter) 16px; }
+.dialog-head h2 { font-size: 23px; line-height: 1.4; }
+.dialog-head .icon-button { background: transparent; border-radius: 50%; margin-right: -6px; }
+.dialog-body { padding: 4px var(--dialog-gutter) 26px; }
+.dialog-fixed { padding: 14px var(--dialog-gutter) max(16px,env(safe-area-inset-bottom)); }
+.dialog .btn { font-size: 16px; font-weight: 600; padding-inline: 12px; border-radius: 10px; min-height: 48px; }
+.dialog .text-button, .dialog .btn.small { font-size: 15px; }
+.dialog :is(.dialog-sub,.dialog-notice,.brief-tip p,.condition-box p,.dialog-topic p,.calc-result p,.profile-preview .preview-row,.field-help,.source-note,.calc-baseline,.action-note,.investment-notice,.list-button small,.pin-hint) {
+  font-size: 15px; line-height: 1.65; letter-spacing: -.015em;
+}
+.dialog :is(.brief-text p,.report-section p,.reading-details p,.list-button strong,.setting-toggle,.brief-tip strong,.profile-preview h3,.condition-box strong) { font-size: 16px; line-height: 1.75; }
+.dialog :is(.brief-text h3,.detail-news h3,.report-section h3) { font-size: 18px; margin-bottom: 8px; }
+.dialog .kind { font-size: 13px; padding: 4px 8px; }
+.dialog-topic { border-radius: 14px; padding: 22px; margin-bottom: 16px; }
+.dialog-topic h3 { font-size: 21px; font-weight: 650; }
+.dialog-topic h3 b { font-weight: 750; font-size: 30px; }
+.report-source { display: flex; align-items: flex-start; gap: 10px; color: var(--muted); font-size: 14px; }
+.dialog .metric-row { padding: 18px 0; border: 0; border-radius: 0; }
+.dialog .metric-item span { font-size: 15px; }
+.dialog .metric-item strong { font-size: 18px; font-weight: 700; }
+.dialog .brief-tip, .dialog .condition-box, .dialog .profile-preview { padding: 18px 20px; border: 0; border-radius: 12px; }
+.dialog .brief-tip p { margin-top: 6px; }
+.dialog .brief-text { margin-block: 24px; }
+.dialog .brief-extra, .dialog .brief-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.dialog .next-buttons { margin-top: 22px; }
+.dialog .next-buttons .btn:only-child { grid-column: 1/-1; }
+.dialog .investment-notice { border: 0; padding: 0; margin-top: 8px; font-size: 14px; text-align: center; }
+.dialog summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.dialog summary::-webkit-details-marker { display: none; }
+.reading-details, .profile-section { border-bottom: 1px solid var(--line); margin: 0; }
+.reading-details summary { justify-content: space-between; min-height: 56px; font-size: 16px; font-weight: 650; }
+.reading-details > summary::after { content: ""; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 8px 0 0; }
+.reading-details[open] > summary::after { transform: rotate(225deg); margin-top: 5px; }
+.reading-details[open] { padding-bottom: 16px; }
+.reading-details .report-section { padding-top: 0; margin-top: 0; border: 0; }
+
+/* 관심 지표와 알림 */
+.dialog .pin-options { gap: 12px; }
+.dialog .pin-option { gap: 10px; padding: 13px 14px; border-radius: 12px; min-height: 64px; }
+.dialog .pin-option-name { font-size: 16px; font-weight: 600; }
+.dialog .pin-position { width: 25px; height: 25px; font-size: 14px; flex-shrink: 0; }
+.dialog .pin-option.chosen { background: var(--primary-soft); }
+.pin-option.chosen .pin-option-name { color: var(--primary-deep); }
+.pin-hint:empty { display: none; }
+.dialog .notice-tabs, .dialog .calc-tabs { padding: 4px; border: 0; border-radius: 12px; margin-bottom: 16px; }
+.dialog .notice-tabs button, .dialog .calc-tab { font-size: 16px; min-height: 44px; border-radius: 9px; font-weight: 600; }
+.dialog .notice-meta, .dialog .notice-meta button, .dialog .notice-label { font-size: 14px; }
+.dialog[data-mode="notices"] .list-stack { gap: 0; margin: 0; }
+.dialog .notice-row { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 17px 4px; }
+.dialog .notice-row strong { display: block; font-size: 17px; line-height: 1.5; margin-top: 2px; }
+.dialog .notice-row small { margin-top: 3px; }
+.dialog .notice-label:not(:has(i)) { color: var(--muted); }
+
+
+/* 조건 선택과 즉시 계산 */
+#profileForm { margin-top: 18px; }
+.profile-section > summary { min-height: 68px; font-size: 17px; font-weight: 650; color: var(--heading); }
+.profile-section > summary .icon { width: 22px; height: 22px; color: var(--primary); }
+.profile-section > summary small { margin-left: auto; color: var(--muted); font-size: 15px; font-weight: 500; text-align: right; }
+.profile-section > summary .icon:last-child { width: 17px; height: 17px; color: var(--muted); transition: transform .18s; }
+.profile-section[open] > summary .icon:last-child { transform: rotate(90deg); }
+.profile-section[open] { padding-bottom: 20px; }
+.profile-section[open] > summary small { color: var(--primary); }
+.dialog .field-grid { gap: 18px 14px; }
+.dialog .field > span { color: var(--heading); font-size: 15px; font-weight: 600; }
+.dialog .field :is(input,select) { background: var(--surface); font-size: 17px; font-weight: 550; border-radius: 10px; min-height: 50px; }
+.dialog .field input::placeholder { font-size: 15px; color: var(--muted); font-weight: 400; }
+.dialog .field input:invalid:placeholder-shown:not(:focus) { border-color: var(--strong); }
+.dialog .field input:focus { border-color: var(--primary); }
+.dialog .field-help { margin-top: 12px; }
+#calculatorForm { margin-top: 20px; }
+.dialog .calc-result { padding: 20px; border-radius: 14px; }
+.dialog .calc-result.pending { background: var(--soft); }
+.dialog .calc-result-label,.dialog .calc-line span { font-size: 15px; }
+.dialog .calc-line strong { font-size: 16px; }
+.amount-input,.loan-options { grid-column: 1/-1; min-width: 0; }
+.amount-label { color: var(--primary); margin-left: auto; font-weight: 650; }
+.amount-choices,.loan-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 8px; }
+.loan-options { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; }
+.loan-options label { position: relative; }
+.loan-options input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.loan-options span,.amount-choices button { display: grid; place-items: center; background: var(--soft); border-radius: 9px; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--text); min-height: 44px; }
+.loan-options input:focus-visible + span { outline: 2px solid var(--focus-ring); }
+.loan-options input:checked + span,.amount-choices button[aria-pressed=true] { background: var(--primary-soft); color: var(--primary-deep); box-shadow: inset 0 0 0 1px var(--primary); }
+.amount-choices button:active, .pin-option:active { transform: scale(.97); }
+@media (max-width: 620px) {
+  .dialog { --dialog-gutter: 18px; width: calc(100% - 20px); border-radius: 18px; }
+  .dialog.drawer { width: 100%; }
+  .dialog-head { padding-block: 12px; }
+  .dialog-head h2 { font-size: 20px; }
+  .dialog .btn { font-size: 15px; }
+  .dialog .pin-options { gap: 8px; }
+  .dialog .pin-option { gap: 6px; padding: 10px 8px; }
+  .dialog .pin-option-name { font-size: 15px; }
+  .dialog .pin-position { width: 21px; height: 21px; }
+  .dialog .pin-option .topic-icon { display: none; }
+  .dialog .field-grid { gap: 14px 10px; }
+  .dialog .field > span,.dialog .calc-tab,.dialog .notice-tabs button { font-size: 14px; }
+  .amount-choices, .loan-options { gap: 5px; }
+  .amount-choices button { font-size: 14px; }
+  .profile-section > summary { gap: 7px; font-size: 16px; }
+  .profile-section > summary small { font-size: 14px; }
+  .dialog .metric-row { display: flex; flex-direction: column; gap: 10px; padding-block: 6px; }
+  .dialog .metric-item { display: flex; align-items: center; justify-content: space-between; border: 0; gap: 10px; text-align: right; padding: 0; }
+  .dialog .metric-item strong { margin: 0; font-size: 16px; }
+  .dialog .metric-item span { text-align: left; }
+  .dialog .dialog-topic { padding: 16px; }
+  .dialog .dialog-topic h3 { font-size: 18px; }
+  .dialog .dialog-topic h3 b { font-size: 26px; }
+}
+@media(max-width: 370px) {
+  .dialog .field-grid { grid-template-columns: minmax(0,1fr); }
+  .dialog .btn { font-size: 14px; padding-inline: 6px; }
+  .dialog .pin-options { grid-template-columns: 1fr; }
+  .dialog .pin-option .topic-icon { display: flex; }
+  .loan-options span { font-size: 14px; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .amount-choices button:active,.pin-option:active { transform: none; }
+}
+.dialog .field-error { color: var(--red-ink); font-size: 14px; line-height: 1.5; }
+.dialog .field input[aria-invalid=true] { border-color: var(--red); }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes lens-pick {
+    from { transform: scale(.94); }
+    65% { transform: scale(1.035); }
+    to { transform: scale(1); }
+  }
+  .amount-choices button[aria-pressed=true], .pin-option.chosen .pin-position,
+  .loan-options input:checked + span { animation: lens-pick .2s ease-out; }
+}
+
+/* 내 캘린더에 추가 */
+.dialog[data-mode="eventPicker"] { width: min(540px, calc(100% - 20px)); }
+.dialog[data-mode="eventPicker"] .dialog-head { padding-bottom: 0; }
+.dialog[data-mode="eventPicker"] .dialog-body { padding-block: 0 12px; }
+.dialog[data-mode="eventPicker"] .dialog-fixed { border: 0; padding-top: 8px; }
+.event-hint { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; margin-bottom: 6px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.event-hint button { color: var(--primary); font-weight: 600; font-size: 14px; min-height: 44px; flex-shrink: 0; }
+.event-choice { display: flex; position: relative; align-items: center; gap: 14px; padding: 16px 12px; cursor: pointer; border-radius: 12px; }
+.event-choice + .event-choice { margin-top: 3px; }
+.event-choice input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.event-check { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; color: transparent; border-radius: 50%; border: 1.5px solid var(--strong); }
+.event-check .icon { width: 17px; height: 17px; stroke-width: 3; }
+@media (hover: hover) {
+  .event-choice:hover, .event-more summary:hover { background: var(--hover); }
+}
+.event-choice:has(:checked) { background: var(--primary-soft); }
+.event-choice:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
+.event-choice input:checked + .event-check { border-color: var(--primary); background: var(--primary); color: var(--surface); }
+.event-more { padding-top: 4px; margin-top: 6px; border-top: 1px solid var(--line); }
+.dialog .event-more summary { justify-content: center; min-height: 44px; color: var(--text); font-size: 15px; font-weight: 600; border-radius: 10px; gap: 5px; }
+.event-more[open] .more-closed, .event-more:not([open]) .more-open, #moreSelected:empty { display: none; }
+#moreSelected { color: var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .event-choice input:checked + .event-check { animation: lens-pick .2s ease-out; }
+}
+.event-more summary .icon { width: 16px; height: 16px; transform: rotate(90deg); }
+.event-more[open] summary .icon { transform: rotate(-90deg); }
+.event-guide { text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 10px; }
+#downloadChoice:disabled { background: var(--soft); color: var(--muted); border-color: transparent; opacity: 1; }
+#downloadChoice:disabled .icon { display: none; }
+@media (max-width: 480px) {
+  .event-choice { padding: 14px 9px; gap: 10px; }
+  .event-choice .topic-icon { display: none; }
+  .event-hint { font-size: 14px; }
+  .dialog .event-more summary { font-size: 14px; }
+}

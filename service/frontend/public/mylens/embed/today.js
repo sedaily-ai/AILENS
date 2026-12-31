@@ -85,17 +85,12 @@
     const fishPinned = savedFish();
     const saved = yen.budget || fishPinned;
     const body = document.createDocumentFragment();
-    const head = add(body, 'div', '', 'today-head');
-    add(head, 'h2', saved ? '오늘의 나 · 관심사' : '오늘의 나');
-    add(head, 'small', '이 브라우저에만 저장');
-    const grid = add(body, 'div', '', 'today-grid');
-    function card(href, label, title, note, type) {
-      const a = add(grid, 'a', '', 'today-card ' + type);
-      a.href = href;
-      add(a, 'small', label);
-      add(a, 'strong', title);
-      add(a, 'span', note);
+    if (saved) {
+      const head = add(body, 'div', '', 'today-head');
+      add(head, 'h2', '저장한 관심사');
+      add(head, 'small', '이 브라우저에만 저장');
     }
+    const grid = saved && add(body, 'div', '', 'today-grid');
     if (yen.budget) {
       const memo = add(grid, 'a', '', 'today-card yen memo');
       memo.href = yenUrl;
@@ -133,44 +128,36 @@
         add(memo, 'span', yen.date + ' 저장');
       }
       add(memo, 'span', '여행 예산 다시 계산하기 →', 'memo-link');
-    } else {
-      card(
-        yenUrl,
-        '일본 여행 · 환전',
-        '내 여행 경비, 엔화로 얼마일까?',
-        '환율을 계산하고 금액을 메모하세요.',
-        'yen',
-      );
     }
-    const quote = window.__MYLENS_LIVE__?.yellowtail;
-    const fishCard = add(grid, 'a', '', 'today-card fish');
-    fishCard.href = fishUrl;
-    add(fishCard, 'small', fishPinned ? '저장한 시세 · 포항수협' : '제철 수산물 · 포항수협');
-    add(fishCard, 'strong', '방어 위판가, 지난해와 비교하면?');
-    if (quote?.count > 0 && quote.low && quote.high) {
-      add(fishCard, 'span', '판매1과 · 활어 · 규격 ‘대’ · 마리당');
-      const prices = add(fishCard, 'div', '', 'fish-prices');
-      for (const [label, price] of [
-        ['저가', quote.low],
-        ['고가', quote.high],
-      ]) {
-        const col = add(prices, 'div', '');
-        add(col, 'span', label + ' 중앙값');
-        add(col, 'b', price.current.toLocaleString('ko-KR') + '원');
-        add(col, 'span', '전년 대비 ' + price.percent);
+    if (fishPinned) {
+      const quote = window.__MYLENS_LIVE__?.yellowtail;
+      const fishCard = add(grid, 'a', '', 'today-card fish');
+      fishCard.href = fishUrl;
+      add(fishCard, 'small', '저장한 시세 · 포항수협');
+      add(fishCard, 'strong', '방어 위판가, 지난해와 비교하면?');
+      if (quote?.count > 0 && quote.low && quote.high) {
+        add(fishCard, 'span', '판매1과 · 활어 · 규격 ‘대’ · 마리당');
+        const prices = add(fishCard, 'div', '', 'fish-prices');
+        for (const [label, price] of [
+          ['저가', quote.low],
+          ['고가', quote.high],
+        ]) {
+          const col = add(prices, 'div', '');
+          add(col, 'span', label + ' 중앙값');
+          add(col, 'b', price.current.toLocaleString('ko-KR') + '원');
+          add(col, 'span', '전년 대비 ' + price.percent);
+        }
+        add(
+          fishCard,
+          'span',
+          quote.year + '년과 ' + quote.previousYear + '년 12월 1~26일 · 공통 관측일 ' + quote.count + '일',
+          'fish-period',
+        );
+        add(fishCard, 'span', '해양수산부 · 관측일과 5년 흐름 보기 →', 'fish-source');
+      } else {
+        add(fishCard, 'span', '전년 비교 자료 없음');
       }
-      add(
-        fishCard,
-        'span',
-        quote.year + '년과 ' + quote.previousYear + '년 12월 1~26일 · 공통 관측일 ' + quote.count + '일',
-        'fish-period',
-      );
-      add(fishCard, 'span', '해양수산부 · 관측일과 5년 흐름 보기 →', 'fish-source');
-    } else {
-      add(fishCard, 'span', '전년 비교 자료 없음');
     }
-    if (fishPinned && !yen.budget) grid.prepend(grid.lastElementChild);
-    if (saved && !(fishPinned && yen.budget)) grid.lastElementChild.classList.add('suggestion');
     const links = rows.filter((row) =>
       row.id === 'letter' ? yen.back : row.id === 'fish' ? !fishPinned : !yen.budget,
     );
@@ -201,7 +188,7 @@
       };
     }
     shelf.replaceChildren(body);
-    shelf.hidden = !document.querySelector('#mainNav [data-id="home"][aria-current="page"]');
+    shelf.hidden = !shelf.childElementCount;
   }
   window.addEventListener('mylens-trip', (event) => {
     if (/^\d{8}$/.test(event.detail)) remember('letter', event.detail);

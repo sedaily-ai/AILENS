@@ -14,6 +14,18 @@ describe('MY LENS 독립 문서', () => {
     expect(JSON.parse(payload!)).toEqual(data);
     expect(html.match(/gtag\('config'/g)).toHaveLength(1);
   });
+  it('경제 지표와 달력은 상단 링크로 열고 본문에는 중복 탭을 두지 않는다', async () => {
+    const template = await dashboardTemplate();
+    const ids = Array.from(template.matchAll(/\sid="([^"]+)"/g), ([, id]) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const nav = template.match(/<nav[^>]*id="livingNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    expect(nav?.match(/href="[^"]+"/g)).toEqual(['href="/mylens#indicators"', 'href="/mylens#calendar"']);
+    expect(template).not.toContain('role="tablist"');
+    expect(template).toContain('id="topicLinks"');
+    for (const id of ['topicBrief', 'radarSection', 'todayShelf']) {
+      expect(template).toMatch(new RegExp(`<section(?=[^>]* id="${id}")(?=[^>]* hidden)[^>]*>`));
+    }
+  });
   it('수집 실패를 사용자에게 표시하고 임의 수치를 주입하지 않는다', async () => {
     const html = dashboardDocument(await dashboardTemplate(), null, false);
     expect(html).toContain('다시 시도');

@@ -1,12 +1,10 @@
 import { DATA } from './catalog.js';
-import { dateKey, tiles, tileById, eventById, daysBetween, dDay, interpolate } from './format.js';
+import { dateKey, tiles, eventById, daysBetween, dDay, interpolate } from './format.js';
 import { state } from './state.js';
 
 function groupTiles(menu = state.activeMenu) {
-  if (menu !== 'home') return tiles.filter((tile) => tile.menu === menu);
-  if (state.radarFilter === 'pinned') return state.pins.map((id) => tileById.get(id));
-  if (state.radarFilter === 'all') return state.homeTiles;
-  return state.homeTiles.filter((tile) => tile.menu === state.radarFilter);
+  if (menu === 'home' || menu === 'indicators') return state.homeTiles;
+  return tiles.filter((tile) => tile.menu === menu);
 }
 function resolveTile(id) {
   return state.currentModels.get(id);

@@ -214,12 +214,10 @@ function recalculate() {
   state.currentModels = result.models;
   state.todayItems = result.items;
   state.homeTiles = rankHome(state.currentModels, state.todayItems);
-  if (state.radarFilter === 'pinned' && !state.pins.length) state.radarFilter = 'all';
   if (state.activeMenu === 'home') {
     const list = groupTiles();
     if (!state.manualTopic || !list.some((tile) => tile.id === state.selected)) {
-      state.selected =
-        state.radarFilter === 'all' && state.homeTiles === tiles ? DATA.meta.defaultTopic : list[0].id;
+      state.selected = state.homeTiles === tiles ? DATA.meta.defaultTopic : list[0].id;
     }
   }
 }
