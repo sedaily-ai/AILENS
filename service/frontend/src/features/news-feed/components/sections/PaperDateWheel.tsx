@@ -5,14 +5,15 @@
 // 스크롤 스냅으로 한 칸씩 멈추고, 가운데 칸이 고른 값이다. 위아래 흐림은 종이 질감이 비치도록 덧칠 대신 마스크로 한다.
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
+import { DateReel, REEL_SPINS, useReel, type ReelSpin } from './DateReel';
 
 const ROW = 34;
 const PAD = ROW; // 선택한 날짜 바로 위아래 값까지 세 칸을 보여 준다.
 
 export type WheelColors = { bg: string; ink: string; inkSoft: string; meta: string; hair: string };
 
-function Wheel({ label, unit, min, max, value, onChange }: {
-  label: string; unit: string; min: number; max: number; value: number; onChange: (v: number) => void;
+function Wheel({ label, unit, min, max, value, onChange, spin, onSpun }: {
+  label: string; unit: string; min: number; max: number; value: number; onChange: (v: number) => void; spin?: ReelSpin; onSpun?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; top: number; moved: boolean } | null>(null);
@@ -51,7 +52,7 @@ function Wheel({ label, unit, min, max, value, onChange }: {
 
   return (
     <div className="pdw-col">
-      <div className="pdw-frame">
+      <div className="pdw-frame" data-spinning={spin ? '' : undefined}>
         <div ref={ref} className="pdw-wheel" role="spinbutton" tabIndex={0}
           aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value}${unit}`}
           onKeyDown={keyDown}
@@ -87,6 +88,7 @@ function Wheel({ label, unit, min, max, value, onChange }: {
           })}
         </div>
         <span className="pdw-fallback" aria-hidden>{fmt(value)}{unit}</span>
+        {spin && <DateReel value={value} min={min} max={max} unit={unit} format={fmt} spin={spin} onDone={onSpun} />}
       </div>
     </div>
   );
@@ -95,10 +97,12 @@ function Wheel({ label, unit, min, max, value, onChange }: {
 const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-/** first~last(YYYY-MM-DD) 사이에서 연·월·일을 굴려 고른다. 한 칸을 바꿔 범위를 벗어나면 나머지 칸을 끝값으로 당긴다. */
-export function PaperDateWheel({ value, first, last, onChange, colors }: {
-  value: string; first: string; last: string; onChange: (v: string) => void; colors: WheelColors;
+/** first~last(YYYY-MM-DD) 사이에서 연·월·일을 굴려 고른다. 한 칸을 바꿔 범위를 벗어나면 나머지 칸을 끝값으로 당긴다. intro를 주면 처음 보일 때 한 번 돌다가 멈춘다. */
+export function PaperDateWheel({ value, first, last, onChange, colors, intro = false }: {
+  value: string; first: string; last: string; onChange: (v: string) => void; colors: WheelColors; intro?: boolean;
 }) {
+  const { ref, spinning, stop } = useReel(intro);
+  const [year, month, day] = spinning ? REEL_SPINS : [];
   const [fy, fm, fd] = first.split('-').map(Number);
   const [ly, lm, ld] = last.split('-').map(Number);
   const [y, m, d] = value.split('-').map(Number);
@@ -113,7 +117,7 @@ export function PaperDateWheel({ value, first, last, onChange, colors }: {
     if (next !== value) onChange(next);
   }
   return (
-    <div className="pdw" role="group" aria-label="날짜 다이얼">
+    <div ref={ref} className="pdw" role="group" aria-label="날짜 다이얼" onPointerDown={stop} onWheel={stop} onKeyDown={stop}>
       <style>{`
         .pdw { display: grid; grid-template-columns: 1.4fr 1fr 1fr; position: relative; }
         .pdw::before { content: ''; position: absolute; inset: ${PAD - 1}px 0; border-radius: 7px; background: color-mix(in srgb, var(--accent) 9%, transparent); pointer-events: none; }
@@ -127,6 +131,7 @@ export function PaperDateWheel({ value, first, last, onChange, colors }: {
         .pdw-wheel:not([data-ready]) { visibility: hidden; }
         .pdw-wheel[data-dragging] { cursor: grabbing; scroll-snap-type: none; }
         .pdw-wheel:focus-visible { outline: 1px solid ${colors.ink}; outline-offset: -1px; }
+        .pdw-frame[data-spinning] .pdw-wheel { opacity: 0; }
         .pdw-v { height: ${ROW}px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center;
           font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: ${colors.meta}; line-height: 1; }
         .pdw-v[data-d='0'] { font-size: clamp(17px, 7cqi, 21px); font-weight: 800; color: var(--accent); }
@@ -135,9 +140,9 @@ export function PaperDateWheel({ value, first, last, onChange, colors }: {
           font-family: 'Noto Serif KR', serif; font-size: clamp(17px, 7cqi, 21px); font-weight: 800; color: var(--accent); pointer-events: none; }
         .pdw-wheel[data-ready] + .pdw-fallback { display: none; }
       `}</style>
-      <Wheel label="연도" unit="년" min={fy} max={ly} value={y} onChange={(v) => set(v, m, d)} />
-      <Wheel label="월" unit="월" min={mMin} max={mMax} value={m} onChange={(v) => set(y, v, d)} />
-      <Wheel label="일" unit="일" min={dMin} max={dMax} value={d} onChange={(v) => set(y, m, v)} />
+      <Wheel label="연도" unit="년" min={fy} max={ly} value={y} onChange={(v) => set(v, m, d)} spin={year} />
+      <Wheel label="월" unit="월" min={mMin} max={mMax} value={m} onChange={(v) => set(y, v, d)} spin={month} />
+      <Wheel label="일" unit="일" min={dMin} max={dMax} value={d} onChange={(v) => set(y, m, v)} spin={day} onSpun={stop} />
     </div>
   );
 }

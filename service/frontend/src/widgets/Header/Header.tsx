@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserMenu } from '@/features/auth';
 import { prefetchSearchIndex } from '@/shared/lib/search/searchIndex';
+import { CategoryHoverMenu, useCategoryHover } from './CategoryHoverMenu';
+import { HeaderSearch } from './HeaderSearch';
 
 function trapDialogTab(e: React.KeyboardEvent<HTMLDialogElement>) {
   if (e.key !== 'Tab') return;
@@ -24,8 +26,8 @@ function trapDialogTab(e: React.KeyboardEvent<HTMLDialogElement>) {
 
 /**
  * 전 페이지 공용 상단 헤더 (7곳 복붙 통합).
- * - 데스크탑(md+): 기존 마크업 그대로 — 가로 탭바.
- * - 모바일(<md): 탭은 햄버거 드로어로 접음(잘림/가로스크롤 해소).
+ * - PC: 가로 탭바 + 검색창.
+ * - 모바일·태블릿(COMPACT_MEDIA): 돋보기 + 햄버거 드로어. 본문 레이아웃의 분기점과는 별개다.
  * 탭은 호출부가 buildHeaderTabs()(shared/lib/headerTabs.ts)로 만든 href 이동 탭 배열을 넘긴다.
  */
 
@@ -55,26 +57,64 @@ interface HeaderProps {
 // 코어 탭은 15~16px대로 키워 존재감을 준다. active 표시는 파란색·굵기이며, 액센트 컬러는 로고 옆 BETA 배지와 같은 파랑(#1d4ed8)이다
 // (챗봇 아이콘의 보라(violet-500)와 섞이지 않도록 탭 액센트는 이 하나로만 쓴다). 선택 하단선은 사용하지 않는다.
 const TAB_BASE =
-  'hdr-tab group relative inline-flex items-center px-2.5 lg:px-3 py-2 text-[13px] lg:text-[15px] transition-colors duration-200 whitespace-nowrap flex-shrink-0';
+  'hdr-tab group relative inline-flex items-center px-2.5 lg:px-3 py-2 text-[14px] transition-colors duration-200 whitespace-nowrap flex-shrink-0';
 // 2026-12-16 시안 B(신문 지면 톤) — 파랑 대신 먹색 글자 + 남색 밑줄(활성), 비활성은 따뜻한 회갈색. 밑줄·구분선은 아래 HEADER_CSS의 .hdr-tab 규칙.
 const TAB_ACTIVE = 'text-[#1c1a17] font-bold hdr-tab-on';
 const TAB_IDLE = 'font-medium text-[#5c554b] hover:text-[#1c1a17]';
 const HEADER_INK = '#1c1a17';
 const HEADER_ACCENT = '#1f3a5f';
+// 모바일 헤더를 쓰는 조건: 폭 1200px 미만(카테고리 9개와 400px 검색창이 나란히 안 들어감) 또는 터치 기기(호버 메뉴를 못 씀).
+// CSS 모듈은 이 상수를 못 읽으므로 HeaderSearch.module.css·CategoryHoverMenu.module.css에도 같은 조건이 적혀 있다. 함께 고친다.
+const COMPACT_MEDIA = '(max-width: 1199.98px), (hover: none) and (pointer: coarse)';
 // 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선. 활성 밑줄·호버 배경은 탭마다 두지 않고 nav 안의 .hdr-ink/.hdr-glide 하나씩이 움직인다(useNavFx).
 const HEADER_CSS = `
+  /* --hdr-brand: 맨 위 '서울경제' 줄의 높이.
+     --hdr-mast: 헤더 전체 높이에서 57px를 뺀 값. 헤더 아래에 붙는 다른 화면의 고정 바·목차·앵커가 calc(… + var(--hdr-mast, 0px))로 따른다(헤더가 없으면 0px).
+     PC는 68(서울경제) + 54(메뉴 줄) + 1(선) = 123px, 모바일·태블릿은 52 + 56 + 1 = 109px. 높이를 바꿀 때는 두 값과 .hdr-row를 함께 고친다. */
+  :root { --hdr-brand: 68px; --hdr-mast: 66px; }
+  .hdr-mast { position: relative; display: flex; align-items: flex-end; justify-content: center; height: var(--hdr-brand); }
+  .hdr-mast > a { display: flex; align-items: flex-end; height: 100%; padding: 0 12px 13px; }
+  .hdr-mast > a:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -2px; border-radius: 6px; }
+  .hdr-mast img { width: auto; height: 31px; }
+  /* 로고 줄 오른쪽 끝: (홈이 아니면) 검색창과 로그인. 가운데 로고를 밀지 않게 띄워 둔다. */
+  .hdr-tools { position: absolute; inset: 0; margin-inline: auto; padding: 16px clamp(24px, 3.5vw, 44px) 0; align-items: center; justify-content: flex-end; gap: 20px; pointer-events: none; }
+  .hdr-tools > * { pointer-events: auto; }
+  /* 메뉴 줄(PC). 간격은 글자·아이콘이 보이는 자리 기준이라, 버튼과 탭의 안쪽 여백은 음수 마진으로 상쇄한다. */
+  .hdr-row { height: 54px; gap: 40px; }
+  /* PC에서는 버튼이 없는 빈 칸이라 앞 간격을 지워 메뉴 끝을 본문 오른쪽 선에 맞춘다. */
+  .hdr-actions:not(.is-open) { margin-left: -40px; }
+  /* "로그인"(57.7px)이 프로필 버튼(56px)으로 바뀌어도 검색창이 밀리지 않게 자리 폭을 고정한다. */
+  .hdr-user { min-width: 58px; justify-content: flex-end; }
+  .hdr-user > button { margin-inline: -12px; }
+  .hdr-nav { --tab-pad: 12px; flex: 1; justify-content: space-between; margin-inline: calc(-1 * var(--tab-pad)); }
+  .hdr-nav .hdr-tab { padding-inline: var(--tab-pad); }
+  .hdr-sep { flex: none; align-self: center; width: 1px; height: 14px; background: #d3cbb9; }
+  /* 분류와 서비스 사이는 진한 선으로 나눈다. */
+  .hdr-sep.is-section { width: 2px; height: 16px; background: ${HEADER_INK}; }
+  @media (max-width: 1259.98px) { .hdr-nav { --tab-pad: 8px; } }
+  .hdr-when-wide { display: flex; }
+  .hdr-when-compact { display: none; }
+  @media ${COMPACT_MEDIA} {
+    :root { --hdr-brand: 52px; --hdr-mast: 52px; }
+    .hdr-mast img { height: 27px; }
+    .hdr-row { height: 56px; padding-bottom: 0; gap: 16px; }
+    .hdr-when-wide { display: none; }
+    .hdr-when-compact { display: block; }
+    .hdr-actions, .hdr-actions:not(.is-open) { margin-left: auto; gap: 8px; }
+    .hdr-actions > .hdr-action { margin-inline: 0; }
+    .hdr-actions > .hdr-action:last-child { margin-right: -4px; }
+  }
   .hdr-paper { background: #f3f2ee; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #f3f2ee, 0 3px 0 #c9c6bd; }
   @media screen and (max-width: 767px) {
     .hdr-paper > .mx-auto { padding-inline: clamp(16px, 5.13vw, 22px) !important; }
   }
-  @media screen and (max-width: 899px) {
+  @media ${COMPACT_MEDIA} {
     .hdr-logo, .hdr-paper .hdr-action { min-height: 44px; }
     .hdr-paper .hdr-action { min-width:44px; }
     .hdr-paper .hdr-action svg { margin:auto; }
   }
   .hdr-paper.is-frosted { background: rgba(243,242,238,.94); backdrop-filter: blur(10px); }
   .hdr-nav .hdr-tab { letter-spacing: -.01em; }
-  .hdr-nav .hdr-tab + .hdr-tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d3cbb9; }
   /* 탭 글자는 움직이는 배경(.hdr-glide) 위에 올라온다. 누르는 순간 살짝 눌린다. */
   .hdr-nav .hdr-tab { z-index: 1; transition: color .18s ease, transform .18s cubic-bezier(.2,.8,.2,1); }
   .hdr-nav .hdr-tab:active { transform: scale(.96); }
@@ -92,6 +132,7 @@ const HEADER_CSS = `
   .hdr-ink.is-moving { transition: opacity .2s ease, transform .42s cubic-bezier(.2,.9,.25,1.08), width .42s cubic-bezier(.2,.9,.25,1.08); }
   /* 탭 아이콘마다 다른 짧은 움직임(마우스를 올릴 때 한 번). */
   .hdr-ico { transform-origin: 50% 80%; }
+  .hdr-tab:hover .hdr-ico[data-k="letter"] { animation: hdrWaddle .75s ease-in-out; }
   .hdr-tab:hover .hdr-ico[data-k="timemachine"] { animation: hdrRewind .7s cubic-bezier(.3,.7,.3,1); }
   .hdr-tab:hover .hdr-ico[data-k="character-chat"] { animation: hdrWaddle .75s ease-in-out; }
   .hdr-tab:hover .hdr-ico[data-k="mylens"] { animation: hdrHop .8s cubic-bezier(.3,.7,.3,1); }
@@ -109,85 +150,9 @@ const HEADER_CSS = `
     .hdr-nav .hdr-tab:active { transform: none; }
   }
   .hdr-logo { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: .04em; color: ${HEADER_INK}; }
+  .hdr-symbol { width: auto; height: 24px; }
   .hdr-logo:hover { color: ${HEADER_ACCENT}; }
 `;
-
-// "레터" 전용 손그림 아이콘: 크림색 편지지 + 빨간 우체통. 탭에 마우스를 올리면(부모 TAB_BASE의 group-hover) 한 편의 짧은 연출이 나온다:
-// 편지가 살짝 움츠렸다가 → 곡선으로 날아가 → 우체통 뚜껑이 열리고 → 편지가 들어가며 → 우체통이 눌렸다 돌아오고 → 깃발이 튀어 오르며 작은 반짝임이 터진다(약 1.25초). 마우스를 떼면 편지가 다시 나타난다.
-// 손그림 스트로크 톤(검정 라인, 그라데이션 없음)이고, 색은 따뜻한 크림·코랄·빨강·노랑만 쓴다. 외부 라이브러리 없이 CSS 키프레임만 쓴다.
-const LETTER_ICON_CSS = `
-  .lt-mb-env, .lt-mb-lid, .lt-mb-box, .lt-mb-flag, .lt-mb-spark { transform-box: fill-box; }
-  .lt-mb-env { transform-origin: center; transform: rotate(-5deg); animation: lt-env-back .5s cubic-bezier(.3,1.3,.5,1); }
-  .lt-mb-lid { transform-origin: 0% 50%; }
-  .lt-mb-box { transform-origin: 50% 100%; }
-  .lt-mb-flag { transform-origin: 0% 100%; transform: rotate(62deg); animation: lt-flag-back .35s ease-in; }
-  .lt-mb-spark { transform-origin: center; opacity: 0; }
-  .group:hover .lt-mb-env { animation: lt-env-go 1.25s cubic-bezier(.45,.05,.35,1) forwards; }
-  .group:hover .lt-mb-lid { animation: lt-lid 1.25s ease-in-out; }
-  .group:hover .lt-mb-box { animation: lt-box 1.25s ease-out; }
-  .group:hover .lt-mb-flag { animation: lt-flag 1.25s cubic-bezier(.3,1.5,.5,1) forwards; }
-  .group:hover .lt-mb-spark { animation: lt-spark 1.25s ease-out; }
-  @keyframes lt-env-back { 0% { opacity: 0; transform: translate(6px,-2px) rotate(-5deg) scale(.6); } 100% { opacity: 1; transform: rotate(-5deg); } }
-  @keyframes lt-env-go {
-    0% { transform: translate(0,0) rotate(-5deg) scale(1); opacity: 1; }
-    12% { transform: translate(-1.6px,1.2px) rotate(-12deg) scale(1); }
-    40% { transform: translate(10px,-9px) rotate(-18deg) scale(.95); }
-    66% { transform: translate(22px,-8px) rotate(-8deg) scale(.8); }
-    82% { transform: translate(25px,-1px) rotate(0deg) scale(.62); opacity: 1; }
-    96% { transform: translate(25px,5px) rotate(0deg) scale(.5); opacity: 0; }
-    100% { transform: translate(25px,5px) rotate(0deg) scale(.5); opacity: 0; }
-  }
-  @keyframes lt-lid { 0%, 28% { transform: rotate(0deg); } 42%, 80% { transform: rotate(-72deg); } 90% { transform: rotate(5deg); } 100% { transform: rotate(0deg); } }
-  @keyframes lt-box { 0%, 84% { transform: scale(1,1); } 88% { transform: scale(1.08,.9); } 94% { transform: scale(.97,1.04); } 100% { transform: scale(1,1); } }
-  @keyframes lt-flag-back { 0% { transform: rotate(0deg); } 100% { transform: rotate(62deg); } }
-  @keyframes lt-flag { 0%, 84% { transform: rotate(62deg); } 92% { transform: rotate(-14deg); } 100% { transform: rotate(0deg); } }
-  @keyframes lt-spark { 0%, 84% { opacity: 0; transform: scale(.2); } 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
-  @media (prefers-reduced-motion: reduce) {
-    .lt-mb-env, .lt-mb-flag { animation: none !important; }
-    .group:hover .lt-mb-env, .group:hover .lt-mb-lid, .group:hover .lt-mb-box, .group:hover .lt-mb-flag, .group:hover .lt-mb-spark { animation: none !important; }
-  }
-`;
-function LetterMailboxIcon({ className }: { className?: string }) {
-  const ink = '#1a1a1a';
-  const red = '#e8604c';
-  return (
-    <>
-      <style>{LETTER_ICON_CSS}</style>
-      <svg viewBox="0 0 50 28" fill="none" className={className} aria-hidden>
-        {/* 편지지(우체통 뒤에 그려서, 다가가면 우체통에 가려지며 들어가는 것처럼 보인다) */}
-        <g className="lt-mb-env">
-          <path d="M3 9.2 Q12 8.2 21 9 L20.6 22 Q12 22.9 3.4 22.2 Z" fill="#fff3d4" stroke={ink} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-          <path d="M3.5 9.7 Q12 17.4 20.5 9.5" stroke="#e8735a" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M3.6 21.8 L10 15.6 M20.4 21.6 L14 15.6" stroke={ink} strokeWidth={0.9} strokeLinecap="round" opacity={0.45} />
-          <circle cx="12" cy="15.6" r="1.9" fill="#e8735a" />
-          <path d="M11.3 15 Q11.6 14.5 12.2 14.4" stroke="#fff" strokeWidth={0.7} strokeLinecap="round" opacity={0.85} />
-        </g>
-        {/* 우체통 */}
-        <g className="lt-mb-box">
-          <ellipse cx="37.6" cy="26.3" rx="8.6" ry="1.2" fill={ink} opacity={0.12} />
-          <path d="M33.6 23 V26 M42.2 23 V26" stroke={ink} strokeWidth={1.5} strokeLinecap="round" />
-          <path d="M30.2 23.4 L30 12 Q30 6.6 37.6 6.6 Q45.2 6.6 45 12 L44.8 23.4 Z" fill={red} stroke={ink} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-          <path d="M41.2 7.3 Q44.8 8.3 45 12 L44.8 23.2 H41.4 Z" fill="#c9422f" />
-          <path d="M32.4 10.6 Q32.6 8.6 34.4 7.9" stroke="#fff" strokeWidth={1} strokeLinecap="round" opacity={0.8} />
-          <path d="M32.4 13 Q37.6 12 42.8 13 L42.8 14.7 Q37.6 13.7 32.4 14.7 Z" fill={ink} />
-          <g className="lt-mb-lid">
-            <path d="M31.8 12.5 Q37.6 11.3 43.4 12.5 L43.4 15 Q37.6 13.8 31.8 15 Z" fill="#f08472" stroke={ink} strokeWidth={1.3} strokeLinejoin="round" />
-          </g>
-          <path d="M33.4 17.6 H41.8 V21 H33.4 Z" fill="#fff3d4" stroke={ink} strokeWidth={1} strokeLinejoin="round" />
-          <path d="M35.2 19.3 H40" stroke="#e8735a" strokeWidth={1} strokeLinecap="round" />
-          <path d="M29 23.7 Q37.5 24.3 46 23.7" stroke={ink} strokeWidth={1.5} strokeLinecap="round" />
-        </g>
-        <g className="lt-mb-flag">
-          <path d="M45 14.8 L48.4 15 L48.3 10.8 L45 11.2" fill="#f6c453" stroke={ink} strokeWidth={1.2} strokeLinejoin="round" strokeLinecap="round" />
-        </g>
-        {/* 투입 직후 터지는 작은 반짝임 */}
-        <g className="lt-mb-spark">
-          <path d="M37.6 2.2 V4.4 M33.4 3.4 L34.7 5 M41.8 3.4 L40.5 5" stroke="#f6c453" strokeWidth={1.4} strokeLinecap="round" />
-        </g>
-      </svg>
-    </>
-  );
-}
 
 const INK_FROM_KEY = 'hdr-ink-from';
 
@@ -302,11 +267,6 @@ function useNavFx(navRef: React.RefObject<HTMLElement | null>, activeKey: string
   return { glideRef, inkRef, onOver, onLeave, onClick };
 }
 
-/** i번째 탭이 서비스 묶음의 첫 탭이면 true — 앞에 구분선(데스크톱)·소제목(모바일)을 둔다. */
-function startsServiceSection(list: HeaderTab[], i: number): boolean {
-  return list[i].section === 'service' && i > 0 && list[i - 1].section !== 'service';
-}
-
 function TabLabel({ tab }: { tab: HeaderTab }) {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -323,7 +283,6 @@ function TabLabel({ tab }: { tab: HeaderTab }) {
           <path d="M4 2h6v6M10 2 3 9" />
         </svg>
       )}
-      {tab.key === 'letter' && <LetterMailboxIcon className="w-[40px] h-[22px] flex-shrink-0 -mt-px" />}
     </span>
   );
 }
@@ -380,12 +339,12 @@ function MobileDrawer({
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
     dialog.showModal();
-    const desktop = window.matchMedia('(min-width: 768px)');
-    const closeOnDesktop = () => { if (desktop.matches) onClose(); };
-    desktop.addEventListener('change', closeOnDesktop);
+    const compact = window.matchMedia(COMPACT_MEDIA);
+    const closeOnDesktop = () => { if (!compact.matches) onClose(); };
+    compact.addEventListener('change', closeOnDesktop);
     closeOnDesktop();
     return () => {
-      desktop.removeEventListener('change', closeOnDesktop);
+      compact.removeEventListener('change', closeOnDesktop);
       dialog.close();
       document.body.style.overflow = overflow;
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
@@ -402,7 +361,7 @@ function MobileDrawer({
       tabIndex={-1}
       onKeyDown={trapDialogTab}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="hdr-drawer md:hidden"
+      className="hdr-drawer"
       style={{ position: 'fixed', inset: 0, zIndex: 200, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 0, background: 'transparent', color: 'inherit' }}
       aria-modal="true"
       aria-label="메뉴"
@@ -438,7 +397,7 @@ function MobileDrawer({
             </svg>
           </button>
         </div>
-        {/* 로그인. 데스크톱은 헤더 우측 UserMenu가 상시 보이지만 모바일은 그 자리가 숨겨져(md:flex) 있으므로, 드로어 최상단에 같은 UserMenu를 재사용한다. */}
+        {/* 로그인. 데스크톱은 헤더 우측 UserMenu가 상시 보이지만 모바일은 그 자리가 숨겨져(hdr-when-wide) 있으므로, 드로어 최상단에 같은 UserMenu를 재사용한다. */}
         <div className="px-5 py-3 border-b border-gray-100">
           <UserMenu />
         </div>
@@ -461,13 +420,7 @@ function MobileDrawer({
               </Link>
             );
             return (
-              <Fragment key={tab.key}>
-                {/* 서비스 묶음 앞 소제목(데스크톱의 구분선에 해당). */}
-                {startsServiceSection(tabs, i) && (
-                  <div className="mt-3 mb-1 px-3 pt-3 border-t border-gray-100 text-[12px] font-semibold text-gray-400">서비스</div>
-                )}
-                {row}
-              </Fragment>
+              <Fragment key={tab.key}>{row}</Fragment>
             );
           })}
         </nav>
@@ -480,10 +433,11 @@ function MobileDrawer({
 export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  // 데스크톱 1차 줄에는 tier:'more'(타임라인·게임) 탭을 두지 않는다("더보기" 드롭다운은 2026-10-11 삭제). 모바일 드로어는 전체 목록을 그대로 보여준다.
+  const hover = useCategoryHover();
+  // 데스크톱 1차 줄에는 tier:'more'(타임라인·게임) 탭도 두지 않는다("더보기" 드롭다운은 2026-10-11 삭제). 모바일 드로어에는 보여준다.
   const primaryTabs = tabs.filter((t) => t.tier !== 'more');
   const primaryNavRef = useRef<HTMLElement>(null);
-  const { glideRef: navGlideRef, inkRef: navInkRef, onOver: onNavOver, onLeave: onNavLeave, onClick: onNavClick } = useNavFx(primaryNavRef, activeKeyOf(tabs));
+  const { glideRef: navGlideRef, inkRef: navInkRef, onOver: onNavOver, onLeave: onNavLeave, onClick: onNavClick } = useNavFx(primaryNavRef, activeKeyOf(primaryTabs));
   const activeKey = primaryTabs.find((tab) => tab.active)?.key;
   useEffect(() => {
     const nav = primaryNavRef.current;
@@ -508,13 +462,32 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
   return (
     <header
       className={`hdr-paper sticky top-0 z-[100]${frosted ? ' is-frosted' : ''}`}
+      onPointerMove={hover.onPointerMove}
+      onPointerLeave={hover.onPointerLeave}
     >
       <style>{HEADER_CSS}</style>
+      {/* 서울경제 본지 사이트의 로고 원본(글꼴이 아니라 그림이다). LENS 제호와 똑같이 홈으로 간다. */}
+      <div className="hdr-mast">
+        <Link href="/">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/sedaily-logo.svg" alt="서울경제" width={141} height={36} draggable={false} />
+        </Link>
+        <div className="hdr-tools hdr-when-wide" style={{ maxWidth: 1320 }}>
+          <HeaderSearch />
+          {/* 로그인 / 사용자 메뉴 — 미로그인 시 '로그인' 버튼, 로그인 시 드롭다운 */}
+          <div className="hdr-user hdr-when-wide items-center">
+            <UserMenu />
+          </div>
+        </div>
+      </div>
       {/* 페이지가 바뀌어도 브랜드·주요 서비스 탭·검색의 위치를 유지한다. */}
       <div className="mx-auto" style={{ maxWidth: 1320, paddingInline: 'clamp(24px, 3.5vw, 44px)' }}>
-        <div className="flex items-center h-[56px] gap-4 md:gap-10">
+        <div className="hdr-row flex items-center">
           <Link href="/" className={logoCls}>
             {/* 2026-12-16 — 'AI' 표기와 Beta 딱지를 떼고 제호를 LENS로 통일(사용자 결정). */}
+            {/* 서울경제 대표 로고 원본(sedaily.com). 바로 옆 글자가 이름이라 대체 글은 비운다. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/sedaily-symbol.png" alt="" width={127} height={228} draggable={false} className="hdr-symbol" />
             <span>LENS</span>
           </Link>
 
@@ -522,66 +495,50 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
           <nav
             ref={primaryNavRef}
             aria-label="주요 서비스"
-            className="hdr-nav relative hidden md:flex min-w-0 items-stretch self-stretch gap-0 flex-1 overflow-x-auto scrollbar-hide"
+            className="hdr-nav hdr-when-wide relative min-w-0 items-stretch self-stretch overflow-x-auto scrollbar-hide"
             onPointerOver={onNavOver}
             onPointerLeave={onNavLeave}
-            onClickCapture={onNavClick}
+            onClickCapture={(e) => { onNavClick(e); hover.dismiss(); }}
           >
               <span ref={navGlideRef} aria-hidden className="hdr-glide" />
               <span ref={navInkRef} aria-hidden className="hdr-ink" />
               {primaryTabs.map((tab, i) => (
                 <Fragment key={tab.key}>
-                  {/* 분류 탭과 서비스 탭 사이 구분선. */}
-                  {startsServiceSection(primaryTabs, i) && (
-                    <span aria-hidden className="mx-2 lg:mx-3 h-5 w-[2px] flex-shrink-0 self-center bg-[#2b2823]" />
-                  )}
+                  {i > 0 && <span aria-hidden className={`hdr-sep${tab.section === 'service' && primaryTabs[i - 1].section !== 'service' ? ' is-section' : ''}`} />}
                   <DesktopTab tab={tab} />
                 </Fragment>
               ))}
           </nav>
 
-          <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
-            {/* 아이콘 전용 검색 버튼. 클릭하면 검색 패널(SearchOverlay)이 뜬다. */}
+          <div className={`hdr-actions${searchOpen ? ' is-open' : ''} flex items-center flex-shrink-0`}>
+            {/* 검색창이 없는 모바일·태블릿 헤더의 검색 버튼. 클릭하면 검색 패널(SearchOverlay)이 뜬다. 열린 채 창을 넓혀도 닫을 수 있게 열린 동안은 남긴다. */}
             <button
-              onClick={onSearch}
+              onClick={() => { hover.dismiss(); onSearch(); }}
               onPointerEnter={prefetchSearchIndex}
               onFocus={prefetchSearchIndex}
               onTouchStart={prefetchSearchIndex}
-              className="hdr-action p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
+              className={`hdr-action p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors${searchOpen ? '' : ' hdr-when-compact'}`}
               data-search-toggle
               aria-haspopup="dialog"
               aria-expanded={searchOpen}
-              aria-label={searchOpen ? '전체 메뉴와 검색 닫기' : '전체 메뉴와 검색'}
-              title={searchOpen ? '전체 메뉴와 검색 닫기' : '전체 메뉴 · 검색'}
+              aria-label={searchOpen ? '검색 닫기' : '검색'}
+              title={searchOpen ? '검색 닫기' : '검색'}
             >
               {searchOpen ? (
                 <svg className="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
               ) : (
-                <>
-                  {/* 서울경제(sedaily.com)의 "통합검색 & 사이트맵" 아이콘처럼 햄버거 막대와 돋보기를 한 아이콘에 담는다: 누르면 전체 메뉴와 검색이 함께 열린다. */}
-                  {/* 모바일은 오른쪽에 햄버거(탭 드로어)가 따로 있으므로 돋보기만 보여 아이콘이 두 개 겹쳐 보이지 않게 한다. */}
-                  <svg className="w-[22px] h-[22px] md:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
-                    <circle cx="11" cy="11" r="6.5" />
-                    <path d="M16 16 20.5 20.5" />
-                  </svg>
-                  <svg className="hidden md:block w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
-                    <path d="M3 6.5h9.5M3 12h6M3 17.5h9.5" />
-                    <circle cx="16.4" cy="11.6" r="4.1" />
-                    <path d="M19.4 14.6 21.5 16.7" />
-                  </svg>
-                </>
+                <svg className="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="M16 16 20.5 20.5" />
+                </svg>
               )}
             </button>
             {/* '둘러보기'(서비스 소개) 상시 링크는 두지 않는다. /onboarding 랜딩은 외부 유입 경로로만 쓴다. */}
-            {/* 로그인 / 사용자 메뉴 — 미로그인 시 '로그인' 버튼, 로그인 시 드롭다운 */}
-            <div className="hidden md:flex items-center">
-              <UserMenu />
-            </div>
             <button
               onClick={() => setMenuOpen(true)}
-              className="hdr-action md:hidden p-2 -mr-1 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
+              className="hdr-action hdr-when-compact p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
               aria-label="메뉴 열기"
             >
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -592,6 +549,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
         </div>
       </div>
 
+      {hover.open && !searchOpen && <CategoryHoverMenu onSelect={hover.dismiss} />}
       {menuOpen && <MobileDrawer tabs={tabs} onClose={closeMenu} />}
     </header>
   );

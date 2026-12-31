@@ -1,0 +1,51 @@
+.film { position: relative; min-width: 0; aspect-ratio: 16 / 9; border: 1px solid #e2e6ec; overflow: hidden; background: #eef1f8; }
+.film video { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+/* 영상이 두 편임을 알 수 있게 화살표와 '1 / 2'를 늘 보여 준다. 세로 가운데는 아래 조작 막대를 뺀 그림 기준. */
+.turn { position: absolute; top: calc(50% - 22px); display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #ffffff59; border-radius: 50%; background: #1d2433a6; color: #fff; translate: 0 -50%; cursor: pointer; transition: background-color .15s; }
+.turn:hover { background: #1d2433e6; }
+.turn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.prev { left: 14px; }
+.next { right: 14px; }
+.count { position: absolute; top: 12px; right: 14px; padding: 2px 10px; border-radius: 99px; background: #1d2433a6; color: #fff; font-size: 12px; font-weight: 650; line-height: 1.6; font-variant-numeric: tabular-nums; pointer-events: none; }
+@media (max-width: 640px) {
+  .prev { left: 8px; }
+  .next { right: 8px; }
+  .count { top: 8px; right: 8px; }
+}
+.bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  align-items: center;
+  height: 45px;
+  padding: 0 12px 10px;
+  background: #39404e;
+  color: #fff;
+}
+.bar button { display: grid; place-items: center; width: 28px; height: 32px; border-radius: 6px; cursor: pointer; }
+.bar button:hover { background: #ffffff1f; }
+.bar button[aria-pressed='true'] { color: #ffd98a; }
+.bar :is(button, input):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.time { padding-left: 4px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 누르는 자리는 12px로 넉넉히 두고 줄은 3px로 그린다. */
+.bar input {
+  position: absolute;
+  inset: auto 15px 4px;
+  width: calc(100% - 30px);
+  height: 12px;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(90deg, #fff var(--played), #8b909b var(--played)) center / 100% 3px no-repeat;
+}
+.bar input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; }
+.bar input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; opacity: 0; }
+.bar input:is(:hover, :focus-visible)::-webkit-slider-thumb { opacity: 1; }
+.bar input:is(:hover, :focus-visible)::-moz-range-thumb { opacity: 1; }
+.film:fullscreen { aspect-ratio: auto; border: 0; background: #000; }
+.film:fullscreen video { object-fit: contain; }
+@media (hover: none) and (pointer: coarse) {
+  .bar { height: 58px; padding: 0 6px 14px; }
+  .bar button { width: 44px; height: 44px; }
+}

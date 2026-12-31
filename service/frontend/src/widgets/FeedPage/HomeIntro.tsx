@@ -6,7 +6,7 @@ import { FrontStory, BirthEditionDialog, BirthdayInvitation } from '@/features/n
 import { CAST, homePitchOf, portraitOf } from '@/features/character-chat';
 import { MomentPicker } from '@/features/onboarding';
 import type { AskAs, ToneOption } from '@/features/onboarding';
-import { CharacterPicker } from './CharacterPicker';
+import { CharacterPicker } from '@/widgets/CharacterPicker';
 
 // 홈 소개 영역 — 캐릭터 선택 상태를 들고 질문창(onboarding)과 캐릭터 선택 버튼(character-chat)을 이어 준다.
 // 두 feature 는 서로 import 할 수 없어서 이 위젯이 조립한다.
@@ -18,7 +18,7 @@ const TONES: { id: string; editor: string; label: string; hint: string }[] = [
   { id: 'kind', editor: 'soyul', label: '쉽고 다정하게', hint: '어려운 건 제가 대신 알아봤어요' },
 ];
 
-export function HomeIntro({ top, formatHref }: { top: CmsLens | null; formatHref?: (i: number) => string }) {
+export function HomeIntro({ top, formatHref, pollOnly }: { /** 설문만(홈 배너의 팝업). */ pollOnly?: boolean; top: CmsLens | null; formatHref?: (i: number) => string }) {
   const [sel, setSel] = useState<string | null>(null);
   const [birthday, setBirthday] = useState<{ editor: string | null } | null>(null);
   const c = sel ? CAST.find((x) => x.id === sel) : undefined;
@@ -30,7 +30,7 @@ export function HomeIntro({ top, formatHref }: { top: CmsLens | null; formatHref
     return [{ id: t.id, label: t.label, hint: t.hint, hook: pitch.hook, bg: m.tone.bg, voice: m.voice, pick: { id: m.id, nickname: m.nickname, image: portraitOf(m.id) ?? m.image, greet: pitch.greet, chips: pitch.chips } }];
   });
   return <>
-    <MomentPicker
+    <MomentPicker pollOnly={pollOnly}
       frontStory={top && formatHref ? (format, onOpen) => (
         <FrontStory key={top.id} post={top} format={format} href={formatHref(format)} onOpen={onOpen} />
       ) : undefined}

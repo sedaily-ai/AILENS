@@ -6,7 +6,7 @@ import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 // 마스코트(파란 니트 모자 펭귄). 투명 WebP를 public/mascot에 두고 쓴다 — 포즈 5종(홈 질문 2·결과)과 시간대 장면 4종(홈 질문 1).
 // 포즈 5종은 같은 박스로 잘라서 바꿔도 크기와 발 위치가 같다. 가만히 있을 때는 숨 쉬듯 아래 기준으로 살짝 늘었다 줄어든다(움직임 줄이기 설정이면 멈춤).
 type Scene = 'walk' | 'lunch' | 'commute' | 'bed';
-type Pose = 'idle' | 'read' | 'comic' | 'sound' | 'video';
+type Pose = 'idle' | 'read' | 'comic' | 'sound' | 'video' | 'magnifier' | 'hanbok';
 export type MascotName = Pose | Scene | `combo-${Scene}-${GlanceId}`;
 
 // 원본 크기(레이아웃 자리 예약용). 조합 16장은 장면마다 비율이 달라 대략값을 쓴다 — 실제 비율은 height 기준으로 따라온다.
@@ -16,6 +16,8 @@ const DIM: Partial<Record<MascotName, [number, number]>> = {
   comic: [560, 655],
   sound: [560, 655],
   video: [560, 655],
+  magnifier: [690, 655], // idle에 돋보기를 쥐여 준 그림(홈 설문 배너)
+  hanbok: [630, 655], // idle에 한복을 입히고 보따리를 메운 그림(홈 서울 배너)
   walk: [480, 530],
   lunch: [480, 646],
   commute: [480, 731],

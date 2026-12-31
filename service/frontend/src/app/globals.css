@@ -23,6 +23,9 @@
   --color-surface-subtle: #f8f8f6;
   --color-accent-primary: #2f5fcf;
   --color-highlight: #ffb020;
+  /* 메인·서브 컬러(2026-12-29). 지금은 헤더 검색창만 쓴다. */
+  --color-main: #5981c2;
+  --color-sub: #1c75bc;
   --color-text-danger: #b91c1c;
   --font-size-12: 12px;
   --font-size-13: 13px;

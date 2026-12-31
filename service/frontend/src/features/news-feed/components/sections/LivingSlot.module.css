@@ -1,36 +1,61 @@
-.slot{--ink:#102d46;--meta:#586368;--accent:#086962;--rule:#d2cfc5;font:14px/1.5 system-ui,sans-serif;word-break:keep-all;color:var(--ink);letter-spacing:-.025em;text-align:left;margin:0 0 12px;padding:19px 0 10px;border-bottom:1px solid var(--rule)}
+.slot{--ink:#102d46;--meta:#586368;--accent:#086962;--rule:#d2cfc5;font:14px/1.5 'Pretendard',sans-serif;word-break:keep-all;color:var(--ink);letter-spacing:-.025em;text-align:left;margin:14px 0 26px}
 .slot :is(p,h2,h3,figure,figcaption,small){margin:0}
 .slot .head,.slot .row,.slot .bottom,.slot .strip{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.slot h2{font:750 19px/1.35 system-ui;letter-spacing:-.05em}
-.slot .head>span{font:700 11px/1 system-ui;letter-spacing:.12em;color:var(--meta)}
-.rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,48px);margin:18px 0 8px}
+.slot h2{color:#1c1a17;font:750 20px/1.35 'Pretendard',sans-serif;letter-spacing:-.04em}
+.slot .head>span{font:700 11px/1 'Pretendard',sans-serif;letter-spacing:.12em;color:var(--meta)}
+.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin:12px 0 0;padding:14px 22px 12px;border:1px solid #dedbd2;border-radius:10px;background:#fff}
+.slot .tools .link{padding:8px 0;color:#194975;font-size:13px}
+@media(min-width:741px){.slot .rail article+article{position:relative}.slot .rail article+article:before{content:"";position:absolute;inset:0 auto 0 -20px;border-left:1px solid var(--rule)}}
 .slot a{display:block;color:inherit;text-decoration:none;min-width:0}
 .slot .row{justify-content:flex-start;gap:9px;flex-wrap:wrap}
 .slot .row span{font-size:12px;color:var(--meta)}
-.slot b{font-size:15px;font-weight:700}
-.slot strong{font:730 31px/1.25 system-ui;letter-spacing:-.045em}
-.slot em{font:600 16px system-ui;margin-left:3px}
-.slot .link{color:var(--accent);font-size:13px;font-weight:700;white-space:nowrap}
-.slot i{font:600 15px system-ui}
+.slot b{font-size:14px;font-weight:700}
+.slot strong{font:730 28px/1.3 'Pretendard',sans-serif;letter-spacing:-.045em}
+.slot em{font:600 16px 'Pretendard',sans-serif;margin-left:3px}
+.slot .link{color:var(--accent);font-size:12.5px;font-weight:700;white-space:nowrap}
+.slot i{font:600 15px 'Pretendard',sans-serif}
 .slot p{font-size:13px;line-height:1.6}
-.slot small,.slot summary{display:block;color:var(--meta);font-size:11.5px;line-height:1.6}
-.slot summary{width:fit-content;cursor:pointer;list-style:none;padding:4px 0}
-.slot summary:after{content:' ＋'}
-.slot details[open] summary:after{content:' －'}
-.slot details p{color:var(--meta);font-size:12px}
+.slot small{display:block;color:var(--meta);font-size:11.5px;line-height:1.6}
+.slot .head{flex-wrap:wrap}
+.tools{display:flex;align-items:center;gap:16px;margin-left:auto}
+.source{padding:4px 0;color:var(--meta);font-size:11.5px;line-height:1.6;letter-spacing:inherit;white-space:nowrap;cursor:pointer}
+.source:hover{color:var(--ink)}
+.notes{margin-top:6px}
+.slot .notes p{color:var(--meta);font-size:12px}
 .slot a:hover .link{text-decoration:underline;text-underline-offset:4px}
 .slot :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.slot .bottom{margin-top:11px;flex-wrap:wrap}
-.slot .strip{margin-top:4px}
-.slot .strip>div{flex:1}
+.slot .bottom{margin-top:4px;flex-wrap:wrap}
+.slot .strip{margin-top:4px;gap:32px}
+.slot .strip>div{flex:0 1 auto}
 .slot .strip p{font-size:12.5px;margin-top:3px}
-.slot figure{width:37%;color:var(--accent);max-width:145px}
-.slot svg{display:block;width:100%}
+.slot figure{flex:1 1 110px;min-width:0;color:var(--accent)}
+.line,.bars{height:57px;margin-bottom:2px}
+.line{position:relative;margin-right:3px}
+.line svg{display:block;width:100%;height:100%}
+.dot{position:absolute;left:100%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:currentColor}
+.bars{display:flex;align-items:flex-end;justify-content:space-between;gap:3px}
+.bars span{flex:0 1 16px;min-width:0;border-radius:1px;background:currentColor}
+.bars .none{height:3px;background:radial-gradient(circle,#949d9c 1.5px,#0000 1.6px)}
 .slot figcaption{font-size:10.5px;color:var(--meta);text-align:center;letter-spacing:-.035em;white-space:nowrap}
-@media(max-width:980px) and (min-width:741px){.slot figure{width:34%}.slot figcaption{white-space:normal}}
+@media(min-width:741px){.line,.bars{height:107px}}
+.slot .subject{display:block;font-size:23px;font-weight:730;line-height:1.3;letter-spacing:-.045em;white-space:nowrap}
+.pair{display:flex;justify-content:center;gap:4px;height:57px;margin-bottom:2px}
+.pair>span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:58px}
+.pair i{width:30px;border-radius:1px;background:currentColor}
+.slot .pair small{font-size:11px;font-weight:650;color:var(--ink);white-space:nowrap}
+.pair+figcaption{display:flex;justify-content:center;gap:4px;white-space:nowrap}
+.pair+figcaption>span{width:58px}
+@media(min-width:741px){.pair{height:107px}}
+@media(min-width:1100px){.slot .strip{gap:18px}}
+/* 세 칸이 좁아지는 태블릿은 두 칸 아래에 셋째 칸을 한 줄로 둔다. */
+@media(min-width:741px) and (max-width:1099px){
+.slot .rail{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
+.slot .rail article:nth-child(3){grid-column:1/-1;padding-top:12px;border-top:1px solid var(--rule)}
+.slot .rail article:nth-child(3):before{display:none}
+}
 @media(max-width:740px){
-.slot{padding:14px 0 6px}
-.slot .rail{display:grid;grid-template-columns:1fr;gap:13px;margin:14px 0 5px}
+.tools{gap:10px}
+.slot .rail{display:grid;grid-template-columns:1fr;gap:13px;margin:10px 0 0;padding:14px 16px 12px}
 .slot .rail article+article{padding-top:13px;border-top:1px solid var(--rule)}
 .slot strong{font-size:27px}
 .slot .bottom{margin-top:7px}

@@ -42,6 +42,10 @@ const CSS = `
     --sky-p1: #7f9bdc; --sky-p2: #5f7fd0; --sky-p3: #b9ccf2; --sky-a: #7a94cc; --sky-m: #a9bbe3; --sky-b: #d9e4f4; --sky-h: rgba(185,224,234,.65); --sky-orb: rgba(255,244,214,.5); --sky-ox: 78%; --sky-oy: 4%; --sky-st: .6; --sky-cl: .22; --sky-gr: .09;
     --sky-shadow: rgba(60,80,150,.5); --sky-rim: rgba(220,232,255,.9); --sky-wash: rgba(110,140,210,.34); --sky-ink: #1d2640; --sky-accent: #5a7fe0; }
 
+  /* 홈은 실제 시각을 따르므로 밤을 밤답게 짙은 남색으로 칠한다. 다른 화면의 'bed'는 글자가 하늘 위에 놓여 밝은 색을 그대로 쓴다. */
+  html[data-sky='bed']:has(.sky-clock) {
+    --sky-p1: #2c4a86; --sky-p2: #1f3a72; --sky-p3: #3d5f9c; --sky-a: #0b1733; --sky-m: #182c58; --sky-b: #34508a; --sky-h: rgba(96,132,190,.4); --sky-orb: rgba(255,240,200,.34); --sky-ox: 94%; --sky-oy: 14%; --sky-st: 1; --sky-cl: .07; }
+
   .sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
   /* 기사 상세 등: 시간대를 고르기 전에는 그 화면의 원래 배경 그대로, 고르면 하늘이 나타나고 바탕·본문 상자가 같은 톤으로 바뀐다(.sky-shell 바깥 바탕, .sky-panel 본문 유리판). */
   .sky-detail { opacity: 0; transition: opacity 1.4s ease; }
@@ -85,6 +89,35 @@ const CSS = `
       radial-gradient(1px 1px at 17% 30%, #fff 50%, transparent 52%), radial-gradient(1.6px 1.6px at 41% 22%, #fff 50%, transparent 52%),
       radial-gradient(1px 1px at 63% 34%, #fff 50%, transparent 52%), radial-gradient(1px 1px at 84% 6%, #fff 50%, transparent 52%),
       radial-gradient(1.4px 1.4px at 35% 44%, #fff 50%, transparent 52%); }
+  /* 홈은 지면이 가운데를 덮으므로 별 무늬를 작게 반복해 양옆에도 별이 보이게 한다. */
+  .sky-clock .sky-star i.s1 { background-size: 330px 410px; }
+  .sky-clock .sky-star i.s2 { background-size: 430px 530px; }
+  /* ── 홈(clock): 해와 달 ── 색과 자리는 SkySync가 1분마다 조금씩 옮긴다. 지면 양옆 여백(--edge)의 가운데를 따라 오르내린다. */
+  html:has(.sky-clock) { transition-duration: 3s; }
+  html[data-sky-start], html[data-sky-start] .sky-body { transition: none; }
+  .sky-clock { --edge: max((100vw - 1232px) / 2, 24px); opacity: 0; transition: opacity 1.6s ease; }
+  html[data-sky] .sky-clock { opacity: 1; }
+  .sky-clock .sky-orb { display: none; }
+  /* 여백이 좁아 떠다니는 색이 크게 보인다. 밝기가 출렁이지 않게 옅게 둔다. */
+  .sky-clock .sky-blob { opacity: .16; }
+  .sky-clock .sky-ribbon { opacity: .14; }
+  .sky-body { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: transform 3s linear, opacity 3s ease; will-change: transform; }
+  .sky-sun { opacity: var(--sun-on, 0); transform: translate(calc(50vw + var(--sun-x, -1) * (50vw - var(--edge) / 2)), calc((1 - var(--sun-y, 0)) * (100vh + 40px) + var(--sun-y, 0) * 210px)); }
+  .sky-moon { opacity: var(--moon-on, 0); transform: translate(calc(50vw + var(--moon-x, -1) * (50vw - var(--edge) / 2)), calc((1 - var(--moon-y, 0)) * (100vh + 40px) + var(--moon-y, 0) * 210px)); }
+  .sky-body::before, .sky-body i { content: ''; position: absolute; border-radius: 50%; translate: -50% -50%; }
+  .sky-body i { width: clamp(30px, var(--edge) * .5, 84px); aspect-ratio: 1; }
+  /* 또렷한 원이 아니라 옅은 구름 뒤에서 비치는 빛처럼 번지게 한다. */
+  .sky-body i { filter: blur(clamp(5px, var(--edge) * .07, 11px)); opacity: .72; }
+  .sky-body::before { width: clamp(150px, var(--edge) * 3.4, 560px); aspect-ratio: 1; }
+  /* 낮게 뜬 해는 붉고, 높이 오르면 밝은 노랑이 된다. */
+  .sky-sun { --sun: color-mix(in oklab, #ff8a4c, #ffd75e calc(min(var(--sun-y, 0) * 1.6, 1) * 100%)); }
+  .sky-sun i { background: radial-gradient(circle at 42% 38%, color-mix(in oklab, var(--sun), white 55%), var(--sun) 72%); box-shadow: 0 0 26px color-mix(in srgb, var(--sun) 70%, transparent); }
+  /* 푸른 하늘 위의 노란 빛은 연두로 보여, 높이 오를수록 흰빛으로 바꾼다. */
+  .sky-sun::before { --glow: color-mix(in oklab, var(--sun), #fffaf0 calc(var(--sun-y, 0) * 85%)); background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 55%, transparent), color-mix(in srgb, var(--glow) 0%, transparent)); }
+  .sky-moon i { background:
+      radial-gradient(circle at 66% 32%, #d9d2b8 0 9%, transparent 10%), radial-gradient(circle at 36% 62%, #ded7bf 0 13%, transparent 14%), radial-gradient(circle at 66% 70%, #ded7bf 0 7%, transparent 8%),
+      radial-gradient(circle at 40% 36%, #fffdf2, #efe8cf 78%); box-shadow: 0 0 22px rgba(255,246,214,.55); }
+  .sky-moon::before { background: radial-gradient(closest-side, rgba(214,226,255,.34), transparent); }
   .sky-grain { position: absolute; inset: 0; opacity: var(--sky-gr); mix-blend-mode: multiply; background-image: ${GRAIN}; background-size: 160px 160px; }
   @keyframes sky-sway1 { 0% { transform: translate(-7vw, 4vh) rotate(-23deg) scaleY(.88); } 50% { transform: translate(3vw, -4vh) rotate(-12deg) scaleY(1.22); } 100% { transform: translate(9vw, 7vh) rotate(-20deg) scaleY(.96); } }
   @keyframes sky-sway2 { 0% { transform: translate(8vw, -3vh) rotate(16deg) scaleY(1.1); } 50% { transform: translate(-4vw, 5vh) rotate(9deg) scaleY(.85); } 100% { transform: translate(-9vw, -5vh) rotate(18deg) scaleY(1.2); } }
@@ -96,15 +129,17 @@ const CSS = `
   @keyframes sky-twinkle { from { opacity: .35; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
     html { transition: none; }
+    .sky-body { transition: none; }
     .sky-orb, .sky-cloud, .sky-star i, .sky-blob, .sky-ribbon { animation: none !important; }
   }
 `;
 
 // detail = 기사 상세 등 다른 화면용. 시간대를 고르기 전에는 보이지 않고(그 화면의 원래 배경), 고르면 같은 하늘이 천천히 나타난다.
-export function SkyBackdrop({ detail }: { detail?: boolean } = {}) {
+// clock = 홈용. 고른 시간대 대신 실제 시각에 맞춰 색이 조금씩 섞이고 해와 달이 왼쪽에서 떠 오른쪽으로 진다.
+export function SkyBackdrop({ detail, clock }: { detail?: boolean; clock?: boolean } = {}) {
   return (
-    <div className={detail ? 'sky sky-detail' : 'sky'} aria-hidden>
-      <SkySync />
+    <div className={`sky${detail ? ' sky-detail' : ''}${clock ? ' sky-clock' : ''}`} aria-hidden>
+      <SkySync clock={clock} />
       <style>{CSS}</style>
       <div className="sky-grad" />
       <div className="sky-horizon" />
@@ -114,6 +149,7 @@ export function SkyBackdrop({ detail }: { detail?: boolean } = {}) {
       <div className="sky-ribbon r1" />
       <div className="sky-ribbon r2" />
       <div className="sky-orb" />
+      {clock && <><div className="sky-body sky-sun"><i /></div><div className="sky-body sky-moon"><i /></div></>}
       <div className="sky-cloud c1" />
       <div className="sky-cloud c2" />
       <div className="sky-cloud c3" />

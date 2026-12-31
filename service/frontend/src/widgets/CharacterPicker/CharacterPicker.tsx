@@ -8,7 +8,7 @@ import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 
 // 질문창 왼쪽의 "누가 답할까" 버튼 — 평소엔 작은 원형 아바타(기본은 길잡이 펭귄)만 보이고, 누르면 캐릭터 목록이 펼쳐진다.
 // 기본(펭귄)을 고르면 선택이 풀린다(null). 아직 열리지 않은 캐릭터는 흐리게 보이되 누를 수 없다.
-export function CharacterPicker({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
+export function CharacterPicker({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null, nickname: string) => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const cur = CAST.find((c) => c.id === (selected ?? 'penguin')) ?? CAST[0];
@@ -36,7 +36,7 @@ export function CharacterPicker({ selected, onSelect }: { selected: string | nul
             {CAST.map((c) => {
               const on = c.id === cur.id;
               return (
-                <button key={c.id} type="button" role="option" aria-selected={on} disabled={c.soon} className={`cpk-i${on ? ' is-on' : ''}${c.soon ? ' is-soon' : ''}`} style={{ ['--ac' as string]: c.tone.fg }} onClick={() => { onSelect(c.id === 'penguin' ? null : c.id); setOpen(false); }}>
+                <button key={c.id} type="button" role="option" aria-selected={on} disabled={c.soon} className={`cpk-i${on ? ' is-on' : ''}${c.soon ? ' is-soon' : ''}`} style={{ ['--ac' as string]: c.tone.fg }} onClick={() => { onSelect(c.id === 'penguin' ? null : c.id, c.nickname); setOpen(false); }}>
                   <span className="cpk-face" style={{ background: c.tone.bg }}>
                     <EditorPortrait editorId={c.id} src={img(c.id, c.image)} className={portraitOf(c.id) ? '' : 'cpk-flat'} />
                   </span>

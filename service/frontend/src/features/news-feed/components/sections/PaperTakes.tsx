@@ -22,7 +22,11 @@ export function PaperTakes({ items, hrefOf }: { items: DayItem[]; hrefOf: (key: 
   const active = LENS_ORDER.filter((id) => trip[id].length);
   if (!active.length) return null;
   return (
-    <section className="pt" aria-label="지면에서 에디터가 고른 문장">
+    <section className="pt" aria-labelledby="home-editors">
+      <header className="pt-top">
+        <h2 id="home-editors">에디터 톡</h2>
+        <Link href="/character-chat" prefetch={false} aria-label="에디터 톡 전체보기">전체보기 →</Link>
+      </header>
       <ul className="pt-row">
         {active.map((id) => {
           const e = EDITORS.find((x) => x.id === id);
@@ -63,6 +67,10 @@ export const PAPER_TAKES_CSS = `
 ${EDITOR_CHAT_CSS}
 .pt { border-bottom: 1px solid rgba(28,26,23,.18); margin: 0 0 4px; }
 /* 넓은 지면은 4단, 태블릿은 2단, 휴대폰은 세로 목록으로 읽는다. */
+.pt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.pt-top h2 { margin: 0; color: #1c1a17; font-size: 20px; font-weight: 750; line-height: 1.35; letter-spacing: -.04em; }
+.pt-top a { padding: 8px 0; color: #194975; font-size: 13px; font-weight: 700; letter-spacing: -.025em; }
+.pt-top a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .pt-row { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .pt-cell { min-width: 0; padding: 14px clamp(10px, 1.15vw, 17px) 16px; container-type: inline-size; }
 .pt-cell + .pt-cell { border-left: 1px solid #1c1a1726; }
@@ -80,7 +88,7 @@ a.pt-item:is(:hover,:focus-visible) { text-decoration: underline; text-underline
 .pt-link { white-space: nowrap; color: var(--editor-ink); }
 .pt-link::before { content: '\\2060'; }
 .pt-link svg { display: inline-block; vertical-align: -.12em; margin-left: 2px; }
-@container (max-width: 234px) {
+@container (max-width: 214px) {
   .pt-head { gap: 8px; }
   .pt-av { width: 34px; height: 34px; }
   .pt-talk span { display: none; }

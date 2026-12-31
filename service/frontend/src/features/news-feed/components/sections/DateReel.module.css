@@ -1,0 +1,10 @@
+/* 칸 높이 34px은 PaperDateWheel의 ROW와 같다. */
+.reel { position: absolute; inset: 0; pointer-events: none; }
+.window { height: 34px; overflow: hidden; }
+/* 맨 윗줄은 멈출 때 살짝 지나치는 만큼 보일 여분이다. */
+.strip { margin-top: -34px; animation: reel both; will-change: transform; }
+@keyframes reel {
+  from { transform: translateY(calc(var(--rows) * -34px)); animation-timing-function: cubic-bezier(.25, .55, .35, 1); }
+  88% { transform: translateY(6px); animation-timing-function: ease-in-out; }
+  to { transform: translateY(0); }
+}

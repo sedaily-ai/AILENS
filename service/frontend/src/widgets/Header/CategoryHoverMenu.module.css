@@ -1,0 +1,36 @@
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  max-height: calc(100dvh - 60px - var(--hdr-mast, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border-top: 1px solid #2b2823;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 24px 48px -24px rgba(17, 24, 39, .35);
+  animation: drop .18s cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+.inner {
+  display: grid;
+  /* 분류 9칸, 구분선, 서비스 4칸을 한 줄에 둔다. 칸마다 글자 폭만큼만 쓰고 남는 폭을 사이에 고르게 나눈다. */
+  grid-template-columns: repeat(14, auto);
+  justify-content: space-between;
+  column-gap: 10px;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px clamp(24px, 3.5vw, 44px) 32px;
+}
+/* 두 묶음이 나뉘어 보이게 선 양쪽을 칸 사이보다 넓게 띄운다. */
+.divider { width: 1px; margin-inline: clamp(12px, 1.7vw, 28px); background: #c9ccd3; }
+.title { display: inline-block; margin-bottom: 6px; font-size: 14px; font-weight: 800; letter-spacing: 0; white-space: nowrap; color: #111827; }
+.inner ul { margin: 0; padding: 0; list-style: none; }
+.inner li a { display: block; padding: 6px 0; font-size: clamp(12.5px, .95vw, 14px); letter-spacing: -.02em; color: #4b5563; word-break: keep-all; }
+.inner a:hover { color: #3d70de; }
+.inner a:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+
+/* 조건은 Header.tsx의 COMPACT_MEDIA와 같게 둔다. */
+@media (max-width: 1199.98px), (hover: none) and (pointer: coarse) { .panel { display: none; } }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }

@@ -1,0 +1,9 @@
+.top { display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 350fr); gap: 24px; margin: 14px 0 17px; align-items: start; }
+.side { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 1099px) {
+  .top { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+/* 영상 옆에 놓일 때는 생일 신문 칸이 남는 높이를 채워 두 칸의 아래 끝이 맞는다. */
+@media (min-width: 1100px) {
+  .side { align-self: stretch; grid-template-rows: 1fr; }
+}

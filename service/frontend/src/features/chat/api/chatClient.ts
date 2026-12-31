@@ -14,6 +14,8 @@ export type ChatTurnInput = {
   history?: { role: 'user' | 'assistant'; content: string }[];
   /** 직전 답변의 근거 카드 — 이어 묻는 질문의 근거로 다시 쓴다. */
   prevEvidence?: DemoEvidence[];
+  /** 읽고 있는 기사. 보내면 서버가 그 기사를 근거 1순위로 고정한다. */
+  story?: { id: string; title: string };
 };
 
 export interface ChatClient {
@@ -54,12 +56,12 @@ const LOGIN_REPLY: DemoReply = {
 };
 
 export const httpChatClient: ChatClient = {
-  send: async ({ text, history, prevEvidence }) => {
+  send: async ({ text, history, prevEvidence, story }) => {
     try {
       const res = await authFetch(`${CMS_API_URL}/api/v2/lens-chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, history, prev_evidence: prevEvidence }),
+        body: JSON.stringify({ message: text, history, prev_evidence: prevEvidence, ...(story && { story_id: story.id, story_title: story.title }) }),
       });
       if (res.status === 401) return LOGIN_REPLY;
       if (res.status === 429) return BUSY_REPLY;

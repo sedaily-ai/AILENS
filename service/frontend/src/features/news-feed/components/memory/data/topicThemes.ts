@@ -34,6 +34,12 @@ const clubs: Record<string, [string, string]> = {
   hanwha: ['HANWHA', '#b44311'],
 };
 
+/** 지도·구장·극장처럼 그림에서 골라 여는 화면이면 참. 아니면 글을 위에서 아래로 이어 읽는다. */
+export function opensAsScene(item: Curation): boolean {
+  const { scene } = topicTheme(item);
+  return item.id === 'cur-seoul' || (!!scene && scene !== 'christmas-seoul');
+}
+
 export function topicTheme(item: Curation): Theme {
   const team = item.team && clubs[item.team];
   return team ? { ...themes['cur-baseball'], ink: team[1], club: team[0] } : themes[item.id];

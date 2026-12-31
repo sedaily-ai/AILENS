@@ -15,7 +15,7 @@ export const DETAIL_CSS = `
   .ld-key { margin: 8px 0 0; padding: 0; border: 0; background: none; border-radius: 0; font-size: 17px; font-weight: 700; line-height: 1.7; color: #111827; }
   /* 본문 링크는 base.ts의 파란색+밑줄(#2f5fcf)을 그대로 쓴다. 검은색 덮어쓰기는 레터탭 피드백 02(2026-10-20)에 따라 제거 */
   /* 읽기 리듬(2026-10-11): 섹션 번호·구분선·도입문 위계·에디터 프로필 */
-  .ld-sec { scroll-margin-top: 84px; margin-top: 52px; padding-top: 28px; border-top: 1px solid #e5e7eb; }
+  .ld-sec { scroll-margin-top: calc(84px + var(--hdr-mast, 0px)); margin-top: 52px; padding-top: 28px; border-top: 1px solid #e5e7eb; }
   .ld-sec-top { display: flex; align-items: baseline; gap: 10px; }
   .ld-sec-no { font-size: 13px; font-weight: 800; letter-spacing: .06em; color: #cbd2dc; font-variant-numeric: tabular-nums; }
   .ld-sec-h { margin-top: 8px; font-size: 26px; line-height: 1.4; }
@@ -47,7 +47,7 @@ export const DETAIL_CSS = `
   .ld-tools button:hover:not(:disabled):not([aria-disabled='true']) { color: #2f5fcf; }
   .ld-tools button:disabled, .ld-tools button[aria-disabled='true'] { opacity: .35; cursor: default; }
   .ld-toc-rail { position: absolute; top: 56px; bottom: 72px; left: calc(100% + 36px); width: 180px; display: none; }
-  .ld-toc { position: sticky; top: 84px; max-height: calc(100dvh - 108px); overflow-y: auto; overscroll-behavior: contain; }
+  .ld-toc { position: sticky; top: calc(84px + var(--hdr-mast, 0px)); max-height: calc(100dvh - 108px - var(--hdr-mast, 0px)); overflow-y: auto; overscroll-behavior: contain; }
   .ld-toc ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; border-left: 1px solid #e5e7eb; }
   .ld-toc li a { display: block; padding: 6px 0 6px 14px; margin-left: -1px; border-left: 2px solid transparent; font-size: 13px; line-height: 1.5; color: #9ca3af; text-decoration: none; }
   .ld-toc li a b { margin-right: 8px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
