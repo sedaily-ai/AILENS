@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUp } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import type { httpChatClient } from '@/features/chat';
 import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 import { rememberReturnTo } from '@/shared/lib/auth/returnTo';
-import { getVoterId } from '@/shared/lib/device/voterId';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
-import { FREE_QUESTIONS, readGuestLeft, saveGuestLeft, subscribeGuestLeft } from './guestLeft';
 import styles from './LensAiPanel.module.css';
 
 type Reply = Awaited<ReturnType<typeof httpChatClient.send>>;
@@ -40,13 +38,12 @@ function Penguin({ size }: { size: number }) {
 /**
  * 검색 결과와 기사 오른쪽의 AI LENS 창. LENS 대화(/chat)와 같은 서버에 물어 근거 기사와 함께 답한다.
  * 답변마다 모델 비용이 들어 화면을 열 때 자동으로 부르지 않고, 질문을 누르거나 보낼 때만 부른다.
- * 로그인하지 않아도 3번까지 물을 수 있고(횟수는 서버가 센다) 그 뒤에는 로그인을 안내한다.
+ * 로그인한 사람만 물을 수 있다. 로그인하지 않았으면 질문 칸 대신 로그인 버튼을 보인다.
  * 기사를 이어 읽어 story 가 바뀌면 대화는 화면에 남기고, 서버에는 지금 기사에 대한 대화만 보낸다.
  * 검색어나 페이지가 바뀌면 부모가 key 로 새로 만들어 앞 주제의 대화가 섞이지 않게 한다.
  */
 export function LensAiPanel({ q = '', story }: Props) {
   const { isAuthenticated, isLoading } = useAuth();
-  const guestLeft = useSyncExternalStore(subscribeGuestLeft, readGuestLeft, () => FREE_QUESTIONS);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [opened] = useState(story?.id);
   const [draft, setDraft] = useState('');
@@ -76,8 +73,7 @@ export function LensAiPanel({ q = '', story }: Props) {
     let reply: Reply;
     try {
       const { httpChatClient: client } = await import('@/features/chat');
-      reply = await client.send({ text: message, history, story, prevEvidence: prevEvidence?.role === 'assistant' ? prevEvidence.reply.evidence : undefined, guestId: isAuthenticated ? undefined : getVoterId() ?? undefined });
-      if (reply.guestRemaining !== undefined) saveGuestLeft(reply.guestRemaining);
+      reply = await client.send({ text: message, history, story, prevEvidence: prevEvidence?.role === 'assistant' ? prevEvidence.reply.evidence : undefined });
     } catch {
       reply = { text: '지금은 답을 가져오지 못했어요. 잠시 뒤 다시 시도해 주세요.', chips: [] };
     }
@@ -90,8 +86,7 @@ export function LensAiPanel({ q = '', story }: Props) {
     ? last.reply.chips.map((c) => c.label)
     : story ? ['쉽게 풀어서 설명해줘', '이 일이 왜 중요해?', '앞으로 전망은 어때?']
     : q ? [`${q} 소식 알려줘`, `${q} 왜 중요해?`, `${q} 최근 흐름 알려줘`] : ['오늘 주요 뉴스 알려줘', '환율 소식 알려줘'];
-  const usedUp = !isAuthenticated && guestLeft === 0;
-  const needsLogin = last?.role === 'assistant' && last.reply.notice?.startsWith('로그인 필요');
+  const expired = last?.role === 'assistant' && last.reply.notice?.startsWith('로그인 필요');
 
   return (
     <section className={styles.panel} aria-label="AI LENS에게 묻기">
@@ -121,11 +116,8 @@ export function LensAiPanel({ q = '', story }: Props) {
         </div>
       )}
 
-      {isLoading ? <p className={styles.intro} role="status">로그인 상태 확인 중…</p> : needsLogin || (usedUp && !busy) ? (
-        <>
-          {usedUp && !needsLogin && <p className={styles.free} role="status">무료 질문 {FREE_QUESTIONS}번을 모두 쓰셨어요. 로그인하면 계속 물어볼 수 있어요.</p>}
-          <Link href="/login" prefetch={false} className={styles.login} onClick={() => rememberReturnTo(window.location.pathname + window.location.search)}>로그인하고 물어보기</Link>
-        </>
+      {isLoading ? <p className={styles.intro} role="status">로그인 상태 확인 중…</p> : !isAuthenticated || expired ? (
+        <Link href="/login" prefetch={false} className={styles.login} onClick={() => rememberReturnTo(window.location.pathname + window.location.search)}>로그인하고 물어보기</Link>
       ) : (
         <>
           {!busy && suggestions.length > 0 && (
@@ -137,7 +129,6 @@ export function LensAiPanel({ q = '', story }: Props) {
             <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={story ? MAX_MESSAGE - TITLE_CHARS - 4 : MAX_MESSAGE} placeholder={turns.length ? '이어서 물어보세요' : '직접 물어보세요'} aria-label="AI LENS에게 할 질문" autoComplete="off" enterKeyHint="send" />
             <button type="submit" data-fx="own" disabled={busy || !draft.trim()} aria-label="질문 보내기"><ArrowUp size={16} strokeWidth={2.4} aria-hidden /></button>
           </form>
-          {!isAuthenticated && <p className={styles.free} role="status">{guestLeft === FREE_QUESTIONS ? `로그인 없이 ${FREE_QUESTIONS}번까지 물어볼 수 있어요.` : `무료 질문이 ${guestLeft}번 남았어요.`}</p>}
         </>
       )}
       <p className={styles.foot}>AI 답변이에요. 중요한 수치는 기사 원문으로 확인하세요.</p>

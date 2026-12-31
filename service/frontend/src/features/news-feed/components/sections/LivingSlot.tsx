@@ -2,7 +2,7 @@
 
 import { LIVING_HOME } from '@/shared/constants/living';
 import { useEffect, useState } from 'react';
-import { LIVING_CARDS, LIVING_FEED, reading, chartPoints, type LivingCard, type Point } from '../../lib/livingCards';
+import { LIVING_CARDS, LIVING_FEED, reading, chartPoints, profitOf, type LivingCard, type Point } from '../../lib/livingCards';
 import styles from './LivingSlot.module.css';
 
 function Trend({ points, card }: { points: Point[]; card: LivingCard }) {
@@ -66,6 +66,43 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
   );
 }
 
+const eok = (won:number) => Math.round(won / 1e8).toLocaleString('ko-KR')+'억';
+
+function TodayNumber({ feed }: { feed: unknown }) {
+  const data = profitOf(feed);
+  const years = data ? [data.year - 1, data.year] : [];
+  const amounts = data?.amounts;
+  return (
+    <article>
+      <a href={`${LIVING_HOME}?brief=stock`}>
+        <h3 className={styles.row}><b>오늘의 숫자</b></h3>
+        <div className={styles.strip}>
+          <div>
+            <b className={styles.subject}>NAVER 영업이익</b>
+            {data ? <strong>{data.change < 0 ? '−' : '+'}{Math.abs(data.change)}<em>%</em></strong>
+              : <b>{feed === undefined ? '불러오는 중' : '자료 미확인'}</b>}
+            {data && <p>전년 같은 분기와 비교</p>}
+          </div>
+          {amounts && (
+            <figure>
+              <div className={styles.pair} role="img" aria-label={years.map((y,i) => y+'년 '+data.quarter+'분기 약 '+eok(amounts[i])+'원').join(', ')}>
+                {amounts.map((won,i) => (
+                  <span key={years[i]}><small>{eok(won)}</small><i style={{ height:`${68 * won / Math.max(...amounts)}%`, opacity:i ? 1 : .55 }}/></span>
+                ))}
+              </div>
+              <figcaption>{years.map(y => <span key={y}>{y}년 {data.quarter}분기</span>)}</figcaption>
+            </figure>
+          )}
+        </div>
+        <div className={styles.bottom}>
+          <small>OpenDART{data && ' · '+data.year+'년 '+data.quarter+'분기'}</small>
+          <span className={styles.link}>브리핑 자세히 보기 →</span>
+        </div>
+      </a>
+    </article>
+  );
+}
+
 export function useLivingFeed() {
   const [feed, setFeed] = useState<unknown>();
   useEffect(() => {
@@ -98,7 +135,7 @@ export function LivingSlot({ feed: initial }: { feed: unknown }) {
         <h2 id="living-title">까치의 생활경제</h2>
         <div className={styles.tools}>
           <button type="button" className={styles.source} aria-expanded={showSource} aria-controls="living-source" onClick={() => setShowSource(open => !open)}>자료 기준과 출처 <span aria-hidden>{showSource ? '－' : '＋'}</span></button>
-          <a className={styles.link} href={LIVING_HOME}>MY LENS 전체 보기 →</a>
+          <a className={styles.link} href={LIVING_HOME} aria-label="까치의 생활경제 MY LENS 전체보기">전체보기 →</a>
         </div>
       </div>
       <div id="living-source" className={styles.notes} hidden={!showSource}>
@@ -106,9 +143,11 @@ export function LivingSlot({ feed: initial }: { feed: unknown }) {
           const data = reading(feed,card.key);
           return <p key={card.key}>{card.title} · {card.source}{data?.observed && " · "+data.observed+(data.through?" 관측":" 기준")}{data?.through && " · "+data.through+"까지 조회"} · {card.note}</p>;
         })}
+        <p>오늘의 숫자 · OpenDART 단일회사 주요계정 · NAVER 연결 기준 영업이익 · 전년 금액은 증감률로 계산한 어림값</p>
       </div>
       <div className={styles.rail}>
         {LIVING_CARDS.map(card => <Starter key={card.key} card={card} feed={feed} />)}
+        <TodayNumber feed={profitOf(refreshed) ? refreshed : initial ?? refreshed} />
       </div>
     </section>
   );

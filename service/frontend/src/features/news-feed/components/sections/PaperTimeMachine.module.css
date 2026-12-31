@@ -8,6 +8,11 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+.archive[data-cards-only] { display: grid; margin: 0; border: 0; }
+.archive[data-cards-only] .stage { height: 100%; min-height: 400px; margin: 0; }
+/* 칸이 세로로 길어도 신문이 옆으로 잘리지 않게 폭과 높이 가운데 좁은 쪽에 맞춘다. */
+.archive[data-cards-only] .mount { container-type: size; grid-template-columns: minmax(0, 1fr); }
+.archive[data-cards-only] .paper { width: min(100cqw, 66cqh); height: auto; }
 .archive[data-era=violet] { --accent: #624397; }
 .archive[data-era=sunset] { --accent: #993e41; }
 .archive button { cursor: pointer; }

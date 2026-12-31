@@ -1,24 +1,33 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Captions, Maximize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { Captions, ChevronLeft, ChevronRight, Maximize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import s from './GuideFilm.module.css';
 
-const LENGTH = 47; // 파일을 받기 전에 보여 줄 전체 길이(초)
+/** 이어서 트는 순서. length는 파일을 받기 전에 보여 줄 전체 길이(초). */
+const FILMS = [
+  { id: 'guide', label: 'LENS 소개 영상, 같은 뉴스도 내 방식대로', length: 47 },
+  { id: 'time', label: '그때 그 시절 소개 영상, 언제로 떠날까요', length: 33 },
+];
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-/** 홈 지면 맨 위의 LENS 소개 영상. 화면에 보일 때 소리 없이 저절로 재생되고, 벗어나면 멈춘다. */
+/**
+ * 홈 지면 맨 위의 소개 영상. LENS 영상과 그때 그 시절 영상을 번갈아 계속 틀고, 양옆 화살표로도 넘긴다.
+ * 화면에 보일 때 소리 없이 저절로 재생되고, 벗어나면 멈춘다.
+ */
 export function GuideFilm() {
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<HTMLTrackElement>(null);
-  /** 사용자가 직접 멈췄거나 끝까지 본 뒤에는 다시 저절로 재생하지 않는다. */
+  /** 사용자가 직접 멈춘 뒤에는 다시 저절로 재생하지 않는다. */
   const held = useRef(false);
+  const [index, setIndex] = useState(0);
+  const film = FILMS[index];
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [captions, setCaptions] = useState(false);
   const [time, setTime] = useState(0);
-  const [length, setLength] = useState(LENGTH);
+  const [length, setLength] = useState(FILMS[0].length);
 
   useEffect(() => {
     const el = video.current;
@@ -43,7 +52,22 @@ export function GuideFilm() {
     lift();
     el.addEventListener('load', lift);
     return () => el.removeEventListener('load', lift);
-  }, [captions]);
+  }, [captions, index]);
+
+  /** 같은 재생기에서 파일만 바꾼다. 소리·자막·전체 화면 상태가 그대로 이어진다. */
+  function show(next: number) {
+    held.current = false;
+    setIndex(next);
+    setTime(0);
+    setLength(FILMS[next].length);
+  }
+  // 파일이 바뀐 뒤에 이어서 튼다. 처음 화면은 위의 관찰자가 튼다.
+  const shown = useRef(0);
+  useEffect(() => {
+    if (shown.current === index) return;
+    shown.current = index;
+    video.current?.play().catch(() => {});
+  }, [index]);
 
   function toggle() {
     const el = video.current;
@@ -65,19 +89,22 @@ export function GuideFilm() {
   }
 
   return (
-    <div ref={box} className={s.film} role="group" aria-label="LENS 소개 영상">
+    <div ref={box} className={s.film} role="group" aria-label="소개 영상">
       <video
-        ref={video} src="/films/guide.mp4" poster="/films/guide-preview.webp" muted playsInline preload="metadata"
-        aria-label="LENS 소개 영상, 같은 뉴스도 내 방식대로"
+        ref={video} src={`/films/${film.id}.mp4`} poster={`/films/${film.id}-preview.webp`} muted playsInline preload="metadata"
+        aria-label={film.label}
         onClick={toggle}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-        onEnded={() => { held.current = true; }}
+        onEnded={() => show((index + 1) % FILMS.length)}
         onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => { if (Number.isFinite(e.currentTarget.duration)) setLength(e.currentTarget.duration); }}
       >
-        <track ref={track} kind="captions" src="/films/guide-ko.vtt" srcLang="ko" label="한국어" />
+        <track key={film.id} ref={track} kind="captions" src={`/films/${film.id}-ko.vtt`} srcLang="ko" label="한국어" />
       </video>
+      <button type="button" className={`${s.turn} ${s.prev}`} onClick={() => show((index + FILMS.length - 1) % FILMS.length)} aria-label="이전 영상"><ChevronLeft size={22} aria-hidden /></button>
+      <button type="button" className={`${s.turn} ${s.next}`} onClick={() => show((index + 1) % FILMS.length)} aria-label="다음 영상"><ChevronRight size={22} aria-hidden /></button>
+      <span className={s.count}><span className="sr-only">영상 {FILMS.length}개 중 {index + 1}번째, {film.label}</span><span aria-hidden>{index + 1} / {FILMS.length}</span></span>
       <div className={s.bar}>
         <button type="button" onClick={toggle} aria-label={playing ? '일시정지' : '재생'}>
           {playing ? <Pause size={16} aria-hidden /> : <Play size={16} fill="currentColor" aria-hidden />}

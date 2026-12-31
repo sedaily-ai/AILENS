@@ -4,9 +4,7 @@
   scroll-margin-top: calc(76px + var(--hdr-mast, 0px));
 }
 
-.front :global(.lz-tab.is-active),
-.front :global(.sp-page a:hover .sp-cont),
-.front :global(.sp-page a:focus-visible .sp-cont) {
+.front :global(.lz-tab.is-active) {
   color: var(--paper-blue);
 }
 
@@ -15,31 +13,20 @@
   bottom: 0;
 }
 
-.front :global(.sp-lead-h),
-.front :global(.sp-second-h),
-.front :global(.sp-side-h),
-.front :global(.sp-deck-line) {
-  overflow-wrap: anywhere;
-}
-
-.front :global(.sp-page a:focus-visible) {
-  outline: 2px solid var(--paper-blue);
-  outline-offset: 3px;
-}
-
-.front :global(.sp-page .sp-lead-h:hover),
-.front :global(.sp-second:hover .sp-second-h),
-.front :global(.sp-side-top:hover .sp-side-h) {
-  color: var(--paper-blue);
-}
-
-/* 제호 앞 서울경제 로고 — 크기는 LENS 글자 크기를 따라간다. */
-.symbol {
+/* 제호 앞 펭귄 — 크기는 LENS 글자 크기를 따라간다. 줄 높이를 밀지 않게 위아래를 음수 여백으로 뺀다. */
+.penguin {
+  position: relative;
   display: inline-block;
-  width: auto;
-  height: .84em;
-  margin-right: calc(.2em + 2px);
-  vertical-align: -.09em;
+  height: 1.3em;
+  aspect-ratio: 560 / 655;
+  margin: -.2em .2em -.2em 0;
+  vertical-align: -.055em; /* 펭귄의 가운데를 LENS 대문자의 가운데에 맞춘다 */
+}
+.penguin img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.penguin img + img { opacity: 0; }
+@media (hover: hover) {
+  .front :global(.lz-np-title):hover .penguin img { opacity: 0; }
+  .front :global(.lz-np-title):hover .penguin img + img { opacity: 1; }
 }
 
 @media (min-width: 900px) {
@@ -95,14 +82,6 @@
   .front :global(.lz-mode button.lz-soon small) { font-size: inherit; font-weight: 500; letter-spacing: normal; }
   .front :global(.lz-tab-name) { font-size: 14px; }
   .front :global(.lz-tabbar) { margin-bottom: 20px; }
-  .front :global(.sp-lead-h) { font-size: clamp(32px, 2.68vw, 40px); line-height: 1.28; letter-spacing: -.045em; padding-bottom: 12px; }
-  .front :global(.sp-deck-box) { font-size: 13px; color: var(--paper-blue); }
-}
-
-@media (min-width: 640px) {
-  .front :global(.sp-body) { font-size: 13px; line-height: 1.7; letter-spacing: -.02em; }
-  .front :global(.sp-cont),
-  .front :global(.sp-byline) { font-size: 12px; }
 }
 
 @media (max-width: 639px) {
@@ -110,100 +89,6 @@
   .front :global(.lz-tab) { flex: 1; justify-content: center; padding-inline: 4px; }
   .front :global(.lz-tab)::before { display: none; }
   .front :global(.lz-tab.is-active)::after { inset-inline: 15%; }
-  .front :global(.sp-lead-h) { padding-bottom: 10px; }
-}
-
-.standfirst {
-  display: block;
-  margin-top: 10px;
-  font: 500 clamp(15px, 1vw, 16px)/1.55 'Pretendard', sans-serif;
-  letter-spacing: -.025em;
-  color: #454747;
-  text-wrap: pretty;
-}
-
-@media (max-width: 639px) {
-  .front :global(.sp-lead-row) { padding-top: 4px; }
-}
-
-/* 두 단의 바닥선 맞추기 — 오른쪽 단이 더 길면 톱기사 사진과 본문이 그만큼 늘고, 왼쪽이 더 길면 오른쪽 본문이 늘어 빈칸을 남기지 않는다. */
-@media (min-width: 900px) {
-  .front :global(.sp-main) { display: flex; flex-direction: column; }
-  .front :global(.sp-lead-row) { flex: 1; }
-  .front :global(.sp-photo) { display: flex; flex-direction: column; }
-  .front :global(.sp-photo-img) { flex: 1 0 auto; }
-  .front :global(.sp-side-top) { flex: 1; }
-  /* 오른쪽 단은 짧게 — 톱기사 사진이 세로로 길어져 많이 잘리지 않게 한다. */
-  .front :global(.sp-side-img) { aspect-ratio: 16 / 9; }
-  .front :global(.sp-side-deck) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-  .front :global(.sp-side-top .sp-fill) { min-height: calc(1.7em * 3); }
-}
-/* 표·그래프 이미지는 자르지 않는다. style 속성의 cover를 이겨야 해서 !important. */
-.front :global(.sp-photo-img:has(img[data-small])) { background: #fff; }
-.front :global(.sp-photo-img img[data-small]) { object-fit: contain !important; }
-
-/* 아래 두 기사 — 톱기사와 오른쪽 단 밑에 지면 전체 폭으로 놓는다. */
-.front :global(.sp-page > .sp-seconds) { grid-column: 1 / -1; border-top: 1px solid #1c1a17; }
-@media (min-width: 900px) {
-  .front :global(.sp-page > .sp-seconds) { margin-top: 24px; }
-  .front :global(.sp-second-img) { aspect-ratio: 2 / 1; }
-  /* 납작하게 자를 때 인물의 머리가 잘리지 않게 위쪽을 보여 준다. */
-  .front :global(.sp-second-img img) { object-position: center 10%; }
-}
-
-/* 제목에서 기사를 열거나, 원하는 형식으로 바로 열 수 있다. */
-.formats {
-  display: flex;
-  align-items: center;
-  margin: 2px 0 10px;
-  border-block: 1px solid #d6d3ca;
-  color: var(--paper-blue);
-}
-
-.formats > span {
-  margin-right: auto;
-  color: #58554d;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.formats a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  gap: 6px;
-  padding: 0 clamp(10px, 1.4vw, 22px);
-  min-height: 44px;
-  color: inherit;
-  font-size: 14px;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.formats a + a::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  height: 14px;
-  border-left: 1px solid #d6d3ca;
-}
-
-.formats svg { width: 18px; height: 18px; flex: none; }
-.formats a:is(:hover, :focus-visible) {
-  background: #1949750d;
-  color: #0b335d;
-}
-.formats a:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-
-@media (max-width: 740px) {
-  .formats > span { display: none; }
-  .formats a { flex: 1 0 auto; padding-inline: 3px; gap: 4px; }
-}
-
-@media (max-width: 370px) {
-  .formats a { flex-direction: column; gap: 2px; min-height: 54px; font-size: 13px; }
 }
 
 .story {
@@ -252,26 +137,26 @@
   .story strong { width: 82%; font-size: 17px; }
   .story img { opacity: .8; mask-image: linear-gradient(90deg,transparent,#0005 52%,black); }
 }
-
-/* 홈 지면은 톱과 오른쪽 톱 두 건으로 끝난다. */
-.front :global(.sp-photo-img) { aspect-ratio: 16 / 9; }
-.front :global(.sp-byline) { display: none; }
-.front :global(.sp-lead-row), .front :global(.sp-side-top) { border-bottom: 0; padding-bottom: 0; }
+/* 에디터 네 명 — 홈에서는 세로선 없이 흰 카드로 하나씩 떼어 뉴스 카드처럼 두 줄에 두 장씩 놓는다. */
+.front.front :global(.pt) { margin: 26px 0 0; padding-top: 14px; border: 0; border-top: 1px solid #d2cfc5; }
+.front.front :global(.pt-row) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.front.front :global(.pt-cell) { padding: 6px 12px 9px; border: 1px solid #dedbd2; border-radius: 12px; background: #fff; }
+/* 낱말 단위로 넘기면 줄 끝이 많이 비어, 신문 본문처럼 글자 단위로 줄을 채운다. */
+.front.front :global(.pt-item) { min-height: 0; line-height: 1.55; word-break: normal; text-wrap: pretty; }
+.front.front :global(.pt-head) { margin-bottom: 2px; }
+@media (max-width: 599px) {
+  .front.front :global(.pt-row) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
 .front :global(.lz-kick a):hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 900px) {
-  .front :global(.pt) { border-bottom: 2px solid #111; margin-bottom: 6px; }
-  .front :global(.pt-cell) { padding: 8px 14px 14px; }
-  .front :global(.pt-cell:first-child) { padding-left: 0; }
-  .front :global(.pt-cell:last-child) { padding-right: 0; }
-  .front :global(.pt-head) { gap: 6px; margin-bottom: 4px; }
-  .front :global(.pt-av) { width: 36px; height: 36px; }
-  .front :global(.pt-profile b) { font-size: 13.5px; }
-  .front :global(.pt-profile small), .front :global(.pt-talk) { font-size: 11.5px; }
-  .front :global(.pt-item) { font-family: 'Noto Serif KR', serif; font-size: 13px; }
-  .front :global(.sp-side-h) { font-weight: 600; font-size: 22px; }
+  /* 이름 옆이 비지 않게 문장을 이름 오른쪽에 둔다. */
+  .front.front :global(.pt-cell) { display: grid; grid-template-columns: 136px minmax(0, 1fr); align-items: center; gap: 14px; padding: 8px 14px; }
+  .front.front :global(.pt-head) { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 0 10px; margin: 0; }
+  .front.front :global(.pt-av) { grid-row: span 2; align-self: center; }
+  .front.front :global(.pt-profile) { gap: 0; }
+  .front.front :global(.pt-talk) { margin: 0; }
+  .front.front :global(.pt-item) { font-size: 15px; }
 }
 
 /* 신문이 없는 날 — 지면 탭 위 안내 한 줄. */
 .rest { margin: 14px 0 0; color: #58554d; font-size: 13.5px; font-weight: 600; line-height: 1.55; word-break: keep-all; }
-/* 다시 싣는 기사는 언제 나온 것인지 보여 준다. */
-.front[data-rest] :global(.sp-byline) { display: block; }

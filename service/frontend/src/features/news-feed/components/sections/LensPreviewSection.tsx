@@ -8,14 +8,14 @@ import { ArticlePending } from '@/shared/ui/effects/ArticlePending';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fetchLensPosts, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { kstDateTimeLabel } from '@/shared/lib/date/date';
+import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 import { pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import { lensPath } from '@ailens/domain';
 import { useServerSeededList } from '@/shared/hooks/useServerSeededList';
-import { splitPaperLead } from '../../lib/paperLenses';
 import styles from './HomePaper.module.css';
 import { PaperGraphic } from './PaperGraphic';
 import { PaperBundles } from './PaperBundles';
-import { FormatLinks, PhotoFormats, ARTICLE_LENSES_CSS } from './ArticleLenses';
+import { PhotoFormats, ARTICLE_LENSES_CSS } from './ArticleLenses';
 import { PaperTakes, PAPER_TAKES_CSS } from './PaperTakes';
 
 // 지면 팔레트(2026-12-16 시안 B "모던 프리미엄 지면") — 미색 종이 + 먹색 잉크 + 짙은 남색 강조 하나.
@@ -131,6 +131,10 @@ function bodySentences(l: CmsLens): string[] {
   const letter = (l.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
   return (letter?.bullets ?? []).map((b) => b.replace(/^서울경제(?:신문)?에 따르면\s*/, '').trim()).filter(Boolean);
 }
+// 홈 카드의 두 줄 소개 — 본문 앞부분. 본문이 없으면 부제를 쓴다.
+function cardExcerpt(l: CmsLens): string {
+  return (bodySentences(l).join(' ') || deckLines(l.context).join(' ')).slice(0, 160);
+}
 // 지면 칸에 맞춰 본문 일부만 — 글자 수 예산(budget) 안에서 문단을 앞에서부터 담고, 넘치는 문단은 문장 끝에서 자른다.
 // 다 꺼내면 지면이 기사 전문처럼 길어져서(2026-12-21 피드백) 칸마다 예산을 둔다. 나머지는 rest로 넘겨 다음 칸이 이어 쓴다.
 function fitParas(paras: string[], budget: number): { take: string[]; rest: string[] } {
@@ -152,8 +156,6 @@ function fitParas(paras: string[], budget: number): { take: string[]; rest: stri
 // 칸별 글자 수 예산 — 톱 부제 옆, 톱 사진 아래(2단), 둘째·셋째 기사, 오른쪽 톱(사진 있을 때/없을 때)
 // 톱·둘째·셋째는 글을 넉넉히 주고 칸 높이에 맞춰 아래를 흐리게 끊는다(.sp-fill). 오른쪽 톱만 글자 수로 자른다.
 const FIT = { lead: 900, second: 600, sidePhoto: 170, sideNoPhoto: 420 };
-// 원본이 이보다 좁은 이미지는 대부분 기사 속 표·그래프다. 홈 톱 자리에서는 글자가 잘리지 않게 전체를 보인다(HomePaper.module.css).
-const SMALL_IMAGE = 400;
 // 칸 높이를 채우는 본문(2026-12-21) — 칸이 정한 높이를 줄 높이의 배수로 내려 맞춰(--fill-h) 항상 온전한 줄에서 끊고,
 // 넘치는 글이 있을 때만 마지막 줄을 흐리게 하고 "기사 계속 ▸"를 보인다(종이 신문의 "○면에 계속"). 칸 크기가 바뀌면 다시 잰다.
 // 표시만 바꾸는 DOM 조작이라 상태를 두지 않는다(리렌더 없음). "기사 계속"은 visibility로만 숨겨 자리를 지켜 레이아웃이 흔들리지 않게 한다.
@@ -202,13 +204,14 @@ function fullPaperDate(iso?: string): string {
 // 지면 로직은 ../lib/paperSections.ts.
 import { SECTIONS, pickSection, paperTitle } from '@/features/news-feed/lib/paperSections';
 import type { RestDay } from '@/shared/lib/content/homeEdition';
+import { PaperCards } from './PaperCards';
 import { PaperTimeMachine } from './PaperTimeMachine';
 import { PAPER_TUNE_CREAM, paperTuneVars, usePaperTune, type PaperTune } from './PaperTuner';
 
 /** 지면 '묶음' 보기 공개 여부. 공개 전에는 버튼을 COMING SOON 으로 흐리게 두고 누를 수 없게 한다. */
 const BUNDLE_OPEN = false;
 
-export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro, top, restDay = null }: { /** 신문이 없는 날의 홈이면 그날 정보. 날짜와 안내 문구를 바꾼다. */ restDay?: RestDay | null; /** 홈 지면의 날짜 띠와 에디터 한 줄 사이에 넣는 구역. 지면 날짜를 받는다. */ top?: (date: string) => ReactNode; /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** 날짜 띠의 "전체 보기" 자리에 들어가는 요소(지난 지면은 날짜 선택 달력). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
+export function LensPreviewSection({ initialItems, variant = 'home', paperDates, headerAction, intro, top, below, restDay = null }: { /** 신문이 없는 날의 홈이면 그날 정보. 날짜와 안내 문구를 바꾼다. */ restDay?: RestDay | null; /** 홈 지면의 날짜 띠와 지면 탭 사이에 넣는 구역. 지면 날짜를 받는다. */ top?: (date: string) => ReactNode; /** 기사 카드와 에디터 카드 사이에 넣는 구역. */ below?: (date: string) => ReactNode; /** 홈 지면 위 소개 영역(장면 카드). FeedPage가 조립해 넘긴다. */ intro?: ReactNode; initialItems?: CmsLens[]; variant?: 'home' | 'archive'; /** 날짜 띠의 "전체 보기" 자리에 들어가는 요소(지난 지면은 날짜 선택 달력). */ headerAction?: ReactNode; /** 홈 헤더 ◀ ▶로 넘길 수 있는 지면 날짜(최신순, 첫 값 = 지금 보여 주는 날). 없으면 화살표를 그리지 않는다. */ paperDates?: string[] }) {
   // 4개 지면 탭(전체·증권·산업·시그널)이 각각 최신 4건씩만 쓴다 — 최신 100건이면 각 지면 8건 이상 확보. 이 섹션은 bullets를 안 읽어 SSR 요약본으로 충분하다.
   const items = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
   // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
@@ -329,6 +332,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   const pageBody = (sa: CmsLens[]) => {
     const h = sa[0];
     if (!h) return null;
+    // 홈은 카드 4장을 2열 2행으로, 지난 지면은 아래의 신문 조판으로 보인다.
+    if (homePaper) return <PaperCards posts={sa} hrefOf={articleHref} titleOf={paperHeadline} excerptOf={cardExcerpt} />;
     const hHref = articleHref(h);
     // 사진은 반드시 그 기사 자신의 사진만 쓴다. 다른 기사 사진을 톱기사 옆에 두면 그 기사 사진으로 오해된다(2026-12-16, 산업면에서 확인).
     // 한 면 안에서 같은 사진은 한 번만 — 읽는 순서(톱 → 둘째·셋째 → 오른쪽 톱)로 먼저 나온 기사에만 붙이고, 뒤 기사는 사진 없이 제목형으로 둔다(2026-12-21).
@@ -339,11 +344,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
     const secondPhotos = seconds.map((x) => once(pickLensPhoto(x)));
     const sideTop = sa[3] ?? null;
     const sidePhoto = sideTop ? once(pickLensPhoto(sideTop)) : null;
-    const paragraphs = bodySentences(h);
-    const introLine = homePaper ? splitPaperLead(paragraphs) : null;
-    const leadFit = fitParas(introLine?.body ?? paragraphs, FIT.lead);
-    // ②③ 둘째·셋째 기사 — 2단으로 나란히(제목 → 사진 → 부제). 지난 지면은 왼쪽 단 안에서 오른쪽 단과 높이를 맞추고,
-    // 홈은 오른쪽 단에 타임머신이 없어 한쪽이 비므로 두 단 아래에 지면 전체 폭으로 놓는다.
+    const leadFit = fitParas(bodySentences(h), FIT.lead);
+    // ②③ 둘째·셋째 기사 — 2단으로 나란히(제목 → 사진 → 부제). 왼쪽 단 안에서 오른쪽 단과 높이를 맞춘다.
     const secondStories = seconds.length > 0 && (
       <div className="sp-seconds">
         {seconds.map((second, si) => {
@@ -375,23 +377,17 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         <div className="sp-main">
           <Link href={hHref!} prefetch data-lead-article className="sp-lead-h lz-h">
             {paperHeadline(h.headline)}
-            {introLine && <span className={styles.standfirst}>{introLine.lead}</span>}
             <ArticlePending />
           </Link>
-          {homePaper && (
-            <FormatLinks href={hHref!} formats={lensFormats(h)} />
-          )}
           {/* ② 부제 단 + 사진 뉴스 */}
           <div className={`sp-lead-row${photo ? '' : ' no-photo'}`}>
             <Link href={hHref!} prefetch className="sp-deck-col">
               <span className="sp-deck-box">{activeSection.label}</span>
-              {!introLine && (
-                <span className="sp-deck-lines">
-                  {deckLines(h.context).map((line, k) => (
-                    <span key={k} className="sp-deck-line">{line}</span>
-                  ))}
-                </span>
-              )}
+              <span className="sp-deck-lines">
+                {deckLines(h.context).map((line, k) => (
+                  <span key={k} className="sp-deck-line">{line}</span>
+                ))}
+              </span>
               {!photo && <PaperGraphic post={h} />}
               <FillBody>{leadFit.take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
               <span className="sp-byline">{kstDateTimeLabel(h.published_at) ?? h.date.replaceAll('-', '.')}</span>
@@ -402,16 +398,15 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               <Link href={hHref!} prefetch className="sp-photo">
                 <span data-hero-img className="sp-photo-img sp-ht">
                   <Image src={photo} alt={paperHeadline(h.headline)} fill loading={variant === 'home' ? 'eager' : undefined} sizes="(max-width: 900px) 100vw, 560px"
-                    onLoad={(e) => { e.currentTarget.toggleAttribute('data-small', e.currentTarget.naturalWidth < SMALL_IMAGE); }}
                     style={{ objectFit: 'cover', objectPosition: 'center' }} />
-                  {!homePaper && <PhotoFormats href={hHref!} formats={lensFormats(h)} />}
+                  <PhotoFormats href={hHref!} formats={lensFormats(h)} />
                 </span>
-                {!homePaper && <PaperGraphic post={h} />}
+                <PaperGraphic post={h} />
                 <ArticlePending />
               </Link>
             )}
           </div>
-          {!homePaper && secondStories}
+          {secondStories}
         </div>
 
         <div className="sp-side">
@@ -428,22 +423,16 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
               )}
               <PaperGraphic post={sideTop} />
               {sideTop.context && <span className="sp-side-deck">{sideTop.context.replace(/■/g, ' ').trim()}</span>}
-              {/* 홈은 두 단의 바닥선을 맞춘다 — 글을 넉넉히 주고 왼쪽 단과 맞는 줄에서 끊는다(HomePaper.module.css). */}
-              {homePaper ? (
-                <FillBody>{fitParas(bodySentences(sideTop), FIT.second).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}</FillBody>
-              ) : (
-                <span className="sp-body">
-                  {fitParas(bodySentences(sideTop), sidePhoto ? FIT.sidePhoto : FIT.sideNoPhoto).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
-                </span>
-              )}
+              <span className="sp-body">
+                {fitParas(bodySentences(sideTop), sidePhoto ? FIT.sidePhoto : FIT.sideNoPhoto).take.map((t, k) => <span key={k} className="sp-p">{t}</span>)}
+              </span>
               <span className="sp-byline">{kstDateTimeLabel(sideTop.published_at) ?? sideTop.date.replaceAll('-', '.')}</span>
               <ArticlePending />
             </Link>
           )}
-          {/* ⑤ 타임머신(지난 지면에만) — 오른쪽 단 아래 빈 곳에 같은 날짜의 10·20·30년 전 서울경제 1면. */}
-          {!homePaper && <PaperTimeMachine date={h.date} colors={PAPER} />}
+          {/* ⑤ 타임머신 — 오른쪽 단 아래 빈 곳에 같은 날짜의 10·20·30년 전 서울경제 1면. */}
+          <PaperTimeMachine date={h.date} colors={PAPER} />
         </div>
-        {homePaper && secondStories}
       </div>
     );
   };
@@ -681,10 +670,8 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
         .lz-issue [data-hero-img] img { transition: transform .5s cubic-bezier(.22,.8,.22,1); }
         .lz-issue:hover [data-hero-img] img { transform: scale(1.03); }
         ${LOOKS[look].css?.(PAPER) ?? ''}
-        /* 휴대폰과 작은 태블릿은 오늘의 기사부터 읽고 아래에서 에디터 요약을 펼친다. */
         @media screen and (max-width: 899px) {
           .lz-home .lz-np { display:none; }
-          .lz-home .lz-paper { display:flex; flex-direction:column; reading-flow:flex-visual; }
           .lz-home .lz-mast { padding:1px 0; gap:4px; }
           .lz-home .lz-mast > :last-child { gap:0 !important; }
           .lz-home .lz-kick { font-size:clamp(12px, 3.75vw, 15px); letter-spacing:-.035em; }
@@ -698,7 +685,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           .lz-home .sp-photo .lv-slip { padding:2px 4px; }
           .lz-home .sp-photo .lv-words { border:0; padding:0; }
           .lz-home .sp-photo .lv-words > span { width:44px; height:44px; color:#fff; }
-          .lz-home .pt { order:1; margin:24px 0 0; border-top:2px solid ${PAPER.rule}; }
           .lz-home .pt-head { min-height:44px; }
         }
         @media screen and (max-width: 639px) {
@@ -724,7 +710,6 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
       <div
         id={variant === 'home' ? 'paper' : undefined}
         className={homePaper ? `lz-paper ${styles.front}` : 'lz-paper'}
-        data-rest={restDay ? '' : undefined}
         style={{
           // 지면 — 미색 신문 용지 + 옅은 종이 결. 웹 카드처럼 보이던 둥근 모서리·떠 있는 그림자는 없애고, 바닥에 닿은 얇은 그림자 한 겹만 둔다.
           backgroundColor: PAPER.bg,
@@ -747,9 +732,15 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           )}
           <span className="lz-np-center">
             <span className="lz-np-title">
-              {/* 서울경제 대표 로고 원본(sedaily.com). 장식이라 대체 글은 비운다. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {homePaper && <img src="/sedaily-symbol.png" alt="" width={127} height={228} draggable={false} className={styles.symbol} />}
+              {/* 신문 보는 펭귄 — 제호에 마우스를 올리면 손을 흔든다. 두 그림은 크기와 발 위치가 같아 겹쳐 두고 바꾼다. */}
+              {homePaper && (
+                <span className={styles.penguin}>
+                  {(['read', 'idle'] as const).map((pose) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={pose} src={optimizedImageUrl(`/mascot/${pose}.webp`, 200)} alt="" width={560} height={655} draggable={false} />
+                  ))}
+                </span>
+              )}
               LENS
             </span>
             {!homePaper && <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>}
@@ -766,7 +757,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             {/* 실제 날짜를 제목으로 사용해 날짜를 넘겨도 제목이 맞도록 한다. 화면에는 지면처럼 연도까지 쓴 날짜를 보인다. */}
             <h2 className="lz-kick"><span className="sr-only">{restDay ? fullPaperDate(shownDate) : paperTitle(shownDate)}</span>{homePaper && hero ? <Link href={`/paper/${issueDate}`} prefetch={false} title="지난 지면 보기">{fullPaperDate(shownDate)}</Link> : <span aria-hidden>{fullPaperDate(shownDate)}</span>}</h2>
           </div>
-          {/* 지난 지면 목록 페이지로 이동하는 "전체 보기 →" 링크. /paper는 리다이렉트라 전환 중 빈 화면이 비치므로 지면 날짜로 직접 이동한다. 날짜 이동은 해당 페이지에서 한다. */}
+          {/* 지난 지면 목록 페이지로 이동하는 "전체보기 →" 링크. /paper는 리다이렉트라 전환 중 빈 화면이 비치므로 지면 날짜로 직접 이동한다. 날짜 이동은 해당 페이지에서 한다. */}
           <div className="flex items-center flex-shrink-0" style={{ gap: 6 }}>
             {/* 실제 서울경제 지면의 날짜 띠 오른쪽 창간일 표기 */}
             {!homePaper && <span className="lz-founded" aria-hidden>1960년 8월 1일 창간</span>}
@@ -783,21 +774,13 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             )}
             {headerAction ?? (
               <Link href={issueDate ? `/paper/${issueDate}` : '/paper'} className="lz-mast-link flex-shrink-0">
-                전체 보기 →
+                전체보기 →
                 <ArticlePending />
               </Link>
             )}
           </div>
         </div>
         {variant === 'home' && hero && top?.(shownDate ?? hero.date)}
-        {/* 오늘 지면 한 줄 — 에디터 4명이 각자의 시선으로 오늘 지면에서 한 줄씩(홈의 '1건' 모드 오늘 지면에서만). */}
-        {variant === 'home' && paperMode === 'single' && hero && (
-          <PaperTakes
-            key={paperDate}
-            items={editorItems}
-            hrefOf={(key) => { const a = dayPool.find((x) => x.id === key); return a ? articleHref(a) : null; }}
-          />
-        )}
         {restDay && (
           <p className={styles.rest}>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일은 새 지면이 없어요. {restDay.fresh ? '종합은 그날 나온 기사, 나머지 면은 최근 지면에서 다시 골랐어요.' : '최근 지면에서 다시 볼 만한 기사를 골랐어요.'}</p>
         )}
@@ -852,6 +835,15 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
           </div>
         </div>
         </>
+        )}
+        {variant === 'home' && hero && below?.(shownDate ?? hero.date)}
+        {/* 오늘 지면 한 줄 — 에디터 4명이 각자의 시선으로 오늘 지면에서 한 줄씩(홈의 '1건' 모드 오늘 지면에서만). */}
+        {variant === 'home' && paperMode === 'single' && hero && (
+          <PaperTakes
+            key={paperDate}
+            items={editorItems}
+            hrefOf={(key) => { const a = dayPool.find((x) => x.id === key); return a ? articleHref(a) : null; }}
+          />
         )}
       </div>
 

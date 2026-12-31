@@ -106,6 +106,8 @@ export function CategoryHoverMenu({ onSelect }: { onSelect: () => void }) {
             </ul>
           </section>
         ))}
+        {/* 기사 분류와 서비스를 나누는 선 */}
+        <span className={styles.divider} aria-hidden />
         {SERVICE_MENU.map(({ key, label, href, document, subs }) => (
           <section key={key} aria-label={label}>
             <MenuLink className={styles.title} href={href} document={document} onClick={onSelect}>{label}</MenuLink>

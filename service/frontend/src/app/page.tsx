@@ -1,4 +1,4 @@
-import { fetchFeed } from '@/features/living-economy/server/feeds';
+import { fetchHomeLiving } from '@/features/living-economy/server/feeds';
 import { FeedPage } from "@/widgets/FeedPage";
 import { fetchLensPosts, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
@@ -61,7 +61,7 @@ export default async function HomePage() {
     // 100건은 LensPreviewSection의 클라이언트 조회와 같은 캐시 키(lens:100)다.
     fetchLensPosts(100),
     fetchCmsPosts('letters', undefined, 100),
-    fetchFeed('living'),
+    fetchHomeLiving(),
     homeDayCards(),
   ]);
   // "최신 뉴스" 그리드에도 lens("4가지 시선") 글을 섞는다. 그리드가 letters 채널만 보면 letters 발행이 뜸해질 때 그리드가 낡은 채로 남는다.

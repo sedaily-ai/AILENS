@@ -54,7 +54,8 @@ function flattenIssue(event: React.PointerEvent<HTMLAnchorElement>) {
   event.currentTarget.style.removeProperty('--turn-y');
 }
 
-export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg: string; ink: string; inkSoft: string; meta: string; rule: string; hair: string; photoBg: string } }) {
+/** colors는 날짜 다이얼의 색이다. 없으면 카드 뽑기만 보여 준다(홈의 '그 시절 이야기' 옆). */
+export function PaperTimeMachine({ date, colors }: { date: string; colors?: { bg: string; ink: string; inkSoft: string; meta: string; rule: string; hair: string; photoBg: string } }) {
   /** 다이얼이 가리키는 날(굴리는 즉시)과 지면을 불러올 날(멈추고 잠깐 뒤 따라옴). */
   const [sel, setSel] = useState(() => yearsAgo(date, 10));
   const [shown, setShown] = useState(sel);
@@ -136,7 +137,7 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
   const action = noImage ? '그날의 기록 보기' : '그날의 신문 펼치기';
 
   return (
-    <section ref={stage} data-era={era}
+    <section ref={stage} data-era={era} data-cards-only={!colors || undefined}
       className={`ptm ${styles.archive}`} aria-label="타임머신 — 지난 서울경제 1면">
       <div className={styles.stage} data-drawn={!!drawn || undefined}>
         <span className={styles.scene} aria-hidden><ArchiveSky era={era} /></span>
@@ -177,6 +178,7 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
           </Link>
         )}
       </div>
+      {colors && <>
       <div className={styles.tabs} role="group" aria-label="몇 년 전">
         {OFFSETS.map((offset) => {
           const iso = yearsAgo(date, offset);
@@ -208,6 +210,7 @@ export function PaperTimeMachine({ date, colors }: { date: string; colors: { bg:
         <track kind="captions" src="/films/time-ko.vtt" srcLang="ko" label="한국어" />
         <a href="/films/time.mp4">영상 파일 열기</a>
       </video>
+      </>}
       {birthdayOpen && <BirthEditionDialog home={null} onClose={() => setBirthdayOpen(false)} />}
     </section>
   );

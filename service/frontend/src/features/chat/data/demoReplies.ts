@@ -12,8 +12,6 @@ export type DemoReply = {
   /** 에이전트 경로에서만: 실제로 실행한 도구 요약("원인 검색 · 4건")과 답에 반영한 각도·아직 안 본 각도. */
   steps?: string[];
   angles?: { covered: AngleItem[]; remaining: AngleItem[] };
-  /** 로그인하지 않은 방문자에게만: 서버가 센 남은 무료 질문 수. */
-  guestRemaining?: number;
 };
 
 export const DEMO_REPLIES: Record<string, DemoReply> = {

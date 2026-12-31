@@ -1,0 +1,49 @@
+.root { margin: 26px 0 0; padding: 14px 0 0; border-top: 1px solid #d2cfc5; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.head h2 { color: #1c1a17; font-size: 20px; font-weight: 750; line-height: 1.35; letter-spacing: -.04em; }
+.head a { padding: 8px 0; color: #194975; font-size: 13px; font-weight: 700; letter-spacing: -.025em; }
+.head a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.columns { display: grid; gap: 16px; }
+.columns ul { margin: 0; padding: 0 20px 14px; border: 1px solid #dedbd2; border-radius: 10px; overflow: hidden; background: #fff; list-style: none; }
+.columns li + li { margin-top: 13px; padding-top: 12px; border-top: 1px solid #dedbd2; }
+.columns a { display: block; color: inherit; }
+.photo { position: relative; display: block; aspect-ratio: 16 / 9; margin: 0 -20px 13px; overflow: hidden; background: #e6e3da; }
+.photo img { object-fit: cover; }
+.columns h3 {
+  color: #1c1a17;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 25px;
+  letter-spacing: -.035em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.columns a:hover h3 { color: #1f4e84; }
+/* 카드마다 구분선 높이가 같도록 줄 수를 고정한다. 첫 이야기는 제목과 본문을 합쳐 네 줄(제목이 두 줄이면 본문이 두 줄), 아래 이야기 제목은 한 줄. */
+.lead { display: -webkit-box; height: 100px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.lead > span { display: block; }
+.columns li + li h3 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.columns p {
+  color: #514d45;
+  font-size: 15px;
+  line-height: 25px;
+  letter-spacing: -.02em;
+}
+.meta { display: flex; gap: 8px; margin-top: 5px; color: #6b675f; font-size: 13px; }
+.meta b { color: #3a3731; font-weight: 600; }
+.root a:focus-visible { outline: 2px solid #194975; outline-offset: 3px; border-radius: 6px; }
+@media (min-width: 768px) {
+  .columns { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+}
+.deck { display: grid; margin-top: 16px; }
+@media (min-width: 1100px) {
+  /* 이야기 카드 세 장과 타로 카드 칸이 같은 폭, 같은 높이로 한 줄에 선다. */
+  .root { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 18px; }
+  .head { grid-column: 1 / -1; }
+  .columns { grid-column: span 3; gap: 18px; }
+  .columns ul { padding-inline: 16px; }
+  .photo { margin-inline: -16px; }
+  .deck { margin-top: 0; }
+  /* 세로로 긴 칸이라 카드를 조금 내려 놓는다. */
+  .deck [inert], .deck div:has(> h3) { top: 68px; }
+}

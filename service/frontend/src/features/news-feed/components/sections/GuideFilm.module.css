@@ -1,5 +1,17 @@
-.film { position: relative; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #eef1f8; }
+.film { position: relative; min-width: 0; aspect-ratio: 16 / 9; border: 1px solid #e2e6ec; overflow: hidden; background: #eef1f8; }
 .film video { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+/* 영상이 두 편임을 알 수 있게 화살표와 '1 / 2'를 늘 보여 준다. 세로 가운데는 아래 조작 막대를 뺀 그림 기준. */
+.turn { position: absolute; top: calc(50% - 22px); display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #ffffff59; border-radius: 50%; background: #1d2433a6; color: #fff; translate: 0 -50%; cursor: pointer; transition: background-color .15s; }
+.turn:hover { background: #1d2433e6; }
+.turn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.prev { left: 14px; }
+.next { right: 14px; }
+.count { position: absolute; top: 12px; right: 14px; padding: 2px 10px; border-radius: 99px; background: #1d2433a6; color: #fff; font-size: 12px; font-weight: 650; line-height: 1.6; font-variant-numeric: tabular-nums; pointer-events: none; }
+@media (max-width: 640px) {
+  .prev { left: 8px; }
+  .next { right: 8px; }
+  .count { top: 8px; right: 8px; }
+}
 .bar {
   position: absolute;
   inset: auto 0 0;
@@ -31,7 +43,7 @@
 .bar input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; opacity: 0; }
 .bar input:is(:hover, :focus-visible)::-webkit-slider-thumb { opacity: 1; }
 .bar input:is(:hover, :focus-visible)::-moz-range-thumb { opacity: 1; }
-.film:fullscreen { aspect-ratio: auto; background: #000; }
+.film:fullscreen { aspect-ratio: auto; border: 0; background: #000; }
 .film:fullscreen video { object-fit: contain; }
 @media (hover: none) and (pointer: coarse) {
   .bar { height: 58px; padding: 0 6px 14px; }

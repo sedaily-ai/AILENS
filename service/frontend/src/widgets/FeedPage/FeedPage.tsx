@@ -10,14 +10,16 @@ import { SearchOverlay } from "@/shared/ui/search/SearchOverlay";
 import { Header } from "@/widgets/Header";
 
 // Feature Tab Components
-import { NewsFeedTab, type DayCards } from "@/features/news-feed";
+import { NewsFeedTab, pickSection, type DayCards } from "@/features/news-feed";
 import { SkyBackdrop } from "@/features/onboarding";
 import { HomePreview, useHomePreview } from "./HomePreview";
+import { NewsTasteBanner } from "./NewsTasteBanner";
+import { SeoulBanner } from "./SeoulBanner";
 import { useDayCards } from "./useDayCards";
 import type { RestDay } from "@/shared/lib/content/homeEdition";
 import { buildHeaderTabs } from "@/shared/lib/headerTabs";
 
-// 질문창·뉴스 습관 투표·오늘의 1면 카드 묶음. 2026-12-29 홈에서 뺐고(사용자 결정) 로컬 시안(HomePreview)에서만 쓴다.
+// 질문창·뉴스 습관 투표·오늘의 1면 카드 묶음. 2026-12-29 홈에서 뺐고(사용자 결정) 로컬 시안(HomePreview)에서만 쓴다. 설문만은 2026-12-31 홈 배너의 팝업(NewsTasteBanner)으로 돌아왔다.
 const HomeIntro = dynamic(() => import("./HomeIntro").then((m) => m.HomeIntro));
 
 interface Props {
@@ -111,6 +113,7 @@ export function FeedPage({
           <NewsFeedTab
             living={living}
             topBanner={preview}
+            banners={<><SeoulBanner /><NewsTasteBanner top={pickSection(initialLensPosts ?? [], 0)[0] ?? null} /></>}
             selectedGroup={selectedGroup}
             onMbtiChange={onMbtiChange}
             initialLensPosts={initialLensPosts}

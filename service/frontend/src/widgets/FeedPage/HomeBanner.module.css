@@ -1,0 +1,39 @@
+/* 홈 영상 옆 배너 두 개(서울·설문)가 함께 쓰는 모양. 글은 하늘 자리에 한 줄로 두고, 배경 그림은 오른쪽 아래에 맞춰 화면이 넓어지면 왼쪽이 더 보인다. */
+.banner {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  height: 88px;
+  padding: 0 14px 0 16px;
+  border: 0;
+  border-radius: 28px;
+  overflow: hidden;
+  color: #234a9a;
+  text-align: left;
+  cursor: pointer;
+}
+.joseon { background-color: #fff0d6; }
+.arctic { background-color: #d9eaff; }
+/* 연과 빙하의 움직임은 그림(svg) 안에 있다. */
+.scene { z-index: -1; object-fit: cover; object-position: right bottom; }
+.banner:focus-visible { outline: 2px solid #194975; outline-offset: 3px; }
+/* 발이 배너 아래로 살짝 잘려 배너 안에 서 있는 것처럼 보인다. */
+.penguin { display: grid; flex: none; align-self: flex-end; justify-items: center; width: 98px; height: 84px; }
+.text { padding-top: 9px; font-size: 21.5px; font-weight: 800; line-height: 1.35; letter-spacing: -.045em; white-space: nowrap; }
+.banner:hover .text { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+@media (max-width: 420px) {
+  .banner { gap: 4px; padding-inline: 10px; }
+  .text { font-size: clamp(14px, 4.6vw, 18px); }
+}
+/* 좁은 PC 화면은 영상이 낮아 배너도 낮춘다. 펭귄은 머리부터 보이고 아래가 잘린다. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .banner { height: 63px; border-radius: 22px; }
+  .penguin { align-self: flex-start; margin-top: 3px; }
+  .text { padding-top: 6px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .penguin { transition: transform .25s ease; transform-origin: 50% 100%; }
+  .banner:hover .penguin { transform: rotate(-3deg); }
+}

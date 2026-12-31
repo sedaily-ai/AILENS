@@ -73,8 +73,8 @@ const HEADER_CSS = `
      PC는 68(서울경제) + 54(메뉴 줄) + 1(선) = 123px, 모바일·태블릿은 52 + 56 + 1 = 109px. 높이를 바꿀 때는 두 값과 .hdr-row를 함께 고친다. */
   :root { --hdr-brand: 68px; --hdr-mast: 66px; }
   .hdr-mast { position: relative; display: flex; align-items: flex-end; justify-content: center; height: var(--hdr-brand); }
-  .hdr-mast a { display: flex; align-items: flex-end; height: 100%; padding: 0 12px 13px; }
-  .hdr-mast a:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -2px; border-radius: 6px; }
+  .hdr-mast > a { display: flex; align-items: flex-end; height: 100%; padding: 0 12px 13px; }
+  .hdr-mast > a:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -2px; border-radius: 6px; }
   .hdr-mast img { width: auto; height: 31px; }
   /* 로고 줄 오른쪽 끝: (홈이 아니면) 검색창과 로그인. 가운데 로고를 밀지 않게 띄워 둔다. */
   .hdr-tools { position: absolute; inset: 0; margin-inline: auto; padding: 16px clamp(24px, 3.5vw, 44px) 0; align-items: center; justify-content: flex-end; gap: 20px; pointer-events: none; }
@@ -91,7 +91,6 @@ const HEADER_CSS = `
   .hdr-sep { flex: none; align-self: center; width: 1px; height: 14px; background: #d3cbb9; }
   /* 분류와 서비스 사이는 진한 선으로 나눈다. */
   .hdr-sep.is-section { width: 2px; height: 16px; background: ${HEADER_INK}; }
-  .hdr-nav .hdr-ico, .hdr-nav .hdr-letter { display: none; }
   @media (max-width: 1259.98px) { .hdr-nav { --tab-pad: 8px; } }
   .hdr-when-wide { display: flex; }
   .hdr-when-compact { display: none; }
@@ -133,6 +132,7 @@ const HEADER_CSS = `
   .hdr-ink.is-moving { transition: opacity .2s ease, transform .42s cubic-bezier(.2,.9,.25,1.08), width .42s cubic-bezier(.2,.9,.25,1.08); }
   /* 탭 아이콘마다 다른 짧은 움직임(마우스를 올릴 때 한 번). */
   .hdr-ico { transform-origin: 50% 80%; }
+  .hdr-tab:hover .hdr-ico[data-k="letter"] { animation: hdrWaddle .75s ease-in-out; }
   .hdr-tab:hover .hdr-ico[data-k="timemachine"] { animation: hdrRewind .7s cubic-bezier(.3,.7,.3,1); }
   .hdr-tab:hover .hdr-ico[data-k="character-chat"] { animation: hdrWaddle .75s ease-in-out; }
   .hdr-tab:hover .hdr-ico[data-k="mylens"] { animation: hdrHop .8s cubic-bezier(.3,.7,.3,1); }
@@ -150,85 +150,9 @@ const HEADER_CSS = `
     .hdr-nav .hdr-tab:active { transform: none; }
   }
   .hdr-logo { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: .04em; color: ${HEADER_INK}; }
+  .hdr-symbol { width: auto; height: 24px; }
   .hdr-logo:hover { color: ${HEADER_ACCENT}; }
 `;
-
-// "레터" 전용 손그림 아이콘: 크림색 편지지 + 빨간 우체통. 탭에 마우스를 올리면(부모 TAB_BASE의 group-hover) 한 편의 짧은 연출이 나온다:
-// 편지가 살짝 움츠렸다가 → 곡선으로 날아가 → 우체통 뚜껑이 열리고 → 편지가 들어가며 → 우체통이 눌렸다 돌아오고 → 깃발이 튀어 오르며 작은 반짝임이 터진다(약 1.25초). 마우스를 떼면 편지가 다시 나타난다.
-// 손그림 스트로크 톤(검정 라인, 그라데이션 없음)이고, 색은 따뜻한 크림·코랄·빨강·노랑만 쓴다. 외부 라이브러리 없이 CSS 키프레임만 쓴다.
-const LETTER_ICON_CSS = `
-  .lt-mb-env, .lt-mb-lid, .lt-mb-box, .lt-mb-flag, .lt-mb-spark { transform-box: fill-box; }
-  .lt-mb-env { transform-origin: center; transform: rotate(-5deg); animation: lt-env-back .5s cubic-bezier(.3,1.3,.5,1); }
-  .lt-mb-lid { transform-origin: 0% 50%; }
-  .lt-mb-box { transform-origin: 50% 100%; }
-  .lt-mb-flag { transform-origin: 0% 100%; transform: rotate(62deg); animation: lt-flag-back .35s ease-in; }
-  .lt-mb-spark { transform-origin: center; opacity: 0; }
-  .group:hover .lt-mb-env { animation: lt-env-go 1.25s cubic-bezier(.45,.05,.35,1) forwards; }
-  .group:hover .lt-mb-lid { animation: lt-lid 1.25s ease-in-out; }
-  .group:hover .lt-mb-box { animation: lt-box 1.25s ease-out; }
-  .group:hover .lt-mb-flag { animation: lt-flag 1.25s cubic-bezier(.3,1.5,.5,1) forwards; }
-  .group:hover .lt-mb-spark { animation: lt-spark 1.25s ease-out; }
-  @keyframes lt-env-back { 0% { opacity: 0; transform: translate(6px,-2px) rotate(-5deg) scale(.6); } 100% { opacity: 1; transform: rotate(-5deg); } }
-  @keyframes lt-env-go {
-    0% { transform: translate(0,0) rotate(-5deg) scale(1); opacity: 1; }
-    12% { transform: translate(-1.6px,1.2px) rotate(-12deg) scale(1); }
-    40% { transform: translate(10px,-9px) rotate(-18deg) scale(.95); }
-    66% { transform: translate(22px,-8px) rotate(-8deg) scale(.8); }
-    82% { transform: translate(25px,-1px) rotate(0deg) scale(.62); opacity: 1; }
-    96% { transform: translate(25px,5px) rotate(0deg) scale(.5); opacity: 0; }
-    100% { transform: translate(25px,5px) rotate(0deg) scale(.5); opacity: 0; }
-  }
-  @keyframes lt-lid { 0%, 28% { transform: rotate(0deg); } 42%, 80% { transform: rotate(-72deg); } 90% { transform: rotate(5deg); } 100% { transform: rotate(0deg); } }
-  @keyframes lt-box { 0%, 84% { transform: scale(1,1); } 88% { transform: scale(1.08,.9); } 94% { transform: scale(.97,1.04); } 100% { transform: scale(1,1); } }
-  @keyframes lt-flag-back { 0% { transform: rotate(0deg); } 100% { transform: rotate(62deg); } }
-  @keyframes lt-flag { 0%, 84% { transform: rotate(62deg); } 92% { transform: rotate(-14deg); } 100% { transform: rotate(0deg); } }
-  @keyframes lt-spark { 0%, 84% { opacity: 0; transform: scale(.2); } 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
-  @media (prefers-reduced-motion: reduce) {
-    .lt-mb-env, .lt-mb-flag { animation: none !important; }
-    .group:hover .lt-mb-env, .group:hover .lt-mb-lid, .group:hover .lt-mb-box, .group:hover .lt-mb-flag, .group:hover .lt-mb-spark { animation: none !important; }
-  }
-`;
-function LetterMailboxIcon({ className }: { className?: string }) {
-  const ink = '#1a1a1a';
-  const red = '#e8604c';
-  return (
-    <>
-      <style>{LETTER_ICON_CSS}</style>
-      <svg viewBox="0 0 50 28" fill="none" className={className} aria-hidden>
-        {/* 편지지(우체통 뒤에 그려서, 다가가면 우체통에 가려지며 들어가는 것처럼 보인다) */}
-        <g className="lt-mb-env">
-          <path d="M3 9.2 Q12 8.2 21 9 L20.6 22 Q12 22.9 3.4 22.2 Z" fill="#fff3d4" stroke={ink} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-          <path d="M3.5 9.7 Q12 17.4 20.5 9.5" stroke="#e8735a" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M3.6 21.8 L10 15.6 M20.4 21.6 L14 15.6" stroke={ink} strokeWidth={0.9} strokeLinecap="round" opacity={0.45} />
-          <circle cx="12" cy="15.6" r="1.9" fill="#e8735a" />
-          <path d="M11.3 15 Q11.6 14.5 12.2 14.4" stroke="#fff" strokeWidth={0.7} strokeLinecap="round" opacity={0.85} />
-        </g>
-        {/* 우체통 */}
-        <g className="lt-mb-box">
-          <ellipse cx="37.6" cy="26.3" rx="8.6" ry="1.2" fill={ink} opacity={0.12} />
-          <path d="M33.6 23 V26 M42.2 23 V26" stroke={ink} strokeWidth={1.5} strokeLinecap="round" />
-          <path d="M30.2 23.4 L30 12 Q30 6.6 37.6 6.6 Q45.2 6.6 45 12 L44.8 23.4 Z" fill={red} stroke={ink} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-          <path d="M41.2 7.3 Q44.8 8.3 45 12 L44.8 23.2 H41.4 Z" fill="#c9422f" />
-          <path d="M32.4 10.6 Q32.6 8.6 34.4 7.9" stroke="#fff" strokeWidth={1} strokeLinecap="round" opacity={0.8} />
-          <path d="M32.4 13 Q37.6 12 42.8 13 L42.8 14.7 Q37.6 13.7 32.4 14.7 Z" fill={ink} />
-          <g className="lt-mb-lid">
-            <path d="M31.8 12.5 Q37.6 11.3 43.4 12.5 L43.4 15 Q37.6 13.8 31.8 15 Z" fill="#f08472" stroke={ink} strokeWidth={1.3} strokeLinejoin="round" />
-          </g>
-          <path d="M33.4 17.6 H41.8 V21 H33.4 Z" fill="#fff3d4" stroke={ink} strokeWidth={1} strokeLinejoin="round" />
-          <path d="M35.2 19.3 H40" stroke="#e8735a" strokeWidth={1} strokeLinecap="round" />
-          <path d="M29 23.7 Q37.5 24.3 46 23.7" stroke={ink} strokeWidth={1.5} strokeLinecap="round" />
-        </g>
-        <g className="lt-mb-flag">
-          <path d="M45 14.8 L48.4 15 L48.3 10.8 L45 11.2" fill="#f6c453" stroke={ink} strokeWidth={1.2} strokeLinejoin="round" strokeLinecap="round" />
-        </g>
-        {/* 투입 직후 터지는 작은 반짝임 */}
-        <g className="lt-mb-spark">
-          <path d="M37.6 2.2 V4.4 M33.4 3.4 L34.7 5 M41.8 3.4 L40.5 5" stroke="#f6c453" strokeWidth={1.4} strokeLinecap="round" />
-        </g>
-      </svg>
-    </>
-  );
-}
 
 const INK_FROM_KEY = 'hdr-ink-from';
 
@@ -359,7 +283,6 @@ function TabLabel({ tab }: { tab: HeaderTab }) {
           <path d="M4 2h6v6M10 2 3 9" />
         </svg>
       )}
-      {tab.key === 'letter' && <LetterMailboxIcon className="hdr-letter w-[40px] h-[22px] flex-shrink-0 -mt-px" />}
     </span>
   );
 }
@@ -562,6 +485,9 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
         <div className="hdr-row flex items-center">
           <Link href="/" className={logoCls}>
             {/* 2026-12-16 — 'AI' 표기와 Beta 딱지를 떼고 제호를 LENS로 통일(사용자 결정). */}
+            {/* 서울경제 대표 로고 원본(sedaily.com). 바로 옆 글자가 이름이라 대체 글은 비운다. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/sedaily-symbol.png" alt="" width={127} height={228} draggable={false} className="hdr-symbol" />
             <span>LENS</span>
           </Link>
 

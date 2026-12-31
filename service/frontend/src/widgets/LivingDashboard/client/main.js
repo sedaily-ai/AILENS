@@ -182,6 +182,11 @@ const mailLink = new URLSearchParams(location.search).get('settings') === 'email
 initAccount().then(() => {
   if (mailLink && !$('dialog').open) mailSettings();
 });
+// 홈 '오늘의 숫자' 칸에서 오면 그 브리핑을 바로 연다.
+if (new URLSearchParams(location.search).get('brief') === 'stock') {
+  history.replaceState(null, '', '/mylens#home');
+  openBrief('stock');
+}
 if (new URLSearchParams(location.search).get('login') === 'failed') {
   history.replaceState(null, '', '/mylens#home');
   showToast('로그인을 마치지 못했어요. 로그인 버튼을 눌러 다시 시도해 주세요.');

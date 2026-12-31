@@ -41,23 +41,6 @@ export function FrontStory({ post, format, href, onOpen }: { post: CmsLens; form
   );
 }
 
-/** 톱기사 제목 아래의 형식 줄. */
-export function FormatLinks({ href, formats }: { href: string; formats: string[] }) {
-  const have = FORMATS.filter((f) => formats.includes(f.label));
-  if (!have.length) return null;
-  return (
-    <nav className={styles.formats} aria-label="이 기사 보기">
-      <span aria-hidden>이 기사 보기</span>
-      {have.map((f) => (
-        <Link key={f.id} href={formatHref(href, f.id)}>
-          <svg viewBox="0 0 24 24" aria-hidden>{f.icon}</svg>
-          {f.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 /** 기사 사진 위의 형식 아이콘. 사진이 이미 기사 링크 안에 있어 링크를 겹쳐 쓸 수 없으므로 직접 이동한다. */
 export function PhotoFormats({ href, formats, quiet = false }: { href: string; formats: string[]; quiet?: boolean }) {
   const router = useRouter();

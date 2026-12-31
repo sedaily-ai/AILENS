@@ -16,8 +16,6 @@ export type ChatTurnInput = {
   prevEvidence?: DemoEvidence[];
   /** 읽고 있는 기사. 보내면 서버가 그 기사를 근거 1순위로 고정한다. */
   story?: { id: string; title: string };
-  /** 로그인하지 않은 방문자의 기기 값. 보내면 서버가 이 값으로 무료 질문 횟수를 센다(AI LENS 창에서만 쓴다). */
-  guestId?: string;
 };
 
 export interface ChatClient {
@@ -57,35 +55,20 @@ const LOGIN_REPLY: DemoReply = {
   chips: [],
 };
 
-const GUEST_LOGIN_REPLY: DemoReply = {
-  text: '로그인하시면 이어서 답해 드려요.',
-  notice: '로그인 필요 · 로그인 후 다시 물어봐 주세요.',
-  chips: [],
-};
-
-/** 로그인 없이 보낸 질문이 401을 받았을 때. 횟수를 다 쓴 경우에만 서버가 guest_remaining: 0 을 준다. */
-async function guestLoginReply(res: Response): Promise<DemoReply> {
-  const data = (await res.json().catch(() => null)) as { guest_remaining?: number } | null;
-  return data?.guest_remaining === 0
-    ? { ...GUEST_LOGIN_REPLY, text: '무료 질문을 모두 쓰셨어요. 로그인하시면 이어서 답해 드려요.', guestRemaining: 0 }
-    : GUEST_LOGIN_REPLY;
-}
-
 export const httpChatClient: ChatClient = {
-  send: async ({ text, history, prevEvidence, story, guestId }) => {
+  send: async ({ text, history, prevEvidence, story }) => {
     try {
       const res = await authFetch(`${CMS_API_URL}/api/v2/lens-chat`, {
         method: 'POST',
-        requireAuth: !guestId,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, history, prev_evidence: prevEvidence, ...(story && { story_id: story.id, story_title: story.title }), ...(guestId && { guest_id: guestId }) }),
+        body: JSON.stringify({ message: text, history, prev_evidence: prevEvidence, ...(story && { story_id: story.id, story_title: story.title }) }),
       });
-      if (res.status === 401) return guestId ? guestLoginReply(res) : LOGIN_REPLY;
+      if (res.status === 401) return LOGIN_REPLY;
       if (res.status === 429) return BUSY_REPLY;
       if (!res.ok) return FAILURE_REPLY;
-      const data = (await res.json()) as Partial<DemoReply> & { guest_remaining?: number };
+      const data = (await res.json()) as Partial<DemoReply>;
       if (typeof data.text !== 'string') return FAILURE_REPLY;
-      return { text: data.text, evidence: data.evidence, notice: data.notice, chips: data.chips ?? [], steps: data.steps, angles: data.angles, guestRemaining: data.guest_remaining };
+      return { text: data.text, evidence: data.evidence, notice: data.notice, chips: data.chips ?? [], steps: data.steps, angles: data.angles };
     } catch (e) {
       return e instanceof NotSignedInError ? LOGIN_REPLY : FAILURE_REPLY;
     }

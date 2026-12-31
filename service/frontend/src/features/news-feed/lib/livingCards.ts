@@ -70,3 +70,13 @@ export function chartPoints(row: Reading | null, chart: LivingCard['chart']): Po
   const last = points.filter(p=>p.value !== null).at(-1);
   return last && last.date === row.observed && last.value === Number(row.value.replaceAll(',','')) ? points : [];
 }
+
+export interface Profit { change: number; year: number; quarter: number; amounts: [number, number] | null }
+
+/** '오늘의 숫자' 칸 — NAVER 최근 분기 영업이익의 전년 동기 대비 증감률. */
+export function profitOf(feed: unknown): Profit | null {
+  const row = feed && typeof feed === 'object' ? (feed as { profit?: Partial<Profit> }).profit : null;
+  if (!row || !Number.isFinite(row.change) || !Number.isInteger(row.year) || !Number.isInteger(row.quarter)) return null;
+  const amounts = Array.isArray(row.amounts) && row.amounts.length === 2 && row.amounts.every((n) => Number.isFinite(n) && n > 0) ? row.amounts : null;
+  return { change: row.change!, year: row.year!, quarter: row.quarter!, amounts };
+}

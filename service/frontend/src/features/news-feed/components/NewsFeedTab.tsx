@@ -8,6 +8,7 @@ import { LatestGridSection } from "./sections/LatestGridSection";
 import type { ReactNode } from "react";
 import type { DayCards } from "../lib/dayCard";
 import type { RestDay } from "@/shared/lib/content/homeEdition";
+import { HomeStories } from "./sections/HomeStories";
 import { HomeTop } from "./sections/HomeTop";
 import { LivingSlot } from "./sections/LivingSlot";
 import { RecoverHomeFeed } from "./RecoverHomeFeed";
@@ -31,6 +32,8 @@ interface Props {
   homeIntro?: ReactNode;
   // 본문 칼럼(gridColumn:1) 맨 위, 히어로 캐러셀 위에 얹는 배너 슬롯. sidebar와 같은 이유로 렌더된 엘리먼트를 받는다.
   topBanner?: ReactNode;
+  /** 소개 영상 옆 배너들(서울 이야기, 뉴스 습관 설문). 설문과 펭귄은 onboarding에 있어 FeedPage가 넘긴다. */
+  banners?: ReactNode;
 }
 
 export function NewsFeedTab({
@@ -42,10 +45,13 @@ export function NewsFeedTab({
   sidebar,
   homeIntro,
   topBanner,
+  banners,
 }: Props) {
 
   const archiveItems = initialArchiveItems ?? [];
-  const top = (date: string) => <><HomeTop date={date} dayCards={dayCards} /><LivingSlot feed={living} /></>;
+  const line = <hr className="mt-[26px] mb-[14px] border-0 border-t border-[#d2cfc5]" />;
+  const top = (date: string) => <><HomeTop date={date} banners={banners} />{line}</>;
+  const below = (date: string) => <>{line}<LivingSlot feed={living} />{dayCards && <HomeStories key={dayCards.day} date={date} columns={dayCards.columns} />}</>;
 
   // 배경은 FeedPage의 SkyBackdrop이 칠한다. 여기는 투명으로 둔다.
   return (
@@ -70,17 +76,17 @@ export function NewsFeedTab({
             {topBanner}
 
             {/*
-               홈은 2026-12-16부터 오늘의 지면만 둔다. 2026-12-30부터 소개 영상·생일 신문·생활경제도 지면 안(top)에 싣는다 — 그 아래 최신 뉴스 그리드·카테고리·타임머신·웹툰·영상·오디오·게임 섹션은 모두 뺐다(사용자 요청 "최신 뉴스 아래부터 다 삭제").
+               홈은 2026-12-16부터 오늘의 지면만 둔다. 2026-12-30부터 소개 영상·생일 신문·생활경제도 지면 안(top·below)에 싣는다 — 그 아래 최신 뉴스 그리드·카테고리·타임머신·웹툰·영상·오디오·게임 섹션은 모두 뺐다(사용자 요청 "최신 뉴스 아래부터 다 삭제").
                지면 데이터가 없는 날만 예전 최신 뉴스 그리드로 대신한다(홈이 비지 않게).
              */}
             {initialLensPosts?.length ? (
               <div style={{ paddingBottom: 'clamp(36px, 4.4vw, 52px)' }}>
-                <LensPreviewSection initialItems={initialLensPosts} restDay={restDay} intro={homeIntro} top={top} />
+                <LensPreviewSection initialItems={initialLensPosts} restDay={restDay} intro={homeIntro} top={top} below={below} />
               </div>
             ) : archiveItems.length ? (
               <>{homeIntro}<LivingSlot feed={living} /><LatestGridSection items={archiveItems} /></>
             ) : (
-              <RecoverHomeFeed fallback={<LivingSlot feed={living} />} intro={homeIntro} top={top} />
+              <RecoverHomeFeed fallback={<LivingSlot feed={living} />} intro={homeIntro} top={top} below={below} />
             )}
           </div>
 

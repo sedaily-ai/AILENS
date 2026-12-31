@@ -155,7 +155,6 @@ import routes_ops
 import routes_onboarding
 import routes_lens_chat
 import routes_editor_reactions
-import routes_story_views
 
 app.include_router(routes_categories.category_router(_list_cache_get, _list_cache_put))
 app.include_router(routes_admin_posts.router)
@@ -172,4 +171,3 @@ app.include_router(routes_ops.router)
 app.include_router(routes_onboarding.router)
 app.include_router(routes_lens_chat.router)
 app.include_router(routes_editor_reactions.router)
-app.include_router(routes_story_views.router)

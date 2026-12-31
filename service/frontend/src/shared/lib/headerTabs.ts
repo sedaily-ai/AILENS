@@ -67,7 +67,7 @@ export function buildHeaderTabs(active?: HeaderTabKey): HeaderTab[] {
       tier: 'core' as const,
     })),
     // 레터 탭(모아쓰기 레터, 2026-10-09 목업): 분류 탭 바로 뒤에 둔다. 발행 기능이 붙기 전까지 화면 확정용.
-    { key: 'letter', label: '레터', href: '/letter', active: active === 'letter', tier: 'core' as const, section: 'service' as const },
+    { key: 'letter', label: '레터', icon: '/nav/letter.svg', href: '/letter', active: active === 'letter', tier: 'core' as const, section: 'service' as const },
     // 타임머신 탭(2026-11-20): 발행된 타임머신 인터랙티브 콘텐츠 목록(/timemachine). 콘텐츠 정의는 widgets/TimemachinePage/contents.ts.
     { key: 'timemachine', label: '그때 그 시절', icon: '/nav/rewind-paper.svg', href: '/timemachine', active: active === 'timemachine', tier: 'core' as const, section: 'service' as const },
     // 캐릭터 챗(2026-12-21 시안): 에디터 캐릭터와 오늘 지면을 기사 근거로 이야기하는 목적지(/character-chat).

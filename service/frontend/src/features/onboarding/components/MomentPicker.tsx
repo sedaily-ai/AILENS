@@ -207,7 +207,7 @@ function lightCard(event: React.PointerEvent<HTMLDivElement>) {
   button.style.setProperty('--light-y', `${event.clientY - box.top}px`);
 }
 
-export function MomentPicker({ frontStory, birthdayInvite, formatHref, askAs, composerLead, tones, onToneChange }: { frontStory?: (format: number, onOpen: () => void) => ReactNode; birthdayInvite?: (editor: AskAs | undefined) => ReactNode; /** 말투 질문 선택지(없으면 질문 2개로 끝난다). */ tones?: ToneOption[]; /** 말투를 고르면 추천 캐릭터를, 건너뛰면 null 을 알린다. */ onToneChange?: (a: AskAs | null) => void; /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
+export function MomentPicker({ frontStory, birthdayInvite, formatHref, askAs, composerLead, tones, onToneChange, pollOnly = false }: { /** 설문만 보여 준다(홈 배너의 팝업). 인사·질문창·접기 단추가 없고, 배경 하늘은 건드리지 않는다. */ pollOnly?: boolean; frontStory?: (format: number, onOpen: () => void) => ReactNode; birthdayInvite?: (editor: AskAs | undefined) => ReactNode; /** 말투 질문 선택지(없으면 질문 2개로 끝난다). */ tones?: ToneOption[]; /** 말투를 고르면 추천 캐릭터를, 건너뛰면 null 을 알린다. */ onToneChange?: (a: AskAs | null) => void; /** 질문창 왼쪽에 놓을 캐릭터 선택 버튼. */ composerLead?: ReactNode; /** 선택한 캐릭터 — 있으면 질문창과 인사가 그 캐릭터 기준이 된다. */ askAs?: AskAs; /** 형태 i(0~3)로 오늘의 1면을 여는 주소. 없으면 /start로 보낸다. */ formatHref?: (i: number) => string }) {
   const [dist, setDist] = useDistribution();
   const [saved, resetSaved] = useSavedChoice();
   const [pickM, setPickM] = useState<Moment['id'] | null>(null);
@@ -215,18 +215,20 @@ export function MomentPicker({ frontStory, birthdayInvite, formatHref, askAs, co
   const sky = pickM ?? saved?.moment.id ?? null;
   useEffect(() => {
     if (!sky) return;
-    document.documentElement.dataset.sky = sky;
+    // 팝업으로 열린 홈은 배경이 실제 시각을 따른다(SkySync clock). 고른 값은 다른 화면을 위해 기억만 한다.
+    if (!pollOnly) document.documentElement.dataset.sky = sky;
     // 고를 때마다 하늘의 물결 띠가 한 번 크게 일렁이게 a/b를 번갈아 바꾼다(같은 값이면 애니메이션이 다시 시작되지 않는다).
-    document.documentElement.dataset.skyPulse = document.documentElement.dataset.skyPulse === 'a' ? 'b' : 'a';
+    if (!pollOnly) document.documentElement.dataset.skyPulse = document.documentElement.dataset.skyPulse === 'a' ? 'b' : 'a';
     // 기사 상세 등 다른 화면에서도 같은 하늘을 쓰도록 이 기기에 기억한다(SkySync가 읽는다). 홈을 벗어나도 되돌리지 않는다.
     try {
       window.localStorage.setItem(SKY_KEY, sky);
     } catch {
       // 저장소 접근 불가 — 이 화면에서만 적용된다.
     }
-  }, [sky]);
+  }, [sky, pollOnly]);
   // 직접 선택하기 전까지만 화면 크기에 맞춰 접는다. null은 서버 렌더링 단계.
-  const [folded, setFolded] = useState<boolean | null>(null);
+  const [foldChoice, setFolded] = useState<boolean | null>(null);
+  const folded = pollOnly ? false : foldChoice;
   const foldChosen = useRef(false);
   useEffect(() => {
     const compact = window.matchMedia('(max-width: 899px)');
@@ -657,7 +659,7 @@ export function MomentPicker({ frontStory, birthdayInvite, formatHref, askAs, co
           .xv .xv-st, .xv .xv-arrow { min-height:44px; min-width:44px; }
         }
       `}</style>
-      <div className="mpk-welcome">
+      {!pollOnly && <><div className="mpk-welcome">
         {askAs ? (
           <EditorPortrait editorId={askAs.id} src={optimizedImageUrl(askAs.image, 56 * 3)} style={{ height: 56, width: 56, borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 18%' }} />
         ) : (
@@ -676,7 +678,7 @@ export function MomentPicker({ frontStory, birthdayInvite, formatHref, askAs, co
         )}
         <h2 style={askAs ? { fontSize: 'clamp(17px, 2.4vw, 22px)' } : undefined}>{askAs ? askAs.greet : '오늘은 어떤 뉴스가 궁금하세요?'}</h2>
       </div>
-      <AskBar as={askAs} lead={composerLead} flow voting={!saved && qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} />
+      <AskBar as={askAs} lead={composerLead} flow voting={!saved && qStep < 2} voteQs={both ? voteQuery(both.m.id, both.g.id, dist) : undefined} /></>}
       {saved && savedFormat !== null ? (
         <div className={interview.returning}>
           {frontStory?.(savedFormat, () => trackEvent('home_saved_go', { format: savedFormat }))}
@@ -693,13 +695,13 @@ export function MomentPicker({ frontStory, birthdayInvite, formatHref, askAs, co
           </div>
         </div>
       ) : <div className={`xv ${interview.quiz}`} data-folded={folded ?? 'auto'}>
-        <button type="button" className={folded ? 'mpk-fold' : 'xv-fold'} onClick={toggleFold} aria-expanded={!folded}>
+        {!pollOnly && <button type="button" className={folded ? 'mpk-fold' : 'xv-fold'} onClick={toggleFold} aria-expanded={!folded}>
           <span className="xv-desktop-label">{folded ? '뉴스 습관 투표 펼치기' : '접기'}</span>
           <span className="xv-mobile-label">
             <ChartNoAxesColumn size={17} aria-hidden /> 뉴스 습관 투표
             <ChevronDown size={16} aria-hidden />
           </span>
-        </button>
+        </button>}
         {!folded && (
           <>
             <span className={interview.live} role="status">{step < nAns ? questions[step] : '내가 태어난 날의 신문을 펼쳐 보세요'}</span>

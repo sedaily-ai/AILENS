@@ -4,7 +4,7 @@ import { navigateSection } from './lib/navigateSection';
 import { ArrowUpRight, ArrowDown, List, Newspaper, X } from 'lucide-react';
 import { newspaperImageUrl } from '../birthday/lib/newspaperUrls';
 import { editionUrl } from './lib/editionUrl';
-import { topicTheme } from './data/topicThemes';
+import { opensAsScene, topicTheme } from './data/topicThemes';
 import { StoryMap } from './StoryMap';
 import { TopicOpening } from './TopicOpening';
 import { SaveEdition } from './SaveEdition';
@@ -71,7 +71,7 @@ export function SeriesReader<T extends SeriesStory>({ item, title, anchor, stori
   children: React.ReactNode;
 }) {
   const theme = topicTheme(item);
-  const mapped = item.id === 'cur-seoul' || (!!theme.scene && theme.scene !== 'christmas-seoul');
+  const mapped = opensAsScene(item);
   const [current, setCurrent] = useState(0);
   useEffect(() => {
     if (mapped) return;
