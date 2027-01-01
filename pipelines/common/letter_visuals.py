@@ -47,7 +47,11 @@ def split_visuals(output: str) -> tuple[str, list]:
         data = json.loads(tail.removeprefix("```json").removesuffix("```").strip()) if len(tail) <= 3000 else []
     except (ValueError, RecursionError):
         return body, []
-    return body, data[:2] if isinstance(data, list) else []
+    if not isinstance(data, list):
+        return body, []
+    cards = [v for v in data if isinstance(v, dict) and v.get("kind") == "card"]
+    visuals = [v for v in data if not isinstance(v, dict) or v.get("kind") != "card"]
+    return body, visuals[:2] + (cards if len(cards) == 1 else [])
 
 
 def _ordered(text: str, items: list[str]) -> bool:

@@ -242,8 +242,8 @@ def _publish(
 
 
 def main():
-    from cost_hold import require_generation_enabled
-    require_generation_enabled()
+    from cost_hold import require_publication_ready
+    require_publication_ready()
     session = boto3.Session(region_name=REGION)
     s3 = session.client("s3")
     seen_table = _open_seen_table(session)

@@ -48,7 +48,7 @@ def _fake_modules(monkeypatch, rec: _Recorder):
 
 
 def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False):
-    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 아래 외부 작업은 모두 가짜다.
+    monkeypatch.setattr("cost_hold.require_publication_ready", lambda: None)  # 아래 외부 작업은 모두 가짜다.
     rec = _Recorder()
     _fake_modules(monkeypatch, rec)
 
@@ -58,6 +58,7 @@ def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False
         p = Path(out_dir) / "레터.md"
         p.write_text("[제목] 제목\n\n[리드] 리드", encoding="utf-8")
         visual_out.append({"kind": "metric", "items": ["설비 투자액은 12억 원"]})
+        visual_out.append({"kind": "card", "items": ["제목", "요약", "근거1", "근거2"]})
         rec.add("letter_done")
         return p
 
@@ -120,6 +121,8 @@ def test_publish_card_only_in_webtoon_slot(tmp_path, monkeypatch, parallel):
     rec, run = _run(tmp_path, monkeypatch)
     monkeypatch.setattr(pu, "PUBLISH_PARALLEL", parallel)
     def card(article, directory, upload, prefix):
+        assert article["card_lines"] == ["제목", "요약", "근거1", "근거2"]
+        assert article["letter_raw"] == "[제목] 제목\n\n[리드] 리드"
         url = upload(tmp_path / "example.png", f"media/{prefix}/cards/example.png")
         return {"core_question": "기사"}, ["설명"], [{"url": url, "caption": "설명"}]
     monkeypatch.setattr(pu, "make_card", card)

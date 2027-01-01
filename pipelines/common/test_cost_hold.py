@@ -17,9 +17,7 @@ def test_image_and_batch_guards_precede_processing():
         'pipelines/common/openai_tts.py': ['get_api_key', 'synthesize'],
         'pipelines/common/openai_client.py': ['get_client'],
         'pipelines/webtoon/pipeline.py': ['run_article'],
-        'pipelines/common/publishing.py': ['publish_article', 'run_webtoon_with_retry'],
-        'pipelines/frontpage_auto/run.py': ['main'],
-        'pipelines/mustknow_auto/run.py': ['main'],
+        'pipelines/common/publishing.py': ['run_webtoon_with_retry'],
         'admin/backend/openai_image.py': ['generate_image_bytes'],
         'pipelines/video/webtoon_video.py': ['generate_webtoon_video'],
     }.items():
@@ -72,3 +70,27 @@ def test_schedules_cannot_be_rearmed_by_provisioning():
         assert '--state DISABLED' in (root/job/'provision.sh').read_text()
         targets = json.loads((root/job/'eventbridge-target.json').read_text())
         assert targets and all(t['RetryPolicy']['MaximumRetryAttempts'] == 0 for t in targets)
+
+
+@pytest.mark.parametrize("missing", ["LENS_BUDGET_BUCKET", "VIDEO_MODE", "PODCAST_GOOGLE_TTS_ENABLED"])
+def test_quiz_publication_needs_budget_and_voice_but_never_rearms_images(monkeypatch, missing):
+    monkeypatch.setenv("LENS_BUDGET_BUCKET", "test")
+    monkeypatch.setenv("VIDEO_MODE", "quiz")
+    monkeypatch.setenv("PODCAST_GOOGLE_TTS_ENABLED", "1")
+    cost_hold.require_publication_ready()
+    with pytest.raises(cost_hold.GenerationPaused):
+        cost_hold.require_generation_enabled()
+    monkeypatch.delenv(missing)
+    with pytest.raises(cost_hold.GenerationPaused):
+        cost_hold.require_publication_ready()
+
+
+def test_publication_guards_precede_processing():
+    root = Path(__file__).resolve().parents[1]
+    for path, name in (("frontpage_auto/run.py", "main"), ("mustknow_auto/run.py", "main"),
+                       ("common/publishing.py", "publish_article")):
+        fn = next(node for node in ast.parse((root / path).read_text()).body
+                  if isinstance(node, ast.FunctionDef) and node.name == name)
+        start = int(bool(ast.get_docstring(fn)))
+        assert ast.unparse(fn.body[start]) == "from cost_hold import require_publication_ready"
+        assert ast.unparse(fn.body[start+1]) == "require_publication_ready()"

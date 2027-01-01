@@ -307,8 +307,8 @@ def publish_article(
     호출부가 넘긴다 — 두 모듈 파일명이 모두 `pipeline.py`라 `load_module()`이 호출부마다
     다른 이름으로 등록한 별개 인스턴스이기 때문이다.
     """
-    from cost_hold import require_generation_enabled
-    require_generation_enabled()
+    from cost_hold import require_publication_ready
+    require_publication_ready()
     from letter_style import article_sentence_count, is_brief_article  # noqa: lazy
 
     # 단신·사진 캡션(3문장 이하)은 레터 대상이 아니다(2026-12-20 레터 점검 기준선 6-4). 모델 호출 전에 거른다.
@@ -386,7 +386,8 @@ def publish_article(
     def _make_card() -> tuple[dict, list[str], list[dict]]:
         """CMS의 웹툰 슬롯만 재사용한다. 실패해도 다른 모델·8컷·영상으로 대체하지 않는다."""
         try:
-            return make_card(article, out_dir / "cards", _upload_card, log_prefix)
+            card = dict(article, letter_raw=letters_raw, card_lines=card_lines)
+            return make_card(card, out_dir / "cards", _upload_card, log_prefix)
         except Exception:
             if results is not None:
                 results["degraded_no_webtoon"] = results.get("degraded_no_webtoon", 0) + 1
@@ -535,6 +536,9 @@ def publish_article(
             podcast_mp3 = _timed("팟캐스트", _make_podcast)
 
         # 원문과 확인한 편집 문안만 사용한다. 신규 카드에 8컷 영상 경로를 연결하지 않는다.
+        card_lines = None
+        if visual_candidates and isinstance(visual_candidates[-1], dict) and visual_candidates[-1].get("kind") == "card":
+            card_lines = visual_candidates.pop().get("items")
         webtoon_script, webtoon_bullets, webtoon_images = _timed("한 장 카드", _make_card)
         video = None
         if VIDEO_MODE == "quiz" and webtoon_images and card_path is not None:

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<style>
+@font-face{font-family:Paper;src:url(data:font/ttf;base64,$font) format('truetype');font-weight:100 900}
+@page{size:1024px 1280px;margin:0}
+*{box-sizing:border-box;margin:0}
+body{background:#fffefa;color:#081934;font-family:Paper,sans-serif;font-size:34px;line-height:1.26;font-weight:630;position:relative;width:1024px;height:1280px;letter-spacing:-.035em}
+header,footer{white-space:nowrap;position:absolute;left:44px;width:936px;display:flex;justify-content:space-between;align-items:center}
+header{height:86px;top:0;border-bottom:4px solid;font-size:29px;font-weight:760}
+strong{font-family:Georgia,serif;font-size:45px;letter-spacing:-.04em}
+h1,p{position:absolute;left:44px;width:936px;word-break:keep-all}
+h1{top:110px;font-size:${heading}px;line-height:1.08;font-weight:900;letter-spacing:-.048em}
+p.summary{top:287px;font-size:${deck}px;line-height:1.26}
+b{white-space:nowrap;color:#bd301c;font-weight:860}
+.art{position:absolute;left:52px;top:441px;width:920px;height:408px;overflow:hidden}
+img{position:absolute;width:1840px;left:${x}px;top:${y}px}
+i{white-space:nowrap;font-style:normal}p.detail{padding:20px 0 0 79px;border-top:2px solid #8996ab;font-size:${detail}px}
+span{position:absolute;left:0;top:13px;color:#1649a3;font-size:47px;font-weight:850}
+.first{top:862px}.last{top:1034px}
+footer{top:1208px;border-top:4px solid;padding-top:15px;font-size:25px;letter-spacing:0}
+
+</style>
+<header><div><strong>LENS</strong>　|　한 장 경제</div><div class="category" data-fit>$category　 $date</div></header>
+<h1 data-fit>$title</h1>
+<p class="summary" data-fit>$summary</p>
+<div class="art"><img alt="" src="data:image/png;base64,$sprite"></div>
+<p class="detail first" data-fit><span>01</span>$first</p>
+<p class="detail last" data-fit><span>02</span>$last</p>
+<footer><div>출처　서울경제　·　기사번호 $key</div><div>AI LENS</div></footer>
+</html>

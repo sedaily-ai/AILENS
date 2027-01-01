@@ -56,7 +56,7 @@ aws logs create-log-group --log-group-name "/ecs/$FAMILY" --region "$REGION" --t
 aws logs put-retention-policy --log-group-name "/ecs/$FAMILY" --retention-in-days 30 --region "$REGION"
 
 echo "=== 3/5 태스크 정의 등록 (기존 이미지 재사용, workingDirectory만 다름) ==="
-aws ecs register-task-definition --cli-input-json file://taskdef.json --region "$REGION" --tags file://tags-ecs.json
+aws ecs register-task-definition --cli-input-json "$(jq --arg bucket "${CMS_RELEASE_BUCKET:?}" -f ../common/publication-task.jq taskdef.json)" --region "$REGION" --tags file://tags-ecs.json
 
 echo "=== 4/5 EventBridge 규칙 — 하루 6회(08/12/15/18/21/23시 KST) ==="
 echo "    KST = UTC+9 → UTC로 환산: 08→전날23, 12→03, 15→06, 18→09, 21→12, 23→14"

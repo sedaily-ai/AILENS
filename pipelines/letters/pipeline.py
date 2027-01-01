@@ -83,6 +83,9 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), *,
 
     print(f"{tag} letters 프롬프트 로드")
     guide = ddb_prompt.load_prompt("letters") + "\n" + GUIDE
+    if visual_out is not None:
+        from card_brief import CARD_GUIDE
+        guide += CARD_GUIDE
 
     base_message = f"[입력 기사]\n{article}{build_numeric_guardrail(article)}{build_party_guardrail(article)}{CERTAINTY_GUARDRAIL}{build_content_rules()}{editing_note(article, use_plan=use_plan, local_edit=local_edit)}"
     base_message += planning_note(article)
