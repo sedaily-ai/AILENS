@@ -770,8 +770,18 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
             </div>
           </nav>
         )}
-        {restDay && (
-          <p className={styles.rest}>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일은 새 지면이 없어요. {restDay.fresh ? '종합은 그날 나온 기사, 나머지 면은 최근 지면에서 다시 골랐어요.' : '최근 지면에서 다시 볼 만한 기사를 골랐어요.'}</p>
+        {!viewDay && restDay?.online?.length ? (
+          <section className={styles.online} aria-label="오늘의 온라인 기사">
+            <h2>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일 온라인 주요 기사</h2>
+            <ul>{restDay.online.map(article => (
+              <li key={article.url}><a href={article.url} target="_blank" rel="noopener noreferrer">
+                <span>{article.category} · 서울경제 원문 ↗</span>{article.title}
+              </a></li>
+            ))}</ul>
+            <p>아래에서는 최근 AI LENS 지면을 다시 볼 수 있어요.</p>
+          </section>
+        ) : !viewDay && restDay && (
+          <p className={styles.rest}>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일자 AI LENS 지면이 아직 없어요. {restDay.fresh ? '종합은 그날 나온 기사, 나머지 면은 최근 지면에서 다시 골랐어요.' : '최근 지면에서 다시 볼 만한 기사를 골랐어요.'}</p>
         )}
         <div>
         <div className="min-w-0">
