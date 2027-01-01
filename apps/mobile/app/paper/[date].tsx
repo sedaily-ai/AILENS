@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { listPosts, type LensPost, type LetterPost } from '@ailens/api-client';
 import { Text } from '../../src/ui/Text';
 import { AsyncView } from '../../src/components/AsyncView';

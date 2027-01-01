@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View, type View as RNView } from 'react-native';
 import { FONT, Text } from '../../ui/Text';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { categoryForDataLabel, displayCategoryLabel, displayHeadline, letterChapters, lensPath, readMinutes } from '@ailens/domain';
 import type { LensItem, LensPost } from '@ailens/api-client';
 import { AsyncView } from '../../components/AsyncView';

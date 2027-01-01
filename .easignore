@@ -14,3 +14,18 @@ apps/web/public/
 apps/web/assets-src/
 apps/web/out/
 apps/web/infrastructure/
+
+# EAS는 .gitignore 대신 이 목록을 사용한다. 공용 패키지는 설치 후 다시 빌드한다.
+node_modules/
+.expo/
+.next/
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+credentials.json
+apps/mobile/android/
+apps/mobile/ios/
+packages/*/dist/
+timemachine-data/

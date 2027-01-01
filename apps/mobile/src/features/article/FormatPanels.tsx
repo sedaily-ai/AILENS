@@ -1,7 +1,7 @@
 import { mediaClock } from '../../lib/format';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ArticleVideo } from '../../components/ArticleVideo';
 import type { LensItem, LensPost } from '@ailens/api-client';
 import { displayHeadline } from '@ailens/domain';

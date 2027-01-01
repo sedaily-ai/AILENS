@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { kstToday } from '../timeline/dates';
 import { ECON_CATEGORIES } from '@ailens/domain';
 import { CategoryResults } from '../category/CategoryScreen';

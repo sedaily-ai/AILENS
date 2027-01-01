@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getPost, type LensPost } from '@ailens/api-client';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Link } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { FormatIcon } from '../../article/FormatIcon';
 import { articleSummary } from '../../article/articleSummary';
 import { displayCategoryLabel, readMinutes } from '@ailens/domain';

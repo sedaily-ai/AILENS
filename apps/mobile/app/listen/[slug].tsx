@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { displayHeadline } from '@ailens/domain';
 import { usePlayer } from '../../src/features/player/PlayerContext';
 import { kstDateTime, mediaClock } from '../../src/lib/format';

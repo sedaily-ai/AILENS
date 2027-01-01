@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../ui/Text';
 import { Stack, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { accent, colors } from '../../theme';
 import { clampDate, isValidDate, kstToday, longDate, shiftDate } from './dates';
 import { DECADES, eventsInDecade } from './events';

@@ -1,7 +1,7 @@
 import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
 import { Link, Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { listPosts, type VideoPost } from '@ailens/api-client';
 import { displayHeadline } from '@ailens/domain';
 import { AsyncView } from '../../src/components/AsyncView';

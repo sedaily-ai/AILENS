@@ -14,9 +14,10 @@ const config: ExpoConfig = {
   // EAS 프로젝트 소유자 — 개인 계정이 아니라 회사 조직(expo.dev/accounts/seoul-economic-daily)이 소유한다.
   owner: 'seoul-economic-daily',
   scheme: 'ailens',
-  version: '0.0.1',
+  version: '0.0.2',
   orientation: 'portrait',
-  userInterfaceStyle: 'automatic',
+  userInterfaceStyle: 'light',
+  backgroundColor: '#FFFFFF',
   // 앱 아이콘 — 웹 브랜드 마크(4 페르소나 4색 원). 재생성: scripts/gen-icons.sh
   icon: './assets/images/icon.png',
   // OTA(EAS Update)는 네이티브 호환 버전(version) 단위로 묶는다.
@@ -30,6 +31,11 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'ai.sedaily.lens',
+    blockedPermissions: [
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      ...(process.env.EAS_BUILD_PROFILE === 'production' ? ['android.permission.SYSTEM_ALERT_WINDOW'] : []),
+    ],
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-foreground.png',
       monochromeImage: './assets/images/adaptive-monochrome.png',
@@ -48,12 +54,18 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    ['expo-build-properties', {
+      android: {
+        enableMinifyInReleaseBuilds: true,
+        enableShrinkResourcesInReleaseBuilds: true,
+      },
+    }],
     'expo-secure-store',
     // 듣기(백그라운드 재생·잠금화면 컨트롤)용. 녹음은 쓰지 않으므로 마이크 권한은 요청하지 않는다.
     ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: true }],
     'expo-video',
     // 스플래시: 흰 바탕 가운데 브랜드 마크. 앱은 라이트 화면 고정이라 다크 변형을 두지 않는다.
-    ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/images/splash-icon.png', imageWidth: 168 }],
+    ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/images/splash-icon.png', imageWidth: 112 }],
     // 알림 수신(권한·채널). 서버 발송·FCM(Android) 설정은 별도: docs/architecture/apps-mobile-출시-서명-가이드.md 참조.
     ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#3B82F6' }],
   ],
