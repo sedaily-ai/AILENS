@@ -33,20 +33,6 @@ export const OPEN_IDS: string[] = ['mincheol', 'haeun', 'junseo', 'soyul'];
 export const isOpen = (id: string): boolean => id === 'penguin' || OPEN_IDS.includes(id);
 export const inCast = (id: string): boolean => id in PORTRAITS;
 
-/** 허브 카드에서 말을 거는 한 줄 — 기사 사실을 담지 않고 에디터의 관점만 드러낸다(클릭하고 싶게 만드는 미끼). */
-const HOOKS: Record<string, string> = {
-  penguin: '오늘 뭐부터 볼지, 같이 골라요',
-  mincheol: '감정은 빼고, 숫자만 볼게요',
-  haeun: '기사 말고, 사람 얘기 해볼까요?',
-  junseo: '그래서 내가 뭘 해야 하냐고요? 알려드림',
-  soyul: '어렵죠? 제가 대신 알아봤어요!',
-  jihoon: '이거, 곧 우리 일상이 될걸요?',
-  seoyeon: '법이 바뀌면 내 지갑도 바뀌어요',
-  yerin: '지구 반대편 얘기, 사실 우리 얘기예요',
-  siu: '챙길 것만 쏙쏙, 체크해 드림',
-};
-export const hookOf = (id: string): string => HOOKS[id] ?? '오늘 이야기, 같이 볼래요?';
-
 /** 캐릭터 소개 화면의 말풍선 — 에디터가 1인칭으로 직접 말한다(2026-12-21 초안, 편집팀 확인 필요). 사실·감정을 지어내지 않고 일하는 방식과 좋아하는 분야만 말한다. */
 export interface Persona { greet: string; intro: string; likes: string; traits: [string, string, string] }
 const PERSONAS: Record<string, Persona> = {

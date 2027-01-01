@@ -22,8 +22,11 @@ import { GoogleIcon } from '@/shared/ui/icons/SocialShareIcons';
 import { ArticleShareButton } from '@/shared/ui/article/ArticleShareButton';
 import { ArticleFontSizeControl } from '@/shared/ui/article/ArticleFontSizeControl';
 import { ArticlePrintButton } from '@/shared/ui/article/ArticlePrintButton';
+import { photoCredit } from '@/shared/lib/media/photoCredit';
 import { AiDisclaimer } from '@/shared/ui/notice/AiDisclaimer';
-import { coreSummaryBullets, FormatPicker, LensFormatPanel } from './components';
+import { reporterLabel } from '@/shared/lib/content/reporterLabel';
+import { articleSummary } from '@/shared/lib/content/articleSummary';
+import { FormatPicker, LensFormatPanel } from './components';
 import { useLensFormatTabs } from './hooks/useLensFormatTabs';
 import { SITE_URL } from '@/shared/constants/site';
 import { lensCategorySlug, lensPath } from '@ailens/domain';
@@ -54,11 +57,14 @@ export function LensViewClient({
   initialLens = undefined,
   queue,
   feature,
+  sourceReporter,
 }: {
+  /** 원문 기사에 적힌 기자. 모르면 null. */
+  sourceReporter?: string | null;
   feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: LetterGraphics };
   slug: string;
   initialLens?: CmsLens | null;
-  queue: ReadingItem | null;
+  queue: ReadingItem[];
 }) {
   const { lens, active, count, dir, showDesc, mediaDur, noteDur, tabRefs, select, onTabKeyDown } = useLensFormatTabs(slug, initialLens);
   // 기사 저장 — 레일과 좁은 화면 도구 줄이 같은 상태를 쓰도록 한 번만 만든다(상태 확인 요청도 한 번).
@@ -84,12 +90,13 @@ export function LensViewClient({
   }
 
   const photo = pickLensPhoto(lens);
+  const reporter = sourceReporter ?? reporterLabel(lens.reporter_name);
   const policies = <div className="reading-tools">
     <a href={`https://www.google.com/preferences/source?q=${new URL(SITE_URL).host}`} target="_blank" rel="noopener noreferrer" aria-label="구글 검색에서 AI LENS를 선호 출처로 추가" title="구글 검색에서 AI LENS를 선호 출처로 추가"><GoogleIcon className="size-5"/>선호 출처</a>
     <Link href="/terms#content-disclaimer"><FileText size={19}/>이용 정책</Link>
     <Link href="/about"><Info size={19}/>LENS 소개</Link>
   </div>;
-  const summary = feature?.summary || coreSummaryBullets(lens)[0] || lens.context?.replace(/^[■▪◼][ \t]*/gm, '');
+  const summary = feature?.summary || articleSummary(lens);
   const lenses = lens.lenses ?? [];
   const activeFormat = lensFormatFor(lenses[active], active);
   // 레일 "듣기" — 팟캐스트 시선 탭으로 이동(없으면 항목 숨김).
@@ -180,6 +187,8 @@ export function LensViewClient({
                 ? <Link href={`/${lensCategorySlug(lens.category)}`}>{displayCategoryLabel(lens.category)}</Link>
                 : lens.category}</b>}
               <time dateTime={lens.published_at ?? lens.date}>{kstDateTimeLabel(lens.published_at) ?? lens.date.replaceAll('-', '.')}</time>
+              {/* 원문에 적힌 이름만 쓴다. 없으면 비워 둔다. 이 글 자체는 AI가 재구성했으므로 '원문'을 붙여 가른다. */}
+              {reporter && <span>원문 {reporter}</span>}
               {!showSummary && sourceLink}
               <details className="tools-inline">
                 <summary>읽기 설정 · 공유</summary>
@@ -225,9 +234,9 @@ export function LensViewClient({
             {activeFormat === 'letter' && photo && (
               <section id="lens-desc" className="exhibit" aria-label="기사 한눈에 보기">
                 {photo && (
-                  <a className="press-photo" href={photo} target="_blank" rel="noreferrer" aria-label="서울경제 사진 크게 보기">
+                  <a className="press-photo" href={photo} target="_blank" rel="noreferrer" aria-label="기사 사진 크게 보기">
                     <Image src={photo} alt={seoHeadline(lens.headline)} fill sizes="(max-width: 752px) 100vw, 696px" priority />
-                    <span>사진 서울경제 ↗</span>
+                    <span>{photoCredit(photo) ? `사진 ${photoCredit(photo)}` : '사진 출처 원문 참조'} ↗</span>
                   </a>
                 )}
               </section>
@@ -270,7 +279,7 @@ export function LensViewClient({
         )}
 
         <div className="lw" id="read-next">
-          {queue && <ReadingQueue key={lens.id} articleId={lens.id} card={queue} onReading={setReading} />}
+          {queue.length > 0 && <ReadingQueue key={lens.id} articleId={lens.id} cards={queue} onReading={setReading} />}
         </div>
       </main>
     </ArticlePageShell>

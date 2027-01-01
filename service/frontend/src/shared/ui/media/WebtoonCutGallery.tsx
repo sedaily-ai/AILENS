@@ -2,6 +2,8 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { markSegments, stripMarks } from '@ailens/domain';
+import { Marked } from '../article/Marked';
 import { isPenguinEpisode, PenguinQuiz } from './PenguinQuiz';
 import './PenguinGallery.css';
 import { useCutViewTracking } from '@/shared/lib/tracking/useCutViewTracking';
@@ -17,10 +19,12 @@ const WEBTOON_SHADOW =
 
 // 나레이션 글자 안의 숫자를 강조색(서울경제 CI 파랑)으로 칠한다.
 const NUM_RE = /(\d[\d,.]*\s?(?:조|억|만)?\s?(?:원|%|퍼센트|개사|개|곳|명|년|월|일|배|bp|포인트)?)/g;
+/** 숫자는 파란색으로, 편집자가 강조한 말(==…==)은 통째로 같은 색으로 보인다. */
 function highlightNumbers(text: string) {
-  const parts = text.split(NUM_RE);
-  return parts.map((t, i) =>
-    i % 2 === 1 ? (
+  const parts = markSegments(text).flatMap((seg) => (seg.bold ? [{ text: seg.text, hit: true }]
+    : seg.text.split(NUM_RE).map((t, i) => ({ text: t, hit: i % 2 === 1 }))));
+  return parts.map(({ text: t, hit }, i) =>
+    hit ? (
       <span key={i} style={{ color: '#5b8def', fontWeight: 800 }}>
         {t}
       </span>
@@ -138,8 +142,8 @@ export function WebtoonCutGallery({
       `}</style>
       {episode && <div className="penguin-title">
         <strong>펭귄의 경제 실험실</strong>
-        <h2>{episode.title}</h2>
-        <p>{episode.subtitle}</p>
+        <h2>{stripMarks(episode.title)}</h2>
+        <p><Marked text={episode.subtitle} /></p>
       </div>}
       {cuts.map((cut, ci) => (
         <Fragment key={cut.url + ci}>
@@ -148,7 +152,7 @@ export function WebtoonCutGallery({
           <div style={{ position: 'relative', width: '100%', background: '#fff' }}>
             <Image
               src={cut.url}
-              alt={cut.caption || (single ? '기사 요약 카드' : `${ci + 1}번째 컷`)}
+              alt={stripMarks(cut.caption || (single ? '기사 요약 카드' : `${ci + 1}번째 컷`))}
               width={single ? 1024 : 1824}
               height={single ? 1280 : episode ? 1216 : 1752}
               sizes="(min-width: 720px) 664px, calc(100vw - 40px)"
@@ -158,13 +162,13 @@ export function WebtoonCutGallery({
               fetchPriority={ci < 2 ? (visibleNow ? 'high' : 'low') : 'low'}
               style={{ display: 'block', width: '100%', height: 'auto' }}
             />
-            {episode?.effects[ci] && <span className="penguin-fx">{episode.effects[ci]}</span>}
+            {episode?.effects[ci] && <span className="penguin-fx">{stripMarks(episode.effects[ci])}</span>}
           </div>
           {/* 흰 여백에 나레이션 글자를 보여 준다. 띠가 이미지에 박힌 옛 컷에는 이 줄이 없다. */}
           {episode && cut.caption ? (
             <figcaption className="penguin-line">
-              <b data-analyst={cut.caption.startsWith('분석가')}>{cut.caption.split('　', 1)[0]}</b>
-              {cut.caption.slice(cut.caption.indexOf('　') + 1)}
+              <b data-analyst={cut.caption.startsWith('분석가')}>{stripMarks(cut.caption.split('　', 1)[0])}</b>
+              <Marked text={cut.caption.slice(cut.caption.indexOf('　') + 1)} />
             </figcaption>
           ) : cut.text_caption && cut.caption ? (
             <figcaption

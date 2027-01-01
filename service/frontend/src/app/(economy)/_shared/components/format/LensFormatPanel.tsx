@@ -4,7 +4,8 @@ import type { LetterGraphics } from '../article/figures/bodyFigure';
 
 
 import type { TouchEvent as ReactTouchEvent } from 'react';
-import { displayHeadline } from '@ailens/domain';
+import { displayHeadline, stripMarks } from '@ailens/domain';
+import { Marked } from '@/shared/ui/article/Marked';
 import { BADGE_HEAD, parseLetterBlocks } from './lensBlocks';
 import { resolveVideo } from '@/shared/lib/media/videoEmbed';
 import { ArticleAudioPlayer } from '@/shared/ui/article/ArticleAudioPlayer';
@@ -167,7 +168,7 @@ export function LensFormatPanel({
                 <span aria-hidden className="hang-n">
                   {String(bi + 1).padStart(2, '0')}
                 </span>
-                <span>{b}</span>
+                <span><Marked text={b} /></span>
               </li>
             ))}
           </ol>
@@ -203,7 +204,7 @@ export function LensFormatPanel({
           <h3>웹툰 대사 전문</h3>
           <ol>
             {realWebtoonCuts.map((cut, ci) => (
-              <li key={ci}>{cut.caption || '(대사 없음)'}</li>
+              <li key={ci}>{stripMarks(cut.caption || '(대사 없음)')}</li>
             ))}
           </ol>
         </div>
@@ -275,7 +276,7 @@ export function LensFormatPanel({
                   <span aria-hidden className="hang-n">
                     {String(bi + 1).padStart(2, '0')}
                   </span>
-                  <span>{b}</span>
+                  <span><Marked text={b} /></span>
                 </li>
               ))}
             </ol>
@@ -342,7 +343,7 @@ export function LensFormatPanel({
                   <span aria-hidden className="hang-n">
                     {String(bi + 1).padStart(2, '0')}
                   </span>
-                  <span>{b}</span>
+                  <span><Marked text={b} /></span>
                 </li>
               ))}
             </ol>
@@ -356,7 +357,7 @@ export function LensFormatPanel({
         <details className="fmt-fold" style={{ marginTop: 24 }}>
           <summary>영상 스크립트 보기</summary>
           <div className="lread" style={{ whiteSpace: 'pre-wrap' }}>
-            {l.transcript}
+            <Marked text={l.transcript} />
           </div>
         </details>
       )}

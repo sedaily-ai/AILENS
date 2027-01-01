@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { stripMarks } from '@ailens/domain';
+import { Marked } from '../article/Marked';
 
 type Quiz = { question: string; choices: [string, string]; correct: 0 | 1; answer: string };
 type Episode = { title: string; subtitle: string; effects: string[]; quiz: Quiz };
@@ -21,15 +23,15 @@ export function PenguinQuiz({ quiz }: { quiz: Quiz }) {
   return (
     <section className="penguin-quiz" aria-label="펭귄과 함께 푸는 퀴즈">
       <strong>잠깐, 펭귄에게 알려 주세요</strong>
-      <h3>{quiz.question}</h3>
+      <h3>{stripMarks(quiz.question)}</h3>
       {quiz.choices.map((choice, i) => (
         <button key={choice} type="button" aria-pressed={selected === i} onClick={() => choose(i)}>
-          {choice}
+          <Marked text={choice} />
         </button>
       ))}
       <div role="status">
         {selected !== null && (
-          <p><strong>{selected === quiz.correct ? '정답이에요!' : '다시 생각해 볼까요?'}</strong> {quiz.answer}</p>
+          <p><strong>{selected === quiz.correct ? '정답이에요!' : '다시 생각해 볼까요?'}</strong> <Marked text={quiz.answer} /></p>
         )}
       </div>
     </section>

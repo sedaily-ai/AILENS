@@ -9,6 +9,8 @@
 // 부서명 목록에 해당할 때만 뗀다("단독 |"처럼 의미가 있는 머리말은 지우지 않는다).
 // 목록은 실데이터의 접두사(산업·금융·국제·사회·경제·부동산·정치·생활·문화·증권)로 정했다.
 // lensBlocks.ts에 같은 정규식이 한 벌 더 있으니 목록을 바꾸면 둘 다 고칠 것.
+import { stripMarks } from './inlineText.js';
+
 const SECTION_PREFIX = /^\s*(?:증권|증시|시그널|부동산|경제|금융|산업|정치|사회|국제|세계|문화|생활|스포츠|오피니언|IT|과학|건강|교육|환경|노동)\s*[|｜]\s*/;
 
 // 이모지 본체 + 변형 선택자·ZWJ·키캡·피부색 수식자. 한글·숫자·기호(?, %, ·)는 건드리지 않는다.
@@ -20,7 +22,9 @@ export function headlineSection(headline: string): string | null {
   return m ? m[1] : null;
 }
 
-export function displayHeadline(headline: string): string {
+export function displayHeadline(raw: string): string {
+  // 제목은 통째로 굵으므로 강조 기호(==…==)는 떼기만 한다.
+  const headline = stripMarks(raw);
   const out = headline.replace(SECTION_PREFIX, '');
   const visible = out.trim() ? out : headline;
   // 제목 끝 이모지가 다음 줄에 혼자 남지 않도록 앞 단어와 묶는다. 원문 문구는 유지한다.

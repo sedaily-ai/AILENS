@@ -11,6 +11,7 @@ postgres/v1.20 참조).
 """
 from __future__ import annotations
 
+import re
 from datetime import timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -379,6 +380,19 @@ _BY_PUBLICATION_ID_SELECT = """
 _ORDER_LIMIT_ONE = " ORDER BY r.id LIMIT 1"
 
 
+_ARTICLE_NO_RE = re.compile(r"/article/([A-Za-z0-9]+)")
+
+
+def _source_reporter(cur, source_url: Optional[str]) -> Optional[str]:
+    """원문 기사를 쓴 기자. 수집해 둔 기사(articles)에 없으면 None — 이름을 지어내지 않는다."""
+    match = _ARTICLE_NO_RE.search(source_url or "")
+    if not match:
+        return None
+    cur.execute("SELECT reporter_name FROM articles WHERE article_no = %s", (match.group(1),))
+    row = cur.fetchone()
+    return ((row or {}).get("reporter_name") or "").strip() or None
+
+
 def get_published_post_by_slug(slug: str, channel: Optional[str] = None) -> Optional[Dict[str, Any]]:
     with get_cursor() as cur:
         cur.execute("SELECT id FROM publications WHERE slug = %s", (slug,))
@@ -416,6 +430,7 @@ def get_published_post_by_slug(slug: str, channel: Optional[str] = None) -> Opti
             post = _row_to_post(pub_row)
             post["body_inline"]["lenses"] = _fetch_lens_items(cur, pub_id, pub_row.get("admin_extra"))
             _apply_admin_extra(post, pub_row.get("admin_extra"))
+            post["reporter_name"] = _source_reporter(cur, pub_row.get("source_url"))
             return post
 
         fmt = _CHANNEL_TO_FORMAT.get(channel) if channel else None

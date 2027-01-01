@@ -4,7 +4,7 @@ import { SceneInvitation } from './SceneInvitation';
 import { ExampleConversations } from './ExampleConversations';
 import { EditorBriefing } from './EditorBriefing';
 import { EditorStage } from './EditorStage';
-import type { ChatStory, EditorTopics, TalkScene } from '../types';
+import type { ChatStory, EditorTopics, TalkPicks, TalkScene } from '../types';
 
 const editors = OPEN_CAST.filter(editor => !editor.guide);
 const guide = OPEN_CAST.find(editor => editor.guide);
@@ -12,6 +12,9 @@ const guide = OPEN_CAST.find(editor => editor.guide);
 interface Props {
   stories: ChatStory[];
   topics: EditorTopics;
+  picks: TalkPicks;
+  /** 고른 문장(순서)으로 대화방을 연다. */
+  onPick: (editor: string, index: number) => void;
   likes: string[];
   onPrepare: (editor: string, question: string) => void;
   onLike: (id: string) => void;
@@ -25,7 +28,7 @@ interface Props {
   onScene: (scene: TalkScene) => void;
 }
 
-export function TalkHome({ stories, topics, likes, onPrepare, onLike, onProfile, onStory, onStart, hasChat, selected, onSelect, scene, onScene }: Props) {
+export function TalkHome({ stories, topics, picks, onPick, likes, onPrepare, onLike, onProfile, onStory, onStart, hasChat, selected, onSelect, scene, onScene }: Props) {
   const editor = editors.find(item => item.id === selected) ?? editors.find(item => topics[item.id]) ?? editors[0];
 
   return (
@@ -35,7 +38,7 @@ export function TalkHome({ stories, topics, likes, onPrepare, onLike, onProfile,
         onSelect={onSelect} scene={scene} onScene={onScene} />
       <div className={stories.length ? 'cc-home-start' : 'cc-home-start cc-home-start-single'}>
         <SceneInvitation key={editor.id} editor={editor} onPrepare={onPrepare} />
-        <EditorBriefing stories={stories} topics={topics} editor={editor} hasChat={hasChat} onStory={onStory} onStart={onStart} />
+        <EditorBriefing picks={picks[editor.id] ?? []} onPick={index => onPick(editor.id, index)} stories={stories} topics={topics} editor={editor} hasChat={hasChat} onStory={onStory} onStart={onStart} />
       </div>
       <div className="cc-home-links">
         <ExampleConversations stories={stories} topics={topics} onStart={onStart} />

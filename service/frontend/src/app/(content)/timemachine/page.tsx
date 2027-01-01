@@ -3,7 +3,7 @@ import { TimemachineDial } from '@/widgets/TimemachinePage';
 import { SITE_URL } from '@/shared/constants/site';
 
 export const metadata: Metadata = {
-  title: '타임머신 | AI LENS',
+  title: '타임머신',
   description: '창간호부터 시대별 서울경제 1면을 펼쳐 보고 나만의 기념일을 찾아보세요.',
   alternates: { canonical: `${SITE_URL}/timemachine` },
 };

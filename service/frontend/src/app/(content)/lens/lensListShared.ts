@@ -5,6 +5,7 @@ import { seoHeadline, displayHeadline, headlineSection } from '@ailens/domain';
 import { LENS_ACCENT, pickLensPhoto } from '@/shared/constants/lensPerspectives';
 import type { ArchiveItem } from '@/shared/lib/content/archiveItems';
 import type { RailItem } from '@/shared/ui/list/HotLettersRail';
+import type { LatestItem } from '@/features/news-feed';
 
 export { SITE_URL };
 
@@ -37,6 +38,22 @@ export type LensListView = {
   totalPages: number;
 };
 
+function toRailItems(items: ArchiveItem[], limit: number): RailItem[] {
+  return items
+    .filter((it) => it.href && it.category)
+    .slice(0, limit)
+    .map((it) => ({ key: it.key, href: it.href as string, title: it.title, thumb: it.avatarUrl, label: it.category ?? '' }));
+}
+
+/** 홈의 '최신 글' — /lens 오른쪽 '최신 글'과 같은 목록이다. */
+export function buildLatestItems(posts: CmsLens[], limit: number): LatestItem[] {
+  const byId = new Map(posts.map((post) => [post.id, post]));
+  return toRailItems(posts.map(toLensArchiveItem), limit).map((item) => {
+    const post = byId.get(item.key);
+    return { ...item, date: post?.date ?? '', publishedAt: post?.published_at };
+  });
+}
+
 // 화면에 실제로 그리는 조각(히어로·카드 4 + 목록 20 + 레일 10)만 계산한다.
 // 예전에는 서버가 CmsLens 전체(최대 1,000건, 4형식 본문 포함)를 클라이언트 props로 넘겨 /lens HTML이 2~3MB였다(2026-11-18).
 export function buildLensListView(items: CmsLens[], page: number): LensListView {
@@ -48,16 +65,13 @@ export function buildLensListView(items: CmsLens[], page: number): LensListView 
   const totalPages = Math.max(1, Math.ceil(rest.length / LENS_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageItems = rest.slice((currentPage - 1) * LENS_PAGE_SIZE, currentPage * LENS_PAGE_SIZE);
-  const railItems: RailItem[] = all
-    .filter((it) => it.href && it.category)
-    .slice(0, 10)
-    .map((it) => ({ key: it.key, href: it.href as string, title: it.title, thumb: it.avatarUrl, label: it.category ?? '' }));
+  const railItems = toRailItems(all, 10);
   return { featured: currentPage === 1 ? featured : [], pageItems, railItems, currentPage, totalPages };
 }
 
 export const LENS_LIST_TITLE = '오늘의 이슈, 4가지 시선';
 export const LENS_LIST_DESCRIPTION =
-  '서울경제신문 기자가 취재한 매일의 경제 이슈를 레터·웹툰·팟캐스트·영상 네 가지 형식으로 담았습니다. 같은 뉴스도 읽고, 보고, 듣는 방식을 바꿔 고르면 더 쉽게 이해됩니다. 시그널·부동산·경제·금융·산업·정치·사회·국제·문화 이슈를 날짜순으로 모아 보세요.';
+  '서울경제신문 기자가 취재한 그날의 경제 이슈를 레터·웹툰·팟캐스트·영상 네 가지 형식으로 담았습니다. 같은 뉴스도 읽고, 보고, 듣는 방식을 바꿔 고르면 더 쉽게 이해됩니다. 시그널·부동산·경제·금융·산업·정치·사회·국제·문화 이슈를 날짜순으로 모아 보세요.';
 
 export function buildLensJsonLd(items: CmsLens[]) {
   return {

@@ -8,6 +8,7 @@ import { UserMenu } from '@/features/auth';
 import { prefetchSearchIndex } from '@/shared/lib/search/searchIndex';
 import { CategoryHoverMenu, useCategoryHover } from './CategoryHoverMenu';
 import { HeaderSearch } from './HeaderSearch';
+import { LensMast } from './LensMast';
 
 function trapDialogTab(e: React.KeyboardEvent<HTMLDialogElement>) {
   if (e.key !== 'Tab') return;
@@ -39,8 +40,6 @@ export type HeaderTab = {
   // 'more': 콘텐츠 브라우징이 아닌 부가 기능(타임라인·게임 등)으로, 데스크톱 1차 줄에는 두지 않는다.
   // 생략하면 'core'.
   tier?: 'core' | 'more';
-  /** 글자 앞 작은 아이콘(public 경로). */
-  icon?: string;
   /** 외부 사이트 링크면 true — <a target="_blank">로 새 탭에서 연다. */
   external?: boolean;
   /** 'service'면 분류 탭 뒤에 구분선을 두고 이어 붙인다. */
@@ -52,6 +51,8 @@ interface HeaderProps {
   onSearch: () => void;
   searchOpen?: boolean;
   frosted?: boolean;
+  /** 홈에서만 켠다. LENS 제호의 하루 한 번 움직임(LensMast). */
+  intro?: boolean;
 }
 
 // 코어 탭은 15~16px대로 키워 존재감을 준다. active 표시는 파란색·굵기이며, 액센트 컬러는 로고 옆 BETA 배지와 같은 파랑(#1d4ed8)이다
@@ -68,14 +69,19 @@ const HEADER_ACCENT = '#1f3a5f';
 const COMPACT_MEDIA = '(max-width: 1199.98px), (hover: none) and (pointer: coarse)';
 // 신문 섹션 메뉴 조판: 항목 사이 세로 가는 괘선. 활성 밑줄·호버 배경은 탭마다 두지 않고 nav 안의 .hdr-ink/.hdr-glide 하나씩이 움직인다(useNavFx).
 const HEADER_CSS = `
-  /* --hdr-brand: 맨 위 '서울경제' 줄의 높이.
+  /* --hdr-brand: 맨 위 'LENS' 줄의 높이.
      --hdr-mast: 헤더 전체 높이에서 57px를 뺀 값. 헤더 아래에 붙는 다른 화면의 고정 바·목차·앵커가 calc(… + var(--hdr-mast, 0px))로 따른다(헤더가 없으면 0px).
-     PC는 68(서울경제) + 54(메뉴 줄) + 1(선) = 123px, 모바일·태블릿은 52 + 56 + 1 = 109px. 높이를 바꿀 때는 두 값과 .hdr-row를 함께 고친다. */
+     PC는 68(LENS) + 54(메뉴 줄) + 1(선) = 123px, 모바일·태블릿은 52 + 56 + 1 = 109px. 높이를 바꿀 때는 두 값과 .hdr-row를 함께 고친다. */
   :root { --hdr-brand: 68px; --hdr-mast: 66px; }
   .hdr-mast { position: relative; display: flex; align-items: flex-end; justify-content: center; height: var(--hdr-brand); }
   .hdr-mast > a { display: flex; align-items: flex-end; height: 100%; padding: 0 12px 13px; }
+  .hdr-mast > a:hover { opacity: 1; }
   .hdr-mast > a:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -2px; border-radius: 6px; }
-  .hdr-mast img { width: auto; height: 31px; }
+  /* 아이콘 폭만큼 왼쪽을 음수로 당겨, 아이콘을 뺀 LENS 글자가 화면 한가운데에 온다. */
+  .hdr-favicon { position: relative; z-index: 1; width: 34px; height: 34px; margin: 0 10px 0 -44px; }
+  .hdr-wordmark { font: 700 44px/.8 Georgia, 'Times New Roman', serif; letter-spacing: -.055em; padding-right: .055em; color: ${HEADER_INK}; }
+  /* 제호가 움직일 때만 보이는 소개 문구. 자리를 차지하지 않게 띄워 둔다. */
+  .hdr-line { position: absolute; left: 0; bottom: 17px; visibility: hidden; color: ${HEADER_INK}; font: 900 24px/26px Georgia, 'Noto Serif KR', serif; letter-spacing: -.055em; white-space: nowrap; pointer-events: none; }
   /* 로고 줄 오른쪽 끝: (홈이 아니면) 검색창과 로그인. 가운데 로고를 밀지 않게 띄워 둔다. */
   .hdr-tools { position: absolute; inset: 0; margin-inline: auto; padding: 16px clamp(24px, 3.5vw, 44px) 0; align-items: center; justify-content: flex-end; gap: 20px; pointer-events: none; }
   .hdr-tools > * { pointer-events: auto; }
@@ -88,7 +94,7 @@ const HEADER_CSS = `
   .hdr-user > button { margin-inline: -12px; }
   .hdr-nav { --tab-pad: 12px; flex: 1; justify-content: space-between; margin-inline: calc(-1 * var(--tab-pad)); }
   .hdr-nav .hdr-tab { padding-inline: var(--tab-pad); }
-  .hdr-sep { flex: none; align-self: center; width: 1px; height: 14px; background: #d3cbb9; }
+  .hdr-sep { flex: none; align-self: center; width: 1px; height: 14px; background: #d3d5da; }
   /* 분류와 서비스 사이는 진한 선으로 나눈다. */
   .hdr-sep.is-section { width: 2px; height: 16px; background: ${HEADER_INK}; }
   @media (max-width: 1259.98px) { .hdr-nav { --tab-pad: 8px; } }
@@ -96,7 +102,9 @@ const HEADER_CSS = `
   .hdr-when-compact { display: none; }
   @media ${COMPACT_MEDIA} {
     :root { --hdr-brand: 52px; --hdr-mast: 52px; }
-    .hdr-mast img { height: 27px; }
+    .hdr-favicon { width: 28px; height: 28px; margin: 0 8px 0 -36px; }
+    .hdr-wordmark { font-size: 36px; }
+    .hdr-line { bottom: 14px; font-size: 19px; }
     .hdr-row { height: 56px; padding-bottom: 0; gap: 16px; }
     .hdr-when-wide { display: none; }
     .hdr-when-compact { display: block; }
@@ -104,7 +112,7 @@ const HEADER_CSS = `
     .hdr-actions > .hdr-action { margin-inline: 0; }
     .hdr-actions > .hdr-action:last-child { margin-right: -4px; }
   }
-  .hdr-paper { background: #f3f2ee; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #f3f2ee, 0 3px 0 #c9c6bd; }
+  .hdr-paper { background: #fff; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #fff, 0 3px 0 #d3d5da; }
   @media screen and (max-width: 767px) {
     .hdr-paper > .mx-auto { padding-inline: clamp(16px, 5.13vw, 22px) !important; }
   }
@@ -113,15 +121,15 @@ const HEADER_CSS = `
     .hdr-paper .hdr-action { min-width:44px; }
     .hdr-paper .hdr-action svg { margin:auto; }
   }
-  .hdr-paper.is-frosted { background: rgba(243,242,238,.94); backdrop-filter: blur(10px); }
+  .hdr-paper.is-frosted { background: rgba(255,255,255,.94); backdrop-filter: blur(10px); }
   .hdr-nav .hdr-tab { letter-spacing: -.01em; }
   /* 탭 글자는 움직이는 배경(.hdr-glide) 위에 올라온다. 누르는 순간 살짝 눌린다. */
   .hdr-nav .hdr-tab { z-index: 1; transition: color .18s ease, transform .18s cubic-bezier(.2,.8,.2,1); }
   .hdr-nav .hdr-tab:active { transform: scale(.96); }
   .hdr-nav .hdr-tab:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -4px; border-radius: 8px; }
-  /* 호버 배경: 종이 위 형광펜처럼 따뜻한 면이 마우스를 따라 탭 사이를 미끄러진다(위치·폭은 JS가 --x/--w로 넣는다). */
+  /* 호버 배경: 옅은 회색 면이 마우스를 따라 탭 사이를 미끄러진다(위치·폭은 JS가 --x/--w로 넣는다). */
   .hdr-glide { position: absolute; z-index: 0; left: 0; top: 50%; height: 34px; margin-top: -17px; width: var(--w, 0px); transform: translateX(var(--x, 0px)); border-radius: 9px;
-    background: #e7e1d4; box-shadow: inset 0 0 0 1px rgba(43,40,35,.07); opacity: 0; pointer-events: none;
+    background: #f1f3f6; box-shadow: inset 0 0 0 1px rgba(20,30,50,.05); opacity: 0; pointer-events: none;
     transition: opacity .2s ease; }
   .hdr-glide.is-on { opacity: 1; }
   .hdr-glide.is-moving { transition: opacity .2s ease, transform .34s cubic-bezier(.2,.9,.25,1.12), width .34s cubic-bezier(.2,.9,.25,1.12); }
@@ -130,28 +138,20 @@ const HEADER_CSS = `
   .hdr-ink.is-on { opacity: 1; }
   .hdr-ink.is-hover { opacity: .45; }
   .hdr-ink.is-moving { transition: opacity .2s ease, transform .42s cubic-bezier(.2,.9,.25,1.08), width .42s cubic-bezier(.2,.9,.25,1.08); }
-  /* 탭 아이콘마다 다른 짧은 움직임(마우스를 올릴 때 한 번). */
-  .hdr-ico { transform-origin: 50% 80%; }
-  .hdr-tab:hover .hdr-ico[data-k="letter"] { animation: hdrWaddle .75s ease-in-out; }
-  .hdr-tab:hover .hdr-ico[data-k="timemachine"] { animation: hdrRewind .7s cubic-bezier(.3,.7,.3,1); }
-  .hdr-tab:hover .hdr-ico[data-k="character-chat"] { animation: hdrWaddle .75s ease-in-out; }
-  .hdr-tab:hover .hdr-ico[data-k="mylens"] { animation: hdrHop .8s cubic-bezier(.3,.7,.3,1); }
   .hdr-ext { transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
   .hdr-tab:hover .hdr-ext { transform: translate(2px,-2px); opacity: 1; }
-  @keyframes hdrRewind { 0% { transform: rotate(0) } 35% { transform: rotate(-28deg) scale(1.06) } 70% { transform: rotate(8deg) } 100% { transform: rotate(0) } }
-  @keyframes hdrWaddle { 0%,100% { transform: rotate(0) translateY(0) } 20% { transform: rotate(-10deg) translateY(-1px) } 45% { transform: rotate(9deg) translateY(-2px) } 70% { transform: rotate(-5deg) translateY(0) } }
-  @keyframes hdrHop { 0%,100% { transform: translateY(0) scale(1,1) } 18% { transform: translateY(0) scale(1.08,.9) } 38% { transform: translateY(-5px) scale(.95,1.06) rotate(-6deg) } 58% { transform: translateY(0) scale(1.06,.94) } 74% { transform: translateY(-2px) rotate(3deg) } }
   /* 모바일 메뉴: 열릴 때 줄이 위에서부터 차례로 내려앉는다. */
   .hdr-row-in { animation: hdrRowIn .36s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 24ms + 40ms); }
   @keyframes hdrRowIn { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
   @media (prefers-reduced-motion: reduce) {
     .hdr-glide.is-moving, .hdr-ink.is-moving { transition: opacity .15s ease; }
-    .hdr-tab:hover .hdr-ico, .hdr-row-in { animation: none !important; }
+    .hdr-row-in { animation: none !important; }
     .hdr-nav .hdr-tab:active { transform: none; }
   }
-  .hdr-logo { font-family: 'Noto Serif KR', serif; font-weight: 900; letter-spacing: .04em; color: ${HEADER_INK}; }
+  .hdr-logo:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: 3px; border-radius: 4px; }
   .hdr-symbol { width: auto; height: 24px; }
-  .hdr-logo:hover { color: ${HEADER_ACCENT}; }
+  .hdr-sedaily { width: auto; height: 20px; }
+  .hdr-logo:hover { opacity: .72; }
 `;
 
 const INK_FROM_KEY = 'hdr-ink-from';
@@ -274,10 +274,6 @@ function TabLabel({ tab }: { tab: HeaderTab }) {
         <span className="col-start-1 row-start-1">{tab.label}</span>
         <span aria-hidden className="col-start-1 row-start-1 invisible font-bold">{tab.label}</span>
       </span>
-      {tab.icon && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={tab.icon} alt="" width={20} height={20} draggable={false} data-k={tab.key} className="hdr-ico w-[20px] h-[20px] flex-shrink-0 -mt-px" />
-      )}
       {tab.external && (
         <svg aria-hidden viewBox="0 0 12 12" width={10} height={10} className="hdr-ext flex-shrink-0 opacity-60" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 2h6v6M10 2 3 9" />
@@ -430,7 +426,7 @@ function MobileDrawer({
   );
 }
 
-export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderProps) {
+export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const hover = useCategoryHover();
@@ -458,7 +454,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
   }, [activeKey]);
 
   const logoCls =
-    'hdr-logo text-[20px] flex-shrink-0 transition-colors duration-200 inline-flex items-center gap-2';
+    'hdr-logo flex-shrink-0 transition-opacity duration-200 inline-flex items-center gap-2';
   return (
     <header
       className={`hdr-paper sticky top-0 z-[100]${frosted ? ' is-frosted' : ''}`}
@@ -466,12 +462,9 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
       onPointerLeave={hover.onPointerLeave}
     >
       <style>{HEADER_CSS}</style>
-      {/* 서울경제 본지 사이트의 로고 원본(글꼴이 아니라 그림이다). LENS 제호와 똑같이 홈으로 간다. */}
+      {/* 큰 LENS 제호. 누르면 홈으로 간다. */}
       <div className="hdr-mast">
-        <Link href="/">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/sedaily-logo.svg" alt="서울경제" width={141} height={36} draggable={false} />
-        </Link>
+        <LensMast intro={intro} />
         <div className="hdr-tools hdr-when-wide" style={{ maxWidth: 1320 }}>
           <HeaderSearch />
           {/* 로그인 / 사용자 메뉴 — 미로그인 시 '로그인' 버튼, 로그인 시 드롭다운 */}
@@ -483,13 +476,13 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted }: HeaderPr
       {/* 페이지가 바뀌어도 브랜드·주요 서비스 탭·검색의 위치를 유지한다. */}
       <div className="mx-auto" style={{ maxWidth: 1320, paddingInline: 'clamp(24px, 3.5vw, 44px)' }}>
         <div className="hdr-row flex items-center">
-          <Link href="/" className={logoCls}>
-            {/* 2026-12-16 — 'AI' 표기와 Beta 딱지를 떼고 제호를 LENS로 통일(사용자 결정). */}
-            {/* 서울경제 대표 로고 원본(sedaily.com). 바로 옆 글자가 이름이라 대체 글은 비운다. */}
+          {/* 서울경제신문 본사이트로 나가는 로고(대표 로고 + 글자 로고, 둘 다 sedaily.com 원본 그림). 새 탭으로 연다. */}
+          <a href="https://www.sedaily.com" target="_blank" rel="noopener noreferrer" className={logoCls} aria-label="서울경제신문 사이트(새 탭)">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/sedaily-symbol.png" alt="" width={127} height={228} draggable={false} className="hdr-symbol" />
-            <span>LENS</span>
-          </Link>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/sedaily-logo.svg" alt="" width={141} height={36} draggable={false} className="hdr-sedaily" />
+          </a>
 
           {/* 공통 탐색을 유지하고 현재 탭은 파랑·굵기로 표시한다. */}
           <nav

@@ -1,0 +1,32 @@
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.head h2 { color: #1c1a17; font-size: 18px; font-weight: 800; line-height: 1.35; letter-spacing: -.04em; }
+.head em { padding: 3px 7px; border-radius: 6px; background: #eaf0fd; color: #2a50a8; font-size: 11.5px; font-style: normal; font-weight: 650; line-height: 1.3; white-space: nowrap; }
+.head a { margin-left: auto; padding: 6px 0; color: #194975; font-size: 13px; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; }
+.head a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.list li + li { border-top: 1px solid #e6eaf0; }
+.list a { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; }
+.text { flex: 1; min-width: 0; }
+.text h3 {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  color: #111827; font-size: 15px; font-weight: 700; line-height: 1.42; letter-spacing: -.03em; word-break: keep-all; text-wrap: pretty;
+}
+.text > span { display: block; margin-top: 4px; color: #667085; font-size: 12.5px; }
+.text b { color: #344054; font-weight: 650; }
+.photo { position: relative; flex: none; width: 84px; height: 60px; border-radius: 6px; overflow: hidden; background: #f3f4f6; }
+.photo img { object-fit: cover; }
+.list a:hover h3 { color: #1f5fd0; }
+.list a:focus-visible { outline: 2px solid #194975; outline-offset: 2px; border-radius: 4px; }
+/* 대표 기사가 낮아지는 폭에서는 4건만 보여 두 칸의 높이를 맞춘다. */
+@media (min-width: 700px) and (max-width: 1299px) {
+  .list li:nth-child(n + 5) { display: none; }
+}
+@media (min-width: 1100px) {
+  .root { display: flex; flex: 1; flex-direction: column; }
+  .list { display: flex; flex: 1; flex-direction: column; justify-content: space-between; }
+  .text h3 { font-size: 14.5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo img { transition: transform .4s cubic-bezier(.22, .8, .22, 1); }
+  .list a:hover .photo img { transform: scale(1.06); }
+}

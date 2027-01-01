@@ -84,6 +84,7 @@ function IssueLetterEditPage() {
 
   const [letter, setLetter] = useState<IssueLetterDetail | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
+  const [markWarnings, setMarkWarnings] = useState<string[]>([]);
   const [json, setJson] = useState("");
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +96,7 @@ function IssueLetterEditPage() {
       const r = await adminApi.getIssueLetter(id);
       setLetter(r.letter);
       setProblems(r.publish_problems ?? []);
+      setMarkWarnings(r.mark_warnings ?? []);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -238,6 +240,16 @@ function IssueLetterEditPage() {
                 <li key={p}>{p}</li>
               ))}
             </ul>
+          )}
+          {markWarnings.length > 0 && (
+            <div className="text-[13px] leading-[1.7]">
+              <p>강조 기호가 글자 그대로 보일 곳이 {markWarnings.length}군데 있습니다. 발행은 막지 않습니다.</p>
+              <ul className="list-disc pl-5">
+                {markWarnings.map((m, i) => (
+                  <li key={i}>…{m}…</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}

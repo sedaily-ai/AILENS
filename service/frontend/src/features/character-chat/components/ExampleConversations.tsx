@@ -4,7 +4,7 @@ import { EditorPortrait } from '@/entities/editor';
 import { josa } from '@/shared/lib/content/josa';
 import { castOf } from '../lib/cast';
 import { portraitOf } from '../lib/editorScript';
-import { designs, editorName } from '../lib/editorTheme';
+import { designs, editorFullName, editorName } from '../lib/editorTheme';
 import type { ChatStory, EditorTopics } from '../types';
 
 const EXAMPLES = [
@@ -65,7 +65,7 @@ export function ExampleConversations({ stories, topics, onStart }: Props) {
                 <EditorPortrait className="cc-face" editorId={editor} active={false}
                   src={portraitOf(editor) ?? member.image} size={38} />
                 <span>
-                  <small>{name} · {member.nickname}</small>
+                  <small>{editorFullName(member)}</small>
                   <strong>{title}</strong>
                 </span>
                 <ChevronDown size={17} aria-hidden />

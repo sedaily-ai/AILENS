@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { LensCard } from '@/shared/lib/api/cmsPostsApi';
-import { readingQueue } from './readingQueue';
+import { readingList, readingQueue } from './readingQueue';
 
 function card(id: string, category = '경제', headline = id): LensCard {
   return { id, category, headline, date:'2026-12-22', context:'', cover_image_url:null };
@@ -65,4 +65,10 @@ it('기간 뒤에 붙은 조사보다 실제 메모리 주제를 우선한다', 
   const cards = [card('growth','산업','성장률 목표 5년으로'),card('chip','산업','메모리 공급 계약')];
   expect(readingQueue(cards,post,[])?.label).toBe('메모리');
   expect(readingQueue(cards,post,['chip'])?.label).toBe('같은 분야');
+});
+
+it('목록은 가까운 글부터 겹치지 않게 채우고, 모자라면 있는 만큼만 준다', () => {
+  const cards = [current,card('same','정치'),card('재밍 논쟁'),card('copy','경제','재밍 논쟁'),card('드론 운용'),card('무관')];
+  expect(readingList(cards,current,[],['드론']).map(c => c.id)).toEqual(['드론 운용','재밍 논쟁','same']);
+  expect(readingList(cards,current,[],['드론'],1)).toHaveLength(1);
 });

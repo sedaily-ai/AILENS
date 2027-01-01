@@ -19,6 +19,7 @@ import { ErrorNote } from "@/components/Feedback";
 import type {
   AnalyticsArticle,
   AnalyticsBreakdownRow,
+  AnalyticsPollDay,
   AnalyticsSpan,
   AnalyticsSummary,
 } from "@/lib/types";
@@ -317,6 +318,55 @@ function ArticleTable({ items, caption }: { items: AnalyticsArticle[]; caption: 
         ))}
       </tbody>
     </table>
+  );
+}
+
+/* 날짜별 독자 투표. 빈칸은 0이 아니라 "기록이 없어 모름"이다. */
+function PollTable({ days }: { days: AnalyticsPollDay[] }) {
+  const cell = (n: number | null) => (n === null ? "" : fmtNum(n));
+  return (
+    <div className="overflow-auto max-h-[520px]">
+      <table className="w-full min-w-[720px] text-[13px]">
+        <caption className="sr-only">날짜별 독자 투표 참여</caption>
+        <thead>
+          <tr className="text-[11.5px]" style={{ color: "var(--text-muted)" }}>
+            <th className="text-left font-medium pb-2.5">날짜</th>
+            {["보인 횟수", "참여한 사람", "메인에서", "기사에서", "저장된 표"].map((h) => (
+              <th key={h} className="text-right font-medium pb-2.5 pl-4 whitespace-nowrap">{h}</th>
+            ))}
+            <th className="text-left font-medium pb-2.5 pl-8">참여가 많은 기사 5개</th>
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((p) => (
+            <tr key={p.date} className="align-top" style={{ borderTop: "1px solid var(--border-hairline)" }}>
+              <th scope="row" className="py-2.5 text-left font-medium whitespace-nowrap" style={{ color: "var(--text-primary)" }}>
+                {md(p.date)}
+                {p.voters !== null && !p.staff_excluded && (
+                  <span className="block text-[11px] font-normal" style={{ color: "var(--text-muted)" }}>직원 섞임</span>
+                )}
+              </th>
+              {[p.views, p.voters, p.home, p.article].map((n, i) => (
+                <td key={i} className="py-2.5 pl-4 text-right tabular-nums font-semibold" style={{ color: "var(--text-primary)" }}>{cell(n)}</td>
+              ))}
+              <td className="py-2.5 pl-4 text-right tabular-nums" style={{ color: "var(--text-muted)" }}>{cell(p.saved)}</td>
+              <td className="py-2.5 pl-8" style={{ color: "var(--text-secondary)" }}>
+                {p.top.length > 0 && (
+                  <ol className="space-y-1">
+                    {p.top.map((a, i) => (
+                      <li key={i} className="leading-snug">{a.title} <span className="tabular-nums" style={{ color: "var(--text-muted)" }}>{fmtNum(a.voters)}명</span></li>
+                    ))}
+                  </ol>
+                )}
+                {p.top.length > 0 && p.top_from === "saved" && (
+                  <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>저장된 표 기준</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -700,6 +750,26 @@ export function UserAnalytics() {
           )}
         </div>
       </div>
+      {data && (
+        <>
+          <SubHeading title="독자 투표" note="날짜별 · 같은 사람이 다시 투표해도 한 명" />
+          <div className="ui-card rounded-2xl p-6">
+            {data.polls?.length ? (
+              <PollTable days={data.polls} />
+            ) : (
+              <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+                {data.polls ? "아직 투표 기록이 없어요." : "투표 기록을 불러오지 못했어요."}
+              </p>
+            )}
+            <ul className="mt-4 space-y-1 text-[12px]" style={{ color: "var(--text-muted)" }}>
+              <li>빈칸은 0이 아니라 기록이 없어 알 수 없는 날이에요.</li>
+              <li>직원은 회사 와이파이로 접속했을 때만 빠져요. 집이나 휴대전화 데이터로 누른 것은 가려낼 수 없어요.</li>
+              <li>한 사람이 메인과 기사에서 모두 투표하면 양쪽에 한 명씩 들어가, 둘을 더한 수가 참여한 사람보다 클 수 있어요.</li>
+              <li>저장된 표는 마지막으로 투표한 날에 넣어 센 수예요. 직원도 들어 있어 참여한 사람 수와 다를 수 있어요.</li>
+            </ul>
+          </div>
+        </>
+      )}
       {data && data.webtoon.length > 0 && (
         <div className="ui-card rounded-2xl p-6">
           <div className="text-[13px] font-semibold mb-4" style={{ color: "var(--text-secondary)" }}>

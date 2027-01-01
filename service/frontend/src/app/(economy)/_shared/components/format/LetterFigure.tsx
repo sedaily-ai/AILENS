@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Quote, Layers, ChartNoAxesColumn, CalendarDays, Columns2, Footprints, Hash } from 'lucide-react';
 import type { LetterVisual } from '@/shared/lib/api/cmsPostTypes';
+import { plainMarks } from '@/shared/lib/content/plainMarks';
 import { datePrefix, percent, quantity, visualLabel } from './letterVisual';
 import styles from './LetterFigure.module.css';
 
@@ -37,7 +38,8 @@ function ShapeComparison({ items }: { items: string[] }) {
   </figure>;
 }
 
-export function LetterFigure({ visual }: { visual: LetterVisual }) {
+export function LetterFigure({ visual: raw }: { visual: LetterVisual }) {
+  const visual = plainMarks(raw);
   const { kind, items } = visual;
   if (kind === 'compare' && /^(둥근|원형) 웨이퍼 대신 사각형? 패널$/.test(items.join(' 대신 ')) &&
       visual.anchor.includes(items.join(' 대신 '))) return <ShapeComparison items={items} />;

@@ -115,7 +115,23 @@ export interface CmsLensItem {
   keywords?: Array<{ term: string; explain: string }>;
 }
 
+/** 홈 대표 기사에 쓰는 요약. 단건 응답에서 서버가 뽑는다(shared/lib/content/homeBrief.ts). */
+export interface HomeBrief {
+  summary: string | null;
+  body: string[];
+  minutes: number;
+  poll: { title: string; choices: string[] } | null;
+  cuts: number;
+  cut: { url: string; caption: string } | null;
+  audio: string | null;
+  video: string | null;
+  videoThumb: string | null;
+}
+
 export interface CmsLens {
+  brief?: HomeBrief;
+  /** 원문 기사를 쓴 기자. 단건 응답에만 있고, 모르면 없다. */
+  reporter_name?: string | null;
   my_lens_card?: string;
   id: string;
   editor_id: string;

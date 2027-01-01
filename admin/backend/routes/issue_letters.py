@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 
+from prepublish_check import raw_marks
 from repo import issue_letters_repo as repo
 from shared import audit, response
 
@@ -31,6 +32,15 @@ def _pass(status: int, payload: dict, ok_status: int = 200) -> dict:
     if isinstance(detail, list):  # FastAPI 형식 검증 오류
         detail = "; ".join(str(d.get("msg", d)) if isinstance(d, dict) else str(d) for d in detail)
     return response.err(str(detail or f"upstream error {status}"), status if status in (400, 403, 409, 422) else 502)
+
+
+def _texts(value: object):
+    """레터 안의 모든 글. 강조 기호가 그대로 보일 곳을 찾는 데 쓴다."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (list, dict)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _texts(item)
 
 
 def handle_archives(body: dict, path_params: dict, query_params: dict) -> dict:
@@ -57,7 +67,10 @@ def handle_get(body: dict, path_params: dict, query_params: dict) -> dict:
     letter_id = _id(path_params)
     if letter_id is None:
         return response.err("invalid id", 400)
-    return _pass(*repo.get_letter(letter_id))
+    status, payload = repo.get_letter(letter_id)
+    if status == 200:
+        payload = {**payload, "mark_warnings": [m for text in _texts(payload.get("letter")) for m in raw_marks(text)]}
+    return _pass(status, payload)
 
 
 def handle_create(body: dict, path_params: dict, query_params: dict) -> dict:

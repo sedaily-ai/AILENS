@@ -5,6 +5,7 @@ import { Building2, ChartNoAxesCombined, CircleDollarSign, House, KeyRound, Laye
 import type { LetterPanel } from '@/shared/lib/api/cmsPostTypes';
 import { Campus } from '../article/figures/Campus';
 import { Signal } from '../article/figures/Signal';
+import { plainMarks } from '@/shared/lib/content/plainMarks';
 import { amountOf } from '@/shared/lib/content/letterPanel';
 import s from './LetterPanelView.module.css';
 
@@ -54,7 +55,8 @@ function Rent() {
   </div>;
 }
 
-export function LetterPanelView({ panel }: { panel: LetterPanel }) {
+export function LetterPanelView({ panel: raw }: { panel: LetterPanel }) {
+  const panel = plainMarks(raw);
   const { kind, rows } = panel;
   if (kind === 'signal') return <div data-panel={kind}><Signal/></div>;
   if (kind === 'campus') return <div data-panel={kind}><Campus generic/></div>;

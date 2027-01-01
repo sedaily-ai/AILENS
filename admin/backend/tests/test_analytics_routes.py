@@ -79,6 +79,17 @@ def _wire(monkeypatch, *, latest=dt.date(2026, 11, 10)):
     monkeypatch.setattr(analytics.ga4_repo, "feature_usage", lambda a, b: [
         {"k": "_all", "sessions": 200}, {"k": "post_vote", "sessions": 10}, {"k": "format_switch", "sessions": 20},
     ])
+    monkeypatch.setattr(analytics.ga4_repo, "export_dates", lambda: ["2026-11-07", "2026-11-09", "2026-11-10"])
+    monkeypatch.setattr(analytics.ga4_repo, "poll_daily", lambda a, b: [
+        {"d": "2026-11-07", "views": 0, "voters": 2, "home": 1, "article": 1},
+        {"d": "2026-11-10", "views": 40, "voters": 6, "home": 4, "article": 3},
+    ])
+    monkeypatch.setattr(analytics.ga4_repo, "poll_posts", lambda a, b, n: [{"d": "2026-11-10", "post": "s" * 100, "voters": 5}])
+    monkeypatch.setattr(analytics.post_votes_repo, "daily", lambda: {
+        "days": [{"date": "2026-11-06", "voters": 3, "top": [{"slug": "old", "voters": 3}]},
+                 {"date": "2026-11-10", "voters": 7, "top": []}, {"date": "2026-11-11", "voters": 1, "top": []}],
+        "titles": {"s" * 120: "긴 주소 기사", "old": "예전 기사"},
+    })
     return calls
 
 
@@ -197,3 +208,41 @@ def test_rows_from_response_converts_types():
         "rows": [{"f": [{"v": "3"}, {"v": "1.5"}, {"v": "가"}, {"v": "true"}, {"v": None}]}],
     }
     assert bigquery_client.rows_from_response(resp) == [{"n": 3, "f": 1.5, "s": "가", "b": True, "x": None}]
+
+
+def test_polls_blank_when_unknown(monkeypatch):
+    _wire(monkeypatch)
+    days = {p["date"]: p for p in _body(analytics.handle_summary({}, {}, {}))["polls"]}
+    assert list(days) == ["2026-11-10", "2026-11-09", "2026-11-08", "2026-11-07", "2026-11-06"]
+    new = days["2026-11-10"]
+    assert (new["views"], new["voters"], new["home"], new["article"], new["saved"]) == (40, 6, 4, 3, 7)
+    assert new["top"] == [{"title": "긴 주소 기사", "voters": 5}]
+    # 기록은 있는데 투표가 없던 날은 0, 보인 횟수는 기록을 시작하기 전이라 모름
+    assert (days["2026-11-09"]["voters"], days["2026-11-09"]["views"]) == (0, None)
+    # 내보내기가 빠진 날은 모름
+    assert days["2026-11-08"]["voters"] is None
+    # 방문 기록이 없는 옛 날짜는 저장된 표만
+    old = days["2026-11-06"]
+    assert (old["voters"], old["home"], old["saved"], old["top_from"]) == (None, None, 3, "saved")
+    assert old["top"] == [{"title": "예전 기사", "voters": 3}]
+    assert not any(p["staff_excluded"] for p in days.values())
+
+
+def test_polls_failures_do_not_break_summary(monkeypatch):
+    _wire(monkeypatch, latest=dt.date(2026, 11, 13))
+    monkeypatch.setattr(analytics.ga4_repo, "export_dates", lambda: ["2026-11-12", "2026-11-13"])
+
+    def down():
+        raise OSError("down")
+
+    monkeypatch.setattr(analytics.post_votes_repo, "daily", down)
+    polls = _body(analytics.handle_summary({}, {}, {}))["polls"]
+    assert [(p["date"], p["saved"], p["staff_excluded"]) for p in polls] == [("2026-11-13", None, True), ("2026-11-12", None, False)]
+
+    def bad(*_):
+        raise bigquery_client.BigQueryError("x")
+
+    monkeypatch.setattr(analytics, "_cache", None)
+    monkeypatch.setattr(analytics.ga4_repo, "poll_daily", bad)
+    resp = analytics.handle_summary({}, {}, {})
+    assert resp["statusCode"] == 200 and _body(resp)["polls"] is None

@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import logging
 
+from prepublish_check import check_post
 from repo import posts_repo
+from routes import video_remake
 from shared import audit, notify, response
 
 logger = logging.getLogger(__name__)
@@ -64,6 +66,13 @@ def handle_list(body: dict, path_params: dict, query_params: dict) -> dict:
     return response.ok({"posts": found, "count": len(found)})
 
 
+def _precheck(post: dict) -> dict:
+    """발행 전 점검(강조 기호·단정 표현). 알려 주기만 하며 글을 고치거나 발행을 막지 않는다.
+    note 는 원문을 못 읽어 단정 표현을 비교하지 못한 이유다."""
+    source = video_remake.article_for_post(post)
+    return {**check_post(post, source["article"]), "note": source["note"]}
+
+
 def handle_get(body: dict, path_params: dict, query_params: dict) -> dict:
     # channel — 2026-09-11, 웹툰/영상/홈플레이어 편집 화면이 자기 채널을
     # 실어 보내면 lens 번들 글의 body_inline을 그 포맷에 맞는 평평한
@@ -74,6 +83,8 @@ def handle_get(body: dict, path_params: dict, query_params: dict) -> dict:
     post = posts_repo.get((path_params or {}).get("id", ""), channel)
     if not post:
         return response.err("post not found", 404)
+    if (query_params or {}).get("precheck"):
+        return response.ok({"post": post, "precheck": _precheck(post)})
     return response.ok({"post": post})
 
 

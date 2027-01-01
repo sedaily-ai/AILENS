@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/adminClient";
+import { usePublishCheck } from "@/components/PublishCheck";
 import { useToast } from "@/components/Toast";
 import { PostForm } from "@/components/PostForm";
 import { ErrorNote, FormSkeleton } from "@/components/Feedback";
@@ -53,6 +54,7 @@ function WebtoonEditPage() {
   const [saved, setSaved] = useState<CmsPost | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const publishCheck = usePublishCheck();
 
   useEffect(() => {
     if (!id) return;
@@ -207,8 +209,8 @@ function WebtoonEditPage() {
             {saved && saved.status !== "published" && (
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => act(() => adminApi.publishPost(saved.id), "발행했습니다")}
+                disabled={busy || publishCheck.checking}
+                onClick={() => void publishCheck.check(saved.id, () => void act(() => adminApi.publishPost(saved.id), "발행했습니다"))}
                 className="ui-btn ui-btn-ok-soft rounded-lg px-4 py-2 text-sm font-semibold"
               >
                 발행
@@ -259,6 +261,7 @@ function WebtoonEditPage() {
       ) : (
         <FormSkeleton />
       )}
+      {publishCheck.dialog}
     </div>
   );
 }

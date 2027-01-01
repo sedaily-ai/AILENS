@@ -293,3 +293,5 @@
   .edition .issueBar .shareDay, .edition .issueBar .primary, .edition .issueBar .saved { flex: 1 1 auto; width: auto; }
   :global(html:not([data-classic])) .issueBar :is(button.shareDay,button.primary,a.saved) { width:auto; font-size:15px; padding:0 8px; }
 }
+
+.substitute.substitute.substitute { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid #a6311b; background: #fbf3e2; color: #4a3f31; font-size: 14px; line-height: 1.55; word-break: keep-all; }

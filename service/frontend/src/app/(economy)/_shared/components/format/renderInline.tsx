@@ -11,7 +11,7 @@ type Glossary = Parameters<typeof wrapWithTerms>[1];
 export function renderInline(raw: string, kw: Glossary, opts: { numbers?: boolean; seen?: Set<string> } = {}) {
   return inlineSegments(raw, opts).map((seg, i) => {
     // 긴 발언 전체에 자동 굵기가 적용되면 핵심 수치보다 발언이 먼저 보인다.
-    if (opts.seen && seg.kind === 'bold' && seg.text.length > 22 && /^["“‘']/.test(seg.text) && !raw.includes('**')) {
+    if (opts.seen && seg.kind === 'bold' && seg.text.length > 22 && /^["“‘']/.test(seg.text) && !raw.includes('**') && !raw.includes('==')) {
       return <Fragment key={i}>{wrapWithTerms(seg.text, kw, opts.seen)}</Fragment>;
     }
     if (seg.kind === 'bold' || seg.kind === 'number') return <strong key={i}>{seg.kind === 'bold' ? wrapWithTerms(seg.text, kw, opts.seen) : seg.text}</strong>;

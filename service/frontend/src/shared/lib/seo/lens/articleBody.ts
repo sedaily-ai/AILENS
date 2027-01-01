@@ -1,4 +1,4 @@
-import { parseLetterBlocks, type LetterBlock } from '@ailens/domain';
+import { parseLetterBlocks, stripMarks, type LetterBlock } from '@ailens/domain';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 
 function blockText(block: LetterBlock): string {
@@ -19,6 +19,6 @@ export function articleBody(lens: Pick<CmsLens, 'lenses' | 'context' | 'headline
   const paragraphs = parseLetterBlocks(letter?.paragraphs, { headline: lens.headline })
     .map(blockText).filter(text => text.trim() && !text.startsWith('!['));
   const content = paragraphs.length ? paragraphs : lens.lenses.flatMap(l => [l.question, ...l.bullets]);
-  return [lens.context, ...content].filter(Boolean).join(' ')
-    .replace(/<[^>]+>/g, ' ').replace(/\*\*/g, '').replace(/\s+/gu, ' ').trim();
+  return [lens.context, ...content].filter(Boolean).map(stripMarks).join(' ')
+    .replace(/<[^>]+>/g, ' ').replace(/\s+/gu, ' ').trim();
 }

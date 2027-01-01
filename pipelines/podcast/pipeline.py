@@ -8,9 +8,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "common"))
 import ddb_prompt
 import podcast_voice
 from bedrock_client import call_text
-from claim_guard import build_numeric_guardrail, build_party_guardrail, podcast_script_issues, unsupported_numeric_claims, unsupported_party_terms
+from claim_guard import CERTAINTY_GUARDRAIL, build_numeric_guardrail, build_party_guardrail, podcast_script_issues, unsupported_numeric_claims, unsupported_party_terms
 from content_rules import build_content_rules, overstates_appeal
 from content_style import common_problems
+from prepublish_check import plain_text
 from text_utils import fix_hangul_typos, strip_code_fence
 
 from bedrock_models import profile_arn  # noqa: E402
@@ -73,7 +74,7 @@ def run_article(
         guide = ddb_prompt.load_prompt("podcast")
         # 결과물 종류는 코드가 아니라 저장된 podcast 지침(system)이 정한다.
         base_message = (f"[입력 기사]\n{article}{build_numeric_guardrail(article, allow_explanatory_conversion=True)}"
-                        f"{build_party_guardrail(article)}{build_content_rules()}")
+                        f"{build_party_guardrail(article)}{CERTAINTY_GUARDRAIL}{build_content_rules()}")
         feedback: str | None = None
         for attempt in range(1, SCRIPT_ATTEMPTS + 1):
             print(f"{tag} 대본 생성 중..." + (f" (재작성 {attempt - 1}/{SCRIPT_ATTEMPTS - 1})" if feedback else ""))
@@ -103,7 +104,7 @@ def run_article(
         raise ValueError("불복 절차의 검토 가능성을 단정한 대본입니다.")
     if script_only:
         return script_path
-    text = strip_code_fence(script)
+    text = plain_text(strip_code_fence(script))
     mp3_path = out / "팟캐스트.mp3"
     marker = out / "팟캐스트.google.sha256"
     # 이전 Polly·OpenAI 음원이나 수정 전 대본을 재사용하지 않는다.
