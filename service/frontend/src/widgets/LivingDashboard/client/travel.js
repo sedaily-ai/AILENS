@@ -1,9 +1,9 @@
+import { root, signal } from './scope.js';
 import { selectTopic } from './navigation.js';
 /* 생활경제 상세 진입 — 기사 카드의 「MY LENS에서 이어 보기」로 들어오면 그 주제를 먼저 보여 준다.
    주소 예: https://ailens.sedaily.ai/mylens?topic=loan&from=ailens&card=loan-interest&article=20122290&as_of=2026-12-03
    선택 조건은 주소에서 지우고 계산 카드에만 넘긴다. */
-(() => {
-  'use strict';
+export function openTravel() {
   /* 카드의 주제 → 첫 화면 타일 이름(운영 화면의 tiles 기준) */
   const TILE = {
     loan: 'interest',
@@ -322,9 +322,10 @@ import { selectTopic } from './navigation.js';
     } catch {
       return;
     }
-    const target = document.getElementById('mainContent');
+    const target = root.getElementById('mainContent');
     if (target && window.MyLensCard?.land) {
       window.MyLensCard.land(target, topic, q).then((card) => {
+        if (signal.aborted) return;
         if (card?.card.id === 'fx-jpy') travelPanel(card);
         else if (!card && topic === 'fx' && q.get('card') === 'fx-jpy') {
           const note = document.createElement('p');
@@ -333,9 +334,8 @@ import { selectTopic } from './navigation.js';
         }
       });
     }
-    document.documentElement.dataset.lensTopic = q.get('topic'); // 들어온 주제를 표시해 둔다(화면·검수용)
+    root.host.dataset.lensTopic = q.get('topic'); // 들어온 주제를 표시해 둔다(화면·검수용)
     window.dispatchEvent(new CustomEvent('mylens-topic', { detail: { topic, tile } }));
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true });
-  else go();
-})();
+  go();
+}

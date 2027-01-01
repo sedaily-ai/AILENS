@@ -60,6 +60,8 @@ html {
   overflow-y: scroll;
 }
 
+body.living-modal-open { overflow: hidden; }
+
 body {
   margin: 0;
   padding: 0;

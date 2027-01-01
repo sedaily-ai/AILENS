@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { LIVING_HOME } from '@/shared/constants/living';
-import Script from 'next/script';
-import '../../../../public/mylens/detail.css';
+import { SavedFish } from '@/features/living-economy/yellowtail/SavedFish';
+import '@/widgets/LivingDashboard/styles/detail.css';
 import {
   december,
   five,
@@ -55,14 +55,14 @@ export default async function Page() {
   const observed = december.filter(([, v]) => Array.isArray(v)).length;
   return (
     <main className={s.root}>
-      <Script src="/mylens/embed/today.js" />
+      <SavedFish />
       <Link href="/" style={{ display: 'inline-block', paddingTop: 16 }}>
         ← AI LENS로 돌아가기
       </Link>
       <header>
-        <a href={LIVING_HOME} aria-label="MY LENS 홈으로 돌아가기" style={{ color: 'inherit' }}>
+        <Link href={LIVING_HOME} aria-label="MY LENS 홈으로 돌아가기" style={{ color: 'inherit' }}>
           <b>MY LENS</b>
-        </a>
+        </Link>
         <span>생활경제　/　수산물</span>
         <small>비교 기준 · 2026.12.26</small>
       </header>
@@ -85,7 +85,7 @@ export default async function Page() {
         </p>
       </div>
       <div className="today-actions">
-        <a href={LIVING_HOME}>MY LENS 홈으로 돌아가기 ←</a>
+        <Link href={LIVING_HOME}>MY LENS 홈으로 돌아가기 ←</Link>
         <button hidden id="saveFish" type="button">
           방어 시세 저장
         </button>
@@ -277,9 +277,9 @@ export default async function Page() {
           </li>
         </ol>
       </aside>
-      <a className={s.back} href={LIVING_HOME}>
+      <Link className={s.back} href={LIVING_HOME}>
         ← MY LENS 홈으로 돌아가기
-      </a>
+      </Link>
     </main>
   );
 }

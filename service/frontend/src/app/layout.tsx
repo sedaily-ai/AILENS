@@ -4,6 +4,7 @@ import { AWARDS, awardLine } from "@/shared/constants/awards";
 import Script from "next/script";
 import "./pretendard.css";
 import "./globals.css";
+import { ServiceHeader } from '@/widgets/Header/ServiceHeader';
 import { Providers } from "./providers";
 import { ConditionalFooter } from "@/widgets/SiteFooter";
 
@@ -245,7 +246,9 @@ export default function RootLayout({
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
-            gtag('config', '${GA_ID}');
+            gtag('config', '${GA_ID}', location.pathname === '/mylens'
+              ? { page_location: location.origin + location.pathname }
+              : {});
           `}
         </Script>
         {/* Microsoft Clarity — 세션 녹화·히트맵. 모바일 LCP를 지키려고 lazyOnload(브라우저가 한가할 때)로 늦게 불러온다.
@@ -294,6 +297,7 @@ export default function RootLayout({
           </a>
           {/* 상단 공지 배너(AnnouncementBar)는 제거했다. 서버 HTML에는 없고 클라이언트 로드 후 나타나 본문을 약 36px 밀어 CLS를 유발한다.
               재도입 시 높이를 서버 HTML에서 예약하거나 본문을 밀지 않는 방식으로 구현해야 한다. */}
+          <ServiceHeader />
           {children}
           <ConditionalFooter />
         </Providers>

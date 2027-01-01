@@ -13,6 +13,13 @@ const PAGE_N_BASES = new Set([
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
+  if (pathname === '/mylens') {
+    if (searchParams.get('view') !== 'yellowtail') return NextResponse.next();
+    const redirect = NextResponse.redirect(new URL('/mylens/yellowtail', request.url), 308);
+    redirect.headers.set('Cache-Control', 'private, no-store');
+    return redirect;
+  }
+
   const pageSegmentMatch = pathname.match(/^\/([a-z]+)\/page\/(\d+)$/);
   if (pageSegmentMatch) {
     const [, base, nStr] = pageSegmentMatch;
@@ -39,6 +46,7 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/mylens',
     '/lens',
     '/lens/page/:n',
     '/words/page/:n',

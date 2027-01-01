@@ -1,3 +1,4 @@
+import { root } from './scope.js';
 import { DATA } from './catalog.js';
 
 function stampLabel(iso) {
@@ -5,7 +6,7 @@ function stampLabel(iso) {
     ? String(iso).slice(5, 10).replace('-', '/').replace(/^0/, '') + ' ' + String(iso).slice(11, 16)
     : '';
 }
-const $ = (id) => document.getElementById(id);
+const $ = (id) => root.getElementById(id);
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,

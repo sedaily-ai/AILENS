@@ -1,8 +1,8 @@
 // MY LENS 내부에서만 실행. 금액은 기존 메모에서 읽고 방문 기록에는 넣지 않는다.
-(() => {
-  'use strict';
-  const shelf = document.getElementById('todayShelf');
-  const fish = document.getElementById('saveFish');
+export function mountToday(root, signal) {
+  const listen = (type, handler) => window.addEventListener(type, handler, { signal });
+  const shelf = root.getElementById('todayShelf');
+  const fish = root.getElementById('saveFish');
   if (!shelf && !fish) return;
   const recentKey = 'mylens-recent-v1',
     fishKey = 'mylens-fish-v1';
@@ -53,7 +53,7 @@
     fish.onclick = () => {
       const removing = savedFish();
       const ok = write(fishKey, removing ? null : Date.now());
-      document.getElementById('fishStatus').textContent = ok
+      root.getElementById('fishStatus').textContent = ok
         ? removing
           ? '저장을 해제했습니다.'
           : '이 브라우저에 1년간 저장합니다.'
@@ -61,8 +61,8 @@
       paint();
     };
     paint();
-    window.addEventListener('pageshow', paint);
-    window.addEventListener('storage', paint);
+    listen('pageshow', paint);
+    listen('storage', paint);
     return;
   }
 
@@ -81,7 +81,7 @@
     const rows = recent();
     const article = rows.find((row) => row.id === 'letter')?.article;
     const yen = (await window.MyLensCard?.yenHome?.(/^\d{8}$/.test(article) ? article : '')) || {};
-    if (job !== version) return;
+    if (signal.aborted || job !== version) return;
     const fishPinned = savedFish();
     const saved = yen.budget || fishPinned;
     const body = document.createDocumentFragment();
@@ -190,15 +190,15 @@
     shelf.replaceChildren(body);
     shelf.hidden = !shelf.childElementCount;
   }
-  window.addEventListener('mylens-trip', (event) => {
+  listen('mylens-trip', (event) => {
     if (/^\d{8}$/.test(event.detail)) remember('letter', event.detail);
     remember('yen');
     render();
   });
-  window.addEventListener('mylens-memo', render);
-  window.addEventListener('pageshow', render);
-  window.addEventListener('storage', (e) => {
+  listen('mylens-memo', render);
+  listen('pageshow', render);
+  listen('storage', (e) => {
     if (!e.key || [recentKey, fishKey, 'lens-card.v1'].includes(e.key)) render();
   });
   render();
-})();
+}

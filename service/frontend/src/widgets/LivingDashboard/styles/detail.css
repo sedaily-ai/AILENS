@@ -28,11 +28,11 @@
 .travel-panel h2{font-size:20px}
 
 }
-html[data-theme="dark"] .ml-nav summary{color:#dbf1f4}
-html[data-theme="dark"] .travel-panel{background:#122638;color:#edf6fa;border-color:#34505e}
-html[data-theme="dark"] .ml-card{background:#193446}
-html[data-theme="dark"] .travel-panel :is(a,summary){color:#9ae4d8}
-html[data-theme="dark"] .travel-panel p small{color:#c6d9e2}
+:host([data-theme="dark"]) .ml-nav summary{color:#dbf1f4}
+:host([data-theme="dark"]) .travel-panel{background:#122638;color:#edf6fa;border-color:#34505e}
+:host([data-theme="dark"]) .ml-card{background:#193446}
+:host([data-theme="dark"]) .travel-panel :is(a,summary){color:#9ae4d8}
+:host([data-theme="dark"]) .travel-panel p small{color:#c6d9e2}
 #todayShelf{margin-bottom:24px;word-break:keep-all}
 .today-head,.today-recent,.today-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .today-head{justify-content:space-between;margin-bottom:12px}
@@ -76,7 +76,7 @@ html[data-theme="dark"] .travel-panel p small{color:#c6d9e2}
 .today-card.yen{background:#153947 url('/mylens/images/travel-japan.svg') right center/auto 100% no-repeat;isolation:isolate;overflow:hidden;padding-right:25%}
 .today-card.yen:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#153947 0%,#153947 48%,#153947ed 65%,#15394700 89%);z-index:-1}
 .today-card.yen:after{background:#163943;color:white;border-radius:50%;width:28px;line-height:28px;text-align:center}
-html[data-theme=dark] .travel-panel :is(section>b,.trip-reading strong){color:#9ae4d8}
+:host([data-theme=dark]) .travel-panel :is(section>b,.trip-reading strong){color:#9ae4d8}
 @media(max-width:780px){
 .travel-panel{grid-template-columns:1fr;padding:18px 14px}
 .travel-panel>section h2:not(:first-child){font-size:20px}
@@ -93,7 +93,7 @@ html[data-theme=dark] .travel-panel :is(section>b,.trip-reading strong){color:#9
 .yen-plot output{font-weight:700;font-size:14px;display:block;text-align:right}
 .travel-panel details>summary{cursor:pointer}
 .travel-panel .current-yen{font-size:15px}
-html[data-theme=dark] :is(.yen-plot,.trip-news,.trip-pending){color:#abd9d4}
+:host([data-theme=dark]) :is(.yen-plot,.trip-news,.trip-pending){color:#abd9d4}
 @media(max-width:780px){.trip-art{min-height:0;aspect-ratio:3.35; background-position:center 60%}}
 
 .plot-dates{display:flex;justify-content:space-between;font-size:12px}

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { LIVING_HOME } from '@/shared/constants/living';
 import { useEffect, useState } from 'react';
 import { LIVING_CARDS, LIVING_FEED, reading, chartPoints, profitOf, basketOf, type Basket, type LivingCard, type Point } from '../../lib/livingCards';
@@ -46,7 +47,7 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
   const data = reading(feed, card.key);
   return (
     <article>
-      <a href={card.href}>
+      <Link href={card.href}>
         <h3 className={styles.row}><b>{card.title}</b><span>{card.basis}</span></h3>
         <div className={styles.strip}>
           <div>
@@ -61,7 +62,7 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
             {data?.through && ' · '+shortDate(data.through)+'까지 조회'}</small>
           <span className={styles.link}>{card.action} →</span>
         </div>
-      </a>
+      </Link>
     </article>
   );
 }
@@ -75,7 +76,7 @@ function BasketPrice({ data }: { data: Basket }) {
   const high = Math.max(data.before, data.price);
   return (
     <article>
-      <a href={`${LIVING_HOME}?brief=basket`}>
+      <Link href={`${LIVING_HOME}?brief=basket`}>
         <h3 className={styles.row}><b>오늘의 장바구니</b><span>1년 새 가장 크게 바뀐 품목</span></h3>
         <div className={styles.strip}>
           <div>
@@ -96,7 +97,7 @@ function BasketPrice({ data }: { data: Basket }) {
           <small>서울 소매가 · 매장마다 달라요<br/>KAMIS · {shortDate(data.date)} 조사</small>
           <span className={styles.link}>다른 품목 보기 →</span>
         </div>
-      </a>
+      </Link>
     </article>
   );
 }
@@ -109,7 +110,7 @@ function TodayNumber({ feed }: { feed: unknown }) {
   const amounts = data?.amounts;
   return (
     <article>
-      <a href={`${LIVING_HOME}?brief=stock`}>
+      <Link href={`${LIVING_HOME}?brief=stock`}>
         <h3 className={styles.row}><b>최근 실적</b></h3>
         <div className={styles.strip}>
           <div>
@@ -133,7 +134,7 @@ function TodayNumber({ feed }: { feed: unknown }) {
           <small>연결 기준{data?.filed && ' · '+shortDate(data.filed)+' 공시'}<br/>OpenDART{data && ' · '+data.year+'년 '+data.quarter+'분기'}</small>
           <span className={styles.link}>브리핑 자세히 보기 →</span>
         </div>
-      </a>
+      </Link>
     </article>
   );
 }
@@ -170,7 +171,7 @@ export function LivingSlot({ feed: initial }: { feed: unknown }) {
         <h2 id="living-title">까치의 생활경제</h2>
         <div className={styles.tools}>
           <button type="button" className={styles.source} aria-expanded={showSource} aria-controls="living-source" onClick={() => setShowSource(open => !open)}>자료 기준과 출처 <span aria-hidden>{showSource ? '－' : '＋'}</span></button>
-          <a className={styles.link} href={LIVING_HOME} aria-label="까치의 생활경제 MY LENS 전체보기">전체보기 →</a>
+          <Link className={styles.link} href={LIVING_HOME} aria-label="까치의 생활경제 MY LENS 전체보기">전체보기 →</Link>
         </div>
       </div>
       <div id="living-source" className={styles.notes} hidden={!showSource}>

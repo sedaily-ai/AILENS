@@ -3,6 +3,7 @@
  * 새 탭 추가/순서 변경 시 이 파일 한 곳만 수정.
  */
 
+import { LIVING_HOME } from '@/shared/constants/living';
 import { ECON_CATEGORIES } from '@ailens/domain';
 
 export type HeaderTabKey =
@@ -37,20 +38,6 @@ export interface HeaderTab {
   section?: 'news' | 'service';
 }
 
-/**
- * '타임라인' 탭이 가리키는 경로. 단일 출처.
- *
- * FeedPage는 in-page 탭 전환(onClick) 때문에 `buildHeaderTabs()`를 쓰지 못하고 탭 배열을 하드코딩하므로,
- * 경로 값만이라도 여기서 한 번만 정의해 페이지마다 같은 라벨이 다른 곳으로 가는 일을 막는다.
- */
-const TIMELINE_HREF = '/timeline';
-
-/**
- * 표준 헤더 탭. 어느 페이지에서든 buildTabs('xxx') 호출 → active 만 다름.
- *
- * FeedPage 처럼 in-page tab switch (커뮤니티/내 서랍 클릭이 router 가 아니라
- * 같은 페이지의 sub-tab 전환) 인 경우는 이 헬퍼 안 쓰고 자체 onClick 패턴 유지.
- */
 export function buildHeaderTabs(active?: HeaderTabKey): HeaderTab[] {
   return [
     // 상단 탭은 주제 기준 9개 카테고리(tier 'core')다. 정의는 shared/constants/econCategories.ts 한 곳이며,
@@ -70,11 +57,10 @@ export function buildHeaderTabs(active?: HeaderTabKey): HeaderTab[] {
     { key: 'timemachine', label: '그때 그 시절', href: '/timemachine', active: active === 'timemachine', tier: 'core' as const, section: 'service' as const },
     // 캐릭터 챗(2026-12-21 시안): 에디터 캐릭터와 오늘 지면을 기사 근거로 이야기하는 목적지(/character-chat).
     { key: 'character-chat', label: '에디터 톡', href: '/character-chat', active: active === 'character-chat', tier: 'core' as const, section: 'service' as const },
-    { key: 'mylens', label: 'MY LENS', href: '/mylens', tier: 'core' as const, section: 'service' as const },
+    { key: 'mylens', label: 'MY LENS', href: LIVING_HOME, active: active === 'mylens', tier: 'core' as const, section: 'service' as const },
     // 부가 기능 탭(tier 'more')은 Header.tsx의 "더보기" 드롭다운으로 묶인다.
     // '내 서랍' 탭은 노출하지 않는다. 서랍은 나의 LENS(/my-lens?tab=archive)에 있다. 옛 홈 서랍 주소(/?tab=archive)는 FeedPage가 그리로 보낸다.
-    // 타임라인은 `/timeline`을 가리킨다. 옛 `/timemachine`(유명인·투자 시뮬레이션)은 직접 URL로만 남긴다.
-    { key: 'timeline', label: '타임라인', href: TIMELINE_HREF, active: active === 'timeline', tier: 'more' },
+    { key: 'timeline', label: '타임라인', href: '/timeline', active: active === 'timeline', tier: 'more' },
     { key: 'games', label: '게임', href: '/games', active: active === 'games', tier: 'more' },
   ];
 }

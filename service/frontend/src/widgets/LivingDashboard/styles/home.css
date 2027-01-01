@@ -1,10 +1,10 @@
 /* 생활경제의 공통 서체와 홈 전용 레이아웃 */
-:root {
+:host {
   --body-font: Pretendard, "Apple SD Gothic Neo", system-ui, sans-serif;
   --display-font: var(--body-font);
   --width: 1120px;
 }
-:root[data-theme="light"] {
+:host([data-theme="light"]) {
   --surface: #fff;
   --bg: #fff;
   --heading: #171e27;
@@ -91,7 +91,7 @@
 #todayShelf .today-card { border-radius: 12px; }
 #todayShelf .today-card.yen { color: white; }
 #todayShelf .today-card.fish { color: #113747; }
-.news-section { margin-top: 52px; scroll-margin-top: calc(var(--header-h) + 16px); }
+.news-section { margin-top: 52px; scroll-margin-top: calc(var(--lens-header-height) + var(--header-h) + 16px); }
 .news-grid .news-card, .news-grid .news-card:only-child { background: var(--soft); border: none; box-shadow: none; border-radius: 12px; padding: 20px; gap: 14px; display: flex; align-items: center; }
 .news-grid .news-card:hover { background: var(--hover); transform: none; }
 .news-source strong, .news-topic { background: transparent; padding: 0; color: var(--primary); font-size: 14px; font-weight: 600; }

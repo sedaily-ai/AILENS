@@ -63,12 +63,14 @@ export function LinkPrefetcher() {
       if (a) hoverTimer = window.setTimeout(() => prefetch(a), HOVER_DELAY_MS);
     };
     const onOut = () => window.clearTimeout(hoverTimer);
+    document.addEventListener('focusin', onDown);
     document.addEventListener('pointerdown', onDown, { passive: true, capture: true });
     document.addEventListener('touchstart', onDown, { passive: true, capture: true });
     document.addEventListener('mouseover', onOver, { passive: true });
     document.addEventListener('mouseout', onOut, { passive: true });
     return () => {
       window.clearTimeout(hoverTimer);
+      document.removeEventListener('focusin', onDown);
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('touchstart', onDown, true);
       document.removeEventListener('mouseover', onOver);
