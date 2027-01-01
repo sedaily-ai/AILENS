@@ -7,7 +7,7 @@
 tts.ts는 새 npm 의존성을 피하려고 같은 REST 호출(엔드포인트·바디·헤더 동일)을 직접 수행한다.
 
 API 키는 Secrets Manager `ai-labs/elevenlabs`({"api_key": "..."})이며
-service/backend/handlers/voice/tts.py와 같은 시크릿을 공유한다.
+services/user-api/handlers/voice/tts.py와 같은 시크릿을 공유한다.
 """
 import json
 import os

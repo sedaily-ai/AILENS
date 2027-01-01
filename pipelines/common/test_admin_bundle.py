@@ -1,6 +1,6 @@
 """admin Lambda zip 이 자급자족인지 검사한다.
 
-admin/backend/deploy-admin-api.sh 는 pipelines 의 모듈 몇 개를 zip 루트에 flat 복사한다.
+services/admin-api/deploy-admin-api.sh 는 pipelines 의 모듈 몇 개를 zip 루트에 flat 복사한다.
 복사된 모듈이 pipelines 의 다른 모듈을 import 하는데 복사 목록에 없으면 배포 뒤 import 오류가 난다.
 """
 import ast
@@ -12,7 +12,7 @@ PIPE_DIRS = [ROOT / "pipelines" / d for d in ("common", "webtoon")]
 
 
 def _copied_modules():
-    sh = (ROOT / "admin/backend/deploy-admin-api.sh").read_text(encoding="utf-8")
+    sh = (ROOT / "services/admin-api/deploy-admin-api.sh").read_text(encoding="utf-8")
     code = "\n".join(l for l in sh.splitlines() if not l.lstrip().startswith("#"))  # 주석 속 파일명은 제외
     return set(re.findall(r"pipelines/(?:common|webtoon)/([a-z_]+)\.py", code))
 

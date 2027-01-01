@@ -18,7 +18,7 @@ def test_image_and_batch_guards_precede_processing():
         'pipelines/common/openai_client.py': ['get_client'],
         'pipelines/webtoon/pipeline.py': ['run_article'],
         'pipelines/common/publishing.py': ['run_webtoon_with_retry'],
-        'admin/backend/openai_image.py': ['generate_image_bytes'],
+        'services/admin-api/openai_image.py': ['generate_image_bytes'],
         'pipelines/video/webtoon_video.py': ['generate_webtoon_video'],
     }.items():
         tree = ast.parse((root / filename).read_text())

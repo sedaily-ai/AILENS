@@ -1,11 +1,11 @@
-# CMS 화면(admin/frontend, lensdb.sedaily.ai) 배포.
-# 사람이 PC에서 돌리던 admin/frontend/deploy-admin.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
+# CMS 화면(apps/admin, lensdb.sedaily.ai) 배포.
+# 사람이 PC에서 돌리던 apps/admin/deploy-admin.sh 를 GitHub 리눅스 컴퓨터에서 그대로 실행한다.
 # 하는 일: next build(정적 파일) → S3 sedaily-mbti-admin-frontend-dev 업로드·정리 → CloudFront 무효화·전파 대기 → 헬스체크.
-# 빌드에 들어가는 공개 주소는 admin/frontend/.env.production(레포에 있음)에서 읽는다.
+# 빌드에 들어가는 공개 주소는 apps/admin/.env.production(레포에 있음)에서 읽는다.
 # AWS 로그인은 IAM 역할 lens-admin-frontend-deploy-gha (OIDC, AILENS main 브랜치만 허용).
 #
 # 언제 도나
-# - main 에 admin/frontend 가 바뀐 커밋이 들어오면(PR 병합) 자동 배포
+# - main 에 apps/admin 가 바뀐 커밋이 들어오면(PR 병합) 자동 배포
 # - Actions 화면의 Run workflow 버튼으로 수동 배포(다시 배포할 때)
 #
 # 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
@@ -16,9 +16,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "admin/frontend/**"
-      - "!admin/frontend/*.md"
-      - "!admin/frontend/tests/**"
+      - "apps/admin/**"
+      - "!apps/admin/*.md"
+      - "!apps/admin/tests/**"
       - ".github/workflows/deploy-admin-frontend.yml"
   workflow_dispatch:
 
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: admin/frontend
+        working-directory: apps/admin
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: admin/frontend/package-lock.json
+          cache-dependency-path: apps/admin/package-lock.json
 
       - name: Install
         run: npm ci --prefer-offline --no-audit --no-fund
@@ -59,5 +59,5 @@ jobs:
           role-to-assume: arn:aws:iam::887078546492:role/lens-admin-frontend-deploy-gha
           aws-region: us-east-1
 
-      - name: Deploy (admin/frontend/deploy-admin.sh)
+      - name: Deploy (apps/admin/deploy-admin.sh)
         run: bash deploy-admin.sh

@@ -3,8 +3,8 @@
 
 분류까지만 수행하며 S3 업로드와 DDB write는 하지 않는다. 입력은
 `s3://sedaily-news-xml-storage/daily-xml/YYYYMMDD.xml`이다
-(service/backend/clients/s3_xml_client.py와 같은 버킷·키 패턴). pipelines/가
-service/backend에 의존하지 않도록 파싱 로직을 별도로 둔다.
+(services/user-api/clients/s3_xml_client.py와 같은 버킷·키 패턴). pipelines/가
+services/user-api에 의존하지 않도록 파싱 로직을 별도로 둔다.
 
 분류 기준
   - 시그널: category 태그 중 하나라도 "Signal"이거나 제목에 "마켓시그널"/

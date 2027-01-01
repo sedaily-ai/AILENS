@@ -37,7 +37,7 @@ def test_task_policies_allow_needed_profiles():
 
 
 def test_admin_prompt_models_are_registered():
-    text = (ROOT.parent / "admin/backend/routes/prompts.py").read_text(encoding="utf-8")
+    text = (ROOT.parent / "services/admin-api/routes/prompts.py").read_text(encoding="utf-8")
     known = {p[1] for p in M.PROFILES.values()}
     # 관리자 전용 프로파일(textlab 등)은 레지스트리 밖이므로 파이프라인 공용 이름(lens-letters/podcast/video/webtoon-script)만 비교한다
     shared = re.findall(r'application-inference-profile/([a-z0-9]+)",?\s*#\s*(lens-(?:letters|podcast|video|webtoon-script)-sonnet-5)', text)

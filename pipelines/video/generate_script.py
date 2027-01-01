@@ -544,7 +544,7 @@ def generate_script(
     )
 
     print(f"{tag} 각본 생성 중...")
-    # 결과물 종류를 못박는 문구는 넣지 않는다(admin/backend/routes/prompts.py::_CATEGORY_BEDROCK 주석 참고).
+    # 결과물 종류를 못박는 문구는 넣지 않는다(services/admin-api/routes/prompts.py::_CATEGORY_BEDROCK 주석 참고).
     # 무엇을 만들지는 저장된 video 지침(guide, system 메시지)에 전적으로 맡긴다.
     raw = call_text(guide, f"[입력 기사]\n{article_input}{build_party_guardrail(article_input)}{build_content_rules()}", max_tokens=8000)  # Sonnet 5 는 "0단계 사실 추출" 블록을 먼저 내 본 각본이 4000 토큰에서 잘렸다(2026-10-11 시험)
     (out / "raw_response.txt").write_text(raw, encoding="utf-8")

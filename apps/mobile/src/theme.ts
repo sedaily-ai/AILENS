@@ -1,4 +1,4 @@
-// 웹(service/frontend)의 밝은 에디토리얼 톤을 앱에 옮긴 토큰. 웹은 Tailwind gray 스케일을 쓴다.
+// 웹(apps/web)의 밝은 에디토리얼 톤을 앱에 옮긴 토큰. 웹은 Tailwind gray 스케일을 쓴다.
 export const colors = {
   bg: '#ffffff',
   surface: '#f8f9fa',

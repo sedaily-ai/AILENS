@@ -6,7 +6,7 @@
    원문 문장과 짝지어 돌려준다. 낱말이 바뀌어도 찾도록 문장끼리 겹치는 말로 짝을 고른다.
    뜻을 이해하는 검사가 아니므로 놓치거나 잘못 짚을 수 있다. 사람이 두 문장을 나란히 보고 판단한다.
 
-자동 발행(common/publishing.py)과 관리자 화면(admin/backend/routes/posts.py)이 check_post 하나를 함께 쓴다.
+자동 발행(common/publishing.py)과 관리자 화면(services/admin-api/routes/posts.py)이 check_post 하나를 함께 쓴다.
 """
 from __future__ import annotations
 

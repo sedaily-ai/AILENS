@@ -1,6 +1,6 @@
 # @ailens/mobile — AI LENS 네이티브 앱 (Expo)
 
-Expo SDK 57 + expo-router. 모노레포 `apps/mobile`. 공유코드 `@ailens/{domain,auth,api-client}` 소비.
+Expo SDK 57 + expo-router. 모노레포 `apps/mobile`. 공유코드 `@ailens/{domain,auth,api-client,design-tokens}` 소비.
 설계: `docs/architecture/apps-mobile-Expo-설계.md`, `auth-env-공유설계-Amplify.md`.
 
 ## 주요 경로

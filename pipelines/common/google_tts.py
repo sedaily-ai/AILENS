@@ -27,7 +27,7 @@ MODEL_ID = "gemini-3.8-flash-tts"
 _TIMEOUT_SECONDS = 300  # elevenlabs_tts.py와 같은 이유(전체 각본 미리듣기)
 
 # ai.google.dev/gemini-api/docs/speech-generation "Voice options" 표 30종(2026-10-22 확인).
-# 라벨의 설명은 그 표의 스타일 설명을 옮긴 것. admin/frontend PromptChatLab/googleVoices.ts와 같은 목록.
+# 라벨의 설명은 그 표의 스타일 설명을 옮긴 것. apps/admin PromptChatLab/googleVoices.ts와 같은 목록.
 VOICES: list[dict] = [
     {"id": "Kore", "label": "Kore — 단호한"},
     {"id": "Puck", "label": "Puck — 경쾌한"},

@@ -7,7 +7,7 @@
  *
  * 웹의 shared/lib/api/cmsPostsApi.ts 는 실패 시 빈 배열을 돌려주는 fail-open 이지만,
  * 앱은 "비어 있음"과 "실패"를 구분해 재시도 UI 를 보여야 하므로 여기서는 실패 시 throw 한다.
- * 타입은 앱이 쓰는 필드만 담은 부분집합이다(웹 전체 계약은 service/frontend 의 letterTypes/cmsPostTypes).
+ * 타입은 앱이 쓰는 필드만 담은 부분집합이다(웹 전체 계약은 apps/web 의 letterTypes/cmsPostTypes).
  */
 import { getApiConfig } from './config.js';
 

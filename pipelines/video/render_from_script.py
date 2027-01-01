@@ -29,7 +29,7 @@ from generate_script import fix_script, validate_script  # 같은 폴더(pipelin
 #
 # 완료·실패 신호를 DynamoDB나 콜백 없이 S3 오브젝트로 전달하는 이유: admin Lambda는 이 버킷에 GetObject
 # 권한이 없고(CmsMediaWrite 정책은 PutObject만) IAM을 더 늘리지 않으려는 것이다. 버킷은 공개 읽기이므로
-# admin은 공개 URL로 HTTPS HEAD만 확인한다(admin/backend/routes/video_lab.py::handle_poll).
+# admin은 공개 URL로 HTTPS HEAD만 확인한다(services/admin-api/routes/video_lab.py::handle_poll).
 VIDEO_DIR = Path(__file__).parent
 
 

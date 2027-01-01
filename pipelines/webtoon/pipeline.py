@@ -24,7 +24,7 @@ from stitch import stitch
 
 from bedrock_models import profile_arn  # noqa: E402
 # 스크립트·장면 연출 모델(inference profile lens-webtoon-script-sonnet-5, 이전 lens-webtoon-script-opus-5).
-# admin/backend/routes/prompts.py::_CATEGORY_BEDROCK["webtoon"]과 반드시 같은 ARN을 유지한다.
+# services/admin-api/routes/prompts.py::_CATEGORY_BEDROCK["webtoon"]과 반드시 같은 ARN을 유지한다.
 SCRIPT_MODEL = profile_arn("webtoon_script_sonnet5")  # lens-webtoon-script-sonnet-5 (2026-10-11 Opus 5 → Sonnet 5, 3건 시험 중 2건 통과·1건은 JSON 문법 오류 → loads_lenient 보강)
 N_CUTS = 8
 
@@ -58,7 +58,7 @@ _JSON_INSTRUCTION = (
 
 
 # 페르소나·주제 고정 문구 없이 JSON 스키마 준수만 요구한다. 스키마 자체는 저장된 지침(22장)에서 온다.
-# admin/backend/routes/prompts.py::_WEBTOON_SYSTEM_PROMPT와 같은 내용이며, 이 파일은 admin
+# services/admin-api/routes/prompts.py::_WEBTOON_SYSTEM_PROMPT와 같은 내용이며, 이 파일은 admin
 # script.py::build_script_call의 포크라 원본이 바뀌면 같이 갱신한다.
 _SYSTEM_PROMPT = "지시받은 JSON 스키마를 정확히 지켜 응답합니다."
 
@@ -91,7 +91,7 @@ def call_json(prompt: str, debug_path: Path | None = None, max_tokens: int = 400
 
 
 # ─────────────────────────────────────────────────────────────
-# 스크립트+장면 연출 단일 호출. admin/backend/routes/webtoon/script.py의 build_script_call()/
+# 스크립트+장면 연출 단일 호출. services/admin-api/routes/webtoon/script.py의 build_script_call()/
 # normalize_cuts()를 이식한 포크다. admin Lambda(flat-copy)와 이 ECS 파이프라인(sys.path 기반)은
 # 배포 표면이 달라 코드를 공유할 수 없으므로, 원본이 바뀌면(챕터 번호, 스키마 필드명 등) 이쪽도 같이 갱신한다.
 _CHAPTER_HEADER_RE = re.compile(r"^##\s*(\d+)\.\s*.+$", re.MULTILINE)
@@ -343,7 +343,7 @@ def run_article(name: str, article_path: str, output_root: Path = Path("."), res
                 " 근거가 정말 부족하면 다시 보류해도 된다."
             )
         # Opus 5는 컷당 영/한 image_prompt를 길게 써서 8000 토큰으로도 8컷을 채우기 전에 멀티바이트 문자
-        # 중간에서 응답이 잘렸다(extract_json_object가 읽지 못해 웹툰 실패). admin/backend/routes/prompts.py::
+        # 중간에서 응답이 잘렸다(extract_json_object가 읽지 못해 웹툰 실패). services/admin-api/routes/prompts.py::
         # _CATEGORY_BEDROCK["webtoon"]의 max_tokens도 같은 한도로 맞춰 어긋나지 않게 한다.
         try:
             script = call_json(script_prompt, debug_path=out / "1_raw_response.txt", max_tokens=16000,

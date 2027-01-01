@@ -5,13 +5,13 @@
   "description": "AI LENS 모노레포 루트 — apps/ packages/ services/ 를 npm workspaces로 묶는다. 상세: docs/architecture/모노레포-정석구조-설계.md",
   "workspaces": [
     "packages/*",
-    "apps/*",
-    "service/frontend"
+    "apps/mobile",
+    "apps/web"
   ],
   "scripts": {
     "build:packages": "npm run build -w @ailens/domain -w @ailens/api-client -w @ailens/auth -w @ailens/design-tokens",
-    "dev:web": "npm run dev -w service/frontend",
-    "check:web": "bash service/frontend/scripts/check.sh",
+    "dev:web": "npm run dev -w apps/web",
+    "check:web": "bash apps/web/scripts/check.sh",
     "check:mobile": "npm run typecheck -w @ailens/mobile && npm test -w @ailens/mobile"
   },
   "engines": {

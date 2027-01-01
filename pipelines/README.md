@@ -1,5 +1,19 @@
 # pipelines/ — 4포맷 생성 파이프라인 + 자동 발행
 
+## 자동 발행 코드를 찾는 순서
+
+| 작업 | 위치 |
+|---|---|
+| 수집·후보 선정과 이미 발행한 원문 확인 | [지면](frontpage_auto/run.py) · [주요 기사](mustknow_auto/run.py) |
+| 팩트시트 → 레터·팟캐스트 → 한 장 카드 → 퀴즈 영상 | [생성 순서와 실패 처리](common/publishing.py) |
+| 원문 주소 정리, CMS 데이터 구성과 저장 | [publication_post.py](common/publication_post.py) |
+| 발행 직전 검수 | [prepublish_check.py](common/prepublish_check.py) |
+| 생성 순서와 재시도 테스트 | [test_publishing_order.py](common/test_publishing_order.py) |
+
+신규 한 장 카드는 기존 웹툰 슬롯에 저장합니다. 레터 또는 음성 생성에 실패하면 카드 생성 전에 멈춥니다. 카드가 없으면 퀴즈를 생성하지 않습니다. CMS 상태 변경에 실패하면 예외를 전달합니다. 재실행 전 원문 주소로 기존 저장 상태를 확인하세요. 이 조회만으로 동시 실행의 중복까지 막을 수는 없습니다.
+
+## 포맷별 생성 도구와 변경 이력
+
 AI LENS "4가지 시선"(레터/웹툰/팟캐스트/영상) 각 포맷을 실제로 생성하는
 스크립트 모음 + 그걸 무인으로 매일 돌리는 자동 발행 파이프라인
 (`frontpage_auto/`, `mustknow_auto/`). 포맷 생성 쪽은 전부 admin 프롬프트
@@ -31,7 +45,7 @@ Bedrock 이미지 모델(배경) + PIL(텍스트 합성) 조합으로 기본값�
 나머지 4개와 달리 admin 프롬프트를 안 읽는다 — "어떤 기사로 콘텐츠를
 만들지" 고르는 단계라, letters/podcast/webtoon/video보다 앞선
 단계다. `s3://sedaily-news-xml-storage/daily-xml/YYYYMMDD.xml`(서울
-경제 일일 기사 XML, `service/backend/clients/s3_xml_client.py`가 쓰는
+경제 일일 기사 XML, `services/user-api/clients/s3_xml_client.py`가 쓰는
 것과 같은 버킷)을 읽어 4개 지면(전체/증권/산업/시그널) 후보로 분류만
 하고 로컬 JSON으로 저장한다 — S3 업로드도 DDB write도 안 함(생성까지만
 하는 다른 파이프라인들과 같은 원칙). "전체"(지면 1면)는 실제 인쇄판

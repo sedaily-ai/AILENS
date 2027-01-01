@@ -1,6 +1,6 @@
 // 카테고리(대분류) 9개 — 시그널·부동산·경제·금융·산업·정치·사회·국제·문화. 2026-10-09 분류 개편으로 정해졌다(docs/product/분류체계/README.md).
 // 이름·순서는 영문 사이트(EN Daily)의 카테고리 체계(260929_카테고리체계_v0.4)를 따르고, 글이 없는 스포츠·오피니언은 두지 않는다.
-// admin/frontend/src/lib/types.ts의 ECON_CATEGORIES와 같은 목록이지만 두 앱은 별도 Next.js 앱(각자 package.json)이라 공유 패키지가 없어 의도적으로 중복한다.
+// apps/admin/src/lib/types.ts의 ECON_CATEGORIES와 같은 목록이지만 두 앱은 별도 Next.js 앱(각자 package.json)이라 공유 패키지가 없어 의도적으로 중복한다.
 //
 // label은 화면에 보이는 이름이고, dataLabels는 글(post.category)에 저장돼 있을 수 있는 값 전부다.
 // 개편 전 글에는 옛 이름('증시', '금융·정책')이 저장돼 있어, 재분류가 끝날 때까지 두 이름을 같은 분류로 본다.

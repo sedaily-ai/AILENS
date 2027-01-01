@@ -1,7 +1,7 @@
 """AI LENS 분류 체계(대분류 9개·하위 분류) — 발행(publishing)과 재분류 시험 실행(scripts/reclassify_dryrun.py)이 같이 쓴다.
 
 2026-10-09 분류 개편: 시그널·부동산·경제·금융·산업·정치·사회·국제·문화. 결정·근거는 docs/product/분류체계/README.md.
-이 표는 service/frontend/src/shared/constants/econCategories.ts·econSubcategories.ts, service/lens-cms-api/admin_posts_repo.py(_NEW_CATEGORIES)와 같은 값이다(프론트·서버와 의도적 복제).
+이 표는 apps/web/src/shared/constants/econCategories.ts·econSubcategories.ts, services/content-api/admin_posts_repo.py(_NEW_CATEGORIES)와 같은 값이다(프론트·서버와 의도적 복제).
 분류는 LLM 한 번으로 대분류와 하위 분류를 함께 정한다. 호출이 실패하면 원문 태그로 대분류만 추정하고 하위 분류는 비운다 — 이 필드가 없어도 발행은 막히면 안 된다.
 """
 from __future__ import annotations

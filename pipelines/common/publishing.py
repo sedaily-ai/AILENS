@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from media_duration import measured_duration
+from publication_post import Publication, clean_source, save_post
 from news_card import make_card
 from news_quiz import make_quiz
 
@@ -134,11 +135,6 @@ def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: 
         print(f"[{log_prefix}] {name} 웹툰 각본에 cuts 없음 — 재생성 {attempt}/{retries}")
         feedback = "각본의 cuts가 비어 있었다."
     return webtoon_script
-
-
-def clean_source(source_url: str | None) -> str:
-    """중복 확인과 CMS 저장에서 같은 원문 주소를 사용한다."""
-    return (source_url or "").split("?", 1)[0]
 
 
 def already_published(source_url: str) -> bool:
@@ -344,56 +340,11 @@ def _letter_visuals(article, paragraphs, visual_candidates, name):
     return visuals
 
 
-def _build_post(*, article, letter_title, today_kst, source_url, paper_section, display_order,
-                lenses, webtoon_images, needs_video, log_prefix):
-    publish_date_iso = f"{today_kst[:4]}-{today_kst[4:6]}-{today_kst[6:8]}"
-    # 분류 실패가 발행을 막으면 안 된다 — 모듈을 못 불러오거나 예외가 나도 분류 없음으로 발행하고 나중에 재분류(scripts/reclassify_*.py)로 채운다.
-    try:
-        from taxonomy import classify_article  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
-
-        category, subcategory = classify_article(article, letter_title, article.get("sub_title") or "")
-    except Exception as e:  # noqa: BLE001
-        print(f"[{log_prefix}] 분류 실패 — 분류 없이 발행: {e}")
-        category, subcategory = None, None
-    return {
-        "headline": letter_title,
-        "subtitle": article["sub_title"],
-        "publish_date": publish_date_iso,
-        "channels": ["lens"],
-        "cover_image_url": webtoon_images[0]["url"] if webtoon_images else None,
-        "source_url": clean_source(source_url),
-        "editor_id": "AI LENS",
-        "display_order": display_order,
-        "body_inline": {
-            "body": [], "key_points": [], "keywords": [], "images": [],
-            "lenses": lenses,
-            "photo_image_url": article["photo_url"],
-            "category": category,
-            "subcategory": subcategory,
-            "paper_section": paper_section,
-            "display_order": display_order,
-            "needs_video": needs_video,
-        },
-    }
-
-
-def _report_issues(data, article_text, log_prefix, name):
-    # 발행 직전 점검 — 알려 주기만 하고 글을 고치거나 발행을 막지 않는다.
-    try:
-        import prepublish_check  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
-
-        found = prepublish_check.report(prepublish_check.check_post(data, article_text))
-        print(f"[{log_prefix}] {name} 발행 전 점검 — " + (f"사람 확인 필요\n{found}" if found else "걸린 것 없음"))
-    except Exception as e:  # noqa: BLE001
-        print(f"[{log_prefix}] {name} 발행 전 점검 실패(발행은 계속): {type(e).__name__}: {e}")
-
-
-def _publish_formats(*, article, article_text, name, log_prefix, out_dir, today_kst,
-                     source_url, paper_section, display_order, upload,
+def _publish_formats(*, publication: Publication, article, article_text, out_dir, upload,
                      letters_raw, paragraphs, visual_candidates, podcast_mp3, card, video):
     """업로드와 CMS 기록을 한 번만 실행한다. 생성 재시도에는 포함하지 않는다."""
     from text_utils import strip_code_fence
-    from lens_cms_client import create_post, set_status
+    name, log_prefix = publication.name, publication.log_prefix
 
     webtoon_script, webtoon_bullets, webtoon_images = card
     visuals = _letter_visuals(article, paragraphs, visual_candidates, name)
@@ -435,16 +386,9 @@ def _publish_formats(*, article, article_text, name, log_prefix, out_dir, today_
          "duration_seconds": measured_duration(video["mp4_path"]) if video_url else None},
     ]
 
-    data = _build_post(article=article, letter_title=letter_title, today_kst=today_kst,
-                       source_url=source_url, paper_section=paper_section, display_order=display_order,
-                       lenses=lenses, webtoon_images=webtoon_images, needs_video=video is None,
-                       log_prefix=log_prefix)
-    _report_issues(data, article_text, log_prefix, name)
-    post = create_post(data, created_by=log_prefix)
-    set_status(post["id"], "published")
-    slug = post["slug"]
-
-    print(f"[{log_prefix}] 발행 완료 — {slug} (section={paper_section}, {status})")
+    slug = save_post(publication, article=article, article_text=article_text, letter_title=letter_title,
+                     lenses=lenses, webtoon_images=webtoon_images, needs_video=video is None)
+    print(f"[{log_prefix}] 발행 완료 — {slug} (section={publication.paper_section}, {status})")
     return status
 
 
@@ -572,13 +516,14 @@ def publish_article(
             card_lines = visual_candidates.pop().get("items")
         card = _timed("한 장 카드", _make_card)
         video = None
-        if VIDEO_MODE == "quiz" and card[2] and card_path is not None:
+        _, _, images = card
+        if VIDEO_MODE == "quiz" and images and card_path is not None:
             video = _timed("영상", _make_video)
 
+        publication = Publication(name=name, log_prefix=log_prefix, today_kst=today_kst,
+                                  source_url=source_url, paper_section=paper_section, display_order=display_order)
         return _timed("업로드·발행", lambda: _publish_formats(
-            article=article, article_text=article_text, name=name, log_prefix=log_prefix,
-            out_dir=out_dir, today_kst=today_kst, source_url=source_url,
-            paper_section=paper_section, display_order=display_order, upload=_upload,
+            publication=publication, article=article, article_text=article_text, out_dir=out_dir, upload=_upload,
             letters_raw=letters_raw, paragraphs=paragraphs, visual_candidates=visual_candidates,
             podcast_mp3=podcast_mp3, card=card, video=video,
         ))

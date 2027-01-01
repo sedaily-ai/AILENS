@@ -3,7 +3,7 @@
 
 공개 무인증 엔드포인트(GET /api/v2/prompts/{category}/{name})를 쓰므로 AWS
 자격 증명이 필요 없다. 한 번 실행하고 끝나는 배치라 캐시 없이 호출마다 fetch한다.
-lens-cms-api를 읽지 못하면 `service/backend/prompts/<category>/published.md`
+lens-cms-api를 읽지 못하면 `services/user-api/prompts/<category>/published.md`
 (admin 저장 시 갱신되는 파일시스템 사본)로 폴백하고, 둘 다 실패하면 에러를 낸다.
 파이프라인 안에 낡은 프롬프트 사본을 하드코딩하면 admin 수정이 반영되지 않은 채
 조용히 쓰이므로 이를 막기 위한 구조다.
@@ -20,7 +20,7 @@ _MAX_ATTEMPTS = 3
 _RETRY_WAIT_SECONDS = 4
 
 _FILESYSTEM_FALLBACK = (
-    Path(__file__).parent.parent.parent / "service" / "backend" / "prompts"
+    Path(__file__).parent.parent.parent / "services" / "user-api" / "prompts"
 )
 
 

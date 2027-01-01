@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 앱 아이콘·스플래시 이미지 생성. 원본은 웹 브랜드 마크(service/frontend/public/icon.svg — 4 페르소나 4색 원).
+# 앱 아이콘·스플래시 이미지 생성. 원본은 웹 브랜드 마크(apps/web/public/icon.svg — 4 페르소나 4색 원).
 # 사용: apps/mobile 에서 `bash scripts/gen-icons.sh` (rsvg-convert 필요: brew install librsvg)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SRC=../../service/frontend/public/icon.svg
+SRC=../../apps/web/public/icon.svg
 OUT=assets/images
 mkdir -p "$OUT"
 

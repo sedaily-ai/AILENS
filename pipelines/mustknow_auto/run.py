@@ -103,8 +103,8 @@ def _rank_tab_candidates(cat_pool: list[dict]) -> list[dict]:
 # 개인 신상·명예훼손 리스크와 서비스 컨셉 불일치로 후보에서 소거한다.
 #
 # "selection" 프롬프트는 ddb_prompt.load_prompt()를 쓰지 않고 이 폴더의 파일을 직접 읽는다.
-# Docker 빌드 컨텍스트가 pipelines/라 service/backend/prompts/ 폴백 경로가 컨테이너에 없고,
-# admin CMS에도 등록돼 있지 않다. service/backend/prompts/selection/published.md는 문서
+# Docker 빌드 컨텍스트가 pipelines/라 services/user-api/prompts/ 폴백 경로가 컨테이너에 없고,
+# admin CMS에도 등록돼 있지 않다. services/user-api/prompts/selection/published.md는 문서
 # 사본이므로 두 파일을 함께 갱신한다.
 _SELECTION_PROMPT_PATH = Path(__file__).parent / "selection_prompt.md"
 
