@@ -15,6 +15,10 @@ import { reporterLabel } from '@/shared/lib/content/reporterLabel';
 import s from './PaperDashboard.module.css';
 
 const NAME: Record<LensFormat, string> = { letter: '읽기', webtoon: '웹툰', podcast: '팟캐스트', video: '영상' };
+function formatName(post: CmsLens, format: LensFormat) {
+  return format === 'webtoon' && post.brief?.cuts === 1 ? '카드뉴스' : NAME[format];
+}
+
 /** 레터는 기사 페이지의 기본 화면이라 주소를 그대로 쓴다. */
 export const formatHref = (post: CmsLens, format: LensFormat) => lensPath(post) + (format === 'letter' ? '' : `?format=${format}`);
 
@@ -47,7 +51,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
   const reporter = reporterLabel(post.reporter_name);
   const amount: Record<LensFormat, string> = {
     letter: brief ? `약 ${brief.minutes}분` : '',
-    webtoon: brief?.cuts ? `${brief.cuts}컷` : '',
+    webtoon: brief?.cuts === 1 ? '1장' : brief?.cuts ? `${brief.cuts}컷` : '',
     podcast: audio ? clock(audio) : '',
     video: video ? clock(video) : '',
   };
@@ -88,7 +92,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
         {formats.map((f, i) => (
           <button key={f} type="button" aria-pressed={i === at} data-format={f} onClick={() => setAt(i)}>
             <i className={s.icon} data-format={f} aria-hidden />
-            <span>{NAME[f]}<small>{amount[f] || '\u00a0'}</small></span>
+            <span>{formatName(post, f)}<small>{amount[f] || '\u00a0'}</small></span>
           </button>
         ))}
       </div>
@@ -123,8 +127,8 @@ export function FormatLinks({ post, title }: { post: CmsLens; title: string }) {
     <ul className={s.links}>
       {readyFormats(post).map((f) => (
         <li key={f}>
-          <Link href={formatHref(post, f)} prefetch={false} aria-label={`${title} — ${NAME[f]}`}>
-            <i className={s.icon} data-format={f} aria-hidden />{NAME[f]}
+          <Link href={formatHref(post, f)} prefetch={false} aria-label={`${title} — ${formatName(post, f)}`}>
+            <i className={s.icon} data-format={f} aria-hidden />{formatName(post, f)}
           </Link>
         </li>
       ))}

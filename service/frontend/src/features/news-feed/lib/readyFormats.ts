@@ -8,11 +8,9 @@ export function readyFormats(post: CmsLens): LensFormat[] {
   return LENS_FORMATS.filter((f) => f === 'letter' || (has.has(f) && !!(f === 'webtoon' ? brief?.cut : f === 'podcast' ? brief?.audio : brief?.video)));
 }
 
-/**
- * 네 형식을 모두 갖춘 글을 앞에, 빠진 형식이 있는 글을 뒤에 둔다(홈의 첫 기사가 되는 순서).
- * 두 묶음 안에서는 지면 순서 그대로이고, 갖춘 글이 없으면 전체가 지면 순서다. 글을 빼지는 않는다.
- */
+/** 최신 지면을 먼저 놓고, 같은 날짜 안에서만 네 형식을 갖춘 글을 앞세운다. 동순위는 기존 지면 순서다. */
 export function completeFirst(posts: CmsLens[]): CmsLens[] {
   const complete = (post: CmsLens) => readyFormats(post).length === LENS_FORMATS.length;
-  return [...posts.filter(complete), ...posts.filter((post) => !complete(post))];
+  return [...posts].sort((a, b) =>
+    (b.date ?? '').localeCompare(a.date ?? '') || Number(complete(b)) - Number(complete(a)));
 }
