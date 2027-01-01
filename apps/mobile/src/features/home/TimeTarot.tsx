@@ -1,57 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { FONT, Text } from '../../ui/Text';
+import { WebView } from 'react-native-webview';
+import { Text } from '../../ui/Text';
 import { X } from '../../ui/icons';
-import { TarotCard } from './TarotCard';
-import { drawIssues } from './homeCards';
+import { memoryPath, SITE } from './homeCards';
+
+const url = SITE + '/embed/home';
+
+// 홈의 나머지 영역만 감추고 원래 DOM과 React 이벤트, 효과음, 카드 상태는 유지한다.
+const showDeck = `
+  (() => {
+    if (location.origin !== '${SITE}') return;
+    const deck = document.querySelector('.ptm[data-cards-only]');
+    const send = value => window.ReactNativeWebView.postMessage('lens-deck:' + value);
+    if (!deck) return send('missing');
+    const style = document.createElement('style');
+    style.textContent = [
+      '[data-app-deck-parent] { display: contents !important; }',
+      '[data-app-deck-parent] > :not([data-app-deck-parent], .ptm) { display: none !important; }',
+      'body { margin: 0 !important; }',
+      '.ptm[data-cards-only] { min-height: 100vh; }'
+    ].join(' ');
+    document.head.appendChild(style);
+    for (let el = deck.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+      el.setAttribute('data-app-deck-parent', '');
+    }
+    deck.addEventListener('click', event => {
+      const link = event.target.closest('a.ptm-link');
+      if (!link) return;
+      event.preventDefault();
+      event.stopPropagation();
+      send(link.pathname + link.hash);
+    }, true);
+    window.scrollTo(0, 0);
+    send('ready');
+  })();
+  true;
+`;
 
 export function TimeTarot() {
   const router = useRouter();
-  const [deck, setDeck] = useState<ReturnType<typeof drawIssues>>([]);
-  const [pick, setPick] = useState<number | null>(null);
-  const issue = pick === null ? null : deck[pick];
-  const [reduced, setReduced] = useState(true);
-  const [spacing, setSpacing] = useState(0);
-  const stack = useRef(new Animated.Value(0)).current;
-  const reveal = useRef(new Animated.Value(0)).current;
-  const [height, setHeight] = useState(0);
-  const [mixing, setMixing] = useState(false);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduced);
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
-    return () => listener.remove();
-  }, []);
-  useEffect(() => {
-    if (pick === null) return reveal.setValue(0);
-    if (reduced) return reveal.setValue(1);
-    const animation = Animated.timing(reveal, { toValue: 1, duration: 320, delay: 150, useNativeDriver: false, easing: Easing.out(Easing.cubic) });
-    animation.start();
-    return () => animation.stop();
-  }, [pick, reduced, reveal]);
-  const shuffle = () => {
-    if (mixing) return;
-    setPick(null);
-    setDeck(drawIssues());
-    if (reduced) return;
-    setMixing(true);
-    const move = (toValue: number, duration: number) => Animated.timing(stack, {
-      toValue, duration, easing: Easing.inOut(Easing.cubic), useNativeDriver: true,
-    });
-    if (!deck.length) stack.setValue(1);
-    Animated.sequence([move(1, deck.length ? 280 : 200), move(0, 380)]).start(() => setMixing(false));
-  };
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const close = () => {
-    stack.stopAnimation();
-    stack.setValue(0);
-    setMixing(false);
-    setPick(null);
-    setDeck([]);
+    setOpen(false);
+    setStatus('loading');
   };
   return (
     <>
-      <Pressable onPress={shuffle} accessibilityRole="button" accessibilityLabel="타로, 그날의 신문 뽑기" style={s.trigger}>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="타로, 그날의 신문 뽑기" style={s.trigger}>
         <Svg width={23} height={25} viewBox="0 0 24 26">
           <Rect x={3} y={5} width={14} height={19} rx={2} rotation={-12} origin="10,15" stroke="#61489a" fill="white" strokeWidth={1.4} />
           <Rect x={7} y={2} width={15} height={20} rx={2.5} fill="#56408d" />
@@ -59,38 +58,47 @@ export function TimeTarot() {
         </Svg>
         <Text style={s.triggerText}>타로</Text>
       </Pressable>
-      <Modal visible={deck.length > 0} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={close}>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <View style={s.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} />
           <View style={s.sheet}>
-            <ScrollView contentContainerStyle={s.content}>
-              <View style={s.row}>
-                <Text style={s.kicker}>LENS  ·  타임머신 타로</Text>
-                <Pressable onPress={close} hitSlop={10} accessibilityLabel="닫기" accessibilityRole="button"><X size={22} color="#28243b" /></Pressable>
-              </View>
-              <Text style={s.title} accessibilityRole="header">어느 날의 1면을 만날까요?</Text>
-              <Text style={s.copy}>마음이 가는 카드를 한 장 골라 보세요.</Text>
-              <View style={s.cards} onLayout={e => setSpacing((e.nativeEvent.layout.width + 12) / 3)}>
-                {deck.map(([date], index) => (
-                  <TarotCard key={index} index={index} date={date} selected={pick === index} reduced={reduced}
-                    spacing={spacing} stack={stack} onPress={() => { if (!mixing) setPick(index); }} />
-                ))}
-              </View>
-              {issue && (
-                <Animated.View style={{ overflow: 'hidden', opacity: reveal, height: Animated.multiply(reveal, height) }}>
-                  <View style={s.result} onLayout={e => setHeight(e.nativeEvent.layout.height)} accessibilityLiveRegion="polite">
-                    <Text style={s.kicker}>{issue[0].replaceAll('-', '.')}  ·  {issue[1]}</Text>
-                    <Text style={s.headline}>{issue[2]}</Text>
-                    <Text style={s.copy}>{issue[3]}</Text>
-                    <Pressable style={s.open} accessibilityRole="link" onPress={() => {
-                      close();
-                      router.push({ pathname: '/timemachine', params: { story: '/timemachine/result/' + issue[0] } });
-                    }}><Text style={s.openText}>이날 신문 읽기  →</Text></Pressable>
-                  </View>
-                </Animated.View>
+            <View style={s.bar}>
+              <Text style={s.title}>타임머신 타로</Text>
+              <Pressable onPress={close} hitSlop={10} accessibilityLabel="닫기" accessibilityRole="button"><X size={22} color="#28243b" /></Pressable>
+            </View>
+            <View style={s.body}>
+              {open && status !== 'error' && (
+                <WebView
+                  source={{ uri: url }}
+                  injectedJavaScript={showDeck}
+                  onShouldStartLoadWithRequest={req => req.url === url || req.url === 'about:blank'}
+                  onError={() => setStatus('error')}
+                  onMessage={({ nativeEvent }) => {
+                    // Android WebMessageListener는 전체 URL 대신 origin만 보낸다.
+                    if (![url, SITE, SITE + '/'].includes(nativeEvent.url)) return;
+                    if (!nativeEvent.data.startsWith('lens-deck:')) return;
+                    const value = nativeEvent.data.slice('lens-deck:'.length);
+                    if (value === 'ready') return setStatus('ready');
+                    const story = memoryPath(value);
+                    if (!story.startsWith('/timemachine/result')) return setStatus('error');
+                    close();
+                    router.push({ pathname: '/timemachine', params: { story } });
+                  }}
+                />
               )}
-              <Pressable style={s.shuffle} onPress={shuffle} accessibilityRole="button"><Text style={s.label}>↻  다시 섞기</Text></Pressable>
-            </ScrollView>
+              {status !== 'ready' && (
+                <View style={s.overlay}>
+                  {status === 'loading' ? <ActivityIndicator color="#56408d" /> : (
+                    <>
+                      <Text>카드를 불러오지 못했어요.</Text>
+                      <Pressable onPress={() => setStatus('loading')} accessibilityRole="button" hitSlop={12}>
+                        <Text style={s.triggerText}>다시 시도</Text>
+                      </Pressable>
+                    </>
+                  )}
+                </View>
+              )}
+            </View>
           </View>
         </View>
       </Modal>
@@ -102,17 +110,9 @@ const s = StyleSheet.create({
   trigger: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 },
   triggerText: { fontSize: 14, fontWeight: '700', color: '#56408d' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,18,35,0.48)' },
-  sheet: { maxHeight: '90%', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#fffaf1', overflow: 'hidden' },
-  content: { width: '100%', maxWidth: 510, alignSelf: 'center', padding: 24, paddingBottom: 40 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { fontSize: 14, fontWeight: '700', color: '#685097' },
-  title: { marginTop: 16, fontFamily: FONT.serif, color: '#211e38', fontSize: 23 },
-  copy: { marginTop: 7, fontSize: 15, lineHeight: 23, color: '#575265' },
-  cards: { flexDirection: 'row', gap: 12, marginVertical: 26 },
-  result: { position: 'absolute', left: 0, right: 0, top: 0 },
-  label: { fontSize: 14, fontWeight: '600', color: '#554970', textAlign: 'center' },
-  headline: { fontSize: 20, fontWeight: '800', color: '#211e38', marginTop: 8 },
-  open: { marginTop: 18, backgroundColor: '#302653', borderRadius: 13, paddingVertical: 16 },
-  openText: { fontSize: 16, fontWeight: '700', textAlign: 'center', color: '#fff' },
-  shuffle: { paddingVertical: 15 },
+  sheet: { height: 550, maxHeight: '92%', width: '100%', maxWidth: 510, alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#fffaf1', overflow: 'hidden' },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 54 },
+  title: { fontWeight: '700', fontSize: 16, color: '#302653' },
+  body: { flex: 1 },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: '#fffaf1' },
 });

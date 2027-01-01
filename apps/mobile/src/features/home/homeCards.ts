@@ -1,4 +1,4 @@
-import { timeIssues, LIVING_CARDS, basketOf, chartPoints, dayCardLabel, profitOf, reading, type Point } from '@ailens/domain';
+import { LIVING_CARDS, basketOf, chartPoints, dayCardLabel, profitOf, reading, type Point } from '@ailens/domain';
 
 export const SITE = 'https://ailens.sedaily.ai';
 
@@ -54,7 +54,11 @@ export function indicators(feed: unknown): Indicator[] {
 
 // 앱 안에서 열 수 있는 타임머신 상세 경로만 받는다.
 export function memoryPath(value: unknown): string {
-  if (timeIssues.some(([date]) => value === '/timemachine/result/' + date)) return String(value);
+  if (typeof value === 'string' && /^\/timemachine\/result(?:\/|#date=)\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const day = value.slice(-10);
+    const timestamp = Date.parse(day + 'T00:00:00Z');
+    if (Number.isFinite(timestamp) && new Date(timestamp).toISOString().startsWith(day)) return value;
+  }
   return typeof value === 'string' && /^\/timemachine\/(?:cards|topic)\/[\w-]+(?:#story-\d+)?$/.test(value)
     ? value : '/timemachine';
 }
@@ -83,9 +87,4 @@ export function memories(feed: unknown): Memory[] {
     for (const column of columns.slice(0, 3)) add(column?.lead, column?.image, column?.category);
   }
   return result;
-}
-
-export function drawIssues() {
-  const pool = [...timeIssues];
-  return Array.from({ length: 3 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
 }

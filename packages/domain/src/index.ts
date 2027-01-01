@@ -29,4 +29,3 @@ export * from './content/articlePresentation.js';
 
 export * from './content/dayCard.js';
 export * from './content/livingCards.js';
-export { issues as timeIssues } from './content/dialIssues.js';
