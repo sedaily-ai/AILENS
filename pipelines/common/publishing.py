@@ -386,7 +386,7 @@ def publish_article(
     def _make_card() -> tuple[dict, list[str], list[dict]]:
         """CMS의 웹툰 슬롯만 재사용한다. 실패해도 다른 모델·8컷·영상으로 대체하지 않는다."""
         try:
-            return make_card(article, out_dir / "cards", _upload_card, log_prefix)
+            return make_card(dict(article, letter_raw=letters_raw), out_dir / "cards", _upload_card, log_prefix)
         except Exception:
             if results is not None:
                 results["degraded_no_webtoon"] = results.get("degraded_no_webtoon", 0) + 1

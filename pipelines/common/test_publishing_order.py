@@ -120,6 +120,7 @@ def test_publish_card_only_in_webtoon_slot(tmp_path, monkeypatch, parallel):
     rec, run = _run(tmp_path, monkeypatch)
     monkeypatch.setattr(pu, "PUBLISH_PARALLEL", parallel)
     def card(article, directory, upload, prefix):
+        assert article["letter_raw"] == "[제목] 제목\n\n[리드] 리드"
         url = upload(tmp_path / "example.png", f"media/{prefix}/cards/example.png")
         return {"core_question": "기사"}, ["설명"], [{"url": url, "caption": "설명"}]
     monkeypatch.setattr(pu, "make_card", card)

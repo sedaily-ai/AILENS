@@ -59,3 +59,45 @@ def test_no_retry(article, tmp_path, monkeypatch):
         card.make_card(article, tmp_path, upload, "test")
     render.assert_called_once()
     upload.assert_not_called()
+
+
+@pytest.fixture
+def automatic():
+    article = dict(key="10000001", date="2027-01-01", title="가상시 상점가 개선 사업 보류",
+                   content="이 기사는 시그널에 표출됐습니다. 가상시 상인회는 12억 원을 제안했다. 위원회는 5개 항목의 보완을 요구했다.")
+    article["letter_raw"] = """[제목] 가상시 상점가 개선 사업 보류
+
+[리드] 이 기사는 시그널에 표출됐습니다. 가상시 상인회가 제안한 개선 사업의 규모는 12억 원입니다.
+
+◾ 보완할 항목
+심사위원회는 공사비와 임대료 등 5개 항목의 보완을 요구했습니다.
+
+◾ 투표: 어느 쪽에 동의하십니까
+가상시 사업을 다시 검토해야 한다고 생각합니다.
+
+[핵심 요약]
+- 가상시의 상점가 개선 사업 심사가 보류됐습니다.
+"""
+    return article
+
+
+def test_auto_preserves_context_and_caption(automatic):
+    fields = card.card_copy(automatic)
+    text = card.caption(fields)
+    assert fields["scene"] == "press"
+    assert "12억 원" in text and "5개 항목" in text
+    assert "표출" not in text and "투표" not in text and "생각합니다" not in text
+
+
+@pytest.mark.parametrize("bad", ["", "12억 원", "5개 항목"])
+def test_auto_holds_weak_or_unsubstantiated_card(automatic, tmp_path, bad):
+    automatic["letter_raw"] = automatic["letter_raw"].replace(bad, "99억 원") if bad else ""
+    upload = Mock()
+    with pytest.raises(ValueError):
+        card.make_card(automatic, tmp_path, upload, "test")
+    upload.assert_not_called()
+
+
+def test_auto_preserves_manual_copy(automatic):
+    automatic["card_copy"] = {"summary": "사업은 보류됐습니다."}
+    assert card.card_copy(automatic)["summary"] == "사업은 보류됐습니다."
