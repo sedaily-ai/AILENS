@@ -1,12 +1,13 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppHeader } from './AppHeader';
 import { MiniPlayer } from './MiniPlayer';
 import { WebPage } from './WebPage';
 
-/** 서비스 자체 헤더와 탭 바 사이에 웹 콘텐츠를 표시한다. */
-export function WebService({ path }: { path: string }) {
+export function WebService({ path, title }: { path: string; title: string }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }} edges={['top']}>
-      <WebPage path={path} />
+      <AppHeader title={title} />
+      <WebPage path={path} nativeHeader />
       <MiniPlayer />
     </SafeAreaView>
   );

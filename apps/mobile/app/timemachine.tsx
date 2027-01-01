@@ -7,7 +7,7 @@ export default function TimemachineScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: '그때 그 시절' }} />
-      <WebPage path={memoryPath(story)} />
+      <WebPage path={memoryPath(story)} nativeHeader />
     </>
   );
 }

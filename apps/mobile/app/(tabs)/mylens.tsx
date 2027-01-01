@@ -4,5 +4,5 @@ import { livingPath } from '../../src/features/home/homeCards';
 
 export default function MyLensTab() {
   const { card } = useLocalSearchParams<{ card?: string }>();
-  return <WebService path={livingPath(card)} />;
+  return <WebService title="MY LENS" path={livingPath(card)} />;
 }

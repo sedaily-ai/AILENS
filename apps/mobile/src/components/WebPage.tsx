@@ -6,11 +6,24 @@ import { colors } from '../theme';
 
 const SITE = 'https://ailens.sedaily.ai';
 
+// 앱 상단바가 있는 화면에서만 웹 제호와 홈 링크를 숨긴다.
+// 서비스 탭의 고정 위치도 조정한다. Android에서는 로드 후 한 번 더 적용한다.
+const nativeHeaderScript = `
+  (() => {
+    if (location.origin !== '${SITE}' || document.getElementById('lens-app-header')) return;
+    const style = document.createElement('style');
+    style.id = 'lens-app-header';
+    style.textContent = ':root { --lens-header-height: 0px !important; } header.hdr-paper, .cc-talk .cc-brand-start, .cc-talk .cc-lens-home { display: none !important; }';
+    (document.head || document.documentElement)?.appendChild(style);
+  })();
+  true;
+`;
+
 /**
  * 웹 페이지를 앱 안에서 보여 준다(약관·개인정보·소개·문의·게임처럼 웹이 정본인 화면).
  * 같은 사이트(ailens.sedaily.ai) 안 이동만 앱 안에서 처리하고, 다른 도메인 링크는 시스템 브라우저로 연다. 로드 실패 시 재시도.
  */
-export function WebPage({ path, javaScript = true }: { path: string; javaScript?: boolean }) {
+export function WebPage({ path, javaScript = true, nativeHeader = false }: { path: string; javaScript?: boolean; nativeHeader?: boolean }) {
   const ref = useRef<WebView>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -23,6 +36,8 @@ export function WebPage({ path, javaScript = true }: { path: string; javaScript?
         source={{ uri }}
         style={styles.web}
         javaScriptEnabled={javaScript}
+        injectedJavaScriptBeforeContentLoaded={nativeHeader ? nativeHeaderScript : undefined}
+        injectedJavaScript={nativeHeader ? nativeHeaderScript : undefined}
         domStorageEnabled
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
