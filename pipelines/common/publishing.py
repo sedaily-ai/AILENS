@@ -386,7 +386,8 @@ def publish_article(
     def _make_card() -> tuple[dict, list[str], list[dict]]:
         """CMS의 웹툰 슬롯만 재사용한다. 실패해도 다른 모델·8컷·영상으로 대체하지 않는다."""
         try:
-            return make_card(dict(article, letter_raw=letters_raw), out_dir / "cards", _upload_card, log_prefix)
+            card = dict(article, letter_raw=letters_raw, card_lines=card_lines)
+            return make_card(card, out_dir / "cards", _upload_card, log_prefix)
         except Exception:
             if results is not None:
                 results["degraded_no_webtoon"] = results.get("degraded_no_webtoon", 0) + 1
@@ -535,6 +536,9 @@ def publish_article(
             podcast_mp3 = _timed("팟캐스트", _make_podcast)
 
         # 원문과 확인한 편집 문안만 사용한다. 신규 카드에 8컷 영상 경로를 연결하지 않는다.
+        card_lines = None
+        if visual_candidates and isinstance(visual_candidates[-1], dict) and visual_candidates[-1].get("kind") == "card":
+            card_lines = visual_candidates.pop().get("items")
         webtoon_script, webtoon_bullets, webtoon_images = _timed("한 장 카드", _make_card)
         video = None
         if VIDEO_MODE == "quiz" and webtoon_images and card_path is not None:

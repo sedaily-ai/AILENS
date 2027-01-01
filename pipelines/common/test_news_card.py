@@ -101,3 +101,35 @@ def test_auto_holds_weak_or_unsubstantiated_card(automatic, tmp_path, bad):
 def test_auto_preserves_manual_copy(automatic):
     automatic["card_copy"] = {"summary": "사업은 보류됐습니다."}
     assert card.card_copy(automatic)["summary"] == "사업은 보류됐습니다."
+
+
+@pytest.fixture
+def copy_lines():
+    return ["상점가 개선 사업 심사 보류", "심사위원회는 공사비와 임대료 등 5개 항목의 보완을 요구했습니다.",
+            "가상시 상인회가 제안한 사업 규모는 12억 원입니다.", "상인회는 보완 자료를 제출할 계획입니다."]
+
+
+@pytest.mark.parametrize("line", [
+    "제출한 보완 서류를 다시 검토할 예정이에요.", "심사위원회는 신청서를 다시 검토한다.",
+    "향후 심사위원회의 결정에 관심이 쏠립니다.", "내년에 공사를 시작할 예정입니다.",
+    "임대료 예산은 모두 92억 원으로 책정됐습니다.", "이 중 5개 항목을 다시 살필 계획입니다.",
+    "시장이 공식 발표했어요. 신청은 마감됐습니다.", "지원할 수 있는 조건을 갖춘 셈입니다.",
+])
+def test_auto_rejects_bad_copy(automatic, copy_lines, line):
+    copy_lines[3] = line
+    with pytest.raises(ValueError):
+        card.card_copy(automatic | {"card_lines": copy_lines})
+
+
+def test_separate_card_copy_and_visuals(automatic, copy_lines):
+    from letter_visuals import split_visuals
+    figures = [{"kind": "metric", "items": ["사업비 12억 원"]}, {"kind": "metric", "items": ["보완할 5개 항목"]}]
+    body, data = split_visuals("기사 본문\nLENS_VISUALS: " + json.dumps(
+        [{"kind": "card", "items": copy_lines}, *figures], ensure_ascii=False))
+    assert body == "기사 본문" and data[:2] == figures
+    automatic.pop("letter_raw")
+    result = card.card_copy(automatic | {"card_lines": data[-1]["items"]})
+    assert result["details"] == copy_lines[2:]
+    for bad in (None, [], copy_lines[:3], copy_lines[:3] + [copy_lines[1]]):
+        with pytest.raises(ValueError):
+            card.card_copy(automatic | {"card_lines": bad})

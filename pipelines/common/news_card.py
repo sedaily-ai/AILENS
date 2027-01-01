@@ -35,9 +35,9 @@ def card_copy(article: dict) -> dict:
     source = _line(article["content"])
     if not source:
         raise ValueError("원문 필요")
-    if "letter_raw" in article and not article.get("card_copy"):
+    if ("letter_raw" in article or "card_lines" in article) and not article.get("card_copy"):
         from card_brief import brief
-        return dict(brief(article, article["letter_raw"]), key=key, date=day.strftime("%Y. %m. %d"),
+        return dict(brief(article, article.get("letter_raw", "")), key=key, date=day.strftime("%Y. %m. %d"),
                     category=_line(article.get("top_category")) or "경제", accent="", figure="", label="")
     title = _line(article.get("title"))
     lead = re.split(r'(?<=[.!?。])\s+', source, maxsplit=1)[0]
@@ -129,7 +129,8 @@ def render_card(fields: dict, directory: Path) -> Path:
         styles.append(".summary{font-size:37px;line-height:1.27}")
     if styles:
         template = template.replace(b"</style>", "".join(styles).encode() + b"</style>")
-    digest = hashlib.sha256(template + asset + font + json.dumps(fields, sort_keys=True).encode()).hexdigest()[:20]
+    revision = b"brief-2" if scene_name else b""
+    digest = hashlib.sha256(revision + template + asset + font + json.dumps(fields, sort_keys=True).encode()).hexdigest()[:20]
     directory.mkdir(parents=True, exist_ok=True)
     output = directory / f"{fields['key']}-card-{digest}.png"
     if output.is_file():
