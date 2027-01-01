@@ -66,15 +66,6 @@ export function pickPaperSection(lens: LensPost[], paperSection: string): LensPo
     .slice(0, 4);
 }
 
-/** "10월 14일 수요일 지면". 요일은 UTC 정오 기준이라 시간대에 흔들리지 않는다. */
-export function paperTitle(date?: string): string {
-  const m = date ? /^(\d{4})-(\d{2})-(\d{2})/.exec(date) : null;
-  if (!m) return '오늘의 지면';
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, mo - 1, d, 12)).getUTCDay()];
-  return `${mo}월 ${d}일 ${wd}요일 지면`;
-}
-
 export interface CategoryGroup {
   category: EconCategoryConfig;
   items: FeedItem[];

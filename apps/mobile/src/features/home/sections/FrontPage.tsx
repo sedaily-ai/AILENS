@@ -22,8 +22,6 @@ export function FrontPage({ data }: { data: HomeData }) {
   const at = Math.min(position, Math.max(0, stories.length - 1));
   const lead = stories[at];
   const others = stories.filter(item => item.id !== lead?.id);
-  const rest = data.latest.filter(item => !stories.some(post => post.id === item.id));
-  const paperDate = data.lens.find(post => post.paper_section)?.date;
   const story = data.lens.find(item => item.id === lead?.id);
   const [detail, setDetail] = useState<LensPost>();
   // 목록에서 컷 수가 생략된 대표 기사만 보강한다. 홈 표시는 기다리지 않는다.
@@ -54,14 +52,6 @@ export function FrontPage({ data }: { data: HomeData }) {
             </Pressable>
           );
         })}
-        {paperDate && (
-          <Link href={{ pathname: '/paper/[date]', params: { date: paperDate } }} asChild>
-            <Pressable style={styles.archive} accessibilityRole="link">
-              <Text style={styles.date}>지난 지면</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
-            </Pressable>
-          </Link>
-        )}
       </View>
       {lead ? <>
         <View style={styles.meta}>
@@ -101,11 +91,6 @@ export function FrontPage({ data }: { data: HomeData }) {
       </> : <Text style={styles.empty}>{section === '전체' ? '종합' : section} 기사를 준비하고 있어요.</Text>}
       <LivingCards refreshKey={data} />
       <MemoryCards refreshKey={data} />
-      {rest.length > 0 && (
-        <View style={styles.latest}>
-          <LatestSection items={rest.slice(0, 3)} title="최신 기사" moreHref={{ pathname: '/discover', params: { topic: '' } }} />
-        </View>
-      )}
     </View>
   );
 }
@@ -117,7 +102,6 @@ const styles = StyleSheet.create({
   selected: { borderBottomColor: accent.main },
   tabText: { fontSize: 16, fontWeight: '600', color: colors.textMuted },
   active: { color: accent.main, fontWeight: '800' },
-  archive: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   pager: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center' },
   arrow: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
   empty: { textAlign: 'center', marginVertical: 36, color: colors.textMuted },
@@ -130,5 +114,4 @@ const styles = StyleSheet.create({
   formats: { marginTop: 12, marginBottom: 6, flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   format: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 13, backgroundColor: '#f4f6fa', paddingHorizontal: 5, gap: 4 },
   formatName: { fontSize: 13, fontWeight: '600', color: colors.textSub },
-  latest: { marginTop: 28 },
 });

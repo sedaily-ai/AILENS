@@ -1,4 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { kstToday } from '../timeline/dates';
 import { ECON_CATEGORIES } from '@ailens/domain';
 import { CategoryResults } from '../category/CategoryScreen';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -41,10 +43,16 @@ export function DiscoverScreen() {
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <AppHeader title="뉴스" beforeSearch={
-        <Pressable accessibilityRole="link" accessibilityLabel="타임머신, 과거 신문 보기" onPress={() => router.push('/timemachine')} style={styles.archive}>
-          <ClockCounterClockwise size={19} color="#334b80" weight="bold" />
-          <Text style={styles.archiveLabel}>타임머신</Text>
-        </Pressable>
+        <>
+          <Pressable accessibilityRole="link" accessibilityLabel="타임머신, 과거 신문 보기" onPress={() => router.push('/timemachine')} style={styles.archive}>
+            <ClockCounterClockwise size={19} color="#334b80" weight="bold" />
+            <Text style={styles.archiveLabel}>타임머신</Text>
+          </Pressable>
+          <Pressable accessibilityRole="link" accessibilityLabel="날짜별 기사" style={styles.calendar}
+            onPress={() => router.push({ pathname: '/paper/[date]', params: { date: kstToday() } })}>
+            <Ionicons name="calendar-outline" size={22} color={colors.text} />
+          </Pressable>
+        </>
       } />
       <CategoryChips active={topic} onSelect={slug => router.setParams({ topic: slug })} />
       <View style={styles.body}>
@@ -79,6 +87,7 @@ export function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
+  calendar: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   archive: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: '#eff4ff' },
   archiveLabel: { fontWeight: '700', fontSize: 14, color: '#334b80' },
   root: { flex: 1, backgroundColor: colors.bg },
