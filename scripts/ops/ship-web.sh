@@ -19,8 +19,8 @@ base=$(git merge-base HEAD FETCH_HEAD)
 git diff --name-only "$base" HEAD | python3 -c '
 import sys
 paths = sys.stdin.read().splitlines()
-allowed = ("service/frontend/", "docs/worklog/")
-if not any(p.startswith("service/frontend/") for p in paths) or any(
+allowed = ("apps/web/", "docs/worklog/")
+if not any(p.startswith("apps/web/") for p in paths) or any(
     not p.startswith(allowed) for p in paths
 ):
     sys.exit("웹 전용 PR이 아닙니다. 변경 범위에 맞춰 별도 검사하세요.")

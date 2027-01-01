@@ -1,13 +1,11 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
-import { useEffect } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { markStep } from '../../src/features/home/dailyProgress';
 import { getPost, type WebtoonPost } from '@ailens/api-client';
 import { displayHeadline } from '@ailens/domain';
 import { AsyncView } from '../../src/components/AsyncView';
 import { WebtoonCuts } from '../../src/components/WebtoonCuts';
-import { kstDateTime } from '../../src/lib/format';
+import { kstDateTime, visualFormat } from '../../src/lib/format';
 import { useAsync } from '../../src/lib/useAsync';
 import { colors } from '../../src/theme';
 
@@ -15,12 +13,9 @@ import { colors } from '../../src/theme';
 export default function WebtoonView() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { state, reload } = useAsync((signal) => getPost<WebtoonPost>(slug, { channel: 'webtoon', signal }), [slug]);
-  useEffect(() => {
-    if (state.status === 'ready') void markStep('format');
-  }, [state.status]);
   return (
     <View style={styles.root}>
-      <Stack.Screen options={{ headerShown: true, title: '웹툰' }} />
+      <Stack.Screen options={{ headerShown: true, title: visualFormat(state.status === 'ready' ? state.data.panels?.length ?? 0 : 0).name }} />
       <AsyncView state={state} onRetry={reload}>
         {(post) => (
           <ScrollView contentContainerStyle={styles.content}>

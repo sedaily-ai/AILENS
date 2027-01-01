@@ -1,7 +1,7 @@
 import { FlatList, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { fetchBigkindsDay, fetchDayArticles, isArchiveDate, type BigKindsArticle, type DayArticle, type InvestmentScenario } from '@ailens/api-client';
 import { AsyncView } from '../../components/AsyncView';
 import { kstDateTime } from '../../lib/format';

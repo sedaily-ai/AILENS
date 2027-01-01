@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../src/ui/Text';
 import { Stack, useRouter } from 'expo-router';
-import { BookOpenText, Headphones, ImageSquare, VideoCamera, BookmarkSimple, Bell, CaretRight, ChatCircleDots, ClockCounterClockwise, FileText, GameController, Globe, LockKey, ShieldCheck, Sparkle, User } from '../src/ui/icons';
+import { BookOpenText, Headphones, ImageSquare, VideoCamera, BookmarkSimple, Bell, CaretRight, ChatCircleDots, ClockCounterClockwise, FileText, Globe, LockKey, ShieldCheck, Sparkle, User } from '../src/ui/icons';
 import { useAuth } from '../src/auth/AuthContext';
 import { bookmarks, history } from '../src/features/mylens/stores';
 import { useListStore } from '../src/features/mylens/listStore';
@@ -14,7 +14,7 @@ const SITE = 'https://ailens.sedaily.ai';
 // 온보딩에서 고른 선호 형식(레터 0·웹툰 1·팟캐스트 2·영상 3). 형식마다 앱 전체에서 같은 색을 쓴다(theme.formatColors).
 const FORMATS = [
   { label: '읽기', desc: '글로 차분히 읽는 걸 좋아해요', icon: BookOpenText, tone: formatColors.letter },
-  { label: '웹툰', desc: '만화로 쉽게 이해하는 걸 좋아해요', icon: ImageSquare, tone: formatColors.webtoon },
+  { label: '카드·웹툰', desc: '카드뉴스와 웹툰으로 보는 걸 좋아해요', icon: ImageSquare, tone: formatColors.webtoon },
   { label: '듣기', desc: '이동 중에 귀로 듣는 걸 좋아해요', icon: Headphones, tone: formatColors.podcast },
   { label: '영상', desc: '영상으로 한눈에 보는 걸 좋아해요', icon: VideoCamera, tone: formatColors.video },
 ];
@@ -88,7 +88,7 @@ export default function AccountScreen() {
           <View style={styles.wayText}>
             <Text style={styles.wayLabel}>내 읽기 방식</Text>
             <Text style={styles.wayTitle}>{pref ? pref.label : '나에게 맞는 방식 찾기'}</Text>
-            <Text style={styles.wayDesc}>{pref ? pref.desc : '질문 2개로 읽기·웹툰·듣기·영상 중 골라 드려요'}</Text>
+            <Text style={styles.wayDesc}>{pref ? pref.desc : '질문 2개로 읽기·카드·웹툰·듣기·영상 중 골라 드려요'}</Text>
           </View>
           <CaretRight size={18} color="#9aa3b2" weight="bold" />
         </Pressable>
@@ -106,7 +106,6 @@ export default function AccountScreen() {
 
         <Text style={styles.groupTitle}>더 보기</Text>
         <View style={styles.group}>
-          <Row icon={GameController} tone="ink" label="게임" onPress={() => router.push('/games')} />
           <Row icon={Sparkle} tone="ink" label="서비스 소개" onPress={() => router.push({ pathname: '/info/[page]', params: { page: 'about' } })} />
           <Row icon={ChatCircleDots} tone="ink" label="문의하기" onPress={() => router.push({ pathname: '/info/[page]', params: { page: 'contact' } })} />
           <Row icon={FileText} tone="ink" label="이용약관" onPress={() => router.push({ pathname: '/info/[page]', params: { page: 'terms' } })} />

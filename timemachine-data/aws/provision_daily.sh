@@ -139,7 +139,7 @@ echo "=== 4/9 코드 묶음 만들기 ==="
 WORK="$(mktemp -d)"
 ZIP="${WORK}/daily.zip"
 (cd "${ROOT}/timemachine-data/collect" && zip -q -j "${ZIP}" crawl_naver_front.py naver_daily.py availability.py availability_v2.py bigkinds_backfill.py cache_index.py daily_handler.py)
-zip -q -j "${ZIP}" "${ROOT}/service/backend/services/timeline/front_page_calendar.json"
+zip -q -j "${ZIP}" "${ROOT}/services/user-api/services/timeline/front_page_calendar.json"
 ls -l "${ZIP}"
 
 echo "=== 5/9 Lambda 함수 (파이썬 3.12, 제한 300초, 256MB, 네이버 수집은 꺼진 채) ==="

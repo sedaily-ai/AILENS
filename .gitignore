@@ -1,8 +1,8 @@
 .DS_Store
 
 # 환경변수 (비밀값) — 어느 깊이에서든 잡히게 경로 접두사 없이 적는다.
-# service/backend/.env 에 BIGKINDS_API_KEY, .env.v2 에 PG_V2_PASSWORD 가 들어간다.
-# (프론트 쪽 .env* 는 service/frontend/.gitignore 가 따로 덮는다)
+# services/user-api/.env 에 BIGKINDS_API_KEY, .env.v2 에 PG_V2_PASSWORD 가 들어간다.
+# (프론트 쪽 .env* 는 apps/web/.gitignore 가 따로 덮는다)
 .env
 .env.*
 !.env.example
@@ -23,10 +23,10 @@ lambda_package.zip
 lambda_package_v2.zip
 lambda_package_admin.zip
 
-# admin/backend 배포 스크립트의 pip 설치 캐시(2026-09-29) — requirements.txt
+# services/admin-api 배포 스크립트의 pip 설치 캐시(2026-09-29) — requirements.txt
 # 해시가 안 바뀌면 재사용해서 매 배포마다 전체 재설치를 피한다
 # (lens-cms-api/deploy.sh의 .requirements.sha256 패턴과 동일 원칙).
-admin/backend/.pip-cache-admin/
+services/admin-api/.pip-cache-admin/
 
 # Android TWA (레포 루트 mobile/) — 서명 키스토어(비밀값) + Gradle/빌드 산출물.
 # 전체 디렉터리를 통째로 제외한다(bubblewrap 생성물이라 재현 가능, 커밋 불필요).
@@ -48,7 +48,7 @@ tmp/webtoon_core_test/
 # 모노레포 루트(2026-10-13 신설) — npm workspaces.
 # 루트 node_modules 는 호이스팅/심링크 산출물이라 커밋하지 않는다.
 # package-lock.json 은 재현성을 위해 커밋한다(제외하지 않음).
-# 각 하위 프로젝트(service/frontend 등)의 node_modules 는 각자 .gitignore 가 덮는다.
+# 각 하위 프로젝트(apps/web 등)의 node_modules 는 각자 .gitignore 가 덮는다.
 /node_modules/
 # 하위 워크스페이스 패키지의 node_modules(호이스팅 안 된 로컬 설치분)
 node_modules/

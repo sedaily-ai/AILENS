@@ -1,21 +1,22 @@
 # 매일 발행 파이프라인(frontpage_auto·mustknow_auto·CMS 영상 랩 공용 이미지) PR 검사.
 # 검사만 하고 AWS 는 건드리지 않는다.
-# 이미지는 pipelines/ 를 통째로 담지만 issueletter_auto 는 따로 배포되는 프로그램이라 뺀다(인스타 Lambda는 2026-12 콘텐츠 허브로 옮김).
+# 별도 배포하는 issueletter_auto도 공용 코드에 의존하므로 PR 단계에서 함께 검사한다.
 name: CI pipeline
 
 on:
   pull_request:
     paths:
       - "pipelines/**"
-      - "!pipelines/issueletter_auto/**"
+      - "!pipelines/**/README.md"
       - ".github/workflows/ci-pipeline.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-pipeline-${{ github.ref }}
+  group: ci-pipeline-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +31,9 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"   # 이미지와 같게(python3.11)
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipelines/*/requirements.txt
 
       - name: Install (Dockerfile 과 같은 requirements)
         run: |
@@ -49,10 +52,17 @@ jobs:
       - name: Test common
         working-directory: pipelines/common
         run: python -m pytest -q
+      - name: Test discovery
+        if: success() || failure()
+        working-directory: pipelines/discovery
+        run: python -m pytest -q
+      - name: Test issueletter_auto
+        if: (success() || failure()) && github.event_name == 'pull_request'
+        working-directory: pipelines/issueletter_auto
+        run: python -m pytest -q
       - name: Test video
         if: success() || failure()
         working-directory: pipelines/video
-        # PRISM 테스트를 지운 뒤(2026-12-09) 남은 테스트는 test_date_issues.py 하나라 한 번에 돌린다.
         run: python -m pytest -q
       - name: Test webtoon
         if: success() || failure()

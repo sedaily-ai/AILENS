@@ -13,7 +13,7 @@ export default function WebtoonList() {
   const { state, reload } = useAsync((signal) => listPosts<WebtoonPost>('webtoon', { limit: 100, signal }), []);
   return (
     <View style={styles.root}>
-      <Stack.Screen options={{ headerShown: true, title: '웹툰' }} />
+      <Stack.Screen options={{ headerShown: true, title: '카드뉴스·웹툰' }} />
       <AsyncView state={state} onRetry={reload}>
         {(items: WebtoonPost[]) => (
           <FlatList
@@ -22,7 +22,7 @@ export default function WebtoonList() {
             keyExtractor={(w) => w.id}
             columnWrapperStyle={styles.col}
             contentContainerStyle={styles.list}
-            ListEmptyComponent={<Text style={styles.empty}>아직 올라온 웹툰이 없어요.</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>아직 올라온 카드뉴스나 웹툰이 없어요.</Text>}
             renderItem={({ item }) => (
               <Link href={{ pathname: '/webtoon/[slug]', params: { slug: item.id } }} asChild>
                 <Pressable style={styles.card} accessibilityRole="link">

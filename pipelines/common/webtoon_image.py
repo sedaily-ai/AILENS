@@ -1,7 +1,7 @@
 """웹툰 3단계(이미지 생성) 프롬프트 조립 + OpenAI GPT Image 호출.
 
 `pipelines/webtoon/pipeline.py`(자동 발행)와 admin 콘솔의 "이미지 실험" 패널이 공용으로 쓴다.
-admin/backend는 Lambda 배포 시 이 파일을 zip에 복사한다(`admin/backend/deploy-admin-api.sh`).
+services/admin-api는 Lambda 배포 시 이 파일을 zip에 복사한다(`services/admin-api/deploy-admin-api.sh`).
 
 STYLE/FIXED_CHARACTERS/IMAGE_MODEL은 admin이 발행한 DDB 문서(`PROMPT#webtoon-image/published`)가
 정본이다. get_style()/get_fixed_characters()는 캐시 없이 매번 조회하며, 문서가 없거나 조회가
@@ -166,7 +166,7 @@ def _retry_generate_and_write(bytes_fn, out_path: Path, retries: int) -> bool:
 # 컷 이미지 생성 — 단일 정본 디스패치
 # ─────────────────────────────────────────────────────────────
 #
-# admin 실험 패널(admin/backend/routes/webtoon/generate.py)과 발행 파이프라인
+# admin 실험 패널(services/admin-api/routes/webtoon/generate.py)과 발행 파이프라인
 # (pipelines/webtoon/pipeline.py)이 모델 디스패치를 각자 갖고 있으면 admin에서 검증한 모델·원칙이
 # 발행에 반영되지 않으므로, 양쪽이 generate_cut_image() 하나를 부른다.
 #

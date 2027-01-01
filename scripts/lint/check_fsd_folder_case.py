@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""service/frontend/src/{widgets,features,entities} 바로 아래 폴더의 대소문자 규칙을 검사한다.
+"""apps/web/src/{widgets,features,entities} 바로 아래 폴더의 대소문자 규칙을 검사한다.
 
-service/frontend/CLAUDE.md의 "파일 네이밍 컨벤션"이 문서화하는 규칙:
+apps/web/CLAUDE.md의 "파일 네이밍 컨벤션"이 문서화하는 규칙:
 - widgets/ 바로 아래 폴더는 PascalCase (widgets/FeedPage/, widgets/Header/ 등)
 - features/·entities/ 바로 아래 폴더는 kebab-case (features/news-feed/, entities/saju/ 등)
 
@@ -38,7 +38,7 @@ def check(path: str) -> str | None:
     if not pattern.match(folder):
         return (
             f"{path}: '{layer}/{folder}/' — {layer}/ 바로 아래 폴더는 "
-            f"{label}이어야 합니다 (service/frontend/CLAUDE.md 참조)"
+            f"{label}이어야 합니다 (apps/web/CLAUDE.md 참조)"
         )
     return None
 

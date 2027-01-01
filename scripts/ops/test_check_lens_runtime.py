@@ -78,7 +78,7 @@ def test_live_target_revision_retry_and_overrides():
 
 def test_metadata_only_redacts_values_and_fails_closed(monkeypatch):
     config = runtime.assignments("config/resources.env")
-    assert runtime.assignments("admin/backend/deploy-admin-api.sh")["FUNCTION_NAME"]
+    assert runtime.assignments("services/admin-api/deploy-admin-api.sh")["FUNCTION_NAME"]
     aws = Mock()
     service = aws.client.return_value
     service.get_caller_identity.return_value = {"Account": runtime.budget.ACCOUNT_ID}

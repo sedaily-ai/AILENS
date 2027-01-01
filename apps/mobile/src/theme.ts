@@ -1,4 +1,4 @@
-// 웹(service/frontend)의 밝은 에디토리얼 톤을 앱에 옮긴 토큰. 웹은 Tailwind gray 스케일을 쓴다.
+// 웹(apps/web)의 밝은 에디토리얼 톤을 앱에 옮긴 토큰. 웹은 Tailwind gray 스케일을 쓴다.
 export const colors = {
   bg: '#ffffff',
   surface: '#f8f9fa',
@@ -23,16 +23,7 @@ export const accent = {
 
 export const radius = { thumb: 12 } as const;
 
-/** 웹 BRAND_ACCENTS / LENS_PERSPECTIVES 와 같은 형식별 색(읽기·웹툰·듣기·영상). */
-export const formatColors = {
-  letter: { accent: '#7c3aed', tint: '#f0edf7' },
-  webtoon: { accent: '#e11d48', tint: '#fdeeee' },
-  podcast: { accent: '#059669', tint: '#e6f4ef' },
-  video: { accent: '#d97706', tint: '#f7f0e3' },
-} as const;
-
-/** 웹 READING_ACCENT — 읽기 지면(레터 본문·요약 카드·소제목 번호)의 포인트색. */
-export const READING_ACCENT = '#5b8def';
+export { formatColors, READING_ACCENT } from '@ailens/design-tokens';
 
 /**
  * 홈 계열 화면의 바탕과 카드 면. Unmute 처럼 아주 연한 바탕 위에 흰 카드를 얇은 선으로만 구분한다(그림자 없음).

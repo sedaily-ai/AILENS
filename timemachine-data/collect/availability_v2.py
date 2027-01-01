@@ -13,7 +13,7 @@ PRIMARY_ARTICLE_FROM = date(1990, 1, 1)
 PRIMARY_ARTICLE_THROUGH = date(2026, 10, 31)
 BIGKINDS_START = PRIMARY_ARTICLE_THROUGH + timedelta(days=1)
 CALENDAR_PATH = Path(__file__).with_name('front_page_calendar.json')
-LOCAL_CALENDAR_PATH = Path(__file__).resolve().parents[2] / 'service/backend/services/timeline/front_page_calendar.json'
+LOCAL_CALENDAR_PATH = Path(__file__).resolve().parents[2] / 'services/user-api/services/timeline/front_page_calendar.json'
 
 
 def load_calendar():

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   examples, baseEdit, start, directions, differences, picture, readFile, safeLink, problem, type RecordItem
-} from '../../../../../admin/frontend/src/app/(authenticated)/timemachine-lab/model'
+} from '../../../../../apps/admin/src/app/(authenticated)/timemachine-lab/model'
 
 const entry=(index=0):RecordItem=>({
   id:'review-1', saved:'2026-12-26T00:00:00Z', format:'lens.tm/1',
@@ -20,7 +20,7 @@ describe("타임머신 실험실",()=>{
       for(const alternative of [false,true]){
         if(alternative&&!frame.other)continue
         const asset=picture(frame,{...baseEdit,alternative})
-        expect(existsSync(fileURLToPath(new URL('../../../../../admin/frontend/public'+asset,import.meta.url)))).toBe(true)
+        expect(existsSync(fileURLToPath(new URL('../../../../../apps/admin/public'+asset,import.meta.url)))).toBe(true)
       }
     })
   })

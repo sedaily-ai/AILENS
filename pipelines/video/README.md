@@ -1,6 +1,6 @@
 # pipelines/video — AI LENS 영상 포맷 렌더러
 
-기사 원문에서 나온 영상 각본 JSON(`admin/frontend`의 프롬프트 드로어 →
+기사 원문에서 나온 영상 각본 JSON(`apps/admin`의 프롬프트 드로어 →
 "영상" 채널로 생성)을 실제 mp4로 렌더링하는 독립 Remotion 프로젝트.
 `docs/evaluation/4format-samples/`의 각 샘플 폴더가 이 도구로 만든 영상을
 가리킨다(예: `2026-08-11-빵지순례/라운드2_산출물/영상_각본.md`).
@@ -33,7 +33,7 @@ npm run dev
 `src/lib/schema.ts` (zod)가 정본. 컷 타입 10종(opening/stat/diagram/photo/chart/
 highlight/closing/compare/donut/rank)과 각 타입별 `data` 필드는 admin 쪽 video 프롬프트
 (`PROMPT#video/published`, 파일시스템 폴백은
-`service/backend/prompts/video/published.md`)의 "렌더용 JSON" 출력
+`services/user-api/prompts/video/published.md`)의 "렌더용 JSON" 출력
 형식과 반드시 일치해야 한다 — 프롬프트를 고치면 이 스키마도 같이
 봐야 한다(또는 반대로).
 

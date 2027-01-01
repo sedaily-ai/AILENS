@@ -1,6 +1,6 @@
 AI LENS (mbti.sedaily.ai) — 디자인 시스템 소스/스펙
 최초 정리: 2026-05-17 / 2026-08-22 "디자이너 전달용 아카이브"에서
-"살아있는 디자인 시스템 참조"로 재정의 / 출처: service/frontend (Next.js 16, Tailwind v4)
+"살아있는 디자인 시스템 참조"로 재정의 / 출처: apps/web (Next.js 16, Tailwind v4)
 
 ⚠️ 2026-08-22 이전엔 이 폴더가 "한 번 전달하고 끝난 아카이브"처럼
 프레이밍돼 있었는데, 실제로는 아니다 — 캐릭터 색·이름(예: 민철,
@@ -35,4 +35,4 @@ notes/spec_known_issues.txt — 색 팔레트 2종 공존, 캐릭터 4/12만 실
 
 [캐릭터 이미지 파일명 규칙]
 {그룹}_{이름}_{대표MBTI}.png  예: NT_민철_intj.png
-사이트 원본 경로: service/frontend/public/editors/{intj,infp,istj,esfp}.webp
+사이트 원본 경로: apps/web/public/editors/{intj,infp,istj,esfp}.webp

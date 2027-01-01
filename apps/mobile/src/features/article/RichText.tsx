@@ -1,4 +1,5 @@
 import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { headlineForScreen } from '../../lib/format';
 import { Text } from '../../ui/Text';
 import { inlineSegments, splitByTerms, type GlossaryTerm } from '@ailens/domain';
 
@@ -10,6 +11,7 @@ export function RichText({
   text,
   glossary,
   numbers,
+  keepWords,
   style,
   onTerm,
   onLongPress,
@@ -17,6 +19,7 @@ export function RichText({
   text: string;
   glossary?: readonly GlossaryTerm[];
   numbers?: boolean;
+  keepWords?: boolean;
   style?: StyleProp<TextStyle>;
   onTerm?: (term: string, explain: string, at: { x: number; y: number }) => void;
   /** 문단을 길게 누르면(문장 저장 시트 열기 등). */
@@ -31,7 +34,7 @@ export function RichText({
               {p.text}
             </Text>
           ) : (
-            p.text
+            keepWords ? headlineForScreen(p.text).replace(/(\d)(?=[조억만천원])/g, '$1\u2060') : p.text
           ),
         );
         const st = seg.kind === 'bold' || seg.kind === 'number' ? styles.bold : seg.kind === 'italic' ? styles.italic : undefined;

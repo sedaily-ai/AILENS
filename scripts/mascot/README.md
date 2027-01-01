@@ -1,6 +1,6 @@
 # 마스코트(펭귄) 이미지 제작 스크립트
 
-홈 투표판의 펭귄 이미지(`service/frontend/public/mascot/*.webp`, 25장)를 만든 도구. 결과 이미지는 이미 `public/mascot/`에 있으므로 다시 만들 일이 없으면 쓰지 않는다.
+홈 투표판의 펭귄 이미지(`apps/web/public/mascot/*.webp`, 25장)를 만든 도구. 결과 이미지는 이미 `public/mascot/`에 있으므로 다시 만들 일이 없으면 쓰지 않는다.
 
 ## 구성
 
@@ -15,7 +15,7 @@
 ## 쓰는 법
 
 - 모델 `gpt-image-2.5-sunburst`(high), 키는 AWS Secrets Manager `ai-labs/openai-webtoon-image`(us-east-1)를 프로필 `yeonggwang`로 읽는다. 키는 출력하지 않는다.
-- 결과 PNG는 `out/`에 쌓이고(`.gitignore`로 제외), `crop.py`·`crop_each.py`로 `service/frontend/public/mascot/`에 WebP로 넣는다.
+- 결과 PNG는 `out/`에 쌓이고(`.gitignore`로 제외), `crop.py`·`crop_each.py`로 `apps/web/public/mascot/`에 WebP로 넣는다.
 - 한 번에 2장 호출 기준 출력 토큰 3,512개로 몇 센트 수준.
 - 이미지 안에 글자를 넣지 않도록 프롬프트에 "NO text"를 둔다. 보라색 금지.
 - 캐릭터 이름은 아직 없다. "펭수"는 EBS 기존 캐릭터라 쓰지 않는다.

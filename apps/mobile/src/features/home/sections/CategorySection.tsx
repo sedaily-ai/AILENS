@@ -3,7 +3,7 @@ import { Text } from '../../../ui/Text';
 import { Link } from 'expo-router';
 import { colors, radius } from '../../../theme';
 import { CaretRight } from '../../../ui/icons';
-import { kstDateTime } from '../../../lib/format';
+import { headlineForScreen, kstDateTime } from '../../../lib/format';
 import type { CategoryGroup } from '../model';
 
 /** 카테고리 섹션 — 대표 기사 1건(이미지·제목·요약) + 목록 3건. 웹 CategoryFeatureSection 의 모바일 단일 칼럼 배치. */
@@ -26,11 +26,11 @@ export function CategorySection({ group }: { group: CategoryGroup }) {
         <Pressable accessibilityRole="link">
           {hero.imageUrl ? (
             <View style={styles.thumb}>
-              <Image source={{ uri: hero.imageUrl }} style={styles.img} resizeMode="cover" />
+              <Image source={{ uri: hero.imageUrl }} style={styles.img} resizeMode="contain" />
             </View>
           ) : null}
-          <Text style={styles.heroTitle} numberOfLines={3}>
-            {hero.title}
+          <Text style={styles.heroTitle} accessibilityLabel={hero.title} textBreakStrategy="balanced" numberOfLines={3}>
+            {headlineForScreen(hero.title)}
           </Text>
           {hero.excerpt ? (
             <Text style={styles.excerpt} numberOfLines={2}>
@@ -43,8 +43,8 @@ export function CategorySection({ group }: { group: CategoryGroup }) {
       {list.map((it) => (
         <Link key={it.id} href={{ pathname: '/article/[slug]', params: { slug: it.id } }} asChild>
           <Pressable style={styles.listRow} accessibilityRole="link">
-            <Text style={styles.listTitle} numberOfLines={2}>
-              {it.title}
+            <Text style={styles.listTitle} accessibilityLabel={it.title} textBreakStrategy="balanced" numberOfLines={2}>
+              {headlineForScreen(it.title)}
             </Text>
             <Text style={styles.meta}>{kstDateTime(it.publishedAt, it.date)}</Text>
           </Pressable>

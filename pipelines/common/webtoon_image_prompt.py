@@ -1,7 +1,7 @@
 """웹툰 이미지 프롬프트 쪽 — STYLE·고정 캐릭터·보강 문구, admin 발행 문서(PROMPT#webtoon-image/published) 로드, 배경·스타일 가이드 프롬프트 조립.
 
 2026-10-12 webtoon_image.py 에서 분리(리팩토링 6단계). Bedrock 호출 쪽은 webtoon_image.py. 기존 import 경로(webtoon_image.get_style 등)는 그쪽에서 re-export 한다.
-admin/backend 는 Lambda zip 루트에 flat 복사하므로 deploy-admin-api.sh 에도 이 파일이 들어 있어야 한다.
+services/admin-api 는 Lambda zip 루트에 flat 복사하므로 deploy-admin-api.sh 에도 이 파일이 들어 있어야 한다.
 """
 from __future__ import annotations
 

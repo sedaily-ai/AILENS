@@ -13,7 +13,7 @@ from generation_budget import reserve_text
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 from bedrock_models import profile_arn  # noqa: E402
 # video/generate_script.py 전용 기본 모델(lens-video-sonnet-5 프로파일, 이전 lens-video-opus-5).
-# admin/backend/routes/prompts.py::_CATEGORY_BEDROCK["video"]와 반드시 같은 ARN을 유지한다.
+# services/admin-api/routes/prompts.py::_CATEGORY_BEDROCK["video"]와 반드시 같은 ARN을 유지한다.
 # 다른 파이프라인은 각자 model= 인자를 명시한다.
 MODEL_ID = profile_arn("video_sonnet5")  # lens-video-sonnet-5 (2026-10-11 Opus 5 → Sonnet 5, 3건 시험: max_tokens 8000·cuts 블록 선택 적용 시 통과)
 
@@ -78,7 +78,7 @@ def call_text(
 
     thinking은 항상 끈다. 확장 사고가 max_tokens 예산을 모두 쓰면 답변이 0글자가 되는데,
     podcast(3000)·video(4000) 같은 작은 max_tokens에서 위험이 크다
-    (admin/backend/routes/prompts.py::_THINKING_CONFIG 참고). 이 함수의 호출 모델
+    (services/admin-api/routes/prompts.py::_THINKING_CONFIG 참고). 이 함수의 호출 모델
     (sonnet-46/opus-5/sonnet-5)은 모두 이 필드를 받으며 단순 생성 작업이라 끄는 쪽이 낫다.
 
     프롬프트 캐싱(2026-10-15): system 뒤에 cachePoint를 붙인다. 같은 지침으로 1시간 안에 다시

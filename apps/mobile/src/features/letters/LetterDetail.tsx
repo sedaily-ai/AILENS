@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { castIssueVote, fetchIssueVote, getIssueLetter, type IssueLetterDetail, type LetterVoteState } from '@ailens/api-client';
 import { applyChoice } from '@ailens/domain';
 import { AsyncView } from '../../components/AsyncView';

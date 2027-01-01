@@ -28,14 +28,14 @@ export function WebtoonCuts({ panels }: { panels: WebtoonPanel[] }) {
   return (
     <View style={styles.card}>
       {panels.map((p, i) => (
-        <Cut key={`${p.url}-${i}`} url={p.url} caption={p.text_caption ? p.caption : ''} alt={p.caption} />
+        <Cut key={`${p.url}-${i}`} single={panels.length === 1} url={p.url} caption={p.text_caption ? p.caption : ''} alt={p.caption} />
       ))}
     </View>
   );
 }
 
-function Cut({ url, caption, alt }: { url: string; caption: string; alt: string }) {
-  const [ratio, setRatio] = useState(1824 / 1752); // 웹의 로딩 전 자리 비율
+function Cut({ single, url, caption, alt }: { single: boolean; url: string; caption: string; alt: string }) {
+  const [ratio, setRatio] = useState(single ? 4 / 5 : 1824 / 1752); // 웹의 로딩 전 자리 비율
   const fade = useRef(new Animated.Value(0)).current;
   return (
     <View>
@@ -44,7 +44,7 @@ function Cut({ url, caption, alt }: { url: string; caption: string; alt: string 
         <Image
           source={{ uri: url }}
           style={{ width: '100%', aspectRatio: ratio, backgroundColor: '#fff' }}
-          resizeMode="cover"
+          resizeMode="contain"
           onLoad={(e) => {
             const { width, height } = e.nativeEvent.source;
             if (width && height) setRatio(width / height);

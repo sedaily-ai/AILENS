@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { LensMark } from '../ui/LensMark';
 import { Text } from '../ui/Text';
 import { useRouter } from 'expo-router';
 import { CaretLeft, GearSix, MagnifyingGlass, User } from '../ui/icons';
@@ -7,11 +8,11 @@ import { accent, colors } from '../theme';
 
 /**
  * 상단바. 햄버거는 두지 않는다(뉴닉 방식): 주 이동은 하단 탭, 계정·설정·약관·로그인은 /account 가 맡는다.
- *  · 홈(기본): 좌 AI LENS 글자 로고 + BETA, 우 검색 · 프로필 — 로고는 홈에만 둔다.
+ *  · 홈(기본): 좌 LENS 제호, 우 검색 · 프로필 — 로고는 홈에만 둔다.
  *  · 그 밖의 탭(title 지정): 좌 화면 이름(큰 글씨), 우 검색. 로고와 화면 이름이 겹쳐 보이지 않게 한다.
- *  · 나의 LENS(settings): 우 검색 대신 계정·설정(/account) 진입 아이콘 — 프로필이 곧 나의 LENS 이므로.
+ *  · 보관함(settings): 우 검색 대신 계정·설정(/account) 진입 아이콘 — 프로필이 곧 보관함 이므로.
  */
-export function AppHeader({ title, settings, back }: { title?: string; settings?: boolean; back?: boolean }) {
+export function AppHeader({ title, settings, back, beforeSearch }: { beforeSearch?: React.ReactNode; title?: string; settings?: boolean; back?: boolean }) {
   const router = useRouter();
   const { state } = useAuth();
   const signedIn = state.status === 'signedIn';
@@ -28,8 +29,8 @@ export function AppHeader({ title, settings, back }: { title?: string; settings?
         </View>
       ) : (
         <View style={styles.brandRow} accessibilityRole="header">
-          <Text style={styles.brand}>AI LENS</Text>
-          <Text style={styles.betaText}>BETA</Text>
+          <LensMark size={23} />
+          <Text style={styles.brand} accessibilityLabel="AI LENS">LENS</Text>
         </View>
       )}
       <View style={styles.icons}>
@@ -39,6 +40,7 @@ export function AppHeader({ title, settings, back }: { title?: string; settings?
           </Pressable>
         ) : (
           <>
+            {beforeSearch}
             <Pressable hitSlop={6} onPress={() => router.push('/search')} style={styles.btn} accessibilityRole="button" accessibilityLabel="검색">
               <MagnifyingGlass size={25} color={colors.text} weight="light" />
             </Pressable>
@@ -59,9 +61,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 16, height: 60 },
   title: { flexShrink: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
-  brand: { fontSize: 24, fontWeight: '800', letterSpacing: -0.8, color: colors.brand },
-  betaText: { marginTop: 2, fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6, color: accent.main },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brand: { fontFamily: 'serif', fontWeight: 'bold', fontSize: 29, letterSpacing: -1.4, color: colors.text },
   icons: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // 아이콘은 테두리·배경 없이 24px 선 아이콘만 둔다(터치 영역은 40px). 로그인 상태의 프로필만 파랑으로 채운다.
   btn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

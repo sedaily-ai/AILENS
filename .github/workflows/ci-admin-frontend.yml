@@ -1,11 +1,12 @@
-# CMS 화면(admin/frontend) PR 검사.
-# 검사만 하고 AWS 는 건드리지 않는다. 테스트 파일이 없어 린트와 빌드(정적 파일 생성)로 확인한다.
+# CMS 화면(apps/admin) PR 검사.
+# 검사만 하고 AWS 는 건드리지 않는다. 목록 테스트와 린트, 정적 빌드를 실행한다.
 name: CI admin frontend
 
 on:
   pull_request:
     paths:
-      - "admin/frontend/**"
+      - "apps/admin/**"
+      - "!apps/admin/*.md"
       - ".github/workflows/ci-admin-frontend.yml"
   workflow_dispatch:
 
@@ -22,18 +23,23 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: admin/frontend
+        working-directory: apps/admin
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: apps/admin
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: admin/frontend/package-lock.json
+          cache-dependency-path: apps/admin/package-lock.json
 
       - name: Install
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Test
+        run: npm test
 
       - name: Lint
         run: npm run lint

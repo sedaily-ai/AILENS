@@ -4,7 +4,9 @@ name: CI frontend
 on:
   pull_request:
     paths:
-      - "service/frontend/**"
+      - "apps/web/**"
+      - "!apps/web/*.md"
+      - "!apps/web/src/**/README.md"
       - "packages/**"
       - "package.json"
       - "package-lock.json"
@@ -33,12 +35,12 @@ jobs:
           cache: npm
 
       - name: Install web dependencies
-        run: npm ci -w service/frontend -w @ailens/domain -w @ailens/api-client -w @ailens/auth --prefer-offline --no-audit --no-fund
+        run: npm ci -w apps/web -w @ailens/domain -w @ailens/api-client -w @ailens/auth -w @ailens/design-tokens --prefer-offline --no-audit --no-fund
 
       - name: Build shared packages
-        run: npm run build -w @ailens/domain -w @ailens/api-client -w @ailens/auth
+        run: npm run build:packages
 
       - name: Type check, lint and test
         run: |
-          bash -n service/frontend/deploy.sh
-          bash service/frontend/scripts/check.sh
+          bash -n apps/web/deploy.sh
+          npm run check:web

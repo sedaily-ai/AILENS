@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { Text, TextInput } from '../../src/ui/Text';
 import { Stack, useRouter } from 'expo-router';
 import { fetchAuthSession, updatePassword } from 'aws-amplify/auth';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { checkPassword, isPasswordValid, PASSWORD_REQUIREMENT_MESSAGE } from '@ailens/domain';
 import { useAuth } from '../../src/auth/AuthContext';
 import { accent, colors } from '../../src/theme';

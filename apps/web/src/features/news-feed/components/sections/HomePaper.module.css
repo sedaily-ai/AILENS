@@ -1,0 +1,131 @@
+/* 홈 기본 지면에만 적용한다. 지난 지면 전용 화면과 다른 조판 시안은 제외한다. */
+.front {
+  --paper-blue: var(--lens-link, #194975);
+  scroll-margin-top: calc(76px + var(--hdr-mast, 0px));
+}
+
+/* 홈은 종이 모양(색·테두리·겹친 그림자) 없이 흰 배경 위에 바로 놓는다. 종이 스타일이 인라인과 !important라 같은 세기로 끈다. */
+.front.front { border: 0 !important; background: none !important; box-shadow: none !important; }
+.front.front::before, .front.front::after { display: none; }
+/* 종이가 없으니 안쪽 여백도 없애 헤더와 양 끝을 맞춘다. 휴대폰은 화면 가장자리 여백을 그대로 쓴다. */
+@media (min-width: 640px) { .front.front { padding-inline: 0 !important; } }
+
+/* 메뉴 아래 굵은 선과 지면 탭 사이의 빈 자리. 높이가 0이라 아래 기사를 밀지 않는다. */
+.about { position: relative; height: 0; }
+.about div { position: absolute; bottom: 0; left: 0; display: flex; align-items: center; height: clamp(28px, 3.2vw, 46px); }
+.about a { display: flex; align-items: center; height: 100%; color: var(--lens-muted, #757575); font-size: 13px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+.about a + a::before { content: ''; width: 1px; height: 11px; margin: 0 10px; background: var(--lens-rule, #d2d2d2); }
+.about a:hover { color: var(--lens-ink, #333); }
+
+/* 옆의 '최신 글' 제목(HomeLatest)과 같은 글씨 크기로 맞춘다. */
+.front.front :global(.lz-tab-name) { font-size: 18px; line-height: 1.35; letter-spacing: -.04em; }
+
+.front :global(.lz-tab.is-active) {
+  color: var(--paper-blue);
+}
+
+.front :global(.lz-tab.is-active)::after {
+  background: var(--paper-blue);
+  bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .front :global(.lz-tabbar) { margin-bottom: 20px; }
+}
+
+@media (max-width: 639px) {
+  .front :global(.lz-tabs) { flex: 1; justify-content: space-between; }
+  .front.front :global(.lz-tab) { flex: 1 1 auto; justify-content: center; padding-inline: 2px; }
+  .front.front :global(.lz-tab-name) { font-size: clamp(15px, 4.3vw, 18px); }
+  .front :global(.lz-tabbar) { gap: 6px; }
+  .front :global(.lz-tab)::before { display: none; }
+  .front :global(.lz-tab.is-active)::after { inset-inline: 15%; }
+}
+
+.story {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 9px;
+  width: min(100%, 680px);
+  min-height: 148px;
+  padding: 18px 24px;
+  border: none;
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  color: white;
+  background: #112849;
+  box-shadow: 0 12px 24px -16px #04132fb3;
+}
+.story[data-format=podcast] { background: linear-gradient(115deg,#101a37,#493664); }
+.story[data-format=webtoon] { background: linear-gradient(115deg,#092c40,#216059); }
+.story[data-format=video] { background: linear-gradient(115deg,#231c36,#7c3941); }
+.story img {
+  z-index: -1;
+  width: 54% !important;
+  left: auto !important;
+  object-fit: cover;
+  mask-image: linear-gradient(90deg,transparent,#0004 34%,black 73%);
+}
+.issue, .start { display: flex; align-items: center; gap: 8px; font: 700 13px/1.3 sans-serif; }
+.issue { color: #ffdf9d; }
+.issue svg { width: 17px; height: 17px; }
+.story strong { width: 66%; font: 800 clamp(18px,2vw,23px)/1.4 'Noto Serif KR',serif; letter-spacing: -.04em; word-break: keep-all; text-shadow: 0 1px 6px #04162b; }
+.start { color: #122341; border-radius: 24px; background: #fff7e8; padding: 8px 14px; }
+.start span { font-size: 11px; }
+.story:focus-visible { outline: 3px solid #3566bd; outline-offset: 3px; }
+.story:hover .start { background: #ffdf9d; }
+@media(prefers-reduced-motion:no-preference) {
+  .story img { transition: transform .45s ease; }
+  .story:hover img { transform: scale(1.045); }
+}
+@media(max-width:540px) {
+  .story { padding: 15px; gap: 7px; }
+  .story strong { width: 82%; font-size: 17px; }
+  .story img { opacity: .8; mask-image: linear-gradient(90deg,transparent,#0005 52%,black); }
+}
+/* 에디터 톡 — 카드 모양은 PaperTakes.tsx에 있다. */
+.front.front :global(.pt) { margin: 26px 0 0; padding-top: 14px; border: 0; border-top: 1px solid var(--lens-rule, #d2cfc5); }
+
+/* 면 탭 줄 오른쪽 — 보이는 기사의 지면 날짜와 기사 넘기기. 휴대폰은 날짜를 '12.31'처럼 짧게 쓴다. */
+.right { display: flex; flex: none; align-items: center; align-self: center; gap: 18px; }
+.right time { color: var(--lens-muted, #5a6475); font-size: 14px; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
+.brief { display: none; }
+/* 대표 자리의 기사를 넘긴다. */
+.pager { display: flex; flex: none; align-items: center; align-self: center; gap: 6px; color: var(--lens-secondary, #475469); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.pager span { margin-right: 4px; }
+.pager button { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--lens-rule, #d3dae6); border-radius: 50%; background: var(--lens-panel, #fff); color: var(--lens-link, #1f5fd0); cursor: pointer; }
+/* 손가락으로 누르기 쉽게 누르는 자리만 넓힌다. */
+.pager button::after { content: ''; position: absolute; inset: -7px -3px; }
+.pager button:hover:not(:disabled) { background: var(--lens-soft, #eaf0fd); }
+.pager button:disabled { color: #b6bfcc; cursor: default; }
+.pager button:focus-visible { outline: 2px solid var(--lens-link, #1f5fd0); outline-offset: 2px; }
+
+@media (max-width: 639px) {
+  .pager { gap: 5px; font-size: 12.5px; }
+  .pager span { margin-right: 1px; }
+  .right { gap: 8px; }
+  .right time { font-size: 12.5px; }
+  .full { display: none; }
+  .brief { display: inline; }
+}
+@media (max-width: 359px) {
+  .right time { display: none; }
+}
+
+/* 신문이 없는 날 — 지면 탭 위 안내 한 줄. */
+.rest { margin: 14px 0 0; color: var(--lens-muted, #58554d); font-size: 13.5px; font-weight: 600; line-height: 1.55; word-break: keep-all; }
+
+.online { padding: 20px 0 12px; border-top: 2px solid #1f3a5f; color: var(--lens-ink, #17243a); }
+.online h2 { font-size: 20px; font-weight: 750; letter-spacing: -.035em; }
+.online ul { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 20px; margin: 14px 0; padding: 0; list-style: none; }
+.online a { display: block; font-size: 16px; line-height: 1.5; font-weight: 650; letter-spacing: -.025em; word-break: keep-all; overflow-wrap: anywhere; }
+.online a:hover { text-decoration: underline; }
+.online span { display: block; color: var(--lens-link, #255888); font-size: 12px; margin-bottom: 5px; }
+.online p { font-size: 13px; color: var(--lens-muted, #60697a); }
+@media (max-width: 850px) { .online ul { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; } }
+@media (max-width: 520px) { .online ul { grid-template-columns: 1fr; gap: 10px; } .online span { margin-bottom: 1px; } }

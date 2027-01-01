@@ -1,30 +1,21 @@
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { mediaClock } from '../../lib/format';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
-import { Ionicons } from '@expo/vector-icons';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import type { HomePlayerPost, LensItem, LensPost } from '@ailens/api-client';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ArticleVideo } from '../../components/ArticleVideo';
+import type { LensItem, LensPost } from '@ailens/api-client';
 import { displayHeadline } from '@ailens/domain';
 import { WebtoonCuts } from '../../components/WebtoonCuts';
 import { accent, colors } from '../../theme';
-import { usePlayer } from '../player/PlayerContext';
+import { usePlayer, type PodcastTrack } from '../player/PlayerContext';
 import { LetterBody } from './LetterBody';
-
-/** 4가지 형식 탭 정의 — 웹 lensPerspectives 의 순서·이름(읽기/웹툰/듣기/영상)과 같다. label 은 API 의 형식 이름. */
-export const FORMATS = [
-  { label: '레터', key: 'letter' as const, name: '읽기', icon: 'book-outline' as const },
-  { label: '웹툰', key: 'webtoon' as const, name: '웹툰', icon: 'images-outline' as const },
-  { label: '팟캐스트', key: 'podcast' as const, name: '팟캐스트', icon: 'headset-outline' as const },
-  { label: '영상', key: 'video' as const, name: '영상', icon: 'videocam-outline' as const },
-];
-
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** 준비 중 안내 — 해당 형식의 실제 미디어가 아직 없을 때 대본이라도 보여 준다. */
 function Note({ children }: { children: string }) {
   return <Text style={styles.note}>{children}</Text>;
 }
 
-export function FormatPanel({ lens, item, scale, onSaveText }: { lens: LensPost; item: LensItem; scale: number; onSaveText?: (text: string) => void }) {
+export function FormatPanel({ lens, item, scale, onSaveText, onVideoDuration }: { onVideoDuration: (seconds: number) => void; lens: LensPost; item: LensItem; scale: number; onSaveText?: (text: string) => void }) {
   switch (item.label) {
     case '레터':
       return <LetterPanel lens={lens} item={item} scale={scale} onSaveText={onSaveText} />;
@@ -33,7 +24,7 @@ export function FormatPanel({ lens, item, scale, onSaveText }: { lens: LensPost;
     case '팟캐스트':
       return <PodcastPanel lens={lens} item={item} scale={scale} />;
     case '영상':
-      return <VideoPanel item={item} scale={scale} />;
+      return <VideoPanel onDuration={onVideoDuration} item={item} scale={scale} />;
     default:
       return null;
   }
@@ -58,7 +49,7 @@ function LetterPanel({ lens, item, scale, onSaveText }: { lens: LensPost; item: 
   if (paragraphs.length === 0) {
     return <Note>이 기사의 레터는 아직 만들지 않았어요. 다른 형식을 골라보거나 아래 원문 기사에서 전체 내용을 확인할 수 있어요.</Note>;
   }
-  return <LetterBody paragraphs={paragraphs} headline={lens.headline} glossary={item.keywords} summaryBullets={item.bullets} slug={lens.id} scale={scale} onSaveText={onSaveText} />;
+  return <LetterBody paragraphs={paragraphs} headline={lens.headline} glossary={item.keywords} slug={lens.id} scale={scale} onSaveText={onSaveText} />;
 }
 
 function WebtoonPanel({ item, scale }: { item: LensItem; scale: number }) {
@@ -66,7 +57,7 @@ function WebtoonPanel({ item, scale }: { item: LensItem; scale: number }) {
   if (cuts.length > 0) return <WebtoonCuts panels={cuts} />;
   return (
     <View>
-      <Note>웹툰 컷은 아직 준비 중이에요. 아래는 컷에 들어갈 대사예요.</Note>
+      <Note>카드뉴스나 웹툰을 준비하고 있어요.</Note>
       {item.bullets.map((b, i) => (
         <Text key={i} style={[styles.factText, { marginTop: 12, fontSize: 16 * scale, lineHeight: 26 * scale }]}>
           {b}
@@ -79,9 +70,8 @@ function WebtoonPanel({ item, scale }: { item: LensItem; scale: number }) {
 function PodcastPanel({ lens, item, scale }: { lens: LensPost; item: LensItem; scale: number }) {
   const player = usePlayer();
   const src = item.media_url;
-  // 전역 오디오 플레이어에 "이 글 하나짜리 큐"로 올린다 → 미니 플레이어·잠금화면 컨트롤이 그대로 동작한다.
-  const track: HomePlayerPost | null = src
-    ? { id: lens.id, title: displayHeadline(item.question || lens.headline), excerpt: '', date: lens.date, published_at: lens.published_at, media_embed_url: src, category: lens.category }
+  const track: PodcastTrack | null = src
+    ? { id: lens.id, title: displayHeadline(item.question || lens.headline), transcript: item.transcript, date: lens.date, published_at: lens.published_at, uri: src, category: lens.category }
     : null;
   const active = !!track && player.current?.id === track.id;
   const playing = active && player.playing;
@@ -89,13 +79,13 @@ function PodcastPanel({ lens, item, scale }: { lens: LensPost; item: LensItem; s
     <View>
       {track ? (
         <View style={styles.audio}>
-          <Pressable style={styles.audioBtn} onPress={() => (active ? player.toggle() : player.playQueue([track], 0))} accessibilityRole="button" accessibilityLabel={playing ? '일시정지' : '재생'}>
+          <Pressable style={styles.audioBtn} onPress={() => (active ? player.toggle() : player.play(track))} accessibilityRole="button" accessibilityLabel={playing ? '일시정지' : '재생'}>
             <Ionicons name={playing ? 'pause' : 'play'} size={26} color="#fff" style={{ marginLeft: playing ? 0 : 3 }} />
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.audioKicker}>귀로 듣는 브리핑</Text>
             <Text style={styles.audioTitle} numberOfLines={2}>{displayHeadline(item.question || lens.headline)}</Text>
-            <Text style={styles.audioTime}>{active ? `${mmss(player.position)} / ${mmss(player.duration)}` : '재생하면 하단 플레이어에서 이어서 들을 수 있어요'}</Text>
+            <Text style={styles.audioTime}>{active ? `${mediaClock(player.position)} / ${mediaClock(player.duration)}` : '재생하면 하단 플레이어에서 이어서 들을 수 있어요'}</Text>
           </View>
         </View>
       ) : (
@@ -108,24 +98,13 @@ function PodcastPanel({ lens, item, scale }: { lens: LensPost; item: LensItem; s
   );
 }
 
-function VideoPanel({ item, scale }: { item: LensItem; scale: number }) {
+function VideoPanel({ item, scale, onDuration }: { onDuration: (seconds: number) => void; item: LensItem; scale: number }) {
   const url = item.video_url ?? null;
   return (
     <View>
-      {url ? <InlineVideo url={url} /> : <Note>영상은 아직 준비 중이에요. 아래는 영상에 들어갈 대본이에요.</Note>}
+      {url ? <View style={styles.videoWrap}><ArticleVideo onDuration={onDuration} key={url} url={url} /></View> : <Note>영상을 준비하고 있어요.</Note>}
       {item.transcript ? <Transcript text={item.transcript} scale={scale} /> : null}
       {!url && !item.transcript ? item.bullets.map((b, i) => <Text key={i} style={[styles.factText, { marginTop: 12, fontSize: 16 * scale, lineHeight: 26 * scale }]}>{b}</Text>) : null}
-    </View>
-  );
-}
-
-function InlineVideo({ url }: { url: string }) {
-  const player = useVideoPlayer(url, (p) => {
-    p.loop = false;
-  });
-  return (
-    <View style={styles.videoWrap}>
-      <VideoView player={player} style={styles.video} nativeControls contentFit="contain" allowsPictureInPicture />
     </View>
   );
 }
@@ -154,8 +133,7 @@ const styles = StyleSheet.create({
   audioKicker: { fontSize: 12, fontWeight: '800', color: colors.beta.text },
   audioTitle: { marginTop: 3, fontSize: 15.5, lineHeight: 22, fontWeight: '700', color: colors.text },
   audioTime: { marginTop: 4, fontSize: 12, color: colors.textMuted },
-  videoWrap: { marginTop: 8, aspectRatio: 16 / 9, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0b0c10' },
-  video: { width: '100%', height: '100%' },
+  videoWrap: { marginTop: 8, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0b0c10' },
   transcript: { marginTop: 24, paddingTop: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   tHead: { fontSize: 13, fontWeight: '800', letterSpacing: 1, color: colors.textFaint },
 });

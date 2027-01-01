@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Metro는 개별 아이콘만 번들에 넣고 tsc는 같은 패키지의 배포용 선언을 읽는다.
+    "paths": {
+      "@/*": ["./*"],
+      "phosphor-react-native/src/icons/*": [
+        "./node_modules/phosphor-react-native/lib/typescript/icons/*",
+        "../../node_modules/phosphor-react-native/lib/typescript/icons/*"
+      ]
+    }
+  }
+}

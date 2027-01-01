@@ -8,7 +8,7 @@
 - 리소스 이름·ID 정본은 `config/resources.env`, 모델 ARN 정본은 `pipelines/common/bedrock_models.py`. 스크립트·코드에 복사하지 않는다.
 - 코드·설정·이름의 기준은 [`docs/architecture/개발원칙.md`](docs/architecture/개발원칙.md).
 
-구조가 궁금하면: `docs/README.md`(문서 지도), `docs/architecture/배포_스크립트_지도.md`(배포 스크립트), `docs/worklog/`(변경 경위), `admin/frontend/CLAUDE.md`(admin 규칙).
+구조가 궁금하면: `docs/README.md`(문서 지도), `docs/architecture/배포_스크립트_지도.md`(배포 스크립트), `docs/worklog/`(변경 경위), `apps/admin/CLAUDE.md`(admin 규칙).
 
 ## AWS 리소스·Bedrock 을 건드리기 전에 — 비용태깅 규칙
 
@@ -31,8 +31,8 @@
 ## 여러 터미널에서 빠르게 개발하기
 
 - 동시 작업은 최신 `origin/main`에서 시작한 작업별 브랜치와 별도 `git worktree`로 분리한다. 작업 중인 다른 터미널의 파일을 커밋하거나 배포하지 않는다.
-- 웹 화면을 수정하는 동안에는 로컬 미리보기를 유지한다. 문구와 CSS는 해당 화면을 확인하고, 코드 변경은 `service/frontend`에서 `bash scripts/check.sh src/수정파일.tsx`로 변경 파일 린트와 관련 테스트를 실행한다. 필요한 기능 테스트가 선택되지 않으면 해당 테스트를 직접 실행한다.
-- 웹 전체 확인은 공용 패키지를 빌드한 뒤 `bash service/frontend/scripts/check.sh`로 타입·린트·테스트를 병렬 실행한다. 로컬 전체 빌드는 빌드 설정·서버 렌더링 변경이나 오류 재현에 필요한 경우에 한다. 일반 수정은 PR 검사와 main의 운영 빌드를 활용한다.
+- 웹 화면을 수정하는 동안에는 로컬 미리보기를 유지한다. 문구와 CSS는 해당 화면을 확인하고, 코드 변경은 `apps/web`에서 `bash scripts/check.sh src/수정파일.tsx`로 변경 파일 린트와 관련 테스트를 실행한다. 필요한 기능 테스트가 선택되지 않으면 해당 테스트를 직접 실행한다.
+- 웹 전체 확인은 공용 패키지를 빌드한 뒤 `bash apps/web/scripts/check.sh`로 타입·린트·테스트를 병렬 실행한다. 로컬 전체 빌드는 빌드 설정·서버 렌더링 변경이나 오류 재현에 필요한 경우에 한다. 일반 수정은 PR 검사와 main의 운영 빌드를 활용한다.
 - 백엔드는 해당 기능 테스트부터 실행한다. 공용 모듈·DB·인증 변경은 영향을 받는 서비스의 검사도 실행한다.
 
 ## PR과 배포

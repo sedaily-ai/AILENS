@@ -9,7 +9,7 @@ import sys
 from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB = ROOT / 'service/frontend'
+WEB = ROOT / 'apps/web'
 DIAL = WEB / 'src/widgets/TimemachinePage'
 OUT = WEB / 'public/timemachine/eras'
 STYLE = """Full bleed panoramic 3:2 fine art print for a Korean newspaper gallery. One coherent South Korean landscape, historically plausible clothing and architecture of YEAR. Hand carved multicolor woodblock poster, restrained Prussian blue outlines, fine expressive faces, subtly speckled warm ivory paper, luminous golden sky, layered jade hills, vermilion accents. A UI will cover the middle half: put the striking large subject on the LEFT centered at x=16%, y=55%, inside the left 29 percent. Frame the extreme RIGHT with secondary details. Spacious quiet center with low receding horizon. Top center MUST be light plain open sky, minimal contrast for dark title. Keep subjects clear of outer 8%. No visible letters, numbers, logos, watermark, border, collage, modern anachronisms or inserted newspaper. """

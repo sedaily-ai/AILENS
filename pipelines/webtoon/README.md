@@ -104,7 +104,7 @@ pip install -r requirements.txt
 AWS 자격 증명이 필요하다(DDB 프롬프트 읽기, Bedrock 이미지/텍스트
 호출, GPU 인스턴스 기동/정지, S3) — 로컬에서는
 `AWS_PROFILE=yeonggwang` 환경변수로 지정. DDB 접근이 실패해도
-1·2단계 프롬프트는 파일시스템 폴백(`../../service/backend/prompts/
+1·2단계 프롬프트는 파일시스템 폴백(`../../services/user-api/prompts/
 webtoon/published.md`)으로 계속 동작한다.
 
 ## 사용법

@@ -29,7 +29,7 @@ def _storyboard():
 
 
 @pytest.mark.parametrize("path,function", [
-    ("admin/backend/routes/webtoon/script.py", "normalize_cuts"),
+    ("services/admin-api/routes/webtoon/script.py", "normalize_cuts"),
     ("pipelines/webtoon/pipeline.py", "_normalize_cuts"),
 ])
 def test_real_normalizers_preserve_options_and_evidence(path, function):
@@ -136,7 +136,7 @@ def test_format_problems_are_repaired_instead_of_rejected():
 
 
 def test_admin_retry_softens_scene_after_filter_rejection(monkeypatch):
-    tree = ast.parse((ROOT / "admin/backend/routes/webtoon/generate.py").read_text())
+    tree = ast.parse((ROOT / "services/admin-api/routes/webtoon/generate.py").read_text())
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_generate_composed")
     calls = []
 

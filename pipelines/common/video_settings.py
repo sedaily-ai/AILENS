@@ -277,7 +277,7 @@ def synthesize(
     text: str, voice: str | None = None, engine: str | None = None,
     rate: str | None = None, volume: str | None = None, category: str = SETTINGS_CATEGORY,
 ) -> bytes:
-    """text → mp3 bytes(발행 provider가 google이면 WAV bytes). CMS "성우 미리듣기"(admin/backend/routes/chat_ws.py) 전용이다.
+    """text → mp3 bytes(발행 provider가 google이면 WAV bytes). CMS "성우 미리듣기"(services/admin-api/routes/chat_ws.py) 전용이다.
 
     Polly 경로는 실제 렌더(tts.ts)와 같은 SSML <prosody> 방식으로 호출해 미리듣기가 렌더 결과와
     같은 소리를 내게 한다. voice/engine을 명시하면(CMS "Polly" 카드의 일회성 실험) 발행 설정의

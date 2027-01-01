@@ -72,7 +72,7 @@ done
 IAM_DOCS+="$(aws iam list-attached-role-policies --role-name sedaily-mbti-admin-api-dev-role --output json)"
 # main(운영 배포 기준) 코드에 ID가 남아 있으면 중단한다. 저장소 루트에서 실행해야 한다.
 git fetch -q origin main
-MAIN_CODE="$(git grep -h -o -E 'uwlacvtlgavh|j2pv1qbv1mlb|jbnsv603bm7x|5jauvzgplsjx|htvjnctxyvs1|52u16muojn2u|889ynb3wkz9e|ocqja1q7sokg|6jkq2hvlnetg' origin/main -- pipelines admin service ':!*.md' || true)"
+MAIN_CODE="$(git grep -h -o -E 'uwlacvtlgavh|j2pv1qbv1mlb|jbnsv603bm7x|5jauvzgplsjx|htvjnctxyvs1|52u16muojn2u|889ynb3wkz9e|ocqja1q7sokg|6jkq2hvlnetg' origin/main -- pipelines admin service apps services infra ':!*.md' || true)"
 else
 TARGETS=(
   "lens-podcast-opus-5|us-east-1|6bjkzt0icf74"

@@ -57,7 +57,7 @@ def storage(s3, bucket, owner, region):
 
 def workload(session, name):
     if name == "admin":
-        function = assignments("admin/backend/deploy-admin-api.sh")["FUNCTION_NAME"]
+        function = assignments("services/admin-api/deploy-admin-api.sh")["FUNCTION_NAME"]
         config = session.client("lambda").get_function_configuration(FunctionName=function)
         if "Error" in config.get("Environment", {}):
             raise ValueError("unreadable environment")

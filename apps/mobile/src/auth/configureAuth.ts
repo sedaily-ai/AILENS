@@ -4,7 +4,7 @@ import { Amplify } from 'aws-amplify';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import { secureStorage } from './secureStorage';
 
-// 웹(service/frontend/src/shared/config/auth.ts)과 같은 User Pool·App Client 를 공유한다. 다른 건 redirect 뿐이다.
+// 웹(apps/web/src/shared/config/auth.ts)과 같은 User Pool·App Client 를 공유한다. 다른 건 redirect 뿐이다.
 // redirect — Amplify RN(aws-amplify v6)은 로그인 시 "http·https 가 아닌 앱 스킴" 주소만 고른다
 // (getRedirectUrl.native: 목록에 앱 스킴이 없으면 InvalidAppSchemeException 으로 앱 시작 시 오류, 로그인 주소를 고르는 옵션도 없음).
 // 그래서 앱 스킴 `ailens://` 를 쓴다. 인증 코드 플로우 + PKCE 라서 스킴을 가로채도 코드만으로는 토큰을 얻지 못한다(RFC 8252 허용 방식, 차선).

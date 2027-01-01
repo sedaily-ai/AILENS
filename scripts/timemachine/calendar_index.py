@@ -5,7 +5,7 @@ import json
 import sys
 
 root = Path(sys.argv[1])
-out = Path(__file__).resolve().parents[2] / 'service/frontend/src/features/news-feed/components/memory/data/paperMonths.json'
+out = Path(__file__).resolve().parents[2] / 'apps/web/src/features/news-feed/components/memory/data/paperMonths.json'
 months = {}
 for file in root.glob('????/??/????????.jpg'):
     if not file.stem.isdigit() or not file.stat().st_size:

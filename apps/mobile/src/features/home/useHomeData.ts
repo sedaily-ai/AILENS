@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   listIssueLetters,
   listPosts,
-  type HomePlayerPost,
   type IssueLetterCard,
   type LensPost,
   type LetterPost,
@@ -17,7 +16,6 @@ export interface HomeData {
   latest: FeedItem[];
   webtoons: WebtoonPost[];
   videos: VideoPost[];
-  audio: HomePlayerPost[];
   issueLetters: IssueLetterCard[];
 }
 
@@ -31,7 +29,7 @@ const ok = <T,>(r: PromiseSettledResult<T[]>): T[] => (r.status === 'fulfilled' 
 /**
  * 홈 데이터를 한 번에 병렬로 받는다. 웹 홈처럼 섹션 단위로 fail-open: 일부 채널이 실패해도 나머지는 보여 주고,
  * 핵심 채널(letters·lens)이 둘 다 실패했을 때만 오류 화면(재시도)으로 간다.
- * media=false 면 웹툰·영상·오디오는 조회하지 않는다(홈은 지면·최신 뉴스만 쓴다).
+ * media=false 면 웹툰·영상·레터 목록은 조회하지 않는다(홈은 지면·최신 뉴스만 쓴다).
  */
 export function useHomeData(opts: { media?: boolean } = {}) {
   const media = opts.media ?? true;
@@ -46,12 +44,11 @@ export function useHomeData(opts: { media?: boolean } = {}) {
     if (silent) setRefreshing(true);
     else setState({ status: 'loading' });
     const { signal } = c;
-    const [letters, lens, webtoons, videos, audio, issue] = await Promise.allSettled([
+    const [letters, lens, webtoons, videos, issue] = await Promise.allSettled([
       listPosts<LetterPost>('letters', { limit: 100, signal }),
       listPosts<LensPost>('lens', { limit: 100, signal }),
       media ? listPosts<WebtoonPost>('webtoon', { limit: 20, signal }) : Promise.resolve([] as WebtoonPost[]),
       media ? listPosts<VideoPost>('video', { limit: 20, signal }) : Promise.resolve([] as VideoPost[]),
-      media ? listPosts<HomePlayerPost>('home_player', { limit: 20, signal }) : Promise.resolve([] as HomePlayerPost[]),
       media ? listIssueLetters(10, signal) : Promise.resolve([] as IssueLetterCard[]),
     ]);
     if (signal.aborted) return;
@@ -68,7 +65,6 @@ export function useHomeData(opts: { media?: boolean } = {}) {
         latest: buildLatest(ok(letters), ok(lens)),
         webtoons: ok(webtoons),
         videos: ok(videos),
-        audio: ok(audio),
         issueLetters: ok(issue),
       },
     });
