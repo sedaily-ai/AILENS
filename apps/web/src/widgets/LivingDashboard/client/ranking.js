@@ -2,7 +2,7 @@ import { DATA } from './catalog.js';
 import { LIVE, LIVE_ON } from './observations.js';
 import { tileState } from './availability.js';
 import { timeKey, tiles, tileById, eventById, formatDate, interpolate } from './format.js';
-import { local, state, account } from './state.js';
+import { state, account } from './state.js';
 import { groupTiles, contextValues, resolveEvent, eventForTile } from './context.js';
 import { calculation } from './calculators.js';
 import { townReading, applyTownStamp, pendingCase } from './observationsView.js';
@@ -200,7 +200,7 @@ function rankHome(models, items) {
   for (const item of items)
     if (item.kind === 'deadline' && models.get(item.id)?.event?.days <= 1) add(item.id);
   for (const item of items) if (models.get(item.id)?.crossing) add(item.id);
-  if (local.get('pins', null) !== null) state.pins.forEach(add);
+  state.pins.forEach(add);
   for (const item of items) if (item.kind !== 'schedule') add(item.id);
   if (usesMyConditions())
     ['stock', 'interest', 'commute', 'parking', 'fuel', 'housing', 'disclosure'].forEach(add);

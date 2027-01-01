@@ -16,7 +16,8 @@ export function ServiceHeader() {
     setPreviousPath(path);
     setOpen(false);
   }
-  const active = path === LIVING_HOME ? 'mylens'
+  const living = path === LIVING_HOME || path === `${LIVING_HOME}/travel` || path === `${LIVING_HOME}/trends` || path.startsWith(`${LIVING_HOME}/indicators/`);
+  const active = living ? 'mylens'
     : /^\/timemachine(?:\/|$)/.test(path) ? 'timemachine' : undefined;
   if (!active && path !== '/') return null;
 

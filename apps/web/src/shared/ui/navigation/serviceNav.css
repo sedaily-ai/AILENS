@@ -31,3 +31,53 @@
 @media (max-width: 389px) {
   .lens-service-nav { gap: 10px; font-size: 13px; }
 }
+
+@media (max-width: 580px) {
+  .lens-service-nav.living-tabs {
+    justify-content: space-evenly;
+    gap: 0;
+    font-size: clamp(12px, 3.45vw, 15px);
+    overflow-x: auto;
+  }
+  .living-tabs > :is(a, button) { flex: none; padding-inline: 3px; }
+}
+
+:root:not([data-theme="dark"]) .lens-service-nav.living-tabs { --nav-accent: #00766d; }
+
+/* 긴 생활경제 메뉴는 작은 화면에서도 첫 항목부터 스크롤한다. */
+@media(max-width:920px) {
+  .lens-service-nav.living-tabs {
+    justify-content:safe center;
+    overflow-x:auto;
+    gap:18px;
+    padding-inline:16px;
+    scrollbar-width:none;
+  }
+  .living-tabs > :is(a,button) { flex:none; }
+}
+
+.lens-service-nav:has(.ml-more-nav) { overflow:visible; padding-inline:6px; gap:clamp(10px,4vw,44px); }
+.ml-more-nav { position:relative; }
+.ml-more-nav summary {
+  display:flex; align-items:center; height:100%; gap:7px; cursor:pointer; list-style:none;
+}
+.ml-more-nav summary::-webkit-details-marker { display:none; }
+.ml-more-nav summary::after {
+  content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.ml-more-nav[open] summary::after { transform:translateY(2px) rotate(225deg); }
+.ml-more-nav[open] summary,.ml-more-nav:has([aria-current]) summary,.ml-more-nav div :is(:hover,[aria-current]) { color:var(--nav-accent, #00766d); }
+.ml-more-nav div {
+  position:absolute; right:0; top:100%; display:grid; width:190px; padding:8px;
+  background:var(--nav-surface,#fff); border:1px solid var(--nav-rule,#dedede);
+  border-radius:14px; box-shadow:0 12px 32px #10213520;
+}
+.ml-more-nav div :is(a,button) {
+  display:flex; align-items:center; gap:8px; padding:0 12px; min-height:44px;
+  text-decoration:none; color:inherit; font:inherit; border-radius:8px;
+}
+.ml-more-nav div :is(a,button):hover { background:color-mix(in srgb,currentColor 7%,transparent); }
+@media(max-width:390px) {
+  .lens-service-nav:has(.ml-more-nav) { gap:8px; font-size:12px; }
+}

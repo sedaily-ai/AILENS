@@ -1,10 +1,17 @@
 'use client';
 
+import { TopicContext, type DashboardData } from './TopicContext';
+import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { takeLivingLive } from '@/shared/lib/cache/livingLive';
 import { syncTheme } from '@/shared/ui/theme/theme';
 import { useEffect, useRef, useState } from 'react';
+import styles from './loading.module.css';
 
-export function LivingDashboard() {
+export function LivingDashboard({ children, summary }: { children?: React.ReactNode; summary?: React.ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [data,setData] = useState<DashboardData>({metrics:[]});
+  const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -24,7 +31,15 @@ export function LivingDashboard() {
     ]).then(([live, dashboard]) => {
       if (signal.aborted) return;
       scope.__MYLENS_LIVE__ = live;
-      dashboard.mountDashboard({ root, signal });
+      dashboard.mountDashboard({ root, signal, onMetrics:(metrics,conditions)=>setData({metrics,conditions}) });
+      root.querySelectorAll<HTMLAnchorElement>('a[data-trends], a[href="/mylens/travel"]').forEach(link => {
+        link.addEventListener('click', event => {
+          if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+          event.preventDefault();
+          router.push(link.pathname + link.hash);
+        }, { signal });
+      });
+      setSlot(root.getElementById('personalHome'));
       setStatus('ready');
     }).catch(() => {
       if (signal.aborted) return;
@@ -38,15 +53,14 @@ export function LivingDashboard() {
       controller.abort();
       delete scope.__MYLENS_LIVE__;
     };
-  }, [attempt]);
+  }, [attempt, router]);
 
+  const focus = slot?.parentElement?.querySelector<HTMLElement>('#topicFocus');
   return (
     <div id="main-content" tabIndex={-1} className="min-h-[65vh] focus:not-focus-visible:outline-none focus-visible:-outline-offset-2">
-      {status !== 'ready' && (
-        <div className="px-5 pt-12 text-center">
-          <h1 className="text-2xl font-bold">MY LENS 생활경제</h1>
-          <p className="mt-3">오늘의 브리핑에서 대출 금리와 환율, 동네 기름값을 확인하고 경제 달력에서 주요 일정을 살펴보세요.</p>
-          {status === 'loading' && <p role="status" className="mt-6 text-sm">생활경제 지표를 불러오는 중입니다.</p>}
+      {status === 'loading' && (
+        <div className={styles.pending} role="status">
+          <span className="sr-only">MY LENS를 불러오는 중입니다.</span>
         </div>
       )}
       {status === 'error' && (
@@ -58,7 +72,11 @@ export function LivingDashboard() {
           }}>다시 시도</button>
         </div>
       )}
-      <div key={attempt} ref={host} />
+      {slot && focus && children && createPortal(<TopicContext.Provider value={{slot:focus,...data}}>{children}</TopicContext.Provider>, slot)}
+      {/* 공개 지표는 서버 HTML에 유지하고 대시보드의 하단 슬롯이 준비되면 표시한다. */}
+      <div key={attempt} ref={host} className={status === 'loading' ? styles.preparing : undefined}>
+        {summary && <div slot="public-summary">{summary}</div>}
+      </div>
     </div>
   );
 }

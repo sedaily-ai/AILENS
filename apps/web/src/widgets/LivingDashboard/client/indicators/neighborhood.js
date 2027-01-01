@@ -222,6 +222,7 @@ export function fuel(model, v, context, H) {
         '원';
   const low = f.seoulLowest || [];
   const lowTxt = low.length ? `${low[0].name} ${num(low[0].price)}원` : '확인 전';
+  model.reading = { key:'fuel-'+context.district, label, amount:f.price, unit:'원/L', date:kstBasis(f.basis), source:'오피넷 · 보통휘발유' };
   const basis = kstBasis(f.basis);
   model.time = hmLabel(basis);
   const when = model.time

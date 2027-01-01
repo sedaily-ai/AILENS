@@ -1,0 +1,44 @@
+.page { width:min(960px,92%); margin:24px auto 80px; color:var(--lens-ink); line-height:1.65; word-break:keep-all; overflow-wrap:anywhere; }
+.top { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.page a,.page button { font-weight:650; color:var(--lens-link); text-underline-offset:4px; }
+.page a:hover { text-decoration:underline; }
+.page button { cursor:pointer; min-height:44px; padding:0 14px; border-radius:10px; }
+.top button { border:1px solid var(--lens-rule); }
+.hero { padding:clamp(24px,4vw,46px); border-radius:22px; background:linear-gradient(90deg,#f8e3be 44%,transparent 74%),url('/mylens/images/travel-japan.svg') right center/auto 100% no-repeat,#f8e3be; color:#163948; }
+.hero[data-korea="true"] { background:linear-gradient(115deg,#ddf6ef,#b1d4f1); }
+.hero span { font-size:12px; font-weight:800; letter-spacing:.1em; }
+.hero h1 { font-size:clamp(26px,4vw,39px); font-weight:800; letter-spacing:-.04em; margin:8px 0; }
+.hero p { max-width:52%; font-weight:600; }
+.columns,.dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(16px,3vw,32px); }
+.columns { margin:30px 0; align-items:start; }
+.dates { gap:12px; }
+.page h2 { font-size:21px; font-weight:750; margin-bottom:16px; }
+.page label { display:block; font-weight:600; font-size:14px; margin-bottom:14px; }
+.page :is(input,select) { display:block; width:100%; min-width:0; height:46px; padding:0 10px; margin-top:5px; border-radius:9px; border:1px solid var(--lens-rule); background:var(--lens-panel); color:inherit; font:inherit; font-size:16px; }
+.page .save { background:#00766d; color:white; }
+.page .save:disabled { opacity:.55; cursor:default; }
+.page form p { font-size:14px; margin:10px 0; }
+.report { background:color-mix(in srgb,#32bca8 11%,transparent); padding:clamp(20px,3vw,34px); border-radius:18px; font-variant-numeric:tabular-nums; }
+.report strong { font-size:clamp(24px,3vw,32px); font-weight:800; }
+.report p { margin:6px 0; }
+.report hr,.links { border-top:1px solid var(--lens-rule); margin:20px 0; }
+.links { padding-top:22px; }
+.links a { display:inline-block; padding:10px 18px 10px 0; }
+@media(max-width:740px){
+  .columns { grid-template-columns:1fr; }
+  .hero:not([data-korea="true"]) { background-size:auto,auto 135px,auto; background-position:center,right bottom,center; padding-bottom:115px; }
+  .hero p { max-width:100%; }
+  .dates input { font-size:14px; padding:0 4px; }
+}
+.rain { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
+.rain div { padding:12px 2px; text-align:center; font-size:14px; border-radius:12px; background:color-mix(in srgb,#5796ee 10%,transparent); }
+.rain b { display:block; font-size:21px; }
+.page .hero a { display:inline-block; margin-top:12px; color:#15445a; text-decoration:underline; }
+.columns { scroll-margin-top: calc(var(--lens-header-height,120px) + 18px); }
+
+.hero[data-preview=true] { padding:20px 26px; }
+.hero[data-preview=true] h1 { margin:0; font-size:clamp(23px,3vw,32px); }
+.hero[data-preview=true] a { margin-top:4px; font-size:14px; }
+@media(max-width:740px) {
+  .hero[data-preview=true] { background-size:auto,auto 76px,auto; padding:18px 16px 75px; }
+}

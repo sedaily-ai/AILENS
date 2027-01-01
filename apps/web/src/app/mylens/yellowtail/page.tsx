@@ -1,3 +1,4 @@
+import { MyLensNav } from '../MyLensNav';
 import Link from 'next/link';
 import { serviceMeta, ServiceSchema } from '@/shared/lib/seo/meta/servicePage';
 import { LIVING_HOME } from '@/shared/constants/living';
@@ -57,19 +58,12 @@ export default async function Page() {
     now.high < prev.high;
   const observed = december.filter(([, v]) => Array.isArray(v)).length;
   return (
-    <main className={s.root}>
+    <>
+    <MyLensNav current="#indicators" />
+    <main className={s.root} id="main-content">
       <ServiceSchema page={page} parents={[{ path: LIVING_HOME, title: 'MY LENS 생활경제' }]} />
       <SavedFish />
-      <Link href="/" style={{ display: 'inline-block', paddingTop: 16 }}>
-        ← AI LENS로 돌아가기
-      </Link>
-      <header>
-        <Link href={LIVING_HOME} aria-label="MY LENS 홈으로 돌아가기" style={{ color: 'inherit' }}>
-          <b>MY LENS</b>
-        </Link>
-        <span>생활경제　/　수산물</span>
-        <small>비교 기준 · 2026.12.26</small>
-      </header>
+      <p>생활경제 · 수산물　비교 기준 2026.12.26</p>
       <div className={`ml-hero ${s.hero}`}>
         <Fish />
         <div className={s.kicker}>공공 실측 · 포항수협 판매1과 · 활어 · 규격 ‘대’</div>
@@ -284,6 +278,6 @@ export default async function Page() {
       <Link className={s.back} href={LIVING_HOME}>
         ← MY LENS 홈으로 돌아가기
       </Link>
-    </main>
+    </main></>
   );
 }

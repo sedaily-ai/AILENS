@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 // 매 진입마다 계산 상태를 새로 만든다. 실행 코드는 Next의 해시가 붙은 청크로 재사용한다.
 const folder = 'src/widgets/LivingDashboard';
 const template = await readFile(folder + '/dashboard.html', 'utf8');
-const styles = await Promise.all(['dashboard', 'detail', 'home', 'dialogs'].map(name =>
+const styles = await Promise.all(['dashboard', 'detail', 'home', 'personal', 'dialogs'].map(name =>
   readFile(folder + '/styles/' + name + '.css', 'utf8'),
 ));
 styles.push(await readFile('src/shared/ui/navigation/serviceNav.css', 'utf8'));

@@ -55,15 +55,17 @@ function rerenderAll(animate = false) {
   }
 }
 // 주제 화면만 주소에 남긴다. 계산 입력값이나 개인 조건은 기록하지 않는다.
+const personalPages = new Set(['reports', 'discover', 'delivery', 'destinations']);
 function currentRoute() {
   const key = location.hash.slice(1);
-  if (!location.search && menuById.has(key)) return key;
+  if (personalPages.has(key) || (!location.search && menuById.has(key))) return key;
   return 'home';
 }
 function routeUrl(key) {
   return location.pathname + (key === 'home' ? '' : '#' + key);
 }
-function navigate(menu, options = {}) {
+function navigate(route, options = {}) {
+  const menu = personalPages.has(route) ? 'home' : route;
   if (!menuById.has(menu)) return;
   if ($('mainContent').classList.contains('ml-trip')) {
     $('mainContent').classList.remove('ml-trip');
@@ -72,10 +74,12 @@ function navigate(menu, options = {}) {
       .forEach((el) => el.remove());
     history.replaceState(null, '', location.pathname);
   }
-  if (!options.restore && menu !== currentRoute()) {
-    history.pushState(null, '', routeUrl(menu));
+  if (!options.restore && route !== currentRoute()) {
+    history.pushState(null, '', routeUrl(route));
   }
   state.activeMenu = menu;
+  state.homePage = route;
+  window.dispatchEvent(new Event('mylens-view'));
   state.manualTopic = !!options.topic;
   updateNavigation();
   if (menu === 'calendar') {

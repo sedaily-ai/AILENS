@@ -10,6 +10,8 @@ export function basket(model, v, context, H) {
     return;
   }
   const pct = (c) => (c && c.before ? round(((c.now - c.before) / c.before) * 100) : null);
+  const basketKey = B.items.map(item => [item.name,item.unit,item.kind,item.rank].join('/')).sort().join('|');
+  model.reading = { key:'basket-'+basketKey, label:'서울 장바구니 '+B.items.length+'품목', amount:B.total, unit:'원', date:B.regday, source:'KAMIS · 서울 소매가' };
   const prevLabel = /^\d{4}-\d{2}-\d{2}$/.test(B.prevCompare.regday || '')
     ? B.prevCompare.regday
     : '이전 가격';

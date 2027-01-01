@@ -127,6 +127,10 @@ function normalizedProfile(input) {
     if (key !== 'stockTarget' && validNumber(key, source[key])) result[key] = source[key];
   });
   if (['variable', 'fixed', 'none'].includes(source.loanType)) result.loanType = source.loanType;
+  if (source.currency==='JPY' && Number.isInteger(source.yenAmount) && source.yenAmount>0 && source.yenAmount<=1000000000) {
+    result.currency='JPY';
+    result.yenAmount=source.yenAmount;
+  }
   if (typeof source.stockCode === 'string' && has(DATA.stocks, source.stockCode))
     result.stockCode = source.stockCode;
   if (typeof source.district === 'string' && has(DATA.districts, source.district))
@@ -142,7 +146,7 @@ function normalizedProfile(input) {
   return result;
 }
 function normalizedPins(input) {
-  if (!Array.isArray(input)) return DATA.meta.defaultPins.slice();
+  if (!Array.isArray(input)) return [];
   return Array.from(
     new Set(input.map((id) => (Number.isInteger(id) ? tiles[id]?.id : id)).filter((id) => tileById.has(id))),
   ).slice(0, maxPins);
@@ -154,7 +158,11 @@ state.profile = normalizedProfile(storedConditions());
 state.hasConditions = !!storedConditions();
 state.homeTiles = tiles;
 state.manualTopic = false;
-state.pins = normalizedPins(local.get('pins', DATA.meta.defaultPins));
+function restorePins() {
+  const saved = local.get('pins', null);
+  state.pins = normalizedPins(saved);
+}
+restorePins();
 state.selected = DATA.meta.defaultTopic;
 state.activeMenu = 'home';
 state.currentModels = new Map();
@@ -163,7 +171,6 @@ state.dialogMode = '';
 state.dialogParent = null;
 state.lastFocus = null;
 state.draftPins = [];
-state.pendingPin = null;
 state.profileDraft = null;
 state.calcDraft = null;
 state.calcInputs = {};
@@ -192,6 +199,7 @@ export {
   validNumber,
   normalizedProfile,
   normalizedPins,
+  restorePins,
   storedConditions,
   state,
   account,

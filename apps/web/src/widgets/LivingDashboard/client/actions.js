@@ -3,7 +3,6 @@ import {
   pad,
   scrollBehavior,
   dateKey,
-  maxPins,
   tileById,
   eventById,
   calcIds,
@@ -20,7 +19,7 @@ import { closeDialog } from './dialog.js';
 import { openBrief, openTopic, refreshSnapshot } from './reports.js';
 import { openCalculator, updateCalculator, saveCalc, switchCalcTab } from './calculatorForm.js';
 import { openProfile, resetProfile, saveProfile } from './preferences.js';
-import { commitPins, togglePin, openReplacement, openPinEditor, chooseDraftPin, updateDraftPins } from './pins.js';
+import { commitPins, togglePin, openPinEditor, chooseDraftPin, updateDraftPins } from './pins.js';
 import { openInfo } from './help.js';
 import { openNotices, mailSettings } from './inbox.js';
 import { chooseCalendarDate, changeMonth, renderCalendar } from './calendarView.js';
@@ -29,11 +28,6 @@ import { downloadCalendar, downloadEvent } from './calendarExport.js';
 import { accountRefresh, openAccount, accountSave, accountApply, accountLogout } from './account.js';
 
 function dismissDialog() {
-  if (state.dialogMode === 'editPins' && state.pendingPin) {
-    state.pendingPin = null;
-    updateDraftPins();
-    return;
-  }
   const parent = state.dialogParent;
   state.dialogParent = null;
   if (parent?.mode === 'notices') {
@@ -184,13 +178,9 @@ function handleAction(button) {
       break;
     }
     case 'pin':
-      togglePin(id);
+      togglePin(id, button.closest('#topicFocus'));
       break;
     case 'briefPin': {
-      if (!state.pins.includes(id) && state.pins.length >= maxPins) {
-        openReplacement(id);
-        break;
-      }
       const oldScroll = $('dialogBody').scrollTop;
       const wasPinned = state.pins.includes(id);
       commitPins(wasPinned ? state.pins.filter((pin) => pin !== id) : [...state.pins, id]);
@@ -206,23 +196,13 @@ function handleAction(button) {
       chooseDraftPin(id);
       break;
     case 'clearPins':
-      if (state.pendingPin) state.pendingPin = null;
-      else state.draftPins = [];
+      state.draftPins = [];
       updateDraftPins();
       break;
     case 'savePins': {
       const next = state.draftPins.slice();
       closeDialog();
       commitPins(next, '관심 지표를 저장했어요.');
-      break;
-    }
-    case 'replacePin': {
-      if (!state.pendingPin || !tileById.has(state.pendingPin)) break;
-      const replacement = state.pendingPin;
-      const next = state.pins.map((pin) => (pin === id ? replacement : pin));
-      state.pendingPin = null;
-      closeDialog();
-      commitPins(next, `${tileById.get(replacement).name} · 고정 관심사를 교체했어요.`);
       break;
     }
     case 'related':

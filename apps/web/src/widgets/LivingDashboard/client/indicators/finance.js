@@ -7,6 +7,7 @@ export function interest(model, v, context, H) {
   const L = LIVE.interest,
     c = model.calcResult,
     rules = H.rules;
+  model.reading = { key:'mortgage', label:'신규 주택담보대출 평균 금리', amount:L.ecosLatest, unit:'%', date:L.ecosMonth, source:'한국은행 ECOS' };
   const avgDelta = L.ecosPrev == null ? null : round(L.ecosLatest - L.ecosPrev);
   model.eligible = context.loanType === 'variable';
   const type =
@@ -61,11 +62,12 @@ export function interest(model, v, context, H) {
       reason: `관심 금리 ${rate(context.targetRate)}% 이하입니다. 실제 적용 금리는 대출 조건에 따라 달라요.`,
     };
   } else if (avgDelta && model.eligible) {
+    const annualGap = Math.round(100_000_000 * Math.abs(avgDelta) / 100);
     H.setChange(
       rules.interestWeight + Math.min(20, Math.abs(avgDelta) * 100),
       false,
       `주담대 시장 평균 ${num(Math.abs(avgDelta))}%p ${changeWord(avgDelta)}`,
-      `${monthLabel(L.ecosPrevMonth)} ${rate(L.ecosPrev)}% → ${monthLabel(L.ecosMonth)} ${rate(L.ecosLatest)}% · 한국은행 발표`,
+      `${monthLabel(L.ecosPrevMonth)} ${rate(L.ecosPrev)}% → ${monthLabel(L.ecosMonth)} ${rate(L.ecosLatest)}% · 한국은행 발표 · 원금 1억원 유지 시 연 이자 차이 ${won(annualGap)}`,
       'calc',
       '이자 비교',
     );
@@ -82,6 +84,7 @@ export function market(model, v, context, H) {
     c = model.calcResult,
     rules = H.rules;
   const exDelta = round(K.fx - K.fxPrev);
+  model.reading = { key:'usd', label:'1달러 매매기준율', amount:K.fx, unit:'원', date:K.fxDate, source:'한국은행 ECOS' };
   model.headline = {
     label: '원·달러 환율',
     number: won(K.fx),
@@ -93,6 +96,7 @@ export function market(model, v, context, H) {
   const kospiCh =
     K.kospi != null && K.kospiPrev ? round(((K.kospi - K.kospiPrev) / K.kospiPrev) * 100, 1) : null;
   const example = context.dollars === USER_PROFILE.dollars;
+  model.pinBasis = c.caption;
   H.setDisplay(
     c.label,
     c.result,
@@ -118,7 +122,7 @@ export function market(model, v, context, H) {
       rules.marketWeight + Math.min(15, Math.abs(exDelta)),
       false,
       `원·달러 환율 ${absWon(exDelta)} ${changeWord(exDelta)}`,
-      kospiCh == null ? `${dayLabel(K.fxDate)} 매매기준율` : `코스피 ${pct(kospiCh)}`,
+      `${dayLabel(K.fxPrevDate)} ${won(K.fxPrev)} → ${dayLabel(K.fxDate)} ${won(K.fx)} · 한국은행 매매기준율`,
       'calc',
       '환전 계산',
     );

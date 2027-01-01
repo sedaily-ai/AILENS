@@ -6,6 +6,7 @@ import { LIVE } from '../observations.js';
 export function stock(model, v, context, H) {
   const s = DATA.stocks[context.stockCode],
     q = s.quarter ? `${s.quarter.slice(0, 4)}년 ${s.quarter.slice(5)}분기` : '최근 분기';
+  model.reading = { key:'stock-'+context.stockCode, label:s.company+' 영업이익 증가율', amount:s.operatingProfitChange, unit:'%', date:s.quarter, source:'금융감독원 DART · 전년 동기 대비' };
   const op = s.operatingProfitChange,
     rev = s.revenueChange;
   H.setDisplay(

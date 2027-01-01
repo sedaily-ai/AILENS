@@ -1,3 +1,4 @@
+import { MyLensNav } from '../../MyLensNav';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { lensPath, seoHeadline } from '@ailens/domain';
@@ -8,7 +9,9 @@ import { fetchFeed } from '@/features/living-economy/server/feeds';
 import { districts, observations } from '@/features/living-economy/server/observations';
 import { publicCards } from '@/widgets/TimemachinePage/journey/archiveSource';
 import { cardPath } from '@/widgets/TimemachinePage/journey/memoryCardData';
-import s from './indicator.module.css';
+import { fetchHistory } from '@/features/living-economy/server/hubHistory';
+import { History } from '../../History';
+import s from '../../indicator.module.css';
 
 export const revalidate = 120;
 export function generateStaticParams() { return []; }
@@ -38,7 +41,9 @@ export async function generateMetadata(props: Props) {
 }
 
 export default async function Page(props: Props) {
-  const { topic, page, areas, area, live } = await resolve(props);
+  const [{ topic, page, areas, area, live }, history] = await Promise.all([
+    resolve(props), props.params.then(({ slug }) => fetchHistory(slug)),
+  ]);
   const fuel = topic.slug === 'fuel';
   const region = area ?? areas.find(d => d.code === '11680');
   const [data, articles, archive] = await Promise.all([
@@ -49,9 +54,10 @@ export default async function Page(props: Props) {
   const rows = observations(topic.slug, data);
   const recent = articles.filter(a => topic.match.test(a.headline)).slice(0, 4);
   const past = Array.from(archive?.byKey.values() ?? []).filter(c => topic.match.test(c.title)).slice(0, 3);
-  return <article className={s.page}>
+  return <>
+    <MyLensNav current="#indicators" />
+    <article className={s.page} id="main-content">
     <ServiceSchema page={page} parents={[{ path: '/mylens', title: 'MY LENS' }]} />
-    <Link href="/mylens">← MY LENS 생활경제</Link>
     <h1>{page.title}</h1>
     <p>{page.description}</p>
     {rows.length === 2 && !fuel && <p><strong>{rows[0].basis} 기준 {topic.title} 값은 {rows[0].value}입니다.</strong> 직전 관측값은 {rows[1].value}입니다.</p>}
@@ -65,6 +71,7 @@ export default async function Page(props: Props) {
       </tr>)}</tbody>
     </table> : <p>지금은 수치를 확인할 수 없습니다. 아래 발표 기관에서 확인해 주세요.</p>}
     <p>자료 제공　<a href={topic.url}>{topic.source} ↗</a></p>
+    {history && <History data={history} title={topic.title} />}
     {fuel && <nav aria-label="서울 자치구별 유가">{areas.map(d =>
       <Link key={d.code} prefetch={false} aria-current={d.code === area?.code ? 'page' : undefined}
         href={indicatorPath('fuel-' + d.code)}>{d.name}</Link>)}</nav>}
@@ -75,10 +82,11 @@ export default async function Page(props: Props) {
       {past.map(c => <Link prefetch={false} key={cardPath(c)} href={cardPath(c)}>{c.dateISO}　{c.title}</Link>)}
     </section>}
     <h2>다른 생활경제 지표</h2>
+    <Link href={topic.slug === 'earnings' ? '/mylens/trends#earnings' : '/mylens/trends'}>물가·주택가격과 기업 연간 실적 보기 →</Link>
     <nav>{indicators.filter(i => i.slug !== topic.slug).map(i =>
       <Link prefetch={false} key={i.slug} href={indicatorPath(i.slug)}>{i.title}</Link>)}
       <Link href="/mylens/yellowtail">방어 위판가</Link>
     </nav>
     <p>표는 기관별 발표 자료를 토대로 구성합니다. 거래 전 원자료와 적용 조건을 확인해 주세요. <Link href="/contact">정정 문의</Link></p>
-  </article>;
+  </article></>;
 }
