@@ -48,7 +48,7 @@ def _fake_modules(monkeypatch, rec: _Recorder):
 
 
 def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False):
-    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 아래 외부 작업은 모두 가짜다.
+    monkeypatch.setattr("cost_hold.require_publication_ready", lambda: None)  # 아래 외부 작업은 모두 가짜다.
     rec = _Recorder()
     _fake_modules(monkeypatch, rec)
 

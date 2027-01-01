@@ -307,8 +307,8 @@ def publish_article(
     호출부가 넘긴다 — 두 모듈 파일명이 모두 `pipeline.py`라 `load_module()`이 호출부마다
     다른 이름으로 등록한 별개 인스턴스이기 때문이다.
     """
-    from cost_hold import require_generation_enabled
-    require_generation_enabled()
+    from cost_hold import require_publication_ready
+    require_publication_ready()
     from letter_style import article_sentence_count, is_brief_article  # noqa: lazy
 
     # 단신·사진 캡션(3문장 이하)은 레터 대상이 아니다(2026-12-20 레터 점검 기준선 6-4). 모델 호출 전에 거른다.

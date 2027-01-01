@@ -56,7 +56,7 @@ echo "=== 4/7 ECS 클러스터 ==="
 aws ecs create-cluster --cluster-name "$CLUSTER" --region "$REGION" --tags "$TAGS_JSON"
 
 echo "=== 5/7 태스크 정의 등록 ==="
-aws ecs register-task-definition --cli-input-json file://taskdef.json --region "$REGION" --tags file://tags-ecs.json
+aws ecs register-task-definition --cli-input-json "$(jq --arg bucket "${CMS_RELEASE_BUCKET:?}" -f ../common/publication-task.jq taskdef.json)" --region "$REGION" --tags file://tags-ecs.json
 
 echo "=== 6/7 EventBridge 규칙(매일 07:00 KST = 22:00 UTC 전날) ==="
 aws events put-rule --name "${CLUSTER}-daily" \

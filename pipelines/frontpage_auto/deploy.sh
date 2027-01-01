@@ -23,7 +23,7 @@ echo "=== 3/3 태스크 정의 새 리비전 등록 ==="
 # 실행 태스크(컴퓨트 비용)에 태그가 붙으려면 태스크 정의 태그 외에
 # eventbridge-target.json의 PropagateTags=TASK_DEFINITION과
 # eventbridge-runtask-policy.json의 ecs:TagResource 권한이 함께 필요하다.
-aws ecs register-task-definition --cli-input-json file://frontpage_auto/taskdef.json --region "$REGION" \
+aws ecs register-task-definition --cli-input-json "$(jq --arg bucket "${CMS_RELEASE_BUCKET:?}" -f common/publication-task.jq frontpage_auto/taskdef.json)" --region "$REGION" \
   --tags file://frontpage_auto/tags-ecs.json \
   --query "taskDefinition.{Family:family,Revision:revision}" --output json
 
