@@ -30,7 +30,6 @@ export function LetterBody({
   paragraphs,
   headline,
   glossary,
-  summaryBullets,
   slug,
   scale = 1,
   onSaveText,
@@ -38,8 +37,6 @@ export function LetterBody({
   paragraphs: string[];
   headline?: string;
   glossary?: readonly GlossaryTerm[];
-  /** 새 레터 틀(특별 칸이 있는 글)의 "1분 요약". */
-  summaryBullets?: string[];
   slug: string;
   scale?: number;
   /** 본문 문단을 길게 누르면 그 문단 텍스트를 넘긴다(문장 저장). */
@@ -53,7 +50,7 @@ export function LetterBody({
 
   // 틀별 본문 규격.
   const T = v2
-    ? { size: 15.5, lh: 1.75, gap: 12, leadSize: 15.5, leadLh: 1.75, leadW: '400' as const, leadColor: '#1f2937', color: '#1f2937', subTop: 30, subBottom: 12, boxTop: 26, boxPad: [16, 18] as const, boxP: 14.5 }
+    ? { size: 17, lh: 1.8, gap: 20, leadSize: 18.5, leadLh: 1.7, leadW: '600' as const, leadColor: '#1f2937', color: '#1f2937', subTop: 40, subBottom: 16, boxTop: 26, boxPad: [16, 18] as const, boxP: 14.5 }
     : { size: 17, lh: 1.8, gap: 24, leadSize: 19.5, leadLh: 1.75, leadW: '500' as const, leadColor: '#111827', color: '#191919', subTop: 52, subBottom: 18, boxTop: 34, boxPad: [18, 20] as const, boxP: 15 };
   const f = (size: number, lh: number) => ({ fontSize: size * scale, lineHeight: size * scale * lh });
   const onTerm = (t: string, explain: string, at: { x: number; y: number }) => setTerm({ term: t, explain, ...at });
@@ -94,16 +91,6 @@ export function LetterBody({
 
   return (
     <View>
-      {v2 && summaryBullets && summaryBullets.length > 0 ? (
-        <View style={[styles.summary, { paddingVertical: 16, paddingHorizontal: 18 }]}>
-          <Text style={styles.boxTitle}>⏱️ 1분 요약</Text>
-          {summaryBullets.map((s, i) => (
-            <View key={i} style={{ marginBottom: 7 }}>{text(s, { size: 14.5, lh: 1.7, save: false })}</View>
-          ))}
-          <Text style={styles.hint}>5분 정도 여유가 있다면 아래 본문도 가볍게 읽어보세요.</Text>
-        </View>
-      ) : null}
-
       {blocks.map((b, bi) => {
         const first = bi === 0;
         const top = first ? 0 : T.gap;
@@ -128,7 +115,7 @@ export function LetterBody({
                       text={b.question}
                       glossary={glossary}
                       onTerm={onTerm}
-                      style={[v2 ? { ...f(19, 1.45), letterSpacing: -0.19, fontWeight: '700' } : { fontFamily: FONT.serif, ...f(22, 1.4), letterSpacing: -0.44 }, { color: '#111827' }]}
+                      style={[v2 ? { ...f(21, 1.45), letterSpacing: -0.19, fontWeight: '700' } : { fontFamily: FONT.serif, ...f(22, 1.4), letterSpacing: -0.44 }, { color: '#111827' }]}
                     />
                   </>
                 ) : (
@@ -228,9 +215,7 @@ const styles = StyleSheet.create({
   chNoTotal: { fontWeight: '600', opacity: 0.55 },
   chQ: { alignSelf: 'flex-start', maxWidth: '100%', marginTop: 12, paddingVertical: 8, paddingHorizontal: 15 },
   hr: { alignSelf: 'center', width: 84, marginTop: 30, marginBottom: 8 },
-  summary: { marginBottom: 24, borderRadius: 14, backgroundColor: '#f3f4f6' },
   boxTitle: { marginBottom: 9, fontSize: 13, fontWeight: '700', color: '#4b5563' },
-  hint: { marginTop: 11, fontSize: 12.5, color: '#9ca3af' },
   box: { borderRadius: 14 },
   cmp: { paddingVertical: 14, paddingHorizontal: 16, borderRadius: 10 },
   more: { paddingVertical: 12, paddingHorizontal: 15, borderRadius: 10, backgroundColor: '#fffbeb' },

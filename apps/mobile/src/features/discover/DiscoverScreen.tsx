@@ -4,6 +4,7 @@ import { CategoryResults } from '../category/CategoryScreen';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ClockCounterClockwise } from '../../ui/icons';
 import { AppHeader } from '../../components/AppHeader';
 import { CategoryChips } from '../../components/CategoryChips';
 import { MiniPlayer } from '../../components/MiniPlayer';
@@ -18,7 +19,7 @@ import { LatestSection } from '../home/sections/LatestSection';
 type Section = { key: string; render: () => React.ReactElement | null };
 
 function buildSections(data: HomeData): Section[] {
-  const groups = groupByCategory(data.latest);
+  const groups = groupByCategory(data.latest.slice(5));
   const cat = (from: number, to: number): Section[] =>
     groups.slice(from, to).map((g) => ({ key: `cat-${g.category.slug}`, render: () => <CategorySection group={g} /> }));
   return [
@@ -39,7 +40,12 @@ export function DiscoverScreen() {
   const { state, refreshing, reload, refresh } = useHomeData({ media: true });
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <AppHeader title="뉴스" />
+      <AppHeader title="뉴스" beforeSearch={
+        <Pressable accessibilityRole="link" accessibilityLabel="타임머신, 과거 신문 보기" onPress={() => router.push('/timemachine')} style={styles.archive}>
+          <ClockCounterClockwise size={19} color="#334b80" weight="bold" />
+          <Text style={styles.archiveLabel}>타임머신</Text>
+        </Pressable>
+      } />
       <CategoryChips active={topic} onSelect={slug => router.setParams({ topic: slug })} />
       <View style={styles.body}>
         {topic ? <CategoryResults key={topic} slug={topic} /> : state.status === 'loading' ? (
@@ -73,6 +79,8 @@ export function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
+  archive: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: '#eff4ff' },
+  archiveLabel: { fontWeight: '700', fontSize: 14, color: '#334b80' },
   root: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
   list: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },

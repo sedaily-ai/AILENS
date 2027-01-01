@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { categoryForDataLabel, displayCategoryLabel, displayHeadline, letterChapters, lensPath, readMinutes } from '@ailens/domain';
 import type { LensItem, LensPost } from '@ailens/api-client';
 import { AsyncView } from '../../components/AsyncView';
-import { kstDateTime, visualFormat } from '../../lib/format';
+import { kstDateTime, mediaClock, visualFormat } from '../../lib/format';
 import { colors } from '../../theme';
 import { FONT_SCALES, useFontScale } from './FontScale';
 import { FormatPanel } from './FormatPanels';
@@ -35,13 +35,15 @@ export function ArticleScreen() {
   const [progress, setProgress] = useState(0);
   const [saved, setSaved] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<RNView>(null);
   const chapters = useRef(new Map<number, RNView>());
+  const [chapterCount, setChapterCount] = useState(0);
   const [tocOpen, setTocOpen] = useState(false);
   const goChapter = (no: number) => {
     const node = chapters.current.get(no);
-    const inner = scrollRef.current?.getInnerViewNode?.();
+    const inner = contentRef.current;
     setTocOpen(false);
-    if (node && inner) node.measureLayout(inner as never, (_x, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }), () => {});
+    if (node && inner) node.measureLayout(inner, (_x, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }), () => {});
   };
   const [sentenceText, setSentenceText] = useState<string | null>(null);
 
@@ -84,6 +86,12 @@ export function ArticleScreen() {
         options={{
           headerShown: true,
           title: '',
+          headerTitle: ready?.kind === 'lens' && chapterCount >= 2 ? () => (
+            <Pressable style={styles.tocBtn} onPress={() => setTocOpen(true)} accessibilityRole="button" accessibilityLabel={`목차 ${chapterCount}개 구간`}>
+              <Ionicons name="list-outline" size={19} color={colors.text} />
+              <Text style={styles.tocText}>목차</Text>
+            </Pressable>
+          ) : undefined,
           headerRight: () => (
             <View style={styles.tools}>
               <Pressable onPress={cycle} hitSlop={10} accessibilityRole="button" accessibilityLabel={`글자 크기 ${Math.round(FONT_SCALES[idx] * 100)}%`}>
@@ -108,7 +116,6 @@ export function ArticleScreen() {
         {(article) => (
           <ScrollView
             ref={scrollRef}
-            contentContainerStyle={styles.content}
             scrollEventThrottle={64}
             onScroll={(e) => {
               const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -116,10 +123,12 @@ export function ArticleScreen() {
               setProgress(max > 0 ? Math.min(1, Math.max(0, contentOffset.y / max)) : 0);
             }}
           >
-            <ChapterContext.Provider value={{ register: (no, node) => (node ? chapters.current.set(no, node) : chapters.current.delete(no)) }}>
-              {article.kind === 'lens' ? <LensArticle lens={article.post} scale={scale} onSaveText={setSentenceText} formatParam={format} onToc={() => setTocOpen(true)} /> : <LetterHead post={article.post} scale={scale} onSaveText={setSentenceText} />}
-            </ChapterContext.Provider>
-            <Footer article={article} />
+            <View ref={contentRef} collapsable={false} style={styles.content}>
+              <ChapterContext.Provider value={{ register: (no, node) => (node ? chapters.current.set(no, node) : chapters.current.delete(no)) }}>
+                {article.kind === 'lens' ? <LensArticle key={article.post.id} lens={article.post} scale={scale} onSaveText={setSentenceText} formatParam={format} onChapterCount={setChapterCount} /> : <LetterHead post={article.post} scale={scale} onSaveText={setSentenceText} />}
+              </ChapterContext.Provider>
+              <Footer article={article} />
+            </View>
           </ScrollView>
         )}
       </AsyncView>
@@ -137,7 +146,7 @@ function Meta({ category, when }: { category?: string | null; when: string }) {
   );
 }
 
-function LensArticle({ lens, scale, onSaveText, formatParam, onToc }: { lens: LensPost; scale: number; onSaveText: (t: string) => void; formatParam?: string; onToc: () => void }) {
+function LensArticle({ lens, scale, onSaveText, formatParam, onChapterCount }: { lens: LensPost; scale: number; onSaveText: (t: string) => void; formatParam?: string; onChapterCount: (count: number) => void }) {
   const items = lens.lenses ?? [];
   // 데이터에 있는 형식만 탭으로(빈 탭으로 길을 막지 않음). 이름·아이콘·분량은 웹 formatAmount 와 같은 규칙.
   const tabs = FORMATS.map((f) => ({ ...f, item: items.find((l) => l.label === f.label) })).filter((t) => t.item);
@@ -153,9 +162,15 @@ function LensArticle({ lens, scale, onSaveText, formatParam, onToc }: { lens: Le
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lens.id, formatParam]);
   const current = tabs[Math.min(active, tabs.length - 1)];
-  const picker: PickerTab[] = tabs.map(({ key, name, icon, item }) => {
-    if (key === 'webtoon') return { key, icon, ...visualFormat(item?.images?.length ?? 0) };
-    return { key, icon, name, amount: formatAmount(key, item!) };
+  const paragraphs = current?.key === 'letter' ? current.item?.paragraphs : undefined;
+  useEffect(() => {
+    onChapterCount(paragraphs ? letterChapters(paragraphs).length : 0);
+  }, [paragraphs, onChapterCount]);
+  const [videoLength, setVideoLength] = useState(0);
+  const picker: PickerTab[] = tabs.map(({ key, name, item }) => {
+    if (key === 'video' && videoLength > 0) return { key, name, amount: mediaClock(videoLength) };
+    if (key === 'webtoon') return { key, ...visualFormat(item?.images?.length ?? 0) };
+    return { key, name, amount: formatAmount(key, item!) };
   });
 
   return (
@@ -163,19 +178,11 @@ function LensArticle({ lens, scale, onSaveText, formatParam, onToc }: { lens: Le
       <ArticleHeader lens={lens} scale={scale} />
       {!tabs.length && <ArticlePhoto lens={lens} />}
       {tabs.length > 0 ? (
-        <View style={{ marginTop: 6 }}>
-          <View style={{ marginTop: 10 }}>
-            <FormatPicker tabs={picker} active={Math.min(active, tabs.length - 1)} onSelect={setActive} />
-          </View>
-          {current.label === '레터' && letterChapters(current.item!.paragraphs).length >= 2 ? (
-            <Pressable style={styles.tocBtn} onPress={onToc} accessibilityRole="button">
-              <Ionicons name="list-outline" size={18} color={colors.text} />
-              <Text style={styles.tocText}>목차 {letterChapters(current.item!.paragraphs).length}개 구간</Text>
-            </Pressable>
-          ) : null}
+        <View style={{ marginTop: 16 }}>
+          <FormatPicker tabs={picker} active={Math.min(active, tabs.length - 1)} onSelect={setActive} audio={items.find(item => item.label === '팟캐스트')?.media_url} />
           <View style={{ marginTop: 20 }}>
             {current.key === 'letter' && <ArticlePhoto lens={lens} />}
-            <FormatPanel key={current.label} lens={lens} item={current.item!} scale={scale} onSaveText={onSaveText} />
+            <FormatPanel onVideoDuration={setVideoLength} key={current.label} lens={lens} item={current.item!} scale={scale} onSaveText={onSaveText} />
           </View>
         </View>
       ) : null}
@@ -189,8 +196,8 @@ function formatAmount(key: Exclude<PickerTab['key'], 'webtoon'>, item: LensItem)
     const chars = (item.paragraphs?.length ? item.paragraphs : item.bullets).join('').length;
     return chars > 0 ? `약 ${readMinutes(chars)}분` : '준비 중';
   }
-  if (key === 'podcast') return item.media_url ? '음성' : '준비 중';
-  return item.video_url ? '영상' : '준비 중';
+  if (key === 'podcast') return item.media_url ? '듣기' : '준비 중';
+  return item.video_url ? '보기' : '준비 중';
 }
 
 function LetterHead({ post, scale, onSaveText }: { post: Article['post']; scale: number; onSaveText: (t: string) => void }) {
@@ -212,12 +219,14 @@ function TocSheet({ open, lens, onPick, onClose }: { open: boolean; lens: LensPo
       <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="닫기" />
       <View style={styles.tocSheet}>
         <Text style={styles.tocHead}>목차</Text>
-        {chapters.map((c, i) => (
-          <Pressable key={c.id} style={styles.tocRow} onPress={() => onPick(i)} accessibilityRole="button">
-            <Text style={styles.tocNo}>{String(i + 1).padStart(2, '0')}</Text>
-            <Text style={styles.tocLabel} numberOfLines={2}>{c.full}</Text>
-          </Pressable>
-        ))}
+        <ScrollView>
+          {chapters.map((c, i) => (
+            <Pressable key={c.id} style={styles.tocRow} onPress={() => onPick(i)} accessibilityRole="button">
+              <Text style={styles.tocNo}>{String(i + 1).padStart(2, '0')}</Text>
+              <Text style={styles.tocLabel} numberOfLines={2}>{c.full}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -286,10 +295,10 @@ function Neighbor({ label, post }: { label: string; post: LensPost }) {
 }
 
 const styles = StyleSheet.create({
-  tocBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: '#f3f4f6' },
+  tocBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 4 },
   tocText: { fontSize: 13, fontWeight: '700', color: colors.text },
   scrim: { flex: 1, backgroundColor: 'rgba(17,24,39,0.45)' },
-  tocSheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 },
+  tocSheet: { maxHeight: '80%', backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 },
   tocHead: { fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: 6 },
   tocRow: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   tocNo: { width: 24, fontSize: 13, fontWeight: '800', color: '#5b8def', marginTop: 2 },

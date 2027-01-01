@@ -12,7 +12,7 @@ import { accent, colors } from '../theme';
  *  · 그 밖의 탭(title 지정): 좌 화면 이름(큰 글씨), 우 검색. 로고와 화면 이름이 겹쳐 보이지 않게 한다.
  *  · 보관함(settings): 우 검색 대신 계정·설정(/account) 진입 아이콘 — 프로필이 곧 보관함 이므로.
  */
-export function AppHeader({ title, settings, back }: { title?: string; settings?: boolean; back?: boolean }) {
+export function AppHeader({ title, settings, back, beforeSearch }: { beforeSearch?: React.ReactNode; title?: string; settings?: boolean; back?: boolean }) {
   const router = useRouter();
   const { state } = useAuth();
   const signedIn = state.status === 'signedIn';
@@ -40,6 +40,7 @@ export function AppHeader({ title, settings, back }: { title?: string; settings?
           </Pressable>
         ) : (
           <>
+            {beforeSearch}
             <Pressable hitSlop={6} onPress={() => router.push('/search')} style={styles.btn} accessibilityRole="button" accessibilityLabel="검색">
               <MagnifyingGlass size={25} color={colors.text} weight="light" />
             </Pressable>

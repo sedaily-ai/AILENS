@@ -3,7 +3,9 @@ import { getPost, type LensPost } from '@ailens/api-client';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { displayCategoryLabel } from '@ailens/domain';
+import { FormatIcon } from '../../article/FormatIcon';
+import { articleSummary } from '../../article/articleSummary';
+import { displayCategoryLabel, readMinutes } from '@ailens/domain';
 import { Text } from '../../../ui/Text';
 import { accent, colors } from '../../../theme';
 import { headlineForScreen, kstDateTime } from '../../../lib/format';
@@ -33,7 +35,12 @@ export function FrontPage({ data }: { data: HomeData }) {
       .catch(() => { /* 목록 형식으로 유지 */ });
     return () => controller.abort();
   }, [story]);
-  const formats = articleFormats((detail && detail.id === lead?.id ? detail.lenses : story?.lenses) ?? []);
+  const post = detail && detail.id === lead?.id ? detail : story;
+  const formats = articleFormats(post?.lenses ?? []);
+  const brief = post ? articleSummary(post) : lead?.excerpt;
+  const paragraphs = post?.lenses?.find(item => item.label === '레터')?.paragraphs;
+  const length = paragraphs?.join('').length;
+  const minutes = length ? readMinutes(length) : null;
   return (
     <View style={styles.page}>
       <View style={styles.sections}>
@@ -60,6 +67,7 @@ export function FrontPage({ data }: { data: HomeData }) {
         <View style={styles.meta}>
           <Text style={styles.category}>{displayCategoryLabel(lead.category) || '주요 뉴스'}</Text>
           <Text style={styles.date}>{kstDateTime(lead.publishedAt, lead.date)}</Text>
+          {minutes && <Text style={styles.date}>·  약 {minutes}분</Text>}
           {stories.length > 1 && <View style={styles.pager}>
             <Pressable disabled={!at} onPress={() => setPosition(at - 1)} accessibilityRole="button" accessibilityLabel="이전 기사" style={styles.arrow}>
               <Ionicons name="chevron-back" size={17} color={at ? colors.text : colors.line} />
@@ -74,15 +82,15 @@ export function FrontPage({ data }: { data: HomeData }) {
           <Pressable accessibilityRole="link">
             <Text style={styles.title} textBreakStrategy="balanced" accessibilityLabel={lead.title}>{headlineForScreen(lead.title)}</Text>
             {lead.imageUrl && <Image source={{ uri: lead.imageUrl }} style={styles.photo} resizeMode="contain" />}
-            {!!lead.excerpt && <Text numberOfLines={2} style={styles.summary}>{lead.excerpt}</Text>}
+            {!!brief && <Text numberOfLines={4} style={styles.summary}>{brief}</Text>}
           </Pressable>
         </Link>
         {formats.length > 0 && (
           <View style={styles.formats}>
-            {formats.map(({ index, icon, name }) => (
+            {formats.map(({ index, key, name }) => (
               <Link key={index} href={{ pathname: '/article/[slug]', params: { slug: lead.id, format: String(index) } }} asChild>
                 <Pressable style={styles.format} accessibilityRole="link">
-                  <Ionicons name={icon} size={17} color={colors.textSub} />
+                  <FormatIcon format={key} size={22} />
                   <Text style={styles.formatName}>{name}</Text>
                 </Pressable>
               </Link>

@@ -15,7 +15,7 @@ function Note({ children }: { children: string }) {
   return <Text style={styles.note}>{children}</Text>;
 }
 
-export function FormatPanel({ lens, item, scale, onSaveText }: { lens: LensPost; item: LensItem; scale: number; onSaveText?: (text: string) => void }) {
+export function FormatPanel({ lens, item, scale, onSaveText, onVideoDuration }: { onVideoDuration: (seconds: number) => void; lens: LensPost; item: LensItem; scale: number; onSaveText?: (text: string) => void }) {
   switch (item.label) {
     case '레터':
       return <LetterPanel lens={lens} item={item} scale={scale} onSaveText={onSaveText} />;
@@ -24,7 +24,7 @@ export function FormatPanel({ lens, item, scale, onSaveText }: { lens: LensPost;
     case '팟캐스트':
       return <PodcastPanel lens={lens} item={item} scale={scale} />;
     case '영상':
-      return <VideoPanel item={item} scale={scale} />;
+      return <VideoPanel onDuration={onVideoDuration} item={item} scale={scale} />;
     default:
       return null;
   }
@@ -49,7 +49,7 @@ function LetterPanel({ lens, item, scale, onSaveText }: { lens: LensPost; item: 
   if (paragraphs.length === 0) {
     return <Note>이 기사의 레터는 아직 만들지 않았어요. 다른 형식을 골라보거나 아래 원문 기사에서 전체 내용을 확인할 수 있어요.</Note>;
   }
-  return <LetterBody paragraphs={paragraphs} headline={lens.headline} glossary={item.keywords} summaryBullets={item.bullets} slug={lens.id} scale={scale} onSaveText={onSaveText} />;
+  return <LetterBody paragraphs={paragraphs} headline={lens.headline} glossary={item.keywords} slug={lens.id} scale={scale} onSaveText={onSaveText} />;
 }
 
 function WebtoonPanel({ item, scale }: { item: LensItem; scale: number }) {
@@ -98,11 +98,11 @@ function PodcastPanel({ lens, item, scale }: { lens: LensPost; item: LensItem; s
   );
 }
 
-function VideoPanel({ item, scale }: { item: LensItem; scale: number }) {
+function VideoPanel({ item, scale, onDuration }: { onDuration: (seconds: number) => void; item: LensItem; scale: number }) {
   const url = item.video_url ?? null;
   return (
     <View>
-      {url ? <View style={styles.videoWrap}><ArticleVideo key={url} url={url} /></View> : <Note>영상을 준비하고 있어요.</Note>}
+      {url ? <View style={styles.videoWrap}><ArticleVideo onDuration={onDuration} key={url} url={url} /></View> : <Note>영상을 준비하고 있어요.</Note>}
       {item.transcript ? <Transcript text={item.transcript} scale={scale} /> : null}
       {!url && !item.transcript ? item.bullets.map((b, i) => <Text key={i} style={[styles.factText, { marginTop: 12, fontSize: 16 * scale, lineHeight: 26 * scale }]}>{b}</Text>) : null}
     </View>

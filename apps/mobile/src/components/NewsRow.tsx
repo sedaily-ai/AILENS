@@ -2,7 +2,7 @@ import { displayCategoryLabel } from '@ailens/domain';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Link } from 'expo-router';
 import { Text } from '../ui/Text';
-import { relativeTime } from '../lib/format';
+import { headlineForScreen, relativeTime } from '../lib/format';
 import { colors } from '../theme';
 import type { FeedItem } from '../features/home/model';
 
@@ -16,7 +16,7 @@ export function NewsRow({ item, divider }: { item: FeedItem; divider?: boolean }
             {item.category ? <Text style={styles.cat}>{displayCategoryLabel(item.category)}</Text> : null}
             <Text style={styles.time}>{relativeTime(item.publishedAt, item.date)}</Text>
           </View>
-          <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
+          <Text style={styles.title} accessibilityLabel={item.title} textBreakStrategy="balanced" numberOfLines={2}>{headlineForScreen(item.title)}</Text>
         </View>
         {item.imageUrl ? (
           <View style={styles.thumb}>
@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 5 },
   cat: { fontSize: 12, fontWeight: '800', color: '#2563eb' },
   time: { fontSize: 12, fontWeight: '600', color: colors.textFaint },
-  title: { fontSize: 15.5, lineHeight: 22, fontWeight: '700', letterSpacing: -0.25, color: colors.text },
+  title: { fontSize: 16, lineHeight: 23, fontWeight: '700', letterSpacing: -0.25, color: colors.text },
   thumb: { width: 96, height: 60, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.imagePlaceholder },
   img: { width: '100%', height: '100%' },
 });
