@@ -314,7 +314,7 @@ export function LensPreviewSection({ initialItems, variant = 'home', paperDates,
   // 이 4건을 "히어로 1 + 작은 카드 3"으로 동시에 보여 준다.
   const activeSection = SECTIONS[activeTab];
   const picked = pickSection(allItems ?? [], activeTab);
-  // 홈은 네 형식을 모두 갖춘 글을 먼저 보인다.
+  // 같은 날짜 안에서만 네 형식을 모두 갖춘 글을 먼저 보인다.
   const sectionArticles = homePaper ? completeFirst(picked) : picked;
 
   const hero = sectionArticles[0] ?? null;

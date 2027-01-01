@@ -18,3 +18,13 @@ it('모두 갖췄거나 하나도 없으면 지면 순서 그대로다', () => {
 it('없는 형식은 탭 목록에서 빠진다', () => {
   expect(readyFormats(post('a', 'cut'))).toEqual(['letter', 'podcast', 'video']);
 });
+
+it('오늘 레터와 카드가 어제 네 형식 기사보다 먼저 보이고 원본 순서는 보존된다', () => {
+  const items = [
+    { ...post('a'), date: '2026-12-31' },
+    { ...post('b', 'video'), date: '2027-01-01' },
+    { ...post('c'), date: '2027-01-01' },
+  ];
+  expect(ids(completeFirst(items))).toBe('cba');
+  expect(ids(items)).toBe('abc');
+});
