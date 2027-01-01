@@ -4,6 +4,8 @@ import { AWARDS, awardLine } from "@/shared/constants/awards";
 import Script from "next/script";
 import "./pretendard.css";
 import "./globals.css";
+import "./theme.css";
+import { themeBootstrap } from '@/shared/ui/theme/theme';
 import { ServiceHeader } from '@/widgets/Header/ServiceHeader';
 import { Providers } from "./providers";
 import { ConditionalFooter } from "@/widgets/SiteFooter";
@@ -214,8 +216,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className="antialiased">
+    <html suppressHydrationWarning lang="ko" className="antialiased">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
         {/* Noto Serif KR — 세리프 헤딩이 여러 컴포넌트에서 인라인 fontFamily로 참조되므로 문자열은 유지하고 로딩 방식만 <link> 하나로 통합한다.
             컴포넌트별 렌더 블로킹 @import 중복을 없애고 preconnect로 왕복을 줄인다. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -263,7 +266,7 @@ export default function RootLayout({
           `}
         </Script>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* color-scheme: light only — 선언이 없으면 시스템 다크 모드에서 크롬의 "웹 콘텐츠 자동 다크 테마"가 페이지 색을 강제 반전한다. 이 사이트는 라이트 전용이다.
+        {/* color-scheme: light only — 선언이 없으면 시스템 다크 모드에서 크롬의 "웹 콘텐츠 자동 다크 테마"가 페이지 색을 강제 반전한다. 선택한 테마는 CSS에서 직접 지정한다.
             `light`만으로는 TWA(앱)의 Custom Tabs 세션에서 여전히 반전되어, 브라우저의 다크 오버라이드를 명세상 막는 `light only`를 쓴다. */}
         <meta name="color-scheme" content="light only" />
         {process.env.NODE_ENV === 'development' && (

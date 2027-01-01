@@ -178,62 +178,62 @@ export function SearchPage() {
     >
       <main id="main-content" style={{ padding: '4px 0 90px' }}>
         <style>{`
-          .sp-field { display: flex; align-items: center; height: 72px; padding: 0 12px 0 30px; border-radius: 999px; background: #f1f3f6; transition: box-shadow .15s ease, background .15s ease; }
-          .sp-field:focus-within { background: #fff; box-shadow: 0 0 0 2px #3d70de; }
-          .sp-field input { flex: 1; min-width: 0; height: 100%; border: none; outline: none; background: transparent; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: #111827; font-family: inherit; }
+          .sp-field { display: flex; align-items: center; height: 72px; padding: 0 12px 0 30px; border-radius: 999px; background: var(--lens-soft, #f1f3f6); transition: box-shadow .15s ease, background .15s ease; }
+          .sp-field:focus-within { background: var(--lens-panel, #fff); box-shadow: 0 0 0 2px var(--lens-link, #3d70de); }
+          .sp-field input { flex: 1; min-width: 0; height: 100%; border: none; outline: none; background: transparent; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--lens-ink, #111827); font-family: inherit; }
           .sp-field input::placeholder { color: #9ca3af; font-weight: 600; }
           .sp-field input::-webkit-search-cancel-button { display: none; }
           .sp-go { flex: none; width: 48px; height: 48px; border: none; border-radius: 50%; background: #3d70de; color: #fff; display: grid; place-items: center; cursor: pointer; transition: background .15s; }
           .sp-go:hover { background: #3260c8; }
           .sp-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 13.5px; }
-          .sp-bar-r { display: flex; align-items: center; gap: 14px; margin-left: auto; color: #6b7280; }
+          .sp-bar-r { display: flex; align-items: center; gap: 14px; margin-left: auto; color: var(--lens-muted, #6b7280); }
           .sp-bar-r button, .sp-bar-r a { display: inline-flex; align-items: center; gap: 4px; border: none; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: none; white-space: nowrap; }
-          .sp-bar-r button:hover, .sp-bar-r a:hover { color: #111827; }
+          .sp-bar-r button:hover, .sp-bar-r a:hover { color: var(--lens-ink, #111827); }
           .sp-dot { width: 6px; height: 6px; border-radius: 50%; background: #3d70de; }
-          .sp-tip { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: #f8fafc; font-size: 13px; line-height: 1.6; color: #475569; }
-          .sp-filters { margin: 10px 0 0; padding: 12px 14px; display: grid; gap: 6px; font-size: 14px; border-radius: 12px; background: #f8fafc; }
+          .sp-tip { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--lens-soft, #f8fafc); font-size: 13px; line-height: 1.6; color: var(--lens-secondary, #475569); }
+          .sp-filters { margin: 10px 0 0; padding: 12px 14px; display: grid; gap: 6px; font-size: 14px; border-radius: 12px; background: var(--lens-soft, #f8fafc); }
           .sp-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-          .sp-row dt { flex: none; width: 44px; font-weight: 700; color: #111827; }
+          .sp-row dt { flex: none; width: 44px; font-weight: 700; color: var(--lens-ink, #111827); }
           .sp-row dd { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
-          .sp-opt { height: 32px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; font: inherit; font-weight: 500; color: #6b7280; cursor: pointer; }
-          .sp-opt:hover { background: #f1f3f6; color: #111827; }
+          .sp-opt { height: 32px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; font: inherit; font-weight: 500; color: var(--lens-muted, #6b7280); cursor: pointer; }
+          .sp-opt:hover { background: var(--lens-soft, #f1f3f6); color: var(--lens-ink, #111827); }
           .sp-opt[aria-pressed='true'] { background: #111827; color: #fff; font-weight: 700; }
-          .sp-tabs { display: flex; gap: 22px; margin-top: 22px; overflow-x: auto; border-bottom: 1px solid #e5e7eb; scrollbar-width: none; }
+          .sp-tabs { display: flex; gap: 22px; margin-top: 22px; overflow-x: auto; border-bottom: 1px solid var(--lens-rule, #e5e7eb); scrollbar-width: none; }
           .sp-tabs::-webkit-scrollbar { display: none; }
-          .sp-tab { flex: none; padding: 14px 0; border: none; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 16px; font-weight: 600; color: #6b7280; cursor: pointer; white-space: nowrap; }
-          .sp-tab:hover { color: #111827; }
-          .sp-tab[aria-selected='true'] { color: #111827; font-weight: 800; border-bottom-color: #111827; }
+          .sp-tab { flex: none; padding: 14px 0; border: none; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--lens-muted, #6b7280); cursor: pointer; white-space: nowrap; }
+          .sp-tab:hover { color: var(--lens-ink, #111827); }
+          .sp-tab[aria-selected='true'] { color: var(--lens-ink, #111827); font-weight: 800; border-bottom-color: var(--lens-ink, #111827); }
           .sp-tab small { margin-left: 4px; font-size: 12.5px; font-weight: 500; color: #9ca3af; }
           .sp-subs { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
           .sp-subs::-webkit-scrollbar { display: none; }
-          .sp-sub { flex: none; height: 34px; padding: 0 14px; border: none; border-radius: 999px; background: #f1f3f6; font: inherit; font-size: 14px; font-weight: 600; color: #374151; cursor: pointer; white-space: nowrap; }
-          .sp-sub:hover { background: #e4e9f2; }
+          .sp-sub { flex: none; height: 34px; padding: 0 14px; border: none; border-radius: 999px; background: var(--lens-soft, #f1f3f6); font: inherit; font-size: 14px; font-weight: 600; color: var(--lens-secondary, #374151); cursor: pointer; white-space: nowrap; }
+          .sp-sub:hover { background: var(--lens-soft, #e4e9f2); }
           .sp-sub[aria-pressed='true'] { background: #1f2937; color: #fff; }
           .sp-sub small { margin-left: 5px; font-size: 12px; font-weight: 500; opacity: .7; }
-          .sp-count { margin: 18px 0 0; font-size: 14px; color: #6b7280; }
-          .sp-count b { color: #111827; }
+          .sp-count { margin: 18px 0 0; font-size: 14px; color: var(--lens-muted, #6b7280); }
+          .sp-count b { color: var(--lens-ink, #111827); }
           .sp-list { margin: 4px 0 0; padding: 0; list-style: none; }
           .sp-item { border-bottom: 1px solid #f1f2f4; }
           .sp-link { display: flex; gap: 20px; align-items: center; padding: 20px 0; text-decoration: none; color: inherit; }
-          .sp-link:hover .sp-title { color: #3d70de; }
-          .sp-title { margin: 0; font-family: "Noto Serif KR", serif; font-size: clamp(17px, 3vw, 21px); font-weight: 700; line-height: 1.38; letter-spacing: -0.015em; color: #111827; text-wrap: pretty; transition: color .18s ease; }
-          .sp-sum { margin: 8px 0 0; font-size: 14.5px; line-height: 1.6; color: #6b7280; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+          .sp-link:hover .sp-title { color: var(--lens-link, #3d70de); }
+          .sp-title { margin: 0; font-family: "Noto Serif KR", serif; font-size: clamp(17px, 3vw, 21px); font-weight: 700; line-height: 1.38; letter-spacing: -0.015em; color: var(--lens-ink, #111827); text-wrap: pretty; transition: color .18s ease; }
+          .sp-sum { margin: 8px 0 0; font-size: 14.5px; line-height: 1.6; color: var(--lens-muted, #6b7280); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
           .sp-meta { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #9ca3af; font-variant-numeric: tabular-nums; }
-          .sp-cat { padding: 2px 8px; border-radius: 999px; background: #f1f2f4; font-weight: 700; color: #374151; }
-          .sp-thumb { position: relative; flex: none; width: clamp(96px, 24vw, 184px); aspect-ratio: 3 / 2; border-radius: 6px; overflow: hidden; background: #f3f4f6; }
+          .sp-cat { padding: 2px 8px; border-radius: 999px; background: #f1f2f4; font-weight: 700; color: var(--lens-secondary, #374151); }
+          .sp-thumb { position: relative; flex: none; width: clamp(96px, 24vw, 184px); aspect-ratio: 3 / 2; border-radius: 6px; overflow: hidden; background: var(--lens-soft, #f3f4f6); }
           .sp-thumb::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); pointer-events: none; }
           .sp-title mark, .sp-sum mark { background: rgba(61,112,222,.16); color: inherit; border-radius: 3px; padding: 0 1px; }
-          .sp-more { display: block; width: 100%; height: 48px; margin-top: 18px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; font: inherit; font-size: 14.5px; font-weight: 700; color: #374151; cursor: pointer; }
-          .sp-more:hover { background: #f8fafc; }
-          .sp-empty { padding: 56px 0; text-align: center; font-size: 15px; line-height: 1.7; color: #6b7280; }
+          .sp-more { display: block; width: 100%; height: 48px; margin-top: 18px; border: 1px solid var(--lens-rule, #e5e7eb); border-radius: 999px; background: var(--lens-panel, #fff); font: inherit; font-size: 14.5px; font-weight: 700; color: var(--lens-secondary, #374151); cursor: pointer; }
+          .sp-more:hover { background: var(--lens-soft, #f8fafc); }
+          .sp-empty { padding: 56px 0; text-align: center; font-size: 15px; line-height: 1.7; color: var(--lens-muted, #6b7280); }
           .sp-sk { height: 92px; margin: 20px 0; border-radius: 10px; background: linear-gradient(90deg, #f3f4f6, #eceef2, #f3f4f6); background-size: 200% 100%; animation: sp-sk 1.2s linear infinite; }
           @keyframes sp-sk { to { background-position: -200% 0; } }
           .sp-sec { margin-top: 28px; }
-          .sp-sech { display: flex; justify-content: space-between; margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #6b7280; }
+          .sp-sech { display: flex; justify-content: space-between; margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--lens-muted, #6b7280); }
           .sp-sech button { border: none; background: none; font: inherit; font-weight: 600; color: #9ca3af; cursor: pointer; }
           .sp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-          .sp-chip { height: 38px; padding: 0 16px; border: none; border-radius: 999px; background: #f1f3f6; font: inherit; font-size: 14.5px; font-weight: 600; color: #1f2937; cursor: pointer; }
-          .sp-chip:hover { background: #e4e9f2; }
+          .sp-chip { height: 38px; padding: 0 16px; border: none; border-radius: 999px; background: var(--lens-soft, #f1f3f6); font: inherit; font-size: 14.5px; font-weight: 600; color: var(--lens-ink, #1f2937); cursor: pointer; }
+          .sp-chip:hover { background: var(--lens-soft, #e4e9f2); }
           @media (max-width: 640px) {
             .sp-field { height: 56px; padding: 0 8px 0 20px; }
             .sp-field input { font-size: 18px; }
@@ -469,8 +469,8 @@ function FilterRow<T extends string>({ label, options, value, onChange }: { labe
 function KeywordRail({ keywords, onPick }: { keywords: string[]; onPick: (k: string) => void }) {
   return (
     <section style={{ marginTop: 32 }} aria-label="요즘 많이 나온 키워드">
-      <h2 style={{ margin: 0, paddingTop: 16, borderTop: '1px solid #dcdcdc', fontSize: 18, fontWeight: 800, color: '#111827' }}>요즘 많이 나온 키워드</h2>
-      <p style={{ margin: '6px 0 8px', fontSize: 13, color: '#6b7280' }}>최근 사흘간 기사 제목에 자주 나온 말이에요.</p>
+      <h2 style={{ margin: 0, paddingTop: 16, borderTop: '1px solid #dcdcdc', fontSize: 18, fontWeight: 800, color: 'var(--lens-ink, #111827)' }}>요즘 많이 나온 키워드</h2>
+      <p style={{ margin: '6px 0 8px', fontSize: 13, color: 'var(--lens-muted, #6b7280)' }}>최근 사흘간 기사 제목에 자주 나온 말이에요.</p>
       <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
         {keywords.map((k, i) => (
           <li key={k} style={{ borderTop: '1px solid #ececec' }}>
@@ -479,8 +479,8 @@ function KeywordRail({ keywords, onPick }: { keywords: string[]; onPick: (k: str
               onClick={() => onPick(k)}
               style={{ display: 'grid', gridTemplateColumns: '30px minmax(0,1fr)', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, padding: '0 2px', border: 'none', background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
             >
-              <span style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', fontVariantNumeric: 'tabular-nums', color: i < 3 ? '#3d70de' : '#767676' }}>{i + 1}</span>
-              <span style={{ fontSize: 15, fontWeight: 600, color: '#1f2937' }}>{k}</span>
+              <span style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', fontVariantNumeric: 'tabular-nums', color: i < 3 ? 'var(--lens-link, #3d70de)' : '#767676' }}>{i + 1}</span>
+              <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--lens-ink, #1f2937)' }}>{k}</span>
             </button>
           </li>
         ))}

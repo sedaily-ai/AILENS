@@ -1,5 +1,6 @@
 // 전역 푸터. SEO/E-E-A-T 신호 + 발행처 + 소셜.
-// 모든 페이지 하단에 마운트(app/layout.tsx)되며 클라이언트 인터랙션이 없어 서버 컴포넌트다.
+// 모든 페이지 하단에 마운트(app/layout.tsx)되며 테마 버튼만 클라이언트에서 동작한다.
+import { ThemeButton } from '@/shared/ui/theme/ThemeButton';
 import { ECON_CATEGORIES } from '@ailens/domain';
 // JSON-LD(구조화 데이터)에만 있던 발행처 관계·사업자정보를 화면에 보이는 텍스트로도 노출해야 E-E-A-T 신호가 실제로 작동한다.
 
@@ -72,26 +73,26 @@ const CONTENT_LINKS: { label: string; href: string }[] = [
 ];
 
 // 2026-12-16 지면 톤으로 개편 — 헤더(.hdr-paper)와 같은 종이색·먹색 두 줄 괘선을 위아래 대칭으로 쓰고, 신문 판권란처럼 발행 정보를 정리한다.
-const INK = '#2b2823';
-const RULE = '#c9c6bd';
-const SOFT = '#6b665c';
-const FAINT = '#8f897d';
+const INK = 'var(--lens-ink, #2b2823)';
+const RULE = 'var(--lens-rule, #c9c6bd)';
+const SOFT = 'var(--lens-secondary, #6b665c)';
+const FAINT = 'var(--lens-muted, #8f897d)';
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
   return (
     <footer className="sf">
       <style>{`
-        .sf { position: relative; margin-top: 0; background: #fff; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #fff; padding: 0 var(--lens-content-gutter) clamp(20px, 3vw, 28px); }
+        .sf { position: relative; margin-top: 0; background: var(--color-bg); color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 var(--color-bg); padding: 0 var(--lens-content-gutter) clamp(20px, 3vw, 28px); }
         .sf::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; border-top: 1px solid ${RULE}; }
         .sf a { color: inherit; text-decoration: none; }
         .sf-in { max-width: var(--lens-content-width); margin: 0 auto; }
         .sf-mast { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 18px 0 14px; border-bottom: 1px solid ${RULE}; }
         .sf-name { margin: 0; font-weight: 900; font-size: 26px; line-height: 1; letter-spacing: -.02em; }
         .sf-tag { margin: 5px 0 0; font-family: 'Noto Serif KR', serif; font-size: 12px; color: ${SOFT}; }
-        .sf-soc { display: flex; flex-wrap: wrap; gap: 6px; }
+        .sf-soc { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
         .sf-soc a { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid ${RULE}; border-radius: 3px; color: ${SOFT}; transition: color .15s ease, border-color .15s ease, background .15s ease; }
-        .sf-soc a:hover { color: ${INK}; border-color: ${INK}; background: #ebe9e3; }
+        .sf-soc a:hover { color: ${INK}; border-color: ${INK}; background: var(--color-surface-subtle); }
         .sf-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; padding: 12px 0; border-bottom: 1px solid ${RULE}; }
         .sf-nav-sep { display: inline-block; width: 1px; height: 10px; margin: 0 10px; background: ${RULE}; vertical-align: middle; }
         .sf-nav-sep-lg { display: inline-block; width: 1px; height: 12px; margin: 0 14px; background: ${INK}; vertical-align: middle; opacity: .3; }
@@ -118,6 +119,7 @@ export function SiteFooter() {
             <p className="sf-tag">서울경제신문이 만드는 오늘의 지면</p>
           </div>
           <div className="sf-soc">
+            <ThemeButton />
             {SOCIAL.map((s) => (
               <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} title={s.label}>
                 {s.icon}

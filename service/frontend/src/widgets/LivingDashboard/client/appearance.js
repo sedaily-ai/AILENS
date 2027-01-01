@@ -1,18 +1,6 @@
-import { root } from './scope.js';
 import { $, reducedMotion, scrollBehavior } from './format.js';
-import { icon } from './icons.js';
-import { local, state } from './state.js';
+import { state } from './state.js';
 
-function applyTheme(value, persist = true) {
-  state.theme = value === 'dark' ? 'dark' : 'light';
-  root.host.dataset.theme = state.theme;
-  const dark = state.theme === 'dark';
-  $('themeButton').innerHTML = icon(dark ? 'sun' : 'moon') + (dark ? '라이트 모드' : '다크 모드');
-  const label = dark ? '라이트 테마로 전환' : '다크 테마로 전환';
-  $('themeButton').title = label;
-  $('themeButton').setAttribute('aria-label', label);
-  if (persist) local.set('theme', state.theme);
-}
 function showToast(message) {
   if ($('dialog').open) {
     clearTimeout(state.dialogToastTimer);
@@ -38,4 +26,4 @@ function goTop() {
     behavior: scrollBehavior,
   });
 }
-export { applyTheme, showToast, animateIn, goTop };
+export { showToast, animateIn, goTop };

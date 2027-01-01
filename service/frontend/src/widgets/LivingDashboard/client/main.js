@@ -8,7 +8,7 @@ import { $ } from './format.js';
 import { local, normalizedProfile, normalizedPins, storedConditions, state, account } from './state.js';
 import { recalculate } from './ranking.js';
 import { noticeKey, renderNoticeBadge } from './notices.js';
-import { applyTheme, showToast } from './appearance.js';
+import { showToast } from './appearance.js';
 import { setupStaticUI, updateNavigation, fitHero, renderAgent } from './dashboard.js';
 import { navigate, currentRoute, renderDashboard, rerenderAll, shiftTopic } from './navigation.js';
 import { closeDialog } from './dialog.js';
@@ -171,13 +171,9 @@ listen(window, 'storage', (event) => {
     renderNoticeBadge();
     if (state.dialogMode === 'notices') openNotices(state.noticeFilter);
   }
-  if (event.key === 'mylens-v4-theme') {
-    applyTheme(local.get('theme', 'light'), false);
-  }
   if (event.key === 'mylens-v4-readSignature43') renderAgent();
 });
 setupStaticUI();
-applyTheme(state.theme, false);
 recalculate();
 updateNavigation();
 renderDashboard(false);

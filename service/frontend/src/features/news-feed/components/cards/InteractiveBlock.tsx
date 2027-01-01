@@ -36,7 +36,7 @@ export function InteractiveBlock({ data }: { data: InteractiveBlockData }) {
         margin: '28px 0',
         padding: '20px 22px',
         borderRadius: 16,
-        background: '#f9fafb',
+        background: 'var(--lens-soft, #f9fafb)',
         border: '1px solid #eef0f3',
       }}
     >
@@ -45,14 +45,14 @@ export function InteractiveBlock({ data }: { data: InteractiveBlockData }) {
           margin: '0 0 12px',
           fontSize: 13,
           fontWeight: 700,
-          color: '#6b7280',
+          color: 'var(--color-text-muted)',
           letterSpacing: 0.2,
         }}
       >
         {data.icon ? `${data.icon} ` : ''}
         {data.title ?? (isQuiz ? '퀴즈' : '투표')}
       </p>
-      <p style={{ margin: '0 0 14px', fontSize: 15.5, fontWeight: 600, color: '#111827', lineHeight: 1.55 }}>
+      <p style={{ margin: '0 0 14px', fontSize: 15.5, fontWeight: 600, color: 'var(--color-text-primary)', lineHeight: 1.55 }}>
         {data.question}
       </p>
 

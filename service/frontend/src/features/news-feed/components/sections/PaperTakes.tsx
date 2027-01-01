@@ -77,26 +77,26 @@ export function PaperTakes({ picks }: { picks?: EditorPicks }) {
 export const PAPER_TAKES_CSS = `
 .pt { margin: 0 0 4px; }
 .pt-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 14px; }
-.pt-top h2 { margin: 0; color: #1c1a17; font-size: 20px; font-weight: 750; line-height: 1.35; letter-spacing: -.04em; scroll-margin-top: calc(84px + var(--hdr-mast, 0px)); }
-.pt-top p { margin: 0; color: #58574f; font-size: 14px; letter-spacing: -.025em; word-break: keep-all; }
-.pt-top a { margin-left: auto; padding: 8px 0; color: #194975; font-size: 13px; font-weight: 700; letter-spacing: -.025em; }
+.pt-top h2 { margin: 0; color: var(--lens-ink, #1c1a17); font-size: 20px; font-weight: 750; line-height: 1.35; letter-spacing: -.04em; scroll-margin-top: calc(84px + var(--hdr-mast, 0px)); }
+.pt-top p { margin: 0; color: var(--lens-secondary, #58574f); font-size: 14px; letter-spacing: -.025em; word-break: keep-all; }
+.pt-top a { margin-left: auto; padding: 8px 0; color: var(--lens-link, #194975); font-size: 13px; font-weight: 700; letter-spacing: -.025em; }
 .pt-top a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .pt-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 /* position: 안의 화면 읽기용 글자가 카드 줄 밖으로 새어 화면 폭을 넓히지 않게 가둔다. */
-.pt-cell { position: relative; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid #1c1a1724; border-radius: 12px; }
+.pt-cell { position: relative; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--lens-panel, #fff); border: 1px solid #1c1a1724; border-radius: 12px; }
 .pt-cell a { color: inherit; text-decoration: none; }
 .pt-cell a:focus-visible { outline: 2px solid var(--editor-ink); outline-offset: -3px; border-radius: 12px; }
 .pt-who { display: grid; }
 .pt-who img { display: block; width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 14px; }
 .pt-who b { padding: 0 16px; font-size: 17px; font-weight: 750; line-height: 1.35; letter-spacing: -.03em; }
-.pt-who small { padding: 3px 16px 0; color: var(--editor-ink); font-size: 13px; font-weight: 600; line-height: 1.45; letter-spacing: -.02em; word-break: keep-all; }
-.pt-title { display: block; margin: 12px 16px 0; padding: 12px 0 0; border-top: 1px solid #1c1a171f; color: #58574f !important; font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
-.pt-title em { margin-right: 6px; color: var(--editor-ink); font-style: normal; }
+.pt-who small { padding: 3px 16px 0; color: var(--lens-link, var(--editor-ink)); font-size: 13px; font-weight: 600; line-height: 1.45; letter-spacing: -.02em; word-break: keep-all; }
+.pt-title { display: block; margin: 12px 16px 0; padding: 12px 0 0; border-top: 1px solid #1c1a171f; color: var(--lens-secondary, #58574f) !important; font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
+.pt-title em { margin-right: 6px; color: var(--lens-link, var(--editor-ink)); font-style: normal; }
 .pt-item { display: block; padding: 7px 16px 12px; font: 600 16px/1.62 var(--font-serif, 'Noto Serif KR', serif); letter-spacing: -.035em; word-break: keep-all; overflow-wrap: anywhere; }
 /* 짧은 문장이 없는 날에만 긴 문장이 온다. 그때도 세 줄까지만 보인다. */
 .pt-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .pt-item mark { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--editor-ink) 18%, transparent) 62%); color: inherit; }
-.pt-more { display: flex; align-items: center; justify-content: space-between; min-height: 46px; margin-top: auto; padding: 0 12px 0 16px; border-top: 1px solid #1c1a171f; color: var(--editor-ink) !important; font-size: 13.5px; font-weight: 700; letter-spacing: -.02em; }
+.pt-more { display: flex; align-items: center; justify-content: space-between; min-height: 46px; margin-top: auto; padding: 0 12px 0 16px; border-top: 1px solid #1c1a171f; color: var(--lens-link, var(--editor-ink)) !important; font-size: 13.5px; font-weight: 700; letter-spacing: -.02em; }
 @media (hover: hover) {
   .pt-who:hover b, .pt-title:hover, .pt-item:hover, .pt-more:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 }

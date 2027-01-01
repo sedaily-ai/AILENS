@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link, { useLinkStatus } from 'next/link';
+import { ThemeButton } from '@/shared/ui/theme/ThemeButton';
 import { UserMenu } from '@/features/auth';
 import { prefetchSearchIndex } from '@/shared/lib/search/searchIndex';
 import { CategoryHoverMenu, useCategoryHover } from './CategoryHoverMenu';
@@ -61,7 +62,7 @@ const TAB_BASE =
 // 2026-12-16 시안 B(신문 지면 톤) — 파랑 대신 먹색 글자 + 남색 밑줄(활성), 비활성은 따뜻한 회갈색. 밑줄·구분선은 아래 HEADER_CSS의 .hdr-tab 규칙.
 const TAB_ACTIVE = 'text-[#1c1a17] font-bold hdr-tab-on';
 const TAB_IDLE = 'font-medium text-[#5c554b] hover:text-[#1c1a17]';
-const HEADER_INK = '#1c1a17';
+const HEADER_INK = 'var(--lens-ink, #1c1a17)';
 const HEADER_ACCENT = '#1f3a5f';
 // 모바일 헤더를 쓰는 조건: 폭 1200px 미만(카테고리 9개와 400px 검색창이 나란히 안 들어감) 또는 터치 기기(호버 메뉴를 못 씀).
 // CSS 모듈은 이 상수를 못 읽으므로 HeaderSearch.module.css·CategoryHoverMenu.module.css에도 같은 조건이 적혀 있다. 함께 고친다.
@@ -374,7 +375,7 @@ function MobileDrawer({
           right: 0,
           height: '100%',
           width: 'min(75vw, 320px)',
-          background: '#fff',
+          background: 'var(--color-bg)',
           boxShadow: '-12px 0 40px -16px rgba(0,0,0,0.25)',
           display: 'flex',
           flexDirection: 'column',
@@ -395,8 +396,9 @@ function MobileDrawer({
           </button>
         </div>
         {/* 로그인. 데스크톱은 헤더 우측 UserMenu가 상시 보이지만 모바일은 그 자리가 숨겨져(hdr-when-wide) 있으므로, 드로어 최상단에 같은 UserMenu를 재사용한다. */}
-        <div className="px-5 py-3 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
           <UserMenu />
+          <ThemeButton />
         </div>
         <nav className="flex-1 overflow-y-auto p-3 flex flex-col gap-1">
           {tabs.map((tab, i) => {
@@ -465,6 +467,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
       <div className="hdr-mast">
         <LensMast intro={intro} />
         <div className="hdr-content hdr-tools hdr-when-wide">
+          <ThemeButton compact />
           <HeaderSearch />
           {/* 로그인 / 사용자 메뉴 — 미로그인 시 '로그인' 버튼, 로그인 시 드롭다운 */}
           <div className="hdr-user hdr-when-wide items-center">

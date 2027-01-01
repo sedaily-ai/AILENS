@@ -1,5 +1,6 @@
 'use client';
 
+import { syncTheme } from '@/shared/ui/theme/theme';
 import { useEffect, useRef, useState } from 'react';
 
 async function getLive(signal: AbortSignal) {
@@ -16,6 +17,7 @@ export function LivingDashboard() {
   useEffect(() => {
     const container = host.current!;
     const controller = new AbortController();
+    const stopThemeSync = syncTheme(container);
     const { signal } = controller;
     const root = container.shadowRoot ?? container.attachShadow({ mode: 'open' });
     const scope = window as Window & { __MYLENS_LIVE__?: unknown };
@@ -37,6 +39,7 @@ export function LivingDashboard() {
       setStatus('error');
     });
     return () => {
+      stopThemeSync();
       controller.abort();
       delete scope.__MYLENS_LIVE__;
     };

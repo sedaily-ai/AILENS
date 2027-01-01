@@ -50,7 +50,7 @@ function CardMeta({ item }: { item: ArchiveItem }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
       {item.category && (
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>{item.category}</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lens-secondary, #374151)' }}>{item.category}</span>
       )}
       <span style={{ fontSize: 12, color: '#9ca3af' }}>{dateTimeLabel(item)}</span>
     </div>
@@ -85,7 +85,7 @@ export function ArticleGridCard({ item }: { item: ArchiveItem }) {
           style={{
             marginTop: 5,
             fontSize: 12.5,
-            color: '#6b7280',
+            color: 'var(--lens-muted, #6b7280)',
             lineHeight: 1.55,
             display: '-webkit-box',
             WebkitLineClamp: 2,
@@ -126,7 +126,7 @@ export function ArticleHeroCard({ item }: { item: ArchiveItem }) {
             style={{
               marginTop: 10,
               fontSize: 14.5,
-              color: '#6b7280',
+              color: 'var(--lens-muted, #6b7280)',
               lineHeight: 1.65,
               display: '-webkit-box',
               WebkitLineClamp: 2,

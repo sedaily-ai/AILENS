@@ -57,7 +57,7 @@ const LOOKS: Record<LookKey, { label: string; paper?: Partial<PaperColors>; tune
   },
   real: {
     label: '실사형 — 실제 종이 지면(e-Paper)처럼: 흰 신문 용지, 굵은 고딕 제목, 작고 촘촘한 본문, 컬러 사진',
-    paper: { bg: '#fbfaf6', edge: '#d9d7d0', ink: '#111111', inkSoft: '#262626', meta: '#666666', rule: '#111111', hair: '#b9b9b9', accent: '#111111', brand: '#1a5fb4', photoBg: '#dddddd' },
+    paper: { bg: 'var(--lens-panel, #fbfaf6)', edge: '#d9d7d0', ink: 'var(--lens-ink, #111111)', inkSoft: 'var(--lens-ink, #262626)', meta: 'var(--lens-muted, #666666)', rule: 'var(--lens-ink, #111111)', hair: 'var(--lens-rule, #b9b9b9)', accent: 'var(--lens-ink, #111111)', brand: 'var(--lens-link, #1a5fb4)', photoBg: '#dddddd' },
     tune: { grain: 0.38, fold: 0, age: 0.05, ink: 0.2, gray: 0, sepia: 0, contrast: 1.02, dot: 0 },
     css: (P) => `
       .lz-np-title { font-family: inherit; font-weight: 900; letter-spacing: -.02em; font-size: clamp(40px, 5.6vw, 64px); }
