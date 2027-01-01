@@ -1,13 +1,8 @@
 'use client';
 
+import { takeLivingLive } from '@/shared/lib/cache/livingLive';
 import { syncTheme } from '@/shared/ui/theme/theme';
 import { useEffect, useRef, useState } from 'react';
-
-async function getLive(signal: AbortSignal) {
-  const response = await fetch('/mylens/data/live', { signal, credentials: 'omit' });
-  if (!response.ok) throw new Error('생활경제 자료 응답 오류');
-  return response.json();
-}
 
 export function LivingDashboard() {
   const host = useRef<HTMLDivElement>(null);
@@ -23,7 +18,7 @@ export function LivingDashboard() {
     const scope = window as Window & { __MYLENS_LIVE__?: unknown };
     // 화면 코드와 공개 자료는 동시에 가져온다. 계정 정보는 진입 후 별도 조회한다.
     Promise.all([
-      getLive(signal),
+      takeLivingLive(signal),
       import('./dashboard.generated'),
       import('@/features/living-economy/cards/index.js'),
     ]).then(([live, dashboard]) => {
@@ -47,7 +42,13 @@ export function LivingDashboard() {
 
   return (
     <div id="main-content" tabIndex={-1} className="min-h-[65vh] focus:not-focus-visible:outline-none focus-visible:-outline-offset-2">
-      {status === 'loading' && <p role="status" className="py-16 text-center">생활경제 지표를 불러오는 중입니다.</p>}
+      {status !== 'ready' && (
+        <div className="px-5 pt-12 text-center">
+          <h1 className="text-2xl font-bold">MY LENS 생활경제</h1>
+          <p className="mt-3">오늘의 브리핑에서 대출 금리와 환율, 동네 기름값을 확인하고 경제 달력에서 주요 일정을 살펴보세요.</p>
+          {status === 'loading' && <p role="status" className="mt-6 text-sm">생활경제 지표를 불러오는 중입니다.</p>}
+        </div>
+      )}
       {status === 'error' && (
         <div role="alert" className="py-16 text-center">
           <p>생활경제 자료를 불러오지 못했습니다.</p>

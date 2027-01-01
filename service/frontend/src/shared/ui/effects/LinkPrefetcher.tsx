@@ -1,5 +1,7 @@
 'use client';
 
+import { prepareLivingLive } from '@/shared/lib/cache/livingLive';
+import { LIVING_HOME } from '@/shared/constants/living';
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 // Next 16의 router.prefetch 옵션 타입. Next 업그레이드 시 전체 미리 받기 동작도 함께 점검한다.
@@ -52,11 +54,17 @@ export function LinkPrefetcher() {
     let hoverTimer: number | undefined;
     const prefetch = (a: HTMLAnchorElement | null) => {
       const href = internalHref(a);
-      if (!href || seen.has(href)) return;
+      if (!href) return;
+      // Next가 미리 받는 화면 데이터에 클라이언트에서 요청하는 생활경제 JSON은 포함되지 않는다.
+      if (href.split('?')[0] === LIVING_HOME) prepareLivingLive();
+      if (seen.has(href)) return;
       seen.add(href);
       router.prefetch(href);
     };
-    const onDown = (e: Event) => prefetch((e.target as HTMLElement | null)?.closest?.('a') ?? null);
+    const onDown = (e: Event) => {
+      window.clearTimeout(hoverTimer);
+      prefetch((e.target as HTMLElement | null)?.closest?.('a') ?? null);
+    };
     const onOver = (e: MouseEvent) => {
       const a = (e.target as HTMLElement | null)?.closest?.('a') ?? null;
       window.clearTimeout(hoverTimer);

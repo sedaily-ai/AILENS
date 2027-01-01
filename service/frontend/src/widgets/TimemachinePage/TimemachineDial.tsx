@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
+import { preload } from 'react-dom';
 import { ChevronDown, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Hand, ZoomIn, X } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
@@ -115,7 +116,10 @@ export function TimemachineDial() {
   const articleUrl = source?.articleId ? frontArticleHref({ news_id: source.articleId, original_link: '' }) : null;
   const era = annual ? year : eraOf(year);
   const print = annual || era === 1960;
-  const artwork = `url(${sceneImage(era)})`;
+  const image = sceneImage(era);
+  // 첫 시대 풍경은 CSS 배경이라 HTML 스캐너가 발견하지 못한다.
+  if (index === 0) preload(image, { as: 'image' });
+  const artwork = `url(${image})`;
   const markReady = useCallback((day: string, src?: string) => {
     setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
     if (src) setLoadedSrc(prev => prev[day] === src ? prev : { ...prev, [day]: src });
@@ -442,6 +446,7 @@ export function TimemachineDial() {
 
   return (
     <main id="main-content" className={s.root}>
+      <h1 className="sr-only">타임머신 · 날짜별 서울경제 신문 1면 찾기</h1>
       <MemoryNav current="maker" />
 
       <section id="dial" className={s.dial} aria-label="연도 다이얼">

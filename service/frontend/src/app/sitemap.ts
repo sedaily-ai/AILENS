@@ -42,7 +42,8 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
   { path: '/lens',         priority: 0.7, changeFrequency: 'daily',   lastModified: '2026-11-18' }, // 오늘의 이슈, 4가지 시선 목록
   { path: '/games',        priority: 0.5, changeFrequency: 'monthly', lastModified: '2026-10-05' },
   { path: '/mylens/yellowtail', priority: 0.6, changeFrequency: 'daily', lastModified: '2026-12-30' },
-  { path: '/mylens', priority: 0.8, changeFrequency: 'daily', lastModified: '2026-12-30' },
+  { path: '/timemachine', priority: 0.8, changeFrequency: 'weekly', lastModified: '2027-01-01' },
+  { path: '/mylens', priority: 0.8, changeFrequency: 'daily', lastModified: '2027-01-01' },
   { path: '/words',        priority: 0.6, changeFrequency: 'daily',   lastModified: '2026-11-18' }, // 단어장 — 레터 키워드 기반, 매일 갱신
   // 서비스 소개 랜딩이며 푸터 링크 대상이므로 색인 대상이다.
   { path: '/onboarding',   priority: 0.4, changeFrequency: 'daily',   lastModified: '2026-10-13' },
