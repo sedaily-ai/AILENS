@@ -2,7 +2,7 @@ import { PAPER_SECTION_VALUES, type CmsLens } from '@/shared/lib/api/cmsPostsApi
 import { pickLensPostsForHome } from './homeFeedTrim';
 
 /** 신문이 없는 날의 홈. day = 화면에 보일 날짜, paper = 가장 최근 지면 날짜, fresh = 종합 면이 그날 새로 나온 일반 기사인지. */
-export type RestDay = { day: string; paper: string; fresh: boolean };
+export type RestDay = { online?: import('./onlineHeadlines').OnlineHeadline[]; day: string; paper: string; fresh: boolean };
 
 const DAY = 86400000;
 const PER_SECTION = 4;

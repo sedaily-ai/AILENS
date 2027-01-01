@@ -1,3 +1,6 @@
+import { fetchDayArticles } from '@/shared/lib/api/timelineApi';
+import { onlineHeadlines } from '@/shared/lib/content/onlineHeadlines';
+import { kstTodayStr } from '@/shared/lib/date/date';
 import { fetchHomeLiving } from '@/features/living-economy/server/feeds';
 import { FeedPage } from "@/widgets/FeedPage";
 import { fetchLensPosts, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
@@ -91,9 +94,14 @@ export default async function HomePage() {
   // 지면 탭 4개가 쓰는 최대 16건만 보낸다(homeFeedTrim.ts 참조).
   // 신문이 없는 날은 최근 지면에서 다시 고른다(homeEdition.ts).
   const edition = homeEdition(initialLensPosts);
-  const [lensPreviewPosts, editorPicks] = await Promise.all([
+  const today = kstTodayStr();
+  const lastPaper = initialLensPosts.filter(p => p.paper_section).reduce((last, p) => p.date > last ? p.date : last, '');
+  const [lensPreviewPosts, editorPicks, online] = await Promise.all([
     withLetterLead(toLensPreviewSummaries(edition.posts), { brief: true }),
     loadEditorPicks(initialLensPosts),
+    lastPaper && lastPaper < today && !initialLensPosts.some(p => p.date === today)
+      ? fetchDayArticles(today).then(rows => onlineHeadlines(rows, today))
+      : [],
   ]);
 
   return (
@@ -102,7 +110,7 @@ export default async function HomePage() {
       initialLensPosts={lensPreviewPosts}
       initialArchiveItems={initialArchiveItems}
       dayCards={dayCards}
-      restDay={edition.rest}
+      restDay={online.length ? { day: today, paper: lastPaper, fresh: false, online } : edition.rest}
       latest={buildLatestItems(initialLensPosts, 5)}
       editorPicks={editorPicks}
     />
