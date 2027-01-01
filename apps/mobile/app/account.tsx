@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../src/ui/Text';
 import { Stack, useRouter } from 'expo-router';
-import { BookOpenText, Headphones, ImageSquare, VideoCamera, BookmarkSimple, Bell, CaretRight, ChatCircleDots, ClockCounterClockwise, FileText, GameController, Globe, LockKey, ShieldCheck, Sparkle, User } from '../src/ui/icons';
+import { BookOpenText, Headphones, ImageSquare, VideoCamera, BookmarkSimple, Bell, CaretRight, ChatCircleDots, ClockCounterClockwise, FileText, Globe, LockKey, ShieldCheck, Sparkle, User } from '../src/ui/icons';
 import { useAuth } from '../src/auth/AuthContext';
 import { bookmarks, history } from '../src/features/mylens/stores';
 import { useListStore } from '../src/features/mylens/listStore';
@@ -106,7 +106,6 @@ export default function AccountScreen() {
 
         <Text style={styles.groupTitle}>더 보기</Text>
         <View style={styles.group}>
-          <Row icon={GameController} tone="ink" label="게임" onPress={() => router.push('/games')} />
           <Row icon={Sparkle} tone="ink" label="서비스 소개" onPress={() => router.push({ pathname: '/info/[page]', params: { page: 'about' } })} />
           <Row icon={ChatCircleDots} tone="ink" label="문의하기" onPress={() => router.push({ pathname: '/info/[page]', params: { page: 'contact' } })} />
           <Row icon={FileText} tone="ink" label="이용약관" onPress={() => router.push({ pathname: '/info/[page]', params: { page: 'terms' } })} />

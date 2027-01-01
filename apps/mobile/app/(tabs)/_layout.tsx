@@ -11,7 +11,7 @@ const icon = (Icon: PhosphorIcon) => ({ focused, color }: { focused: boolean; co
   </View>
 );
 
-// 하단 탭 3개: 홈 / 발견 / 나의 LENS. 듣기는 탭이 아니라 홈·발견에서 들어가는 화면이다(오디오는 어디서든 미니 플레이어가 이어 준다). 4번째 자리는 에이전트 "물어보기"가 생기면 채운다. 햄버거 메뉴는 없다.
+// 하단 탭 3개: 홈 / 발견 / 보관함. 듣기는 탭이 아니라 홈·발견에서 들어가는 화면이다(오디오는 어디서든 미니 플레이어가 이어 준다). 4번째 자리는 에이전트 "물어보기"가 생기면 채운다. 햄버거 메뉴는 없다.
 // 각 화면이 자기 상단바(AppHeader)를 그리므로 탭 기본 헤더는 끈다.
 export default function TabsLayout() {
   return (
@@ -26,7 +26,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: '홈', tabBarIcon: icon(House) }} />
       <Tabs.Screen name="discover" options={{ title: '발견', tabBarIcon: icon(Compass) }} />
-      <Tabs.Screen name="me" options={{ title: '나의 LENS', tabBarIcon: icon(BookmarkSimple) }} />
+      <Tabs.Screen name="me" options={{ title: '보관함', tabBarIcon: icon(BookmarkSimple) }} />
     </Tabs>
   );
 }

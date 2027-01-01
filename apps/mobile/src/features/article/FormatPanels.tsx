@@ -10,14 +10,6 @@ import { accent, colors } from '../../theme';
 import { usePlayer, type PodcastTrack } from '../player/PlayerContext';
 import { LetterBody } from './LetterBody';
 
-/** 4가지 형식 탭 정의 — 웹 lensPerspectives 의 순서·이름(읽기/웹툰/듣기/영상)과 같다. label 은 API 의 형식 이름. */
-export const FORMATS = [
-  { label: '레터', key: 'letter' as const, name: '읽기', icon: 'book-outline' as const },
-  { label: '웹툰', key: 'webtoon' as const, name: '웹툰', icon: 'images-outline' as const },
-  { label: '팟캐스트', key: 'podcast' as const, name: '팟캐스트', icon: 'headset-outline' as const },
-  { label: '영상', key: 'video' as const, name: '영상', icon: 'videocam-outline' as const },
-];
-
 /** 준비 중 안내 — 해당 형식의 실제 미디어가 아직 없을 때 대본이라도 보여 준다. */
 function Note({ children }: { children: string }) {
   return <Text style={styles.note}>{children}</Text>;

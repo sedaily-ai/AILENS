@@ -1,3 +1,4 @@
+import { displayCategoryLabel } from '@ailens/domain';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Link } from 'expo-router';
 import { Text } from '../ui/Text';
@@ -12,7 +13,7 @@ export function NewsRow({ item, divider }: { item: FeedItem; divider?: boolean }
       <Pressable style={StyleSheet.flatten([styles.row, divider && styles.divider])} accessibilityRole="link">
         <View style={styles.text}>
           <View style={styles.metaRow}>
-            {item.category ? <Text style={styles.cat}>{item.category}</Text> : null}
+            {item.category ? <Text style={styles.cat}>{displayCategoryLabel(item.category)}</Text> : null}
             <Text style={styles.time}>{relativeTime(item.publishedAt, item.date)}</Text>
           </View>
           <Text style={styles.title} numberOfLines={2}>{item.title}</Text>

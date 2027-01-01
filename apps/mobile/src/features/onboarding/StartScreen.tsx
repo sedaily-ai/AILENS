@@ -6,7 +6,7 @@ import { Stack, useRouter } from 'expo-router';
 import { GLANCES, MOMENTS, PERSONAS, euro, resolveFormat, resultTitle, type Glance, type Moment } from '@ailens/domain';
 import { listPosts, type LensPost } from '@ailens/api-client';
 import { accent, colors } from '../../theme';
-import { FORMATS } from '../article/FormatPanels';
+import { FORMATS } from '../article/formats';
 import { pickPaperSection } from '../home/model';
 import { markOnboardingCompleted, saveFormat } from './prefs';
 

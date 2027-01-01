@@ -34,7 +34,7 @@ export function WebPage({ path, javaScript = true }: { path: string; javaScript?
         onError={() => setFailed(true)}
         onHttpError={(e) => e.nativeEvent.statusCode >= 500 && setFailed(true)}
         onShouldStartLoadWithRequest={(req) => {
-          if (req.url.startsWith(SITE) || req.url.startsWith('about:') || req.url.startsWith('data:')) return true;
+          if (req.url === SITE || req.url.startsWith(SITE + '/') || req.url.startsWith('about:') || req.url.startsWith('data:')) return true;
           // 다른 도메인(외부 링크)은 앱 밖에서 연다.
           if (/^https?:/.test(req.url)) void Linking.openURL(req.url);
           return false;

@@ -20,7 +20,7 @@ type Tab = 'drawer' | 'saved' | 'read';
 const TABS: Array<[Tab, string]> = [['drawer', '내 서랍'], ['saved', '저장한 글'], ['read', '읽은 글']];
 
 /**
- * 나의 LENS — 웹 /my-lens 대응(앱 판). 로그인 필수.
+ * 보관함 — 웹 /my-lens 대응(앱 판). 로그인 필수.
  *  · 내 서랍: 담은 문장(서버 저장, 검색·삭제·공유·원문)
  *  · 저장한 글 / 읽은 글: 이 기기에 저장(웹도 브라우저 범위 — 계정 동기화는 백엔드 연동 후)
  *  · 관심 분야: 고른 분야의 최신 글
@@ -36,7 +36,7 @@ export function MyLensScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <AppHeader title="나의 LENS" settings />
+      <AppHeader title="보관함" settings />
       {state.status === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator color="#2563eb" />
@@ -44,7 +44,7 @@ export function MyLensScreen() {
       ) : state.status === 'signedOut' ? (
         <View style={styles.center}>
           <BookmarkSimple size={44} color={colors.textFaint} weight="duotone" />
-          <Text style={styles.h1}>나의 LENS</Text>
+          <Text style={styles.h1}>보관함</Text>
           <Text style={styles.note}>로그인하면 담은 문장과 저장한 글,{'\n'}관심 분야를 한곳에서 볼 수 있어요.</Text>
           <Pressable style={styles.cta} onPress={() => router.push('/login')} accessibilityRole="button">
             <Text style={styles.ctaText}>로그인 · 회원가입</Text>

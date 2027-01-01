@@ -1,3 +1,4 @@
+import { articleFormats } from '../src/features/article/formats.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildQA } from '../src/features/home/questions.ts';
@@ -43,4 +44,15 @@ test('기사에 없는 형식을 건너뛰어도 후속 질문 링크는 원래 
   });
   assert.deepEqual(qa.followUps.map(f => f.index), [1, 3]);
   assert.equal(qa.followUps[0].text, '그림으로 볼까요?');
+});
+
+test('홈 형식은 없는 탭을 건너뛰고 상세 화면의 번호를 유지한다', () => {
+  const buttons = articleFormats([{ label: '영상' }, { label: '레터' }, { label: '웹툰', images: [{}] }]);
+  assert.deepEqual(buttons.map(({ index, name }) => [index, name]), [[0, '읽기'], [1, '카드뉴스'], [3, '영상']]);
+});
+
+test('목록에 컷 수가 빠진 경우와 기존 여러 컷 웹툰을 구분한다', () => {
+  assert.equal(articleFormats([{ label: '웹툰' }])[0].name, '카드·웹툰');
+  assert.equal(articleFormats([{ label: '웹툰', images: [{}, {}] }])[0].name, '웹툰');
+  assert.deepEqual(articleFormats([]), []);
 });

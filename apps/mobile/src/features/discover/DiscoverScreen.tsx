@@ -10,7 +10,6 @@ import { CategorySection } from '../home/sections/CategorySection';
 import { LettersSection } from '../home/sections/LettersSection';
 import { VideoSection, WebtoonSection } from '../home/sections/MediaRails';
 import { useHomeData, type HomeData } from '../home/useHomeData';
-import { GamesCard } from '../home/sections/GamesCard';
 import { LatestSection } from '../home/sections/LatestSection';
 
 type Section = { key: string; render: () => React.ReactElement | null };
@@ -24,14 +23,13 @@ function buildSections(data: HomeData): Section[] {
   const cat = (from: number, to: number): Section[] =>
     groups.slice(from, to).map((g) => ({ key: `cat-${g.category.slug}`, render: () => <CategorySection group={g} /> }));
   return [
-    { key: 'latest', render: () => <LatestSection items={data.latest.slice(0, 5)} title="방금 올라온 소식" /> },
+    { key: 'latest', render: () => <LatestSection items={data.latest.slice(0, 5)} title="최신 기사" /> },
     ...cat(0, 4),
     { key: 'webtoon', render: () => <WebtoonSection items={data.webtoons} /> },
     { key: 'video', render: () => <VideoSection items={data.videos} /> },
     ...cat(4, 6),
     { key: 'letters', render: () => <LettersSection items={data.issueLetters} /> },
     ...cat(6, 9),
-    { key: 'games', render: () => <GamesCard /> },
   ];
 }
 

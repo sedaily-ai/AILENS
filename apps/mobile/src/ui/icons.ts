@@ -10,7 +10,6 @@ export { GearSix } from 'phosphor-react-native/src/icons/GearSix';
 export { User } from 'phosphor-react-native/src/icons/User';
 export { LockKey } from 'phosphor-react-native/src/icons/LockKey';
 export { Bell } from 'phosphor-react-native/src/icons/Bell';
-export { GameController } from 'phosphor-react-native/src/icons/GameController';
 export { Sparkle } from 'phosphor-react-native/src/icons/Sparkle';
 export { ChatCircleDots } from 'phosphor-react-native/src/icons/ChatCircleDots';
 export { FileText } from 'phosphor-react-native/src/icons/FileText';

@@ -11,8 +11,9 @@ import { AsyncView } from '../../components/AsyncView';
 import { kstDateTime, visualFormat } from '../../lib/format';
 import { colors } from '../../theme';
 import { FONT_SCALES, useFontScale } from './FontScale';
-import { FormatPanel, FORMATS } from './FormatPanels';
-import { ArticleHeader, ArticlePhoto, coreSummary, FormatPicker, Rule, SummaryCard, type PickerTab } from './ArticleParts';
+import { FormatPanel } from './FormatPanels';
+import { FORMATS } from './formats';
+import { ArticleHeader, ArticlePhoto, FormatPicker, type PickerTab } from './ArticleParts';
 import { LetterArticle } from './LetterArticle';
 import { useArticle, type Article } from './useArticle';
 import { ChapterContext } from './chapterContext';
@@ -163,11 +164,9 @@ function LensArticle({ lens, scale, onSaveText, formatParam, onToc }: { lens: Le
   return (
     <View>
       <ArticleHeader lens={lens} scale={scale} />
-      <ArticlePhoto lens={lens} />
-      <SummaryCard bullets={coreSummary(lens)} scale={scale} />
+      {!tabs.length && <ArticlePhoto lens={lens} />}
       {tabs.length > 0 ? (
-        <View style={{ marginTop: 32 }}>
-          <Rule />
+        <View style={{ marginTop: 6 }}>
           <View style={{ marginTop: 10 }}>
             <FormatPicker tabs={picker} active={Math.min(active, tabs.length - 1)} onSelect={setActive} />
           </View>
@@ -177,7 +176,8 @@ function LensArticle({ lens, scale, onSaveText, formatParam, onToc }: { lens: Le
               <Text style={styles.tocText}>목차 {letterChapters(current.item!.paragraphs).length}개 구간</Text>
             </Pressable>
           ) : null}
-          <View style={{ marginTop: 28 }}>
+          <View style={{ marginTop: 20 }}>
+            {current.key === 'letter' && <ArticlePhoto lens={lens} />}
             <FormatPanel key={current.label} lens={lens} item={current.item!} scale={scale} onSaveText={onSaveText} />
           </View>
         </View>

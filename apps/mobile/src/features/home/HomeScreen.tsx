@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,9 +6,8 @@ import { AppHeader } from '../../components/AppHeader';
 import { MiniPlayer } from '../../components/MiniPlayer';
 import { colors, surface } from '../../theme';
 import { useHomeData, type HomeData } from './useHomeData';
-import { LatestSection } from './sections/LatestSection';
+import { FrontPage, ServiceLinks } from './sections/FrontPage';
 import { PaperHero } from './sections/PaperHero';
-import { TimeMachineCard } from './sections/TimeMachineCard';
 import { EditorChat } from './sections/EditorChat';
 import { EditorPicker } from './sections/EditorPicker';
 import { FormatCarousel } from './sections/FormatCarousel';
@@ -27,12 +25,6 @@ import { PICK_COUNT, useBriefingPrefs } from './briefingPrefs';
 import { bookmarks, history } from '../mylens/stores';
 import { useListStore } from '../mylens/listStore';
 
-const LATEST_COUNT = 3;
-
-/**
- * 홈은 "오늘 내 몫을 끝내는 곳"이다: 오늘의 브리핑(인사 · 진행 · 이번 주) → 오늘 챙길 3가지 → 오늘의 지면 → 최신 뉴스 → 그날로 떠나요.
- * 카테고리 섹션·웹툰·영상·레터는 "발견" 탭(src/features/discover)에 있다.
- */
 type Section = { key: string; render: () => React.ReactElement | null };
 
 interface Ctx {
@@ -76,8 +68,6 @@ function buildSections(data: HomeData, c: Ctx): Section[] {
     { key: 'continues', render: () => (c.continues.length > 0 ? <Block title="이어서 볼까요?"><Continues items={c.continues} /></Block> : null) },
     { key: 'formats', render: () => <Block title="지금은 이렇게 볼까요?"><FormatCarousel podcastId={data.lens.find(post => post.lenses?.some(item => item.label === '팟캐스트'))?.id} situation={c.prefs.situation} /></Block> },
     { key: 'paper', render: () => <PaperHero lens={data.lens} compact /> },
-    { key: 'latest', render: () => <Block title="방금 올라온 소식" right={<Link href="/discover" asChild><Pressable hitSlop={8} accessibilityRole="link"><Text style={styles.more}>더 보기</Text></Pressable></Link>}><LatestSection items={data.latest.slice(0, LATEST_COUNT)} /></Block> },
-    { key: 'timemachine', render: () => <Block><TimeMachineCard /></Block> },
   ];
 }
 
@@ -93,8 +83,10 @@ export function HomeScreen() {
   const [interestsOpen, setInterestsOpen] = useState(false);
   const myEditor = useMyEditor(interests);
   const listRef = useRef<FlatList<{ key: string; render: () => React.ReactElement | null }>>(null);
-  // 질문을 열면 그 질문이 상단바 바로 아래에 오도록 스크롤한다(풀이가 길어도 맨 위부터 읽게). 목록 위 여백(16) + 카드 안 위치.
-  const scrollToChat = (yInCard: number) => listRef.current?.scrollToOffset({ offset: Math.max(0, 16 + yInCard - 8), animated: true });
+  const frontHeight = useRef(0);
+  const scrollToChat = (yInCard: number) => listRef.current?.scrollToOffset({
+    offset: frontHeight.current + yInCard, animated: true,
+  });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // 이미 읽은 기사는 질문 후보에서 뒤로 밀린다(읽을수록 질문이 새로워진다).
@@ -108,6 +100,7 @@ export function HomeScreen() {
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <AppHeader />
+      <ServiceLinks />
       <View style={styles.body}>
         {state.status === 'loading' ? (
           <View style={styles.center}>
@@ -123,6 +116,11 @@ export function HomeScreen() {
         ) : (
           <FlatList
             ref={listRef}
+            ListHeaderComponent={
+              <View style={styles.front} onLayout={event => { frontHeight.current = event.nativeEvent.layout.height; }}>
+                <FrontPage data={state.data} />
+              </View>
+            }
             data={buildSections(state.data, { progress, prefs, interests, myEditor, readIds, continues, interestItems: interestState.items, openInterests: () => setInterestsOpen(true), openPicker: () => setPickerOpen(true), openSettings: () => setSettingsOpen(true), scrollToChat })}
             keyExtractor={(s) => s.key}
             renderItem={({ item }) => item.render()}
@@ -148,9 +146,10 @@ function Divider() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: surface.page },
-  body: { flex: 1 },
-  list: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32 },
+  root: { flex: 1, backgroundColor: colors.bg },
+  body: { flex: 1, backgroundColor: surface.page },
+  list: { paddingHorizontal: 16, paddingBottom: 32 },
+  front: { marginHorizontal: -16, paddingBottom: 16 },
   divider: { height: 16 },
   more: { fontSize: 13.5, fontWeight: '700', color: colors.textMuted },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },

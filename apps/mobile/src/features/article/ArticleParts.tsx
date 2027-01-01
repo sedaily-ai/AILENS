@@ -1,29 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Pressable, StyleSheet, View } from 'react-native';
-import { Image } from 'react-native';
+import { Animated, Easing, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { displayCategoryLabel, categoryForDataLabel, displayHeadline } from '@ailens/domain';
 import type { LensPost } from '@ailens/api-client';
 import { kstDateTime } from '../../lib/format';
-import { READING_ACCENT, formatColors } from '../../theme';
-import { FONT, Text } from '../../ui/Text';
+import { formatColors } from '../../theme';
+import { Text } from '../../ui/Text';
 import { RichText } from './RichText';
-import { Blob, HandLine } from '../../ui/Hand';
 
-const ACCENT_BLUE = '#3b82f6'; // 웹 LENS_ACCENT(배지)
-
-/** 사진처럼 종이 위에 놓인 듯한 3겹 그림자(웹 PHOTO_SHADOW 근사). */
-const photoShadow = { shadowColor: '#111827', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.14, shadowRadius: 16, elevation: 5 } as const;
-
-/** 한 줄 손맛 구분선(웹 .rule 의 손으로 그은 획 근사). */
-export function Rule() {
-  return <HandLine style={styles.rule} />;
-}
-
-/** 기사 머리 — 카테고리 아이브로우(+4가지 시선 배지) → 세리프 헤드라인 → 리드 → 바이라인. 웹 LensViewClient 의 .lw 머리와 같은 순서·크기. */
+/** 기사 제목과 요약은 형식을 전환해도 유지한다. */
 export function ArticleHeader({ lens, scale }: { lens: LensPost; scale: number }) {
   const cat = lens.category ? displayCategoryLabel(lens.category) : null;
+  const source = lens.source_url;
+  const summary = lens.context?.trim() || lens.lenses?.find(item => item.label === '레터')?.bullets?.[0];
   return (
     <View>
       <View style={styles.eyebrowRow}>
@@ -36,78 +26,31 @@ export function ArticleHeader({ lens, scale }: { lens: LensPost; scale: number }
             <Text style={styles.eyebrow}>{cat}</Text>
           )
         ) : null}
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>4가지 시선</Text>
-        </View>
+        <Text style={styles.date}>{kstDateTime(lens.published_at, lens.date)}</Text>
       </View>
       <Text style={styles.h1}>{displayHeadline(lens.headline)}</Text>
-      {lens.context ? (
-        <RichText text={lens.context} style={[styles.lede, { fontSize: 18 * scale, lineHeight: 18 * scale * 1.65 }]} />
-      ) : null}
-      <Text style={styles.byline}>
-        <Text style={styles.bylineStrong}>AI LENS 편집팀</Text>
-        {' · 입력 '}
-        {kstDateTime(lens.published_at, lens.date)}
-      </Text>
-      <Rule />
+      <View style={styles.sum}>
+        <View style={styles.sumHead}>
+          <Text style={styles.sumTitle}>{summary ? 'LENS 요약' : 'AI LENS 편집팀'}</Text>
+          {source && (
+            <Pressable onPress={() => void Linking.openURL(source)} accessibilityRole="link" hitSlop={8}>
+              <Text style={styles.lnk}>기사 원문 보기 ↗</Text>
+            </Pressable>
+          )}
+        </View>
+        {!!summary && <RichText text={summary} numbers style={[styles.sumText, { fontSize: 16 * scale, lineHeight: 25 * scale }]} />}
+      </View>
     </View>
   );
 }
 
-/** 대표 사진 + 캡션 줄(출처·원문 링크). 웹: 16:9, radius 16, 3겹 그림자, 캡션 11.5px #9ca3af. */
 export function ArticlePhoto({ lens }: { lens: LensPost }) {
-  const photo = lens.photo_image_url;
-  const source = lens.source_url;
-  const link = source ? (
-    <Pressable onPress={() => void Linking.openURL(source)} accessibilityRole="link" hitSlop={8}>
-      <Text style={styles.lnk}>기사 원문 보기 ↗</Text>
-    </Pressable>
-  ) : null;
-  if (!photo) return link ? <View style={{ alignItems: 'flex-end', marginTop: 12 }}>{link}</View> : null;
+  if (!lens.photo_image_url) return null;
   return (
-    <View style={{ marginTop: 20 }}>
-      <View style={[styles.photo, photoShadow]}>
-        <Image source={{ uri: photo }} style={styles.photoImg} resizeMode="cover" accessibilityLabel={displayHeadline(lens.headline)} />
-      </View>
-      <View style={styles.capRow}>
-        <Text style={styles.cap}>사진 · 서울경제</Text>
-        {link}
-      </View>
+    <View style={styles.photo}>
+      <Image source={{ uri: lens.photo_image_url }} style={styles.photoImg} resizeMode="contain" accessibilityLabel={displayHeadline(lens.headline)} />
+      <Text style={styles.cap}>사진 · 서울경제</Text>
     </View>
-  );
-}
-
-/** 30초 핵심 — 레터 → 팟캐스트 → 영상 → 웹툰 순으로 불릿이 있는 첫 형식에서 최대 4건(웹 coreSummaryBullets). */
-export function coreSummary(lens: LensPost): string[] {
-  for (const label of ['레터', '팟캐스트', '영상', '웹툰']) {
-    const bullets = lens.lenses?.find((l) => l.label === label)?.bullets?.filter((b) => b && b.trim());
-    if (bullets && bullets.length > 0) return bullets.slice(0, 4);
-  }
-  return [];
-}
-
-export function SummaryCard({ bullets, scale }: { bullets: string[]; scale: number }) {
-  if (bullets.length === 0) return null;
-  return (
-    <Blob fill="#f6f7f9" radii={{ h: [26, 22, 28, 20], v: [22, 27, 20, 26] }} style={styles.sum}>
-      <View style={styles.sumHead}>
-        <Ionicons name="stopwatch-outline" size={22} color={READING_ACCENT} />
-        <Text style={styles.sumTitle}>30초 핵심</Text>
-      </View>
-      <Text style={styles.sumSub}>바쁘시면 여기까지만 읽어도 돼요</Text>
-      <View style={{ gap: 18 }}>
-        {bullets.map((t, i) => (
-          <View key={i} style={styles.sumItem}>
-            <View style={styles.sumNo}>
-              <Text style={styles.sumNoText}>{i + 1}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <RichText text={t} numbers style={[styles.sumText, { fontSize: 17 * scale, lineHeight: 17 * scale * 1.7 }]} />
-            </View>
-          </View>
-        ))}
-      </View>
-    </Blob>
   );
 }
 
@@ -151,29 +94,18 @@ export function FormatPicker({ tabs, active, onSelect }: { tabs: PickerTab[]; ac
 }
 
 const styles = StyleSheet.create({
-  rule: { marginTop: 16 },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 8 },
-  eyebrow: { fontSize: 13, fontWeight: '700', letterSpacing: 0.26, color: '#6b7280' },
-  badge: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, backgroundColor: `${ACCENT_BLUE}24` },
-  badgeText: { fontSize: 11.5, fontWeight: '700', color: ACCENT_BLUE },
-  h1: { fontFamily: FONT.serif, fontSize: 28, lineHeight: 37.8, letterSpacing: -0.7, color: '#111827', marginBottom: 14 },
-  lede: { color: '#374151', marginBottom: 18 },
-  byline: { fontSize: 13, lineHeight: 20, color: '#6b7280', paddingBottom: 16 },
-  bylineStrong: { color: '#111827', fontWeight: '700' },
-  photo: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden', backgroundColor: '#f6f7f9' },
-  photoImg: { width: '100%', height: '100%' },
-  capRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 12 },
-  cap: { fontSize: 11.5, color: '#9ca3af' },
-  lnk: { fontSize: 13, fontWeight: '600', color: '#4b5563', textDecorationLine: 'underline', textDecorationColor: 'rgba(17,24,39,0.28)' },
-  // 30초 핵심(웹 .sum): 연한 회색 면, 불규칙한 큰 모서리, 번호는 작은 흰 배지.
-  sum: { marginTop: 20, paddingTop: 24, paddingHorizontal: 22, paddingBottom: 26 },
-  sumHead: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 4 },
-  sumTitle: { fontSize: 16, fontWeight: '800', letterSpacing: -0.24, color: '#111827' },
-  sumSub: { marginBottom: 22, marginLeft: 31, fontSize: 14, lineHeight: 21, color: '#6b7280', letterSpacing: -0.14 },
-  sumItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
-  sumNo: { width: 26, height: 26, marginTop: 1, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 14, borderTopRightRadius: 12, borderBottomRightRadius: 14, borderBottomLeftRadius: 12, backgroundColor: '#fff', shadowColor: '#111827', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 2 },
-  sumNoText: { fontSize: 12, fontWeight: '800', color: '#4467ae' },
-  sumText: { color: '#1f2937', letterSpacing: -0.17 },
+  eyebrowRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: 12, gap: 10 },
+  eyebrow: { fontSize: 14, fontWeight: '700', color: '#1d4ed8' },
+  date: { fontSize: 13, color: '#6b7280' },
+  h1: { fontWeight: '800', fontSize: 27, lineHeight: 36, letterSpacing: -0.7, color: '#111827', marginBottom: 16 },
+  photo: { marginBottom: 22 },
+  photoImg: { width: '100%', aspectRatio: 16 / 9, borderRadius: 10, backgroundColor: '#f6f7f9' },
+  cap: { marginTop: 6, textAlign: 'right', fontSize: 12, color: '#6b7280' },
+  lnk: { fontSize: 13, fontWeight: '600', color: '#4b5563' },
+  sum: { padding: 16, backgroundColor: '#f0f4ff', borderRadius: 14, gap: 9 },
+  sumHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  sumTitle: { fontSize: 15, fontWeight: '800', color: '#1d4ed8' },
+  sumText: { color: '#293955', letterSpacing: -0.17 },
   fmtRow: { flexDirection: 'row', padding: 4, backgroundColor: '#f2f3f5', borderRadius: 16 },
   fmtThumb: { position: 'absolute', top: 4, bottom: 4, left: 4, backgroundColor: '#fff', borderRadius: 12, shadowColor: '#111827', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3 },
   fmt: { flex: 1, minHeight: 56, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', gap: 3 },
