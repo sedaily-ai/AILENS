@@ -1,12 +1,11 @@
+import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../../ui/Text';
 import { HandLine } from '../../../ui/Hand';
-import { Link } from 'expo-router';
 import type { LensPost } from '@ailens/api-client';
 import { displayHeadline } from '@ailens/domain';
 import { kstDateTime } from '../../../lib/format';
-import { CaretRight } from '../../../ui/icons';
 import { PAPER_TABS, paperTitle, pickPaperSection } from '../model';
 
 // 웹 LensPreviewSection(.lz-paper)의 지면 카드를 그대로 옮긴 것: 종이색 면 + 얇은 테두리 + 둥근 모서리,
@@ -15,7 +14,7 @@ const INK = '#111827';
 const ACCENT_STRONG = '#2563eb';
 
 /** 오늘의 지면 — 4개 탭(지면/증권/산업/시그널), 고른 지면의 기사 최대 4건: 대표 1 + 작은 카드 3. */
-export function PaperHero({ lens, linkPast = true, compact = false }: { lens: LensPost[]; linkPast?: boolean; compact?: boolean }) {
+export function PaperHero({ lens }: { lens: LensPost[] }) {
   const [tab, setTab] = useState(0);
   const picks = useMemo(() => PAPER_TABS.map((t) => pickPaperSection(lens, t.paperSection)), [lens]);
   const items = picks[tab];
@@ -25,34 +24,24 @@ export function PaperHero({ lens, linkPast = true, compact = false }: { lens: Le
   const [hero, ...rest] = items;
 
   return (
-    <View style={[styles.card, compact && styles.cCard]}>
-      <View style={[styles.mast, compact && styles.cMast]}>
-        <Text style={[styles.kick, compact && styles.cKick]}>{paperTitle(firstDate)}</Text>
-        {linkPast && firstDate ? (
-          <Link href={{ pathname: '/paper/[date]', params: { date: firstDate } }} asChild>
-            <Pressable accessibilityRole="link" hitSlop={8}>
-              <View style={styles.allRow}>
-                <Text style={styles.all}>지난 지면</Text>
-                <CaretRight size={13} color="#4b5563" weight="bold" />
-              </View>
-            </Pressable>
-          </Link>
-        ) : null}
+    <View style={styles.card}>
+      <View style={styles.mast}>
+        <Text style={styles.kick}>{paperTitle(firstDate)}</Text>
       </View>
       <HandLine height={6} color="#c4c7cd" opacity={1} strokeWidth={1.6} style={styles.mastLine} />
 
-      <View style={[styles.tabs, compact && styles.cTabs]}>
+      <View style={styles.tabs}>
         {PAPER_TABS.map((t, i) => {
           const on = tab === i;
           return (
             <Pressable
               key={t.key}
               onPress={() => setTab(i)}
-              style={[styles.tab, compact && styles.cTab, on && styles.tabOn]}
+              style={[styles.tab, on && styles.tabOn]}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
             >
-              <Text style={[styles.tabText, compact && styles.cTabText, on && styles.tabTextOn]} numberOfLines={1}>
+              <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
                 {t.label}
               </Text>
             </Pressable>
@@ -64,23 +53,6 @@ export function PaperHero({ lens, linkPast = true, compact = false }: { lens: Le
         <Text style={styles.empty}>{PAPER_TABS[tab].label}에 올라온 기사가 아직 없어요.</Text>
       ) : (
         <>
-          {compact ? (
-            // 앱 홈용 압축형: 큰 사진 대신 제목(세리프)과 작은 썸네일을 한 줄에 둔다. 화면을 덜 차지하고 4개 코너를 한눈에 훑는다.
-            <Link href={{ pathname: '/article/[slug]', params: { slug: hero.id } }} asChild>
-              <Pressable style={styles.cHero} accessibilityRole="link">
-                <View style={styles.cHeroText}>
-                  <Text style={styles.cHeroTitle} numberOfLines={3}>
-                    {displayHeadline(hero.headline)}
-                  </Text>
-                </View>
-                {hero.photo_image_url ? (
-                  <View style={styles.cHeroThumb}>
-                    <Image source={{ uri: hero.photo_image_url }} style={styles.img} resizeMode="cover" />
-                  </View>
-                ) : null}
-              </Pressable>
-            </Link>
-          ) : (
           <Link href={{ pathname: '/article/[slug]', params: { slug: hero.id } }} asChild>
             <Pressable accessibilityRole="link">
               {hero.photo_image_url ? (
@@ -106,7 +78,6 @@ export function PaperHero({ lens, linkPast = true, compact = false }: { lens: Le
               </View>
             </Pressable>
           </Link>
-          )}
           {/* 웹 .lz-hero-col 의 4px double 밑줄(RN 은 double 테두리가 없어 가는 선 두 줄로 그린다). */}
           <View style={styles.doubleRule}>
             <View style={styles.ruleLine} />
@@ -115,20 +86,20 @@ export function PaperHero({ lens, linkPast = true, compact = false }: { lens: Le
 
           {rest.map((l, idx) => (
             <Link key={l.id} href={{ pathname: '/article/[slug]', params: { slug: l.id } }} asChild>
-              <Pressable style={StyleSheet.flatten([styles.minor, compact && styles.cMinor, idx > 0 && styles.minorDivider])} accessibilityRole="link">
+              <Pressable style={StyleSheet.flatten([styles.minor, idx > 0 && styles.minorDivider])} accessibilityRole="link">
                 <View style={styles.minorText}>
-                  <Text style={[styles.minorTitle, compact && styles.cMinorTitle]} numberOfLines={2}>
+                  <Text style={styles.minorTitle} numberOfLines={2}>
                     {displayHeadline(l.headline)}
                   </Text>
-                  {!compact && l.context ? (
+                  {l.context ? (
                     <Text style={styles.minorDesc} numberOfLines={1}>
                       {l.context}
                     </Text>
                   ) : null}
-                  {!compact ? <Text style={styles.minorDate}>{kstDateTime(l.published_at, l.date)}</Text> : null}
+                  <Text style={styles.minorDate}>{kstDateTime(l.published_at, l.date)}</Text>
                 </View>
                 {l.photo_image_url ? (
-                  <View style={[styles.minorThumb, compact && styles.cMinorThumb]}>
+                  <View style={styles.minorThumb}>
                     <Image source={{ uri: l.photo_image_url }} style={styles.img} resizeMode="cover" />
                   </View>
                 ) : null}
@@ -162,8 +133,6 @@ const styles = StyleSheet.create({
     borderTopColor: '#b8bbc2',
   },
   kick: { fontSize: 18, fontWeight: '800', letterSpacing: -0.36, color: INK },
-  allRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  all: { fontSize: 13.5, fontWeight: '700', color: '#4b5563' },
   mastLine: { marginBottom: 12 },
 
   tabs: { flexDirection: 'row', gap: 2, padding: 4, borderRadius: 999, backgroundColor: 'rgba(17,24,39,0.055)', marginBottom: 16 },
@@ -183,19 +152,6 @@ const styles = StyleSheet.create({
   heroTitle: { fontFamily: 'NotoSerifKR-Bold', fontSize: 24, lineHeight: 29, letterSpacing: -0.72, color: INK },
   heroDesc: { marginTop: 10, fontSize: 15, lineHeight: 25, color: '#6b7280' },
 
-  cCard: { paddingTop: 8, paddingHorizontal: 14, paddingBottom: 10 },
-  cMast: { paddingTop: 6, paddingBottom: 8 },
-  cKick: { fontSize: 16 },
-  cTabs: { marginBottom: 10, padding: 3 },
-  cTab: { minHeight: 32 },
-  cTabText: { fontSize: 13 },
-  cMinor: { paddingTop: 10, gap: 12 },
-  cMinorTitle: { fontSize: 14, lineHeight: 19 },
-  cMinorThumb: { width: 64, height: 48, borderRadius: 8 },
-  cHero: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingBottom: 10 },
-  cHeroText: { flex: 1, minWidth: 0 },
-  cHeroTitle: { marginTop: 0, fontFamily: 'NotoSerifKR-Bold', fontSize: 17, lineHeight: 24, letterSpacing: -0.4, color: INK },
-  cHeroThumb: { width: 88, height: 66, borderRadius: 10, overflow: 'hidden', backgroundColor: '#f3f4f6' },
   doubleRule: { gap: 1.4 },
   ruleLine: { height: 1.3, backgroundColor: '#b9b9b1' },
 

@@ -1,8 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/ui/Text';
-import { useEffect } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { markStep } from '../../src/features/home/dailyProgress';
 import { ArticleVideo } from '../../src/components/ArticleVideo';
 import { getPost, type VideoPost } from '@ailens/api-client';
 import { displayHeadline } from '@ailens/domain';
@@ -24,9 +22,6 @@ export default function VideoDetail() {
 }
 
 function Player({ post }: { post: VideoPost }) {
-  useEffect(() => {
-    void markStep('format');
-  }, []);
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.videoWrap}>

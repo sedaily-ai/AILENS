@@ -1,4 +1,3 @@
-import { markStep } from '../home/dailyProgress';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createAudioPlayer, setAudioModeAsync, useAudioPlayerStatus, type AudioPlayer } from 'expo-audio';
 import { displayHeadline } from '@ailens/domain';
@@ -52,7 +51,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       player.replace({ uri: item.uri });
       player.setPlaybackRate(rate);
       player.play();
-      void markStep('format');
       player.setActiveForLockScreen(true, { title: displayHeadline(item.title), artist: 'AI LENS · 기사 팟캐스트' });
     },
     [player, rate]

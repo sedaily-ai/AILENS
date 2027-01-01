@@ -32,7 +32,7 @@ export default function PaperDay() {
       <AsyncView state={state} onRetry={reload}>
         {(lens) => (
           <ScrollView contentContainerStyle={styles.body}>
-            {lens.some((l) => l.paper_section) ? <PaperHero lens={lens} linkPast={false} /> : <Text style={styles.empty}>이 날 발행된 지면이 없어요.</Text>}
+            {lens.some((l) => l.paper_section) ? <PaperHero lens={lens} /> : <Text style={styles.empty}>이 날 발행된 지면이 없어요.</Text>}
           </ScrollView>
         )}
       </AsyncView>

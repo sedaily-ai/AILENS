@@ -10,7 +10,7 @@ app/
 ├─ _layout.tsx          루트 Stack(탭 그룹 + 기사 상세)
 ├─ (tabs)/
 │  ├─ _layout.tsx       하단 탭(홈/뉴스/에디터 톡/MY LENS/보관함)
-│  ├─ index.tsx         대표 기사·형식 선택·최신 기사·개인 브리핑·지면
+│  ├─ index.tsx         지면 선택·대표 기사와 형식·같은 면 기사·바로가기·최신 기사
 │  ├─ discover.tsx      분야별 탐색·카드뉴스·웹툰·영상·레터
 │  ├─ character-chat.tsx 에디터 톡(웹)
 │  ├─ mylens.tsx        MY LENS 생활경제(웹)

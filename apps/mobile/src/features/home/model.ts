@@ -87,3 +87,17 @@ export function groupByCategory(items: FeedItem[]): CategoryGroup[] {
     items: items.filter((i) => categoryForDataLabel(i.category)?.slug === category.slug),
   })).filter((g) => g.items.length > 0);
 }
+
+/** 종합 지면이 늦거나 쉬는 날에도 최신 온라인 기사를 우선한다. */
+export function frontStories(lens: LensPost[], latest: FeedItem[], section: string) {
+  const picks = pickPaperSection(lens, section);
+  const byId = new Map(latest.map(item => [item.id, item]));
+  const stories = picks.flatMap(post => {
+    const item = byId.get(post.id);
+    return item ? [item] : [];
+  });
+  if (section === '전체' && latest.length && (!stories.length || (latest[0].date ?? '') > picks[0].date)) {
+    return latest.slice(0, 4);
+  }
+  return stories;
+}
