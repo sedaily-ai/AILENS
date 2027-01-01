@@ -36,9 +36,11 @@ function highlightNumbers(text: string) {
 
 export function WebtoonCutGallery({
   cuts,
+  headline,
   articleId,
   category,
 }: {
+  headline?: string;
   cuts: { url: string; caption?: string; text_caption?: boolean; penguin?: unknown }[];
   articleId?: string | null;
   category?: string | null;
@@ -152,7 +154,7 @@ export function WebtoonCutGallery({
           <div style={{ position: 'relative', width: '100%', background: '#fff' }}>
             <Image
               src={cut.url}
-              alt={stripMarks(cut.caption || (single ? '기사 요약 카드' : `${ci + 1}번째 컷`))}
+              alt={stripMarks(cut.caption?.trim() || [headline, single ? '기사 요약 카드' : `웹툰 ${ci + 1}번째 컷`].filter(Boolean).join(' · '))}
               width={single ? 1024 : 1824}
               height={single ? 1280 : episode ? 1216 : 1752}
               sizes="(min-width: 720px) 664px, calc(100vw - 40px)"

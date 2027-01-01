@@ -12,7 +12,9 @@ export function pageShareMeta(opts: {
   url: string;
   type?: 'website' | 'article';
   imageAlt?: string;
+  image?: { url: string; width?: number; height?: number };
 }): Pick<Metadata, 'openGraph' | 'twitter'> {
+  const image = opts.image ?? DEFAULT_IMAGE;
   const alt = opts.imageAlt ?? opts.title;
   return {
     openGraph: {
@@ -20,10 +22,10 @@ export function pageShareMeta(opts: {
       description: opts.description,
       url: opts.url,
       type: opts.type ?? 'website',
-      images: [{ ...DEFAULT_IMAGE, alt }],
+      images: [{ ...image, alt }],
       locale: 'ko_KR',
       siteName: 'AI LENS — 서울경제',
     },
-    twitter: { card: 'summary_large_image', title: opts.title, description: opts.description, images: [DEFAULT_IMAGE.url] },
+    twitter: { card: 'summary_large_image', title: opts.title, description: opts.description, images: [image.url] },
   };
 }

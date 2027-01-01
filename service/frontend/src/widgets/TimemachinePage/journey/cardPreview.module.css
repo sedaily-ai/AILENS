@@ -3,5 +3,4 @@
 .card time{font-size:13px;font-weight:600;color:#9a3324}
 .card strong{font-size:18px;line-height:1.4;word-break:keep-all}
 .card:hover strong{text-decoration:underline;text-underline-offset:4px}
-.empty{display:block;aspect-ratio:4/5;background:#ebe3d2}
 @media(max-width:720px){.card strong{font-size:16px}}

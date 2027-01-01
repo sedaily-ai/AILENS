@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
   async headers() {
     const swr = (sMaxAge: number, stale: number) => `public, s-maxage=${sMaxAge}, stale-while-revalidate=${stale}`;
     return [
-      { source: "/sitemap/:path*", headers: [{ key: "Cache-Control", value: swr(3600, 86400) }] },
+      { source: "/sitemap/:path*", headers: [{ key: "Cache-Control", value: swr(300, 300) }] },
       { source: "/news-sitemap.xml", headers: [{ key: "Cache-Control", value: swr(300, 1800) }] },
       { source: "/rss.xml", headers: [{ key: "Cache-Control", value: swr(600, 1800) }] },
       { source: "/:slug/rss.xml", headers: [{ key: "Cache-Control", value: swr(600, 1800) }] },

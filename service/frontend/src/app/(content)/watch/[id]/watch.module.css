@@ -1,0 +1,13 @@
+.watch {
+  width: min(880px, 92%);
+  margin: 32px auto 64px;
+  color: var(--lens-ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.watch h1 { margin: 10px 0 20px; font-size: clamp(24px, 4vw, 36px); font-weight: 750; line-height: 1.35; }
+.watch :is(video, iframe) { display: block; width: 100%; aspect-ratio: 16/9; max-height: 62svh; background: black; border: 0; }
+.watch p { line-height: 1.8; margin-block: 16px; white-space: pre-line; }
+.watch p:first-child, .watch > p:last-child { color: var(--lens-muted); font-size: 14px; }
+.watch a { color: var(--lens-link); text-decoration: underline; text-underline-offset: 4px; }
+.watch h2 { margin-top: 32px; font-size: 22px; font-weight: 700; }

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Download, Share2 } from 'lucide-react';
 import { browserShareEnv, shareLink, SHARE_MESSAGE } from '@/shared/lib/share/shareLink';
 import { cardFileName, saveCard } from './cardFile';
-import { cardImage, cardKey, type MemoryCard } from './memoryCardData';
+import { cardImage, cardPath, type MemoryCard } from './memoryCardData';
 import s from './journey.module.css';
 
 /** 카드 제목 바로 아래의 공유·다운로드 버튼. */
@@ -17,7 +17,7 @@ export function CardTools({ card }: { card: MemoryCard }) {
     return () => clearTimeout(timer);
   }, [notice]);
   const share = async () => {
-    const url = `${location.origin}/timemachine/memories?card=${encodeURIComponent(cardKey(card))}`;
+    const url = location.origin + cardPath(card);
     const outcome = await shareLink({ title: card.title, url }, browserShareEnv());
     setNotice(outcome === 'failed' ? '링크를 복사하지 못했어요' : SHARE_MESSAGE[outcome]);
   };

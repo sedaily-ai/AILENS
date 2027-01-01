@@ -7,7 +7,7 @@ const pick = (today: string) => pickDayCard(cards, dayBack(today))?.dateISO;
 
 test('20년 전 오늘 기사로 만든 카드가 있으면 그 카드를 고른다', () => {
   for (const day of ['03-02', '03-03', '03-10', '04-15']) expect(pick('2026-' + day)).toBe('2006-' + day);
-  expect(toDayCard(cards[0])).toMatchObject({ date: '2006-03-02', href: '/timemachine/memories?card=20060302' });
+  expect(toDayCard(cards[0])).toMatchObject({ date: '2006-03-02', href: '/timemachine/cards/20060302' });
 });
 
 test('그날 카드가 없는 날이 이어져도 날마다 바뀐다', () => {

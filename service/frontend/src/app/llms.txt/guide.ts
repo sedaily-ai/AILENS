@@ -15,13 +15,14 @@ export function guide(count: string, volume: string) {
 ## 핵심 콘텐츠
 
 - [MY LENS](https://ailens.sedaily.ai/mylens): 기준일과 출처를 제공하는 맞춤 생활경제
+- [서울경제 카드뉴스](https://ailens.sedaily.ai/timemachine/cards): 보도 연도별 카드와 출처. 삽화는 AI로 재구성했으며 기록 사진이 아닙니다.
 - [타임머신 · 그때 그 시절](https://ailens.sedaily.ai/timemachine/memories): 연도별 생활상과 신문 기록
 
 - [오늘의 시선 목록](https://ailens.sedaily.ai/lens): 그날의 경제 이슈를 4가지 형식으로 담은 글 모음(2페이지부터 /lens/page/{n})
 - [오늘의 시선 상세](https://ailens.sedaily.ai/lens): 기사 한 건. 주소는 /{카테고리}/{YYYY}/{MM}/{DD}/{발행일-제목} 형태로 정리되어 있으며 각 글에 4가지 질문-답변, 요약, 원문 링크가 있다
 - [레터](https://ailens.sedaily.ai/letter): 하나의 이슈를 서울경제 보도 여러 건으로 엮어 소식·실체·다른 시각 3축으로 읽는 글. 수시로 올라오며 좋아하는 에디터의 새 레터를 이메일로 받을 수 있다. 상세는 /letter/{slug}, 각 글에 쓰인 서울경제 기사 출처와 투표가 있다
 - [날짜별 지면](https://ailens.sedaily.ai/paper/{YYYY-MM-DD}): 그날 편집된 지면 4개(지면 1면·증권 1면·산업 1면·시그널 1면)의 기사 모음, 날짜별 최대 16건. 신문이 없는 날에는 지면 주소가 열리지 않는다(404). /paper 는 가장 최근 지면 날짜로 이동
-- 웹툰·영상·오디오: 별도 목록 없이 각 기사 페이지의 형식 탭으로 제공한다. 전용 상세 페이지는 없으며, 옛 주소(/webtoon/{slug}, /video/{slug}, /listen/{slug})는 해당 기사 페이지로 영구 이동(308)한다. 목록은 /lens 에서 찾는다
+- 웹툰·영상·오디오: 별도 목록 없이 각 기사 페이지의 형식 탭으로 제공한다. 영상은 기사 하단에서 /watch/{기사ID} 시청 페이지로 연결된다. 옛 주소(/webtoon/{slug}, /video/{slug}, /listen/{slug})는 해당 기사 페이지로 영구 이동(308)한다. 목록은 /lens 에서 찾는다
 - [브리핑·인사이트](https://ailens.sedaily.ai/lens): 원본 기사를 AI가 정리한 경제 브리핑과 관점 있는 칼럼(기사 페이지의 레터 탭). 목록은 아래 카테고리로 모아 본다
 
 ## 카테고리

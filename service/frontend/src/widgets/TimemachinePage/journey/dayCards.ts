@@ -1,6 +1,6 @@
 import { SITE_URL } from '@/shared/constants/site';
 import type { DayCard } from '@/features/news-feed';
-import { cardImage, cardKey, type MemoryCard } from './memoryCardData';
+import { cardImage, cardKey, cardPath, type MemoryCard } from './memoryCardData';
 import { dateGap } from './similar';
 import { sameDay, YEARS_BACK } from './today';
 
@@ -37,6 +37,6 @@ export function toDayCard(card: MemoryCard): DayCard {
   return {
     key, title: card.title, date: card.dateISO,
     image: image.startsWith('/timemachine-newspaper/') ? SITE_URL + image : image,
-    href: `/timemachine/memories?card=${encodeURIComponent(key)}`,
+    href: cardPath(card),
   };
 }

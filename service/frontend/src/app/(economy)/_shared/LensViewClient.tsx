@@ -3,6 +3,7 @@
 import type { LetterGraphics } from './components/article/figures/bodyFigure';
 
 import { useState, type CSSProperties } from 'react';
+import { watchInfo } from '@/shared/lib/seo/lens/watch';
 import Image from 'next/image';
 import { displayHeadline, seoHeadline } from '@ailens/domain';
 import Link from 'next/link';
@@ -89,6 +90,7 @@ export function LensViewClient({
     return <ArticlePageShell>{null}</ArticlePageShell>;
   }
 
+  const watch = watchInfo(lens);
   const photo = pickLensPhoto(lens);
   const reporter = sourceReporter ?? reporterLabel(lens.reporter_name);
   const policies = <div className="reading-tools">
@@ -270,6 +272,7 @@ export function LensViewClient({
             ))}
 
             <footer className="article-end">
+              {watch && <Link className="underline" prefetch={false} href={watch.path}>영상 전용 페이지에서 보기 →</Link>}
               <a className="underline" href={`mailto:webmaster@sedaily.com?subject=${encodeURIComponent('[AI LENS 정정·신고] ' + lens.headline)}&body=${encodeURIComponent('기사 ID ' + lens.id + '\n정정·신고 내용\n')}`}>이 기사 정정 요청·오류 신고</a>
               {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도 기준이며, 후속 내용은 레터에 반영했습니다.</p>}
               <AiDisclaimer compact sourceUrl={lens.source_url} articleId={lens.id} format={activeFormat} />

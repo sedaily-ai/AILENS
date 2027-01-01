@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { serviceMeta, ServiceSchema } from '@/shared/lib/seo/meta/servicePage';
 import { LIVING_HOME } from '@/shared/constants/living';
 import { SavedFish } from '@/features/living-economy/yellowtail/SavedFish';
 import '@/widgets/LivingDashboard/styles/detail.css';
@@ -15,10 +16,12 @@ import { getYellowtail } from '@/features/living-economy/server/feeds';
 import s from './page.module.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = {
-  alternates: { canonical: '/mylens/yellowtail' },
-  title: '포항 방어 위판가 · MY LENS',
+const page = {
+  path: '/mylens/yellowtail', title: '포항수협 방어 위판가 · 12월 가격 비교와 제철 흐름',
+  description: '해양수산부 위탁판매 집계로 포항수협 활방어의 마리당 저가와 고가를 비교합니다. 2025년과 2026년 12월 모두 가격이 기록된 날짜와 최근 5년의 흐름을 확인하세요.',
+  citations: ['https://www.data.go.kr/data/15059417/openapi.do'],
 };
+export const metadata = serviceMeta(page);
 const won = (n: number | null) => (n === null ? '미관측' : n.toLocaleString('ko-KR') + '원');
 const scale = (n: number, max: number) => (100 * n) / max + '%';
 const dateLabel = (d: string) => d.slice(0, 4) + '.' + d.slice(4, 6) + '.' + d.slice(-2);
@@ -55,6 +58,7 @@ export default async function Page() {
   const observed = december.filter(([, v]) => Array.isArray(v)).length;
   return (
     <main className={s.root}>
+      <ServiceSchema page={page} parents={[{ path: LIVING_HOME, title: 'MY LENS 생활경제' }]} />
       <SavedFish />
       <Link href="/" style={{ display: 'inline-block', paddingTop: 16 }}>
         ← AI LENS로 돌아가기

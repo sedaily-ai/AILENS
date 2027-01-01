@@ -51,7 +51,7 @@
 .feature strong,.posters strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .feature strong{font-size:clamp(19px,1.75vw,24px);margin:6px 0 13px}
 .feature small{font-size:13px;font-weight:600;gap:3px}
-.feature:hover strong,.posters button:hover strong,.summary a:hover,.filter:hover,.actions a:hover{color:var(--red);text-decoration:underline;text-underline-offset:4px}
+.feature:hover strong,.posters a:hover strong,.summary a:hover,.filter:hover,.actions a:hover{color:var(--red);text-decoration:underline;text-underline-offset:4px}
 .archive{margin:44px 0 0;scroll-margin-top:16px}
 .toolbar{justify-content:flex-start;flex-wrap:wrap;padding-bottom:16px;border-bottom:2px solid var(--ink)}
 .toolbar h2{margin-right:auto;font-size:clamp(24px,2.5vw,32px)}
@@ -72,10 +72,10 @@
 .summary button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
 .posters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px 18px}
 .posters[data-dense=true]{grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 14px}
-.posters button{text-align:left;align-self:start}
+.posters a{text-align:left;align-self:start}
 .print{display:block;background:#eee8d9;box-shadow:0 2px 6px #26180420;outline:1px solid #0001}
 .print img{width:100%;height:auto;aspect-ratio:4/5;object-fit:contain}
-.posters button:hover .print{outline:2px solid var(--red)}
+.posters a:hover .print{outline:2px solid var(--red)}
 .posters small{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:14px 0 5px}
 .posters em{color:#63655d;font:500 12px/1.5 sans-serif}
 .posters strong{font-size:18px}
