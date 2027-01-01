@@ -44,7 +44,7 @@ function openNotices(filter = 'all') {
     </div>
     <p class="source-note">${usesMyConditions() ? '내 조건' : '기본 설정'}에 맞는 변화와 7일 이내 마감을 보여줘요. 읽음 상태는 이 기기에 저장돼요.</p>`;
   openDialog(
-    '알림센터',
+    '생활경제 알림',
     body,
     'notices',
     `<div class="dialog-footer"><button class="btn" data-do="profile">내 조건 수정</button><button class="btn primary" data-do="mailSettings">${icon('settings')}이메일 알림</button></div>`,
@@ -54,7 +54,7 @@ function openNotices(filter = 'all') {
 async function mailSettings(enable) {
   const request = ++state.mailRequest;
   const user = account.me;
-  const back = '<button class="btn" data-do="notices">알림센터</button>';
+  const back = '<button class="btn" data-do="notices">생활경제 알림</button>';
   const view = (message, action = '', label = '') =>
     openDialog(
       '이메일 알림',
@@ -115,7 +115,7 @@ async function mailSettings(enable) {
       '수신 해제',
     );
   } else if (!data.available)
-    view('현재 이메일 발송을 이용할 수 없습니다. 지금은 알림센터에서 마감을 확인해 주세요.');
+    view('현재 이메일 발송을 이용할 수 없습니다. 지금은 생활경제 알림에서 마감을 확인해 주세요.');
   else if (!user.emailVerified) view('인증된 이메일이 필요해요.');
   else
     view(

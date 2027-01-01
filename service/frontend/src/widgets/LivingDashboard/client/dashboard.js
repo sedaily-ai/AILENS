@@ -22,7 +22,6 @@ import { animateIn } from './appearance.js';
 
 function setupStaticUI() {
   setupHome();
-  $('notificationIcon').innerHTML = icon('bell');
   $('editConditions').innerHTML = icon('settings') + '<span>내 조건 수정</span>';
   $('editPins').innerHTML = '편집' + icon('edit');
   $('prevBrief').innerHTML = icon('left');
@@ -53,7 +52,7 @@ function updateNavigation() {
   $('indicatorTitle').hidden = !indicators;
   $('pinFilter').hidden = !indicators;
   $('radarTitle').hidden = !topic;
-  for (const link of $('livingNav').children) {
+  for (const link of $('livingNav').querySelectorAll('a[data-id]')) {
     if (link.dataset.id === menu.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }

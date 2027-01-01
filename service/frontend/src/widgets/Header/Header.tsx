@@ -77,12 +77,19 @@ const HEADER_CSS = `
   .hdr-mast > a:hover { opacity: 1; }
   .hdr-mast > a:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -2px; border-radius: 6px; }
   /* 아이콘 폭만큼 왼쪽을 음수로 당겨, 아이콘을 뺀 LENS 글자가 화면 한가운데에 온다. */
-  .hdr-favicon { position: relative; z-index: 1; width: 34px; height: 34px; margin: 0 10px 0 -44px; }
+  .hdr-favicon {
+    border-radius: 50%;
+    background:
+      linear-gradient(white,white) center / 100% 6% no-repeat,
+      linear-gradient(white,white) center / 6% 100% no-repeat,
+      conic-gradient(#ef4444 25%, #f59e0b 0 50%, #10b981 0 75%, #3b82f6 0);
+    position: relative; z-index: 1; width: 34px; height: 34px; margin: 0 10px 0 -44px; }
   .hdr-wordmark { font: 700 44px/.8 Georgia, 'Times New Roman', serif; letter-spacing: -.055em; padding-right: .055em; color: ${HEADER_INK}; }
   /* 제호가 움직일 때만 보이는 소개 문구. 자리를 차지하지 않게 띄워 둔다. */
   .hdr-line { position: absolute; left: 0; bottom: 17px; visibility: hidden; color: ${HEADER_INK}; font: 900 24px/26px Georgia, 'Noto Serif KR', serif; letter-spacing: -.055em; white-space: nowrap; pointer-events: none; }
   /* 로고 줄 오른쪽 끝: (홈이 아니면) 검색창과 로그인. 가운데 로고를 밀지 않게 띄워 둔다. */
-  .hdr-tools { position: absolute; inset: 0; margin-inline: auto; padding: 16px clamp(24px, 3.5vw, 44px) 0; align-items: center; justify-content: flex-end; gap: 20px; pointer-events: none; }
+  .hdr-content { width: calc(100% - 2 * var(--lens-content-gutter)); max-width: var(--lens-content-width); margin-inline: auto; }
+  .hdr-tools { position: absolute; inset: 0; padding-top: 16px; align-items: center; justify-content: flex-end; gap: 20px; pointer-events: none; }
   .hdr-tools > * { pointer-events: auto; }
   /* 메뉴 줄(PC). 간격은 글자·아이콘이 보이는 자리 기준이라, 버튼과 탭의 안쪽 여백은 음수 마진으로 상쇄한다. */
   .hdr-row { height: 54px; gap: 40px; }
@@ -114,9 +121,6 @@ const HEADER_CSS = `
   .hdr-pending { position:absolute; inset:auto 8px 0; height:3px; background:#1d4ed8; }
   .hdr-tab:has(.hdr-pending) { color:#1d4ed8; }
   .hdr-paper { background: #fff; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #fff, 0 3px 0 #d3d5da; }
-  @media screen and (max-width: 767px) {
-    .hdr-paper > .mx-auto { padding-inline: clamp(16px, 5.13vw, 22px) !important; }
-  }
   @media ${COMPACT_MEDIA} {
     .hdr-logo, .hdr-paper .hdr-action { min-height: 44px; }
     .hdr-paper .hdr-action { min-width:44px; }
@@ -460,7 +464,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
       {/* 큰 LENS 제호. 누르면 홈으로 간다. */}
       <div className="hdr-mast">
         <LensMast intro={intro} />
-        <div className="hdr-tools hdr-when-wide" style={{ maxWidth: 1320 }}>
+        <div className="hdr-content hdr-tools hdr-when-wide">
           <HeaderSearch />
           {/* 로그인 / 사용자 메뉴 — 미로그인 시 '로그인' 버튼, 로그인 시 드롭다운 */}
           <div className="hdr-user hdr-when-wide items-center">
@@ -469,7 +473,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
         </div>
       </div>
       {/* 페이지가 바뀌어도 브랜드·주요 서비스 탭·검색의 위치를 유지한다. */}
-      <div className="mx-auto" style={{ maxWidth: 1320, paddingInline: 'clamp(24px, 3.5vw, 44px)' }}>
+      <div className="hdr-content">
         <div className="hdr-row flex items-center">
           {/* 서울경제신문 본사이트로 나가는 로고(대표 로고 + 글자 로고, 둘 다 sedaily.com 원본 그림). 새 탭으로 연다. */}
           <a href="https://www.sedaily.com" target="_blank" rel="noopener noreferrer" className={logoCls} aria-label="서울경제신문 사이트(새 탭)">

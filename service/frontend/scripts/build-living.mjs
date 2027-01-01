@@ -7,6 +7,7 @@ const template = await readFile(folder + '/dashboard.html', 'utf8');
 const styles = await Promise.all(['dashboard', 'detail', 'home', 'dialogs'].map(name =>
   readFile(folder + '/styles/' + name + '.css', 'utf8'),
 ));
+styles.push(await readFile('src/shared/ui/navigation/serviceNav.css', 'utf8'));
 const markup = '<style>' + styles.join('\n') + '</style>' + template;
 await build({
   entryPoints: [folder + '/client/main.js'],

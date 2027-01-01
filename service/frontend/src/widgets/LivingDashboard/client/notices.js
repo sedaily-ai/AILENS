@@ -56,9 +56,12 @@ function noticeKey() {
 }
 function renderNoticeBadge(rows = noticeList()) {
   const n = rows.filter((row) => row.unread).length;
-  $('notificationDot').hidden = !n;
-  $('notificationDot').textContent = n > 99 ? '99+' : String(n);
-  $('notificationButton').setAttribute('aria-label', n ? '알림센터 · 안 읽은 알림 ' + n + '건' : '알림센터');
+  const count = $('unreadCount');
+  count.hidden = n === 0;
+  count.textContent = n > 99 ? '99+' : String(n);
+  const label = n ? `생활경제 알림 · 안 읽은 알림 ${n}건` : '생활경제 알림';
+  $('notificationButton').setAttribute('aria-label', label);
+  $('notificationButton').title = label;
 }
 function readNotices(key) {
   const rows = noticeList();

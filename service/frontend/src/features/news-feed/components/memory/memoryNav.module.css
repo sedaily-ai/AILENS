@@ -1,26 +1,10 @@
 :global(html):has(.nav) {
-  --memory-nav: calc(var(--lens-header-height) + 46px);
+  --memory-nav: calc(var(--lens-header-height) + var(--lens-nav-height));
   scroll-padding-top: var(--memory-nav);
 }
 .nav {
-  display: flex;
-  position: sticky;
-  top: var(--lens-header-height);
-  z-index: 50;
-  justify-content: center;
-  gap: clamp(20px, 6vw, 48px);
-  background: #faf7ef;
-  color: #162f38;
-  border-bottom: 1px solid #43372236;
-  font: 600 clamp(14px, 3.7vw, 16px)/1.4 Pretendard, sans-serif;
+  --nav-surface: #faf7ef;
+  --nav-rule: #43372236;
+  --nav-text: #162f38;
+  --nav-accent: #a3321d;
 }
-.nav a {
-  display: flex;
-  align-items: center;
-  min-height: 45px;
-  color: inherit;
-  text-decoration: none;
-}
-.nav a[aria-current], .nav a:hover { color: #a3321d; }
-.nav a[aria-current] { font-weight: 800; box-shadow: inset 0 -3px currentColor; }
-.nav a:focus-visible { outline: 2px solid #a3321d; outline-offset: -2px; }

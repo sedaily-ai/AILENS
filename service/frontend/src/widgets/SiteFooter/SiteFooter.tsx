@@ -82,10 +82,10 @@ export function SiteFooter() {
   return (
     <footer className="sf">
       <style>{`
-        .sf { position: relative; margin-top: 0; background: #fff; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #fff; padding: 0 clamp(20px, 4vw, 44px) clamp(20px, 3vw, 28px); }
+        .sf { position: relative; margin-top: 0; background: #fff; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #fff; padding: 0 var(--lens-content-gutter) clamp(20px, 3vw, 28px); }
         .sf::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; border-top: 1px solid ${RULE}; }
         .sf a { color: inherit; text-decoration: none; }
-        .sf-in { max-width: 1232px; margin: 0 auto; }
+        .sf-in { max-width: var(--lens-content-width); margin: 0 auto; }
         .sf-mast { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 18px 0 14px; border-bottom: 1px solid ${RULE}; }
         .sf-name { margin: 0; font-weight: 900; font-size: 26px; line-height: 1; letter-spacing: -.02em; }
         .sf-tag { margin: 5px 0 0; font-family: 'Noto Serif KR', serif; font-size: 12px; color: ${SOFT}; }

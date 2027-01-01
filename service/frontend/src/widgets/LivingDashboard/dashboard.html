@@ -1,29 +1,13 @@
-<header class="site-header">
-  <div class="wrap header-inner">
-    <div class="home-brand">
-      <button id="brandButton" data-do="nav" data-id="home" aria-label="MY LENS 홈">
-        <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
-          <circle cx="16" cy="19" r="12" stroke="currentColor" stroke-width="6" fill="none"/>
-          <path d="M28 0Q29 7 36 8Q29 9 28 16Q27 9 20 8Q27 7 28 0" fill="#39cba2" stroke="var(--surface)" stroke-width="1.6" paint-order="stroke"/>
-        </svg>
-        <span>MY LENS</span>
-      </button>
-    </div>
-    <nav class="living-nav" id="livingNav" aria-label="생활경제">
-      <a href="/mylens#indicators" data-do="nav" data-id="indicators">경제 지표</a>
-      <a href="/mylens#calendar" data-do="nav" data-id="calendar">경제 달력</a>
-    </nav>
-    <div class="tools">
-      <button class="icon-button" id="notificationButton" data-do="notices" title="알림센터" aria-label="알림센터">
-        <span id="notificationIcon"></span>
-        <span class="notification-dot" id="notificationDot" hidden></span>
-      </button>
-      <button class="header-profile" data-do="account" id="accountButton" hidden></button>
-    </div>
-  </div>
-</header>
+<nav class="lens-service-nav" id="livingNav" aria-label="생활경제">
+  <a href="/mylens" data-do="nav" data-id="home">브리핑</a>
+  <a href="/mylens#indicators" data-do="nav" data-id="indicators">경제 지표</a>
+  <a href="/mylens#calendar" data-do="nav" data-id="calendar">경제 달력</a>
+  <button id="notificationButton" data-do="notices" aria-haspopup="dialog">
+    생활경제 알림 <span id="unreadCount" aria-hidden="true" hidden></span>
+  </button>
+</nav>
 
-<main class="wrap main-content" id="mainContent">
+<main class="main-content" id="mainContent">
   <div id="dashboard">
     <div id="homeOverview">
       <div class="overview-columns">
@@ -43,6 +27,7 @@
           <button id="profileButton" data-do="profile">
             <span id="profileHint">내 조건</span><span id="profileSummary"></span>
           </button>
+          <button class="text-button" data-do="account" id="accountButton" hidden></button>
         </section>
       </div>
       <section class="topic-directory" aria-labelledby="topicTitle">
@@ -307,21 +292,15 @@
     </div>
     <p class="calendar-note" id="calendarNote"></p>
   </section>
-</main>
-
-<footer class="site-footer">
-  <div class="wrap footer-inner">
+  <aside class="living-info" aria-label="생활경제 이용 안내">
+    <p>AI가 공공데이터와 기사를 요약합니다. 금융 거래나 신청 전에는 원자료와 기준일, 적용 조건을 확인하세요.</p>
     <div>
-      <div class="footer-brand"><b>MY LENS</b><span>서울경제신문</span></div>
-      <p class="footer-copy">AI가 공공데이터와 기사를 요약합니다. 금융 거래나 신청 전에는 원자료와 기준일, 적용 조건을 확인하세요.</p>
-    </div>
-    <div class="footer-tools">
       <button class="text-button" id="themeButton" data-do="theme"></button>
-      <button class="text-button" data-do="info">서비스 안내</button>
-      <button class="text-button top-button" data-do="top" id="topButton">맨 위로 ↑</button>
+      <button class="text-button" data-do="info">생활경제 안내</button>
+      <button class="text-button" data-do="top" id="topButton">맨 위로 ↑</button>
     </div>
-  </div>
-</footer>
+  </aside>
+</main>
 
 <dialog id="dialog" class="dialog" aria-labelledby="dialogTitle">
   <div class="dialog-head">

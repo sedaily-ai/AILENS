@@ -14,6 +14,9 @@
   --color-primary: #2563eb;
   --color-border: #e5e7eb;
   --max-container: 1080px;
+  --lens-content-width: 1232px;
+  --lens-content-gutter: clamp(20px, 4vw, 44px);
+  --lens-nav-height: 46px;
   --gutter: 20px;
 
   /* 2026-10-12 소개 화면(/onboarding) 개편 때 추가. 사이트가 이미 쓰는 값에 역할 이름만 붙였다(기존 변수·화면 값은 그대로).

@@ -43,7 +43,7 @@ export function LivingDashboard() {
   }, [attempt]);
 
   return (
-    <div id="main-content" tabIndex={-1} className="min-h-[65vh]">
+    <div id="main-content" tabIndex={-1} className="min-h-[65vh] focus:not-focus-visible:outline-none focus-visible:-outline-offset-2">
       {status === 'loading' && <p role="status" className="py-16 text-center">생활경제 지표를 불러오는 중입니다.</p>}
       {status === 'error' && (
         <div role="alert" className="py-16 text-center">
