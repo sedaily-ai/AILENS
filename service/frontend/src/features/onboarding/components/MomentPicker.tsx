@@ -1,5 +1,6 @@
 'use client';
 
+import { saveTalkDraft } from '@/shared/lib/talkDraft';
 import { designs, EditorPortrait, scenePortraits } from '@/entities/editor';
 import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -122,7 +123,12 @@ function AskBar({ flow, voting, voteQs, as, lead }: { /** 질문창 왼쪽에 �
     const v = q.trim();
     if (!v) return;
     trackEvent('home_ask_submit', {});
-    if (as) { router.push(`/character-chat?v=room&e=${encodeURIComponent(as.id)}&via=char&t=${encodeURIComponent(v.slice(0, 200))}`); return; }
+    if (as) {
+      const draft = saveTalkDraft(v.slice(0, 200));
+      if (!draft) return window.alert('질문을 전달하려면 브라우저의 사이트 저장 공간을 허용해 주세요.');
+      router.push(`/character-chat/room?v=room&e=${encodeURIComponent(as.id)}&via=char&draft=${draft}`);
+      return;
+    }
     router.push(`/chat?${voteQs ? `${voteQs}&` : ''}q=${encodeURIComponent(v)}`);
   };
   return (
