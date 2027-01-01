@@ -3,6 +3,7 @@
 import { josa } from '@/shared/lib/content/josa';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
+import { readTalkDraft, saveTalkDraft } from '@/shared/lib/talkDraft';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SITUATIONS } from '@ailens/domain';
 import { OPEN_CAST, castOf } from '../lib/cast';
@@ -41,7 +42,7 @@ const viewToQuery = (v: View): string => {
   q.set('v', v.v);
   if (v.v === 'char') q.set('e', v.editor);
   if (v.v === 'story') q.set('s', v.id);
-  if (v.v === 'room') { q.set('s', v.id); q.set('e', v.editor); if (v.via) q.set('via', v.via); if (v.pick) q.set('o', String(v.pick)); if (v.from) q.set('from', v.from); if (v.q !== undefined) q.set('q', String(v.q)); if (v.ask) q.set('t', v.ask); }
+  if (v.v === 'room') { q.set('s', v.id); q.set('e', v.editor); if (v.via) q.set('via', v.via); if (v.pick) q.set('o', String(v.pick)); if (v.from) q.set('from', v.from); if (v.q !== undefined) q.set('q', String(v.q));  }
   return `?${q.toString()}`;
 };
 const edOf = castOf;
@@ -117,6 +118,19 @@ function Face({ id, size }: { id: string; size: number }) {
 
 export function CharacterChatApp({ stories, topics, picks, stats = {} }: { stories: ChatStory[]; topics: EditorTopics; picks: TalkPicks; stats?: EditorStats }) {
   const sp = useSearchParams();
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const query = url.searchParams;
+    if (!query.has('t') && !(query.get('v') === 'room' && url.pathname === '/character-chat')) return;
+    const question = query.get('t')?.trim().slice(0, 200);
+    query.delete('t');
+    if (query.get('v') === 'room') {
+      url.pathname = '/character-chat/room';
+      const draft = question && saveTalkDraft(question);
+      if (draft) query.set('draft', draft);
+    }
+    window.history.replaceState(null, '', url);
+  }, [sp]);
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const canSend = !authLoading && isAuthenticated;
@@ -166,8 +180,8 @@ export function CharacterChatApp({ stories, topics, picks, stats = {} }: { stori
     const v = sp.get('v'), e = sp.get('e') ?? '';
     const hasEd = OPEN_CAST.some((x) => x.id === e);
     // 홈 질문창에서 넘어온 자유 질문(t) — 사안을 따로 고르지 않았으면 그 캐릭터의 오늘 사안(없으면 맨 앞 사안)으로 연다.
-    const free = (sp.get('t') ?? '').trim().slice(0, 200);
-    const s = sp.get('s') ?? (free && hasEd ? (topics[e]?.storyId ?? stories[0]?.id ?? '') : '');
+    const free = ready ? readTalkDraft(sp.get('draft')) : undefined;
+    const s = sp.get('s') ?? (sp.has('draft') && hasEd ? (topics[e]?.storyId ?? stories[0]?.id ?? '') : '');
     const hasStory = !!findStory(s);
     if (v === 'char' && hasEd) return { v: 'char', editor: e };
     if (v === 'story' && hasStory) return { v: 'story', id: s };
@@ -184,7 +198,7 @@ export function CharacterChatApp({ stories, topics, picks, stats = {} }: { stori
     return { v: 'hub' };
   })();
   const steps = useRef(0); // 이 화면 안에서 앞으로 간 횟수 — 0이면 뒤로 갈 앱 내 기록이 없다(직접 들어온 주소).
-  const setView = (next: View) => { steps.current += 1; window.history.pushState(null, '', `${window.location.pathname}${viewToQuery(next)}`); };
+  const setView = (next: View) => { steps.current += 1; window.history.pushState(null, '', (next.v === 'room' ? '/character-chat/room' : '/character-chat') + viewToQuery(next)); };
   /** 화면의 "뒤로" 버튼 — 앱 안에서 온 길이면 브라우저 뒤로 가기와 똑같이, 직접 들어왔으면 지정한 곳으로. */
   const goBack = (fallback: View) => { if (steps.current > 0) { steps.current -= 1; window.history.back(); } else setView(fallback); };
   const viewKey = `${view.v}:${'id' in view ? view.id : ''}:${'editor' in view ? view.editor : ''}`;
@@ -398,10 +412,12 @@ export function CharacterChatApp({ stories, topics, picks, stats = {} }: { stori
         {view.v === 'room' && ready && (story || lifeRoom) && (
           <Room key={roomKey} roomId={view.id} story={story} editorId={view.editor} opening={view.opening}
             canSend={canSend} authLoading={authLoading}
-            onLogin={() => rememberReturnTo(window.location.pathname + viewToQuery(view))}
+            onLogin={() => rememberReturnTo('/character-chat/room' + viewToQuery(view) + (sp.has('draft') ? '&draft=' + encodeURIComponent(sp.get('draft') ?? '') : ''))}
             onAskLogin={question => {
               // 로그인하고 돌아오면 같은 방에서 이 질문을 바로 보낸다(autoQ).
-              rememberReturnTo(window.location.pathname + viewToQuery({ ...view, q: undefined, ask: question }));
+              const draft = saveTalkDraft(question);
+              if (!draft) return window.alert('질문을 전달하려면 브라우저의 사이트 저장 공간을 허용해 주세요.');
+              rememberReturnTo('/character-chat/room' + viewToQuery({ ...view, q: undefined }) + '&draft=' + draft);
               router.push('/login');
             }}
             autoQ={view.ask ?? (view.q !== undefined ? scriptOf(view.editor).replies[view.q] : undefined)}
@@ -543,7 +559,7 @@ function Room({ autoQ, firstQuestion, canSend, authLoading, onLogin, onAskLogin,
             {i === msgs.length - 1 && msgs[i-1]?.role === 'user' && (m.failure || m.notice === '로그인 필요') && (
               <div className="cc-retry">
                 {(m.failure === 'login' || m.notice === '로그인 필요') && (
-                  <Link href="/login" onClick={() => rememberReturnTo(window.location.pathname + viewToQuery({ v: 'room', id: roomId, editor: editorId }))}>로그인하고 돌아오기</Link>
+                  <Link href="/login" onClick={() => rememberReturnTo('/character-chat/room' + viewToQuery({ v: 'room', id: roomId, editor: editorId }))}>로그인하고 돌아오기</Link>
                 )}
                 {canSend && (characterCount(msgs[i-1].text) <= limit
                   ? <button disabled={busy} onClick={() => send(msgs[i-1].text, 'retry')}>다시 보내기</button>

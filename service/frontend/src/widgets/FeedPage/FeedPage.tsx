@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
@@ -116,6 +117,21 @@ export function FeedPage({
 
         </div>
 
+        <section className="mx-auto max-w-3xl px-5 py-10 leading-relaxed">
+          <h2 className="mb-4 text-xl font-bold">서울경제 AI LENS 이용 안내</h2>
+          <details className="border-t py-3">
+            <summary className="cursor-pointer font-semibold">기사와 AI가 만든 콘텐츠는 어떻게 다른가요?</summary>
+            <p className="mt-2">서울경제신문 기자가 취재한 기사를 AI가 레터·웹툰·팟캐스트·영상으로 재구성합니다. 편집팀은 발행 후 내용을 점검합니다. <Link className="underline" href="/about">제작 과정</Link>을 읽어보거나 <Link className="underline" href="/contact">오류를 알려주세요</Link>.</p>
+          </details>
+          <details className="border-t py-3">
+            <summary className="cursor-pointer font-semibold">금리와 환율은 언제 기준인가요?</summary>
+            <p className="mt-2">지표마다 발표 시점이 다릅니다. <Link className="underline" href="/mylens">MY LENS</Link>에서 관심 지표를 열고 기준일과 출처를 확인하세요.</p>
+          </details>
+          <details className="border-y py-3">
+            <summary className="cursor-pointer font-semibold">과거 신문 1면은 어디서 보나요?</summary>
+            <p className="mt-2"><Link className="underline" href="/timemachine">타임머신</Link>에서 날짜를 고르면 그날의 서울경제신문 1면을 볼 수 있습니다. 주요 사건은 <Link className="underline" href="/timemachine/cards">카드뉴스</Link>로도 읽을 수 있습니다.</p>
+          </details>
+        </section>
       </main>
       {controls}
 

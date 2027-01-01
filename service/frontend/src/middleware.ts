@@ -13,9 +13,9 @@ const PAGE_N_BASES = new Set([
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
-  if (pathname === '/character-chat') {
+  if (pathname === '/character-chat' || pathname === '/character-chat/room') {
     const response = NextResponse.next();
-    if (searchParams.has('t') || searchParams.get('v') === 'room') {
+    if (pathname === '/character-chat/room' || searchParams.has('t') || searchParams.get('v') === 'room') {
       response.headers.set('X-Robots-Tag', 'noindex, nofollow');
       response.headers.set('Cache-Control', 'private, no-store');
     }
@@ -56,6 +56,7 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     '/character-chat',
+    '/character-chat/room',
     '/mylens',
     '/lens',
     '/lens/page/:n',
