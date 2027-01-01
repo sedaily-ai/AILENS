@@ -1,39 +1,42 @@
-<nav class="lens-service-nav" id="livingNav" aria-label="생활경제">
-  <a href="/mylens" data-do="nav" data-id="home">브리핑</a>
-  <a href="/mylens#indicators" data-do="nav" data-id="indicators">경제 지표</a>
-  <a href="/mylens#calendar" data-do="nav" data-id="calendar">경제 달력</a>
-  <button id="notificationButton" data-do="notices" aria-haspopup="dialog">
-    생활경제 알림 <span id="unreadCount" aria-hidden="true" hidden></span>
-  </button>
+<nav class="lens-service-nav living-tabs" id="livingNav" aria-label="생활경제">
+  <a href="/mylens" data-do="nav" data-id="home">내 브리핑</a>
+  <a href="/mylens#reports" data-do="nav" data-id="reports">내 리포트</a>
+  <a href="/mylens#discover" data-do="nav" data-id="discover">관심사 찾기</a>
+  <details class="ml-more-nav">
+    <summary>더보기</summary>
+    <div>
+      <a href="/mylens#indicators" data-do="nav" data-id="indicators">경제 지표</a>
+      <a href="/mylens/trends" data-trends>경제 흐름</a>
+      <a href="/mylens#calendar" data-do="nav" data-id="calendar">경제 달력</a>
+      <a href="/mylens#delivery" data-do="nav" data-id="delivery">받아보기</a>
+      <button id="notificationButton" data-do="notices" aria-haspopup="dialog">
+        생활경제 알림 <span id="unreadCount" aria-hidden="true" hidden></span>
+      </button>
+    </div>
+  </details>
 </nav>
 
 <main class="main-content" id="mainContent">
   <div id="dashboard">
     <div id="homeOverview">
       <div class="overview-columns">
-        <section aria-labelledby="todayTitle">
-          <div class="home-heading">
-            <h1 id="todayTitle">오늘의 브리핑</h1>
-            <time id="homeDate"></time>
-          </div>
-          <div id="agentRows" aria-live="polite" aria-atomic="true"></div>
-        </section>
         <section id="homePins" aria-labelledby="interestsTitle">
-          <div class="home-heading">
-            <h2 id="interestsTitle">내 관심 지표</h2>
-            <button id="editPins" data-do="editPins" aria-label="관심 지표 편집">편집</button>
-          </div>
-          <div id="summaryItems"></div>
+          <div id="topicFocus" data-clarity-mask="true"></div>
           <button id="profileButton" data-do="profile">
             <span id="profileHint">내 조건</span><span id="profileSummary"></span>
           </button>
           <button class="text-button" data-do="account" id="accountButton" hidden></button>
         </section>
+        <section aria-labelledby="todayTitle">
+          <details class="ml-fold" open>
+          <summary id="todayTitle">오늘 주목할 변화
+            <time id="homeDate"></time>
+          </summary>
+          <div id="agentRows" aria-live="polite" aria-atomic="true"></div>
+          </details>
+        </section>
       </div>
-      <section class="topic-directory" aria-labelledby="topicTitle">
-        <div class="home-heading"><h2 id="topicTitle">주제별 보기</h2></div>
-        <div id="topicLinks"></div>
-      </section>
+      <div id="personalHome" data-clarity-mask="true"></div>
     </div>
     <section class="hero-panel" id="topicBrief" aria-label="주제 브리핑" hidden>
       <div class="hero" id="hero">
@@ -234,6 +237,7 @@
       <div class="section-heading" id="indicatorHeading">
         <h1 id="indicatorTitle">경제 지표 <span id="indicatorCount"></span></h1>
         <h2 id="radarTitle">주요 지표</h2>
+        <a class="text-button" id="topicTrend" data-trends hidden></a>
         <button class="text-button" id="pinFilter" data-do="pinFilter" aria-controls="radarGrid" aria-pressed="false">내 관심만 보기</button>
       </div>
       <div class="radar-grid" id="radarGrid"></div>
@@ -292,6 +296,7 @@
     </div>
     <p class="calendar-note" id="calendarNote"></p>
   </section>
+  <slot name="public-summary"></slot>
   <aside class="living-info" aria-label="생활경제 이용 안내">
     <p>AI가 공공데이터와 기사를 요약합니다. 금융 거래나 신청 전에는 원자료와 기준일, 적용 조건을 확인하세요.</p>
     <div>

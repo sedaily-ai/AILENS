@@ -115,6 +115,7 @@ async function coreEntries(): Promise<MetadataRoute.Sitemap> {
   const publicPages = new Set([
     '/character-chat', '/story/year-end-tax', '/story/year-end-tax-talk',
     ...STORY_BUNDLES.map(b => b.href).filter(h => h.startsWith('/story/')),
+    '/mylens/trends',
     ...indicators.map(i => indicatorPath(i.slug)),
     ...EDITORS.map(e => '/letter/editors/' + encodeURIComponent(e.id)),
     ...curations.map(c => '/timemachine/topic/' + encodeURIComponent(c.id)),

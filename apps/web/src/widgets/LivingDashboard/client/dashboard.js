@@ -23,7 +23,6 @@ import { animateIn } from './appearance.js';
 function setupStaticUI() {
   setupHome();
   $('editConditions').innerHTML = icon('settings') + '<span>내 조건 수정</span>';
-  $('editPins').innerHTML = '편집' + icon('edit');
   $('prevBrief').innerHTML = icon('left');
   $('nextBrief').innerHTML = icon('right');
   $('prevMonth').innerHTML = icon('left');
@@ -36,6 +35,11 @@ function setupStaticUI() {
   const mascot = $('heroMascot');
   if (mascot.complete && mascot.naturalWidth > 0) mascot.classList.add('ready');
 }
+const trendLinks = {
+  wallet: ['prices', '소비자·생활물가 추이'],
+  house: ['housing', '매매·전세가격 추이'],
+  stocks: ['earnings', '기업별 연간 실적'],
+};
 function updateNavigation() {
   const menu = menuById.get(state.activeMenu);
   const home = menu.id === 'home';
@@ -52,8 +56,15 @@ function updateNavigation() {
   $('indicatorTitle').hidden = !indicators;
   $('pinFilter').hidden = !indicators;
   $('radarTitle').hidden = !topic;
+  const trend = trendLinks[menu.id];
+  const link = $('topicTrend');
+  link.hidden = !trend;
+  if (trend) {
+    link.href = '/mylens/trends#' + trend[0];
+    link.textContent = trend[1] + ' →';
+  }
   for (const link of $('livingNav').querySelectorAll('a[data-id]')) {
-    if (link.dataset.id === menu.id) link.setAttribute('aria-current', 'page');
+    if (link.dataset.id === (home ? (state.homePage === 'destinations' ? 'discover' : state.homePage || 'home') : menu.id)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
 }

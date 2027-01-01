@@ -26,7 +26,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matc
 const scrollBehavior = reducedMotion ? 'auto' : 'smooth';
 const dateKey = DATA.meta.asOf.slice(0, 10);
 const timeKey = DATA.meta.asOf.slice(11, 16);
-const maxPins = DATA.meta.maxPins;
+const maxPins = DATA.tiles.length;
 const weekNames = ['일', '월', '화', '수', '목', '금', '토'];
 const tiles = DATA.tiles.slice().sort((a, b) => a.slot - b.slot);
 const tileById = new Map(tiles.map((t) => [t.id, t]));

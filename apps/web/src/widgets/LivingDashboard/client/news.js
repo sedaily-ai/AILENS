@@ -193,11 +193,11 @@ function newsArt(id, index) {
   </svg>`;
 }
 // 홈에는 서로 다른 생활경제 주제에서 한 건씩만 보여 준다.
-function homeIssues() {
+function homeIssues(tiles = state.homeTiles) {
   if (!liveArticlesOn()) return [];
   const stories = [];
   const seen = new Set();
-  for (const tile of state.homeTiles) {
+  for (const tile of tiles) {
     const hit = liveArticlesFor(resolveTile(tile.id)).find(({ link, title }) =>
       title && safeUrl(link) && !seen.has(link) && !seen.has(title));
     if (!hit) continue;
@@ -210,9 +210,11 @@ function homeIssues() {
 }
 function renderNews(animate = false, related = false) {
   const model = resolveTile(state.selected);
-  const issues = state.activeMenu === 'home' && !related ? homeIssues() : [];
+  const home = state.activeMenu === 'home' && !related;
+  const matches = home && state.newsIds?.length ? homeIssues(state.newsIds.map(id=>tileById.get(id)).filter(Boolean)) : [];
+  const issues = matches.length ? matches : home ? homeIssues() : [];
   const articles = issues.length ? issues : articlesFor(model);
-  $('newsHeading').textContent = issues.length ? '생활경제 이슈' : '함께 볼 뉴스';
+  $('newsHeading').textContent = matches.length ? '이 주제의 뉴스' : issues.length ? '주요 경제 뉴스' : '함께 볼 뉴스';
   const other = articles.some((article) => article.other);
   const provider = other ? 'bigkinds' : 'sedaily';
   $('newsTopic').textContent = issues.length ? '' : model.name;

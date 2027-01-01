@@ -26,7 +26,6 @@ function closeDialog() {
   if ($('dialog').open) $('dialog').close();
   document.body.classList.remove('living-modal-open');
   state.dialogMode = '';
-  state.pendingPin = null;
   state.dialogParent = null;
   state.profileDraft = null;
   state.calcDraft = null;

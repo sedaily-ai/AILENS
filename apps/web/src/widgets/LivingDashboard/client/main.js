@@ -1,11 +1,12 @@
 import './observations.js';
 import { root, signal, listen } from './scope.js';
+import { renderNews } from './news.js';
 import { openTravel } from './travel.js';
 import { mountToday } from '../../../features/living-economy/today.js';
 import { DATA } from './catalog.js';
 import { prefetchTown } from './town.js';
 import { $ } from './format.js';
-import { local, normalizedProfile, normalizedPins, storedConditions, state, account } from './state.js';
+import { validNumber, local, normalizedProfile, restorePins, storedConditions, state, account } from './state.js';
 import { recalculate } from './ranking.js';
 import { noticeKey, renderNoticeBadge } from './notices.js';
 import { showToast } from './appearance.js';
@@ -13,6 +14,7 @@ import { setupStaticUI, updateNavigation, fitHero, renderAgent } from './dashboa
 import { navigate, currentRoute, renderDashboard, rerenderAll, shiftTopic } from './navigation.js';
 import { closeDialog } from './dialog.js';
 import { dismissDialog, handleAction } from './actions.js';
+import { saveConditions } from './forms.js';
 import { openBrief } from './reports.js';
 import { updateCalculator } from './calculatorForm.js';
 import { updateProfilePreview, saveProfile } from './preferences.js';
@@ -21,6 +23,43 @@ import { updateEventSelection } from './calendar.js';
 import { compareAccount } from './accountState.js';
 import { initAccount, openAccount } from './account.js';
 
+listen($('topicFocus'), 'select-condition', event=>{
+  const {district,housingDistrict,principal,currentRate,loanType,mode,townMetric} = event.detail;
+  const {stockCode,stockMetric,currency,yenAmount,dollars,exchangeFeeRate,basket} = event.detail;
+  if (basket && Object.keys(basket).length && Object.values(basket).every(n=>Number.isInteger(n) && n>=1 && n<=100)) {
+    event.detail.saved = local.set('groceries',{basket});
+    renderDashboard(false);
+    return;
+  }
+  if (Object.hasOwn(DATA.stocks,stockCode) && ['profit','revenue','disclosure'].includes(stockMetric)) {
+    event.detail.saved = local.set('stock-metric',stockMetric) && saveConditions({...state.profile,stockCode});
+    return;
+  }
+  if (currency==='JPY' && Number.isInteger(yenAmount) && yenAmount>0 && yenAmount<=1000000000 && validNumber('exchangeFeeRate',exchangeFeeRate)) {
+    event.detail.saved = saveConditions({...state.profile,currency,yenAmount,exchangeFeeRate});
+    return;
+  }
+  if (validNumber('dollars',dollars) && validNumber('exchangeFeeRate',exchangeFeeRate)) {
+    event.detail.saved = saveConditions({...state.profile,currency:'USD',dollars,exchangeFeeRate});
+    return;
+  }
+  let patch;
+  if (Object.hasOwn(DATA.districts,district) && ['fuel','commute','parking'].includes(townMetric)) {
+    if (townMetric==='commute' && !DATA.districts[district].place) return;
+    patch = {district};
+  } else if (['sale','rent'].includes(mode) && Object.hasOwn(DATA.housing,housingDistrict)) {
+    patch = {housingDistrict};
+  } else if (mode==='loan' && validNumber('principal',principal) && validNumber('currentRate',currentRate) && ['fixed','variable'].includes(loanType)) {
+    patch = {principal,currentRate,loanType};
+  }
+  if (!patch) return;
+  const saved = patch.district ? local.set('town-metric',townMetric) : local.set('housing-mode',mode);
+  event.detail.saved = saved && saveConditions({...state.profile,...patch});
+});
+listen($('topicFocus'), 'briefing-topic', event=>{
+  state.newsIds = event.detail;
+  if (state.activeMenu==='home') renderNews();
+});
 listen(root, 'townchange', (event) => updateTownView(event.detail));
 function updateTownView(district) {
   if (district === state.profile.district) {
@@ -33,7 +72,18 @@ function updateTownView(district) {
   }
   if (state.dialogMode === 'profile') updateProfilePreview();
 }
+const moreNav = $('livingNav').querySelector('.ml-more-nav');
+listen(document, 'pointerdown', event => {
+  if (moreNav.open && !event.composedPath().includes(moreNav)) moreNav.open = false;
+});
+listen(moreNav, 'keydown', event => {
+  if (event.key === 'Escape') {
+    moreNav.open = false;
+    moreNav.querySelector('summary').focus();
+  }
+});
 listen(root, 'click', (event) => {
+  if (event.target.closest('.ml-more-nav :is(a,button)')) moreNav.open = false;
   const button = event.target.closest('[data-do]');
   if (!button || button.disabled) return;
   if (button.matches('a') && (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) return;
@@ -163,7 +213,7 @@ listen(window, 'storage', (event) => {
     if (state.dialogMode === 'brief') openBrief(state.selected);
   }
   if (event.key === 'mylens-v4-pins') {
-    state.pins = normalizedPins(local.get('pins', DATA.meta.defaultPins));
+    restorePins();
     rerenderAll();
     if (state.dialogMode === 'brief') openBrief(state.selected);
   }
@@ -179,12 +229,17 @@ updateNavigation();
 renderDashboard(false);
 function restoreMenu() {
   const menu = currentRoute();
-  if (menu === state.activeMenu) return;
+  if (menu === (state.homePage || state.activeMenu)) return;
   if ($('dialog').open) closeDialog();
   navigate(menu, { restore: true, scroll: false });
 }
 restoreMenu();
+if (location.hash === '#notices') {
+  history.replaceState(null, '', '/mylens');
+  openNotices();
+}
 listen(window, 'popstate', restoreMenu);
+listen(window, 'hashchange', restoreMenu);
 prefetchTown();
 const mailLink = new URLSearchParams(location.search).get('settings') === 'email';
 initAccount().then(() => {

@@ -23,13 +23,13 @@ function openInfo() {
       </section>
       <section class="info-item">
         <h3>04. 오늘의 브리핑을 고르는 방식</h3>
-        <p>설정한 기준선을 새로 넘은 변화를 우선합니다. 전일 대비 변화폭과 고정 관심사를 반영해 변화 ${DATA.meta.maxChanges}건을 선정합니다. ${DATA.meta.deadlineWindow}일 이내의 관심 마감 중 가장 가까운 ${DATA.meta.maxDeadlines}건을 더하며, 해당하는 마감이 없으면 다음 경제 일정을 표시합니다.</p>
+        <p>설정한 기준선을 새로 넘은 변화를 우선합니다. 전일 대비 변화폭과 고정 지표를 반영해 변화 ${DATA.meta.maxChanges}건을 선정합니다. ${DATA.meta.deadlineWindow}일 이내의 관심 마감 중 가장 가까운 ${DATA.meta.maxDeadlines}건을 더하며, 해당하는 마감이 없으면 다음 경제 일정을 표시합니다.</p>
         <div class="legend">${statusLegend()}</div>
         <p>주의는 관심가 통과나 임박한 마감 등을 표시합니다. 색상은 투자 판단이나 위험도 평가를 뜻하지 않습니다.</p>
       </section>
       <section class="info-item">
         <h3>05. 내 조건과 관심 지표</h3>
-        <p>대출 유형, 종목, 거주 구, 관심 지역, 개인별 기준선을 바꿀 수 있습니다. ‘경제 지표’에서 별을 눌러 최대 ${maxPins}개의 관심사를 고정하세요. 계정에 저장하려면 로그인 후 내 계정에서 직접 선택하세요. 금액과 금리는 이 기기에만 남습니다.</p>
+        <p>대출 유형, 종목, 거주 구, 관심 지역, 개인별 기준선을 바꿀 수 있습니다. ‘경제 지표’에서 별을 눌러 최대 ${maxPins}개의 지표를 고정하세요. 계정에 저장하려면 로그인 후 내 계정에서 직접 선택하세요. 금액과 금리는 이 기기에만 남습니다.</p>
       </section>
       <section class="info-item">
         <h3>06. 내 캘린더에 일정 추가하기</h3>
