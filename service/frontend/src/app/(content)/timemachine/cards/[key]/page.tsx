@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { indicators, indicatorPath } from '@/shared/constants/publicIndicators';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import { SITE_URL } from '@/shared/constants/site';
@@ -52,6 +54,9 @@ export default async function Page(props: Props) {
           {article && <a href={article}>빅카인즈 기사 원문 ↗</a>}
           <a href={issueUrl(card)}>그날의 신문 1면 →</a>
         </div>
+        {indicators.filter(i => i.match.test(card.title)).map(i => <p key={i.slug}>
+          <Link prefetch={false} href={indicatorPath(i.slug)}>지금의 {i.title} 확인하기 →</Link>
+        </p>)}
         <CardTools card={card} />
       </div>
       <figure>

@@ -1,3 +1,7 @@
+import { EDITORS } from '@ailens/domain';
+import { indicators, indicatorPath } from '@/shared/constants/publicIndicators';
+import { STORY_BUNDLES } from '@/shared/constants/storyBundles';
+import { curations } from '@/features/news-feed/components/memory/data/curations';
 import { ERAS, DECADES } from '@/shared/data/timelineEvents';
 import type { MetadataRoute } from 'next';
 import { fetchIssueLetterCards, issueLetterPath } from '@/shared/lib/api/issueLettersSeoApi';
@@ -55,7 +59,7 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
   { path: '/timeline/chronicle', priority: 0.8, changeFrequency: 'monthly' as const, lastModified: '2026-10-04' },
   ...DECADES.map((d) => ({ path: `/timeline/decade/${d.key}`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: '2026-10-04' })),
   ...ERAS.map((era) => ({ path: `/timeline/era/${era.slug}`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: '2026-10-04' })),
-  { path: '/about',        priority: 0.3, changeFrequency: 'yearly',  lastModified: '2026-08-11' },
+  { path: '/about',        priority: 0.3, changeFrequency: 'yearly',  lastModified: '2027-01-01' },
   { path: '/contact',      priority: 0.3, changeFrequency: 'yearly',  lastModified: '2026-08-08' },
   { path: '/terms',        priority: 0.2, changeFrequency: 'yearly',  lastModified: '2026-08-08' },
   { path: '/privacy',      priority: 0.2, changeFrequency: 'yearly',  lastModified: '2026-08-08' },
@@ -107,6 +111,16 @@ export async function generateSitemaps(): Promise<{ id: string }[]> {
 
 async function coreEntries(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
+
+  const publicPages = new Set([
+    '/character-chat', '/story/year-end-tax', '/story/year-end-tax-talk',
+    ...STORY_BUNDLES.map(b => b.href).filter(h => h.startsWith('/story/')),
+    ...indicators.map(i => indicatorPath(i.slug)),
+    ...EDITORS.map(e => '/letter/editors/' + encodeURIComponent(e.id)),
+    ...curations.map(c => '/timemachine/topic/' + encodeURIComponent(c.id)),
+    '/style',
+  ]);
+  for (const path of publicPages) entries.push({ url: BASE + path });
 
   // 정적 라우트
   for (const r of STATIC_ROUTES) {

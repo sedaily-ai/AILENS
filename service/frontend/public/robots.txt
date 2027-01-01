@@ -40,11 +40,6 @@ Allow: /
 Disallow: /api/
 Disallow: /login
 
-User-agent: SemrushBot
-User-agent: AhrefsBot
-User-agent: dotbot
-Disallow: /
-
 User-agent: *
 Allow: /
 Disallow: /api/

@@ -13,6 +13,15 @@ const PAGE_N_BASES = new Set([
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
+  if (pathname === '/character-chat') {
+    const response = NextResponse.next();
+    if (searchParams.has('t') || searchParams.get('v') === 'room') {
+      response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      response.headers.set('Cache-Control', 'private, no-store');
+    }
+    return response;
+  }
+
   if (pathname === '/mylens') {
     if (searchParams.get('view') !== 'yellowtail') return NextResponse.next();
     const redirect = NextResponse.redirect(new URL('/mylens/yellowtail', request.url), 308);
@@ -46,6 +55,7 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/character-chat',
     '/mylens',
     '/lens',
     '/lens/page/:n',

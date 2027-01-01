@@ -3,6 +3,8 @@
 import type { LetterGraphics } from './components/article/figures/bodyFigure';
 
 import { useState, type CSSProperties } from 'react';
+import type { Person } from '@/shared/lib/content/sourceReporter';
+import { indicators, indicatorPath } from '@/shared/constants/publicIndicators';
 import { watchInfo } from '@/shared/lib/seo/lens/watch';
 import Image from 'next/image';
 import { displayHeadline, seoHeadline } from '@ailens/domain';
@@ -58,9 +60,10 @@ export function LensViewClient({
   initialLens = undefined,
   queue,
   feature,
-  sourceReporter,
+  sourceReporter, sourceAuthors,
 }: {
   /** 원문 기사에 적힌 기자. 모르면 null. */
+  sourceAuthors?: Person[];
   sourceReporter?: string | null;
   feature?: { sampleStart?: number; mediaNote?: string; summary: string; graphic: LetterGraphics };
   slug: string;
@@ -90,6 +93,7 @@ export function LensViewClient({
     return <ArticlePageShell>{null}</ArticlePageShell>;
   }
 
+  const related = indicators.filter(i => i.match.test(lens.headline + ' ' + (lens.context || '')));
   const watch = watchInfo(lens);
   const photo = pickLensPhoto(lens);
   const reporter = sourceReporter ?? reporterLabel(lens.reporter_name);
@@ -218,7 +222,7 @@ export function LensViewClient({
                       <path fill="url(#brief-light)" d="M9.5 3.5Q11 12 18 13.5Q11 15 9.5 23Q8 15 1 13.5Q8 12 9.5 3.5Z" />
                       <path fill="#8855ed" d="M18 0Q18.8 4.2 23 5Q18.8 5.8 18 10Q17.2 5.8 13 5Q17.2 4.2 18 0Z" />
                     </svg>
-                    LENS 요약
+                    이 기사의 핵심은?
                   </h2>
                   {sourceLink}
                 </div>
@@ -272,6 +276,14 @@ export function LensViewClient({
             ))}
 
             <footer className="article-end">
+              {related.map(i => <Link key={i.slug} className="underline" prefetch={false} href={indicatorPath(i.slug)}>{i.title} · 기준일과 자료 보기 →</Link>)}
+              <details className="my-3 text-sm leading-7">
+                <summary className="cursor-pointer font-semibold">누가 취재하고 어떻게 제작했나요?</summary>
+                {sourceAuthors?.map((author, index) => <p key={index}>원문 취재　{author.url ? <a className="underline" href={author.url}>{author.name}</a> : author.name} {author.title} {author.expertise}</p>)}
+                {!sourceAuthors && reporter && <p>원문 취재　{reporter}</p>}
+                <p>서울경제신문 AI LENS는 원문 기사를 AI로 재구성합니다. 편집팀이 발행 후 내용을 점검하고 오류를 바로잡습니다.</p>
+                <Link href="/about#editorial" className="underline">편집 원칙과 정정 절차</Link>
+              </details>
               {watch && <Link className="underline" prefetch={false} href={watch.path}>영상 전용 페이지에서 보기 →</Link>}
               <a className="underline" href={`mailto:webmaster@sedaily.com?subject=${encodeURIComponent('[AI LENS 정정·신고] ' + lens.headline)}&body=${encodeURIComponent('기사 ID ' + lens.id + '\n정정·신고 내용\n')}`}>이 기사 정정 요청·오류 신고</a>
               {feature && <p className="media-origin">웹툰·팟캐스트·영상은 최초 보도 기준이며, 후속 내용은 레터에 반영했습니다.</p>}

@@ -1,3 +1,6 @@
+import { indicators, indicatorPath } from '@/shared/constants/publicIndicators';
+import { fetchFeed } from '@/features/living-economy/server/feeds';
+import { observations } from '@/features/living-economy/server/observations';
 import Link from 'next/link';
 import { LivingDashboard } from '@/widgets/LivingDashboard/LivingDashboard';
 import { serviceMeta, ServiceSchema } from '@/shared/lib/seo/meta/servicePage';
@@ -16,10 +19,27 @@ const sources = [
 
 const briefing = { ...page, citations: sources.map(([, , url]) => url) };
 export const metadata = serviceMeta(briefing);
-export default function Page() {
+export const revalidate = 120;
+export default async function Page() {
+  const live = await fetchFeed('live');
   return <>
     <ServiceSchema page={briefing} />
     <LivingDashboard />
+    <section aria-labelledby="public-indicators" className="mx-auto w-[min(var(--lens-content-width),90%)] py-6">
+      <h2 id="public-indicators" className="mb-2 text-lg font-bold">생활경제 지표와 기준일</h2>
+      <ul className="grid gap-x-8 md:grid-cols-2">
+        {indicators.map(i => {
+          const row = observations(i.slug, live)[0];
+          return <li key={i.slug} className="border-b border-[var(--color-border)]">
+            <Link prefetch={false} href={indicatorPath(i.slug)} className="block py-3">
+              <strong>{i.title} →</strong>
+              <span className="block text-sm">{row ? [row.label, row.value, row.basis, i.source].join(' · ') : i.source}</span>
+            </Link>
+          </li>;
+        })}
+        <li><Link className="block py-3 font-semibold" href="/mylens/yellowtail">포항수협 방어 위판가 →</Link></li>
+      </ul>
+    </section>
     <details className="mx-auto w-[min(var(--lens-content-width),100%-2*var(--lens-content-gutter))] border-t border-[var(--color-border)] py-4 text-sm leading-6">
       <summary className="cursor-pointer py-2 font-semibold">생활경제 지표의 출처와 이용 기준</summary>
       <h2 className="mt-4 font-bold">어디에서 가져온 자료인가요?</h2>
@@ -35,7 +55,6 @@ export default function Page() {
       </table>
       <h2 className="font-bold">기준일은 어떻게 확인하나요?</h2>
       <p>지표를 선택해 자료의 기준일과 발표 기관을 확인하세요. 기관마다 발표 주기가 다르며 평균 금리와 매매기준율은 개인에게 적용되는 거래 조건과 다를 수 있습니다.</p>
-      <p><Link className="underline" href="/mylens/yellowtail">포항수협 방어 위판가와 비교 기준 보기</Link></p>
       <p className="mt-3"><Link href="/contact" className="underline">오류 제보·정정 문의</Link> 시 지표 이름과 기준일을 알려 주세요.</p>
     </details>
   </>;

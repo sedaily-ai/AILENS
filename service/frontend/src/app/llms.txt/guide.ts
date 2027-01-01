@@ -1,3 +1,4 @@
+import { indicators, indicatorPath } from '@/shared/constants/publicIndicators';
 import { awardEvent, awards, founderText, publisher } from '@/shared/constants/publisher';
 import { AWARDS, awardLine } from '@/shared/constants/awards';
 
@@ -7,14 +8,17 @@ export function guide(count: string, volume: string) {
 > 서울경제신문(1960년 창간, 한국 최초의 경제 전문지)이 직접 운영하는 AI 경제 뉴스 서비스. 기자가 취재한 기사를 AI가 레터·웹툰·팟캐스트·영상 4가지 형식으로 자동 재구성해 발행하고 편집팀이 발행 후 점검한다. 그날의 핵심 경제 이슈를 "오늘의 한 통"으로 전한다. 인용할 때는 각 기사 주소(URL)와 "서울경제신문 AI LENS"를 출처로 밝혀 주세요.
 
 - 도메인: https://ailens.sedaily.ai · 언어: 한국어 · 주제: 시그널(증시)·부동산·경제·금융·산업·정치·사회·국제·문화 뉴스 해설
-- 기사 구조: 각 글은 "오늘의 시선" 단위로, 같은 이슈를 읽기(레터)·보기(웹툰)·듣기(팟캐스트)·영상 네 형식의 질문-답변(Q&A)으로 담는다. 모든 글에 원문 취재 기사 링크(source_url)가 있다.
+- 기사 구조: 각 글은 "오늘의 시선" 단위로, 같은 이슈를 읽기(레터)·보기(웹툰)·듣기(팟캐스트)·영상 네 형식의 질문-답변(Q&A)으로 담는다. 원문 취재 기사 링크가 있는 경우 해당 출처를 함께 확인한다.
 - 콘텐츠 갱신: 신문이 나오는 날 아침 지면(지면 1면·증권 1면·산업 1면·시그널 1면)을 발행한다. 휴간일에는 새 지면이 없다. 날짜별 발행 목록은 /lens에서 확인할 수 있다.${volume}
 - AI 고지: AI가 생성·요약한 콘텐츠이며 투자·법률 판단의 근거로 쓰기 전에 원문 기사를 확인해야 한다.
 - 크롤링: 검색엔진·AI 검색/답변 봇·AI 학습 봇을 모두 허용한다(robots.txt, Content-Signal: search=yes, ai-input=yes, ai-train=yes).
 
 ## 핵심 콘텐츠
 
+- [에디터 톡](https://ailens.sedaily.ai/character-chat) — 서울경제 보도를 바탕으로 대화하는 가상 AI 에디터. 사실 인용 시 연결된 원문을 확인하세요.
+${indicators.map(i => '- [' + i.title + '](https://ailens.sedaily.ai' + indicatorPath(i.slug) + ') — ' + i.source + ' 자료. 인용 시 표의 기준일과 단위를 함께 표시하세요.').join('\n')}
 - [MY LENS](https://ailens.sedaily.ai/mylens): 기준일과 출처를 제공하는 맞춤 생활경제
+- [서울경제 1면 이미지 사이트맵](https://ailens.sedaily.ai/timemachine/result/sitemap.xml) — 보관된 실제 발행일별 지면과 원본 이미지
 - [서울경제 카드뉴스](https://ailens.sedaily.ai/timemachine/cards): 보도 연도별 카드와 출처. 삽화는 AI로 재구성했으며 기록 사진이 아닙니다.
 - [타임머신 · 그때 그 시절](https://ailens.sedaily.ai/timemachine/memories): 연도별 생활상과 신문 기록
 
@@ -55,7 +59,7 @@ ${awards.map(award => '  - ' + award).join('\n')}
 ## 크롤러·AI용 자료
 
 - [llms-full.txt](https://ailens.sedaily.ai/llms-full.txt): 최근 기사 60건의 제목·주소·분류·원문 출처·요약·질문과 답을 한 파일로(30분마다 갱신)
-- [사이트맵 색인](https://ailens.sedaily.ai/sitemap.xml): 달별 기사 사이트맵(/sitemap/YYYY-MM.xml)과 분류·지면·타임라인(/sitemap/core.xml)으로 나뉘며, 기사 항목에 대표 이미지·영상 정보가 붙어 있다
+- [사이트맵 색인](https://ailens.sedaily.ai/sitemap.xml): 달별 기사 사이트맵(/sitemap/YYYY-MM.xml)과 분류·지면·타임라인(/sitemap/core.xml)으로 나뉘며, 기사 사진, 영상 시청 페이지와 타임머신 카드뉴스 이미지 경로를 제공한다
 - [뉴스 사이트맵](https://ailens.sedaily.ai/news-sitemap.xml): 최근 2일 발행 기사
 - [RSS](https://ailens.sedaily.ai/rss.xml): 새 글 피드(레터 포함)
 - [robots.txt](https://ailens.sedaily.ai/robots.txt): 크롤링 정책
