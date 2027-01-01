@@ -1,18 +1,13 @@
-import { Stack } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MiniPlayer } from './MiniPlayer';
 import { WebPage } from './WebPage';
 
-export const WEB_SERVICES = [
-  { title: '그때 그 시절', path: '/timemachine' },
-  { title: '에디터 톡', path: '/character-chat' },
-  { title: 'MY LENS', path: '/mylens' },
-] as const;
-
-export function WebService({ path }: { path: typeof WEB_SERVICES[number]['path'] }) {
-  const service = WEB_SERVICES.find(item => item.path === path)!;
+/** 서비스 자체 헤더와 탭 바 사이에 웹 콘텐츠를 표시한다. */
+export function WebService({ path }: { path: '/character-chat' | '/mylens' }) {
   return (
-    <>
-      <Stack.Screen options={{ headerShown: true, title: service.title }} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }} edges={['top']}>
       <WebPage path={path} />
-    </>
+      <MiniPlayer />
+    </SafeAreaView>
   );
 }

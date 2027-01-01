@@ -1,3 +1,6 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ECON_CATEGORIES } from '@ailens/domain';
+import { CategoryResults } from '../category/CategoryScreen';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,10 +17,6 @@ import { LatestSection } from '../home/sections/LatestSection';
 
 type Section = { key: string; render: () => React.ReactElement | null };
 
-/**
- * 발견 — 카테고리 탐색의 출발점(뉴닉의 "발견" 탭에 해당). 상단 카테고리 칩 아래에
- * 맨 위 "최신 기사"(홈의 더 보기가 여기로 온다), 그 아래 카테고리 섹션(웹의 짝 배치 순서) 사이사이로 웹툰·영상 레일과 레터를 끼운다.
- */
 function buildSections(data: HomeData): Section[] {
   const groups = groupByCategory(data.latest);
   const cat = (from: number, to: number): Section[] =>
@@ -34,13 +33,16 @@ function buildSections(data: HomeData): Section[] {
 }
 
 export function DiscoverScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ topic?: string }>();
+  const topic = ECON_CATEGORIES.find(item => item.slug === params.topic)?.slug ?? '';
   const { state, refreshing, reload, refresh } = useHomeData({ media: true });
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <AppHeader title="발견" />
-      <CategoryChips />
+      <AppHeader title="뉴스" />
+      <CategoryChips active={topic} onSelect={slug => router.setParams({ topic: slug })} />
       <View style={styles.body}>
-        {state.status === 'loading' ? (
+        {topic ? <CategoryResults key={topic} slug={topic} /> : state.status === 'loading' ? (
           <View style={styles.center}>
             <ActivityIndicator color="#2563eb" />
           </View>

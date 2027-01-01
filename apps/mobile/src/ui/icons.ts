@@ -45,3 +45,4 @@ export { MagnifyingGlass as SearchIcon } from 'phosphor-react-native/src/icons/M
 export { Sparkle as SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
 export { TrendUp } from 'phosphor-react-native/src/icons/TrendUp';
 export { TrendDown } from 'phosphor-react-native/src/icons/TrendDown';
+export { ChartLineUp } from 'phosphor-react-native/src/icons/ChartLineUp';

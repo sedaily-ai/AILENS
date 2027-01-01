@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } 
 import { Text } from '../../ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { ECON_CATEGORIES, econSubcategoriesFor, type SearchRecord } from '@ailens/domain';
+import { ECON_CATEGORIES, displayCategoryLabel, econSubcategoriesFor, type SearchRecord } from '@ailens/domain';
 import { AppHeader } from '../../components/AppHeader';
 import { CategoryChips } from '../../components/CategoryChips';
 import { GridCard } from '../../components/GridCard';
@@ -22,6 +22,19 @@ const toFeed = (r: SearchRecord): FeedItem => ({ id: r.i, title: r.h, excerpt: r
  */
 export function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const category = ECON_CATEGORIES.find(c => c.slug === slug);
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <AppHeader title={category?.label ?? '카테고리'} back />
+      <CategoryChips active={slug} />
+      <CategoryResults key={slug} slug={slug} />
+      <MiniPlayer />
+    </SafeAreaView>
+  );
+}
+
+export function CategoryResults({ slug }: { slug: string }) {
   const category = ECON_CATEGORIES.find((c) => c.slug === slug);
   const subs = econSubcategoriesFor(slug);
   const [all, setAll] = useState<SearchRecord[] | null>(null);
@@ -34,13 +47,9 @@ export function CategoryScreen() {
     setFailed(false);
     loadSearchIndex().then(setAll, () => setFailed(true));
   }, [slug]);
-  useEffect(() => {
-    setSub('');
-    setLimit(PAGE);
-  }, [slug]);
 
   const inCategory = useMemo(
-    () => (all && category ? all.filter((r) => r.c === category.label).sort((a, b) => (b.t || b.d).localeCompare(a.t || a.d)) : []),
+    () => (all && category ? all.filter((r) => displayCategoryLabel(r.c) === category.label).sort((a, b) => (b.t || b.d).localeCompare(a.t || a.d)) : []),
     [all, category],
   );
   const counts = useMemo(() => {
@@ -52,52 +61,46 @@ export function CategoryScreen() {
   const shown = items.slice(0, limit);
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <AppHeader title={category?.label ?? '카테고리'} back />
-      <CategoryChips active={slug} />
-      <View style={styles.body}>
-        {failed ? (
-          <View style={styles.center}>
-            <Text style={styles.msg}>목록을 불러오지 못했어요.</Text>
-            <Pressable style={styles.btn} onPress={() => { setFailed(false); setAll(null); loadSearchIndex().then(setAll, () => setFailed(true)); }} accessibilityRole="button">
-              <Text style={styles.btnText}>다시 시도</Text>
-            </Pressable>
-          </View>
-        ) : all === null ? (
-          <View style={styles.center}><ActivityIndicator color="#2563eb" /></View>
-        ) : (
-          <FlatList
-            data={Array.from({ length: Math.ceil(shown.length / 2) }, (_, i) => shown.slice(i * 2, i * 2 + 2))}
-            keyExtractor={(row) => row[0].i}
-            contentContainerStyle={styles.list}
-            onEndReachedThreshold={0.5}
-            onEndReached={() => setLimit((n) => (n < items.length ? n + PAGE : n))}
-            ListHeaderComponent={
-              <View style={styles.head}>
-                {category ? <Text style={styles.desc}>{category.description}</Text> : null}
-                {subs.length > 0 ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subRow}>
-                    <Sub label={`전체 ${inCategory.length}`} on={sub === ''} onPress={() => { setSub(''); setLimit(PAGE); }} />
-                    {subs.filter((s) => counts.get(s)).map((s) => (
-                      <Sub key={s} label={`${s} ${counts.get(s)}`} on={sub === s} onPress={() => { setSub(s); setLimit(PAGE); }} />
-                    ))}
-                  </ScrollView>
-                ) : null}
-              </View>
-            }
-            ListEmptyComponent={<Text style={styles.empty}>아직 올라온 글이 없어요.</Text>}
-            renderItem={({ item: row }) => (
-              <View style={styles.row}>
-                {row.map((r) => <GridCard key={r.i} item={toFeed(r)} />)}
-                {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
-              </View>
-            )}
-          />
-        )}
-      </View>
-      <MiniPlayer />
-    </SafeAreaView>
+    <View style={styles.body}>
+      {failed ? (
+        <View style={styles.center}>
+          <Text style={styles.msg}>목록을 불러오지 못했어요.</Text>
+          <Pressable style={styles.btn} onPress={() => { setFailed(false); setAll(null); loadSearchIndex().then(setAll, () => setFailed(true)); }} accessibilityRole="button">
+            <Text style={styles.btnText}>다시 시도</Text>
+          </Pressable>
+        </View>
+      ) : all === null ? (
+        <View style={styles.center}><ActivityIndicator color="#2563eb" /></View>
+      ) : (
+        <FlatList
+          data={Array.from({ length: Math.ceil(shown.length / 2) }, (_, i) => shown.slice(i * 2, i * 2 + 2))}
+          keyExtractor={(row) => row[0].i}
+          contentContainerStyle={styles.list}
+          onEndReachedThreshold={0.5}
+          onEndReached={() => setLimit((n) => (n < items.length ? n + PAGE : n))}
+          ListHeaderComponent={
+            <View style={styles.head}>
+              {category ? <Text style={styles.desc}>{category.description}</Text> : null}
+              {subs.length > 0 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subRow}>
+                  <Sub label={`전체 ${inCategory.length}`} on={sub === ''} onPress={() => { setSub(''); setLimit(PAGE); }} />
+                  {subs.filter((s) => counts.get(s)).map((s) => (
+                    <Sub key={s} label={`${s} ${counts.get(s)}`} on={sub === s} onPress={() => { setSub(s); setLimit(PAGE); }} />
+                  ))}
+                </ScrollView>
+              ) : null}
+            </View>
+          }
+          ListEmptyComponent={<Text style={styles.empty}>아직 올라온 글이 없어요.</Text>}
+          renderItem={({ item: row }) => (
+            <View style={styles.row}>
+              {row.map((r) => <GridCard key={r.i} item={toFeed(r)} />)}
+              {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+            </View>
+          )}
+        />
+      )}
+    </View>
   );
 }
 

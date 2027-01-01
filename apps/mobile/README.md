@@ -9,14 +9,14 @@ Expo SDK 57 + expo-router. 모노레포 `apps/mobile`. 공유코드 `@ailens/{do
 app/
 ├─ _layout.tsx          루트 Stack(탭 그룹 + 기사 상세)
 ├─ (tabs)/
-│  ├─ _layout.tsx       하단 탭(홈/발견/보관함)
+│  ├─ _layout.tsx       하단 탭(홈/뉴스/에디터 톡/MY LENS/보관함)
 │  ├─ index.tsx         대표 기사·형식 선택·최신 기사·개인 브리핑·지면
 │  ├─ discover.tsx      분야별 탐색·카드뉴스·웹툰·영상·레터
+│  ├─ character-chat.tsx 에디터 톡(웹)
+│  ├─ mylens.tsx        MY LENS 생활경제(웹)
 │  └─ me.tsx            보관함(관심사·저장한 글·읽은 기록)
 ├─ letter/              레터 목록과 상세
 ├─ timemachine.tsx      그때 그 시절(웹)
-├─ character-chat.tsx   에디터 톡(웹)
-├─ mylens.tsx           MY LENS 생활경제(웹)
 ├─ listen/[slug].tsx    재생 중인 기사 팟캐스트와 대본
 ├─ webtoon/             카드뉴스와 기존 웹툰
 ├─ video/[slug].tsx     영상 전용 화면(자동 재생)

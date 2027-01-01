@@ -6,7 +6,7 @@ import { AppHeader } from '../../components/AppHeader';
 import { MiniPlayer } from '../../components/MiniPlayer';
 import { colors, surface } from '../../theme';
 import { useHomeData, type HomeData } from './useHomeData';
-import { FrontPage, ServiceLinks } from './sections/FrontPage';
+import { FrontPage } from './sections/FrontPage';
 import { PaperHero } from './sections/PaperHero';
 import { EditorChat } from './sections/EditorChat';
 import { EditorPicker } from './sections/EditorPicker';
@@ -100,7 +100,6 @@ export function HomeScreen() {
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <AppHeader />
-      <ServiceLinks />
       <View style={styles.body}>
         {state.status === 'loading' ? (
           <View style={styles.center}>

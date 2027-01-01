@@ -48,3 +48,8 @@ export function videoRatio(size?: { width: number; height: number } | null): num
   const ratio = size.width / size.height;
   return Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9;
 }
+
+/** 화면에 렌더링할 때만 짧은 한글 단어 안에서 줄이 바뀌지 않게 한다. */
+export function headlineForScreen(title: string) {
+  return title.replace(/[가-힣]+/g, word => word.length > 8 ? word : word.split('').join('\u2060'));
+}

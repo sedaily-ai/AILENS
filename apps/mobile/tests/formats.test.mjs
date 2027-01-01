@@ -2,7 +2,7 @@ import { articleFormats } from '../src/features/article/formats.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildQA } from '../src/features/home/questions.ts';
-import { mediaClock, videoRatio, visualFormat } from '../src/lib/format.ts';
+import { headlineForScreen, mediaClock, videoRatio, visualFormat } from '../src/lib/format.ts';
 import { formatCards } from '../src/features/home/editorVoice.ts';
 
 test('이미지가 없으면 준비 중, 한 장은 카드뉴스, 여러 장은 웹툰이다', () => {
@@ -55,4 +55,9 @@ test('목록에 컷 수가 빠진 경우와 기존 여러 컷 웹툰을 구분�
   assert.equal(articleFormats([{ label: '웹툰' }])[0].name, '카드·웹툰');
   assert.equal(articleFormats([{ label: '웹툰', images: [{}, {}] }])[0].name, '웹툰');
   assert.deepEqual(articleFormats([]), []);
+});
+
+test('제목은 짧은 한글 어절만 묶고 숫자와 긴 단어는 유지한다', () => {
+  assert.equal(headlineForScreen('전기료 3%'), '전\u2060기\u2060료 3%');
+  assert.equal(headlineForScreen('가나다라마바사아자'), '가나다라마바사아자');
 });
