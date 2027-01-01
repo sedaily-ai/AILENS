@@ -37,9 +37,6 @@ export type HeaderTab = {
   label: string;
   active?: boolean;
   href: string;
-  // 'more': 콘텐츠 브라우징이 아닌 부가 기능(타임라인·게임 등)으로, 데스크톱 1차 줄에는 두지 않는다.
-  // 생략하면 'core'.
-  tier?: 'core' | 'more';
   /** 외부 사이트 링크면 true — <a target="_blank">로 새 탭에서 연다. */
   external?: boolean;
   /** 'service'면 분류 탭 뒤에 구분선을 두고 이어 붙인다. */
@@ -163,7 +160,7 @@ const HEADER_CSS = `
 const INK_FROM_KEY = 'hdr-ink-from';
 
 function activeKeyOf(tabs: HeaderTab[]): string | undefined {
-  return tabs.find((t) => t.active && t.tier !== 'more')?.key;
+  return tabs.find((t) => t.active)?.key;
 }
 
 /**
@@ -431,10 +428,8 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const hover = useCategoryHover();
-  // 데스크톱 1차 줄에는 tier:'more'(타임라인·게임) 탭도 두지 않는다("더보기" 드롭다운은 2026-10-11 삭제). 모바일 드로어에는 보여준다.
-  const primaryTabs = tabs.filter((t) => t.tier !== 'more');
   const primaryNavRef = useRef<HTMLElement>(null);
-  const activeKey = activeKeyOf(primaryTabs);
+  const activeKey = activeKeyOf(tabs);
   const { glideRef: navGlideRef, inkRef: navInkRef, onOver: onNavOver, onLeave: onNavLeave, onClick: onNavClick } = useNavFx(primaryNavRef, activeKey);
   useEffect(() => {
     const nav = primaryNavRef.current;
@@ -497,9 +492,9 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
           >
               <span ref={navGlideRef} aria-hidden className="hdr-glide" />
               <span ref={navInkRef} aria-hidden className="hdr-ink" />
-              {primaryTabs.map((tab, i) => (
+              {tabs.map((tab, i) => (
                 <Fragment key={tab.key}>
-                  {i > 0 && <span aria-hidden className={`hdr-sep${tab.section === 'service' && primaryTabs[i - 1].section !== 'service' ? ' is-section' : ''}`} />}
+                  {i > 0 && <span aria-hidden className={`hdr-sep${tab.section === 'service' && tabs[i - 1].section !== 'service' ? ' is-section' : ''}`} />}
                   <DesktopTab tab={tab} />
                 </Fragment>
               ))}
