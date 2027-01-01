@@ -7,7 +7,8 @@
 from __future__ import annotations
 
 from media_duration import measured_duration
-from webtoon_contract import external_caption
+from news_card import make_card
+from news_quiz import make_quiz
 
 import importlib.util
 import os
@@ -29,9 +30,8 @@ from letter_parse import (  # noqa: F401  (publish_article 과 외부 스크립�
 
 _ROOT = Path(__file__).resolve().parent.parent  # pipelines/
 VIDEO_DIR = _ROOT / "video"
-# 영상 방식(2026-12-21). "webtoon": 웹툰 8컷으로 세로 영상(pipelines/video/webtoon_video.py), 실패하면 기존 영상.
-# 명시적으로 news를 지정하면 기존 NewsVideo를 사용한다.
-VIDEO_MODE = "news" if os.environ.get("VIDEO_MODE", "").strip().lower() == "news" else "webtoon"
+# 신규 발행은 퀴즈만 허용한다. 기존 news·webtoon 값은 자동 전환하지 않는다.
+VIDEO_MODE = os.environ.get("VIDEO_MODE", "webtoon").strip().lower()
 
 _NON_SLUG = re.compile(r"[^0-9A-Za-z가-힣]+")
 
@@ -58,10 +58,8 @@ def slugify(publish_date: str, headline: str) -> str:
     return base[:80].rstrip("-")
 
 
-# 포맷을 동시에 생성할지. 네 포맷은 같은 원문 파일만 읽고 서로의 결과를 쓰지 않아 순서를 바꿔도 결과가 같다.
-# 동시 생성은 두 단계로 나눈다(2026-12-07, publish_article 참조): 1단계 레터·팟캐스트 → 통과하면 2단계 웹툰·영상.
-# 문제가 생기면 태스크 환경변수 PUBLISH_PARALLEL=0으로 재배포 없이 순차 실행으로 되돌린다
-# (webtoon/pipeline.py의 컷 동시 생성도 같은 값을 따른다).
+# 레터와 팟캐스트만 병렬화한다. 둘 다 통과하면 한 장 카드를 한 번 조판한다.
+# PUBLISH_PARALLEL=0이면 텍스트도 순서대로 처리한다.
 PUBLISH_PARALLEL = os.environ.get("PUBLISH_PARALLEL", "1") != "0"
 
 
@@ -71,10 +69,8 @@ def _warm_up_clients() -> None:
     만들어진 클라이언트 호출 자체는 스레드 안전하다. 실패해도 각 스레드가 원래대로 만들게 둔다."""
     try:
         import bedrock_client  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
-        import podcast_voice  # noqa: lazy
 
         bedrock_client._get_client()
-        podcast_voice._polly()
     except Exception as e:  # noqa: BLE001
         print(f"[publish] boto3 클라이언트 사전 생성 실패(무시하고 진행): {type(e).__name__}: {e}")
 
@@ -115,6 +111,8 @@ def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: 
     WEBTOON_SCRIPT_ATTEMPTS번까지 다시 만든다. 재시도는 resume=False로 부른다 —
     resume=True면 첫 시도가 저장한 1_script.json을 그대로 다시 읽어 재시도가 무의미하다.
     마지막 시도의 반려는 그대로 올려 호출부가 웹툰 없이 발행하게 한다."""
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     import json  # noqa: lazy
 
     webtoon_script: dict = {}
@@ -292,7 +290,6 @@ def publish_article(
     log_prefix: str,
     letters_mod,
     podcast_mod,
-    webtoon_mod,
     results: dict | None = None,
 ) -> str:
     """4포맷(레터/웹툰/팟캐스트/영상) 생성 + S3 업로드 + lens-cms-api(Postgres) 발행.
@@ -306,10 +303,12 @@ def publish_article(
     채널 조회는 cms_posts_repo.py가 lens publications 행의 rendition 포맷으로 채우므로
     형제 글을 따로 만들면 중복 행이 생긴다.
 
-    name/source_url은 호출부가 확정한 값을 받는다. letters_mod/podcast_mod/webtoon_mod도
-    호출부가 넘긴다 — 세 모듈 파일명이 모두 `pipeline.py`라 `load_module()`이 호출부마다
+    name/source_url은 호출부가 확정한 값을 받는다. letters_mod/podcast_mod도
+    호출부가 넘긴다 — 두 모듈 파일명이 모두 `pipeline.py`라 `load_module()`이 호출부마다
     다른 이름으로 등록한 별개 인스턴스이기 때문이다.
     """
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     from letter_style import article_sentence_count, is_brief_article  # noqa: lazy
 
     # 단신·사진 캡션(3문장 이하)은 레터 대상이 아니다(2026-12-20 레터 점검 기준선 6-4). 모델 호출 전에 거른다.
@@ -376,83 +375,31 @@ def publish_article(
     def _make_podcast() -> Path:
         return podcast_mod.run_article(name, str(article_path), out_dir)
 
-    def _make_webtoon() -> tuple[dict, list[str], list[dict]]:
-        """웹툰 생성 + 컷 업로드. 실패해도 예외를 내지 않고 빈 결과를 돌려준다.
+    card_path = None
 
-        웹툰 이미지 생성이 실패해도 이미 성공한 레터·팟캐스트를 버리지 않고 "웹툰 없이 발행"한다.
-        status는 영상 기준으로만 정한다 — 호출부의 결과 집계와 revalidate 웹훅 분기가 그 값에
-        걸려 있어, 새 status를 끼우면 웹툰만 빠진 기사가 SSR 재검증을 건너뛴다.
-        컷 단위로도 실패한 컷만 건너뛰고, 남은 컷이 MIN_WEBTOON_CUTS 이상이면 그대로 발행한다.
-        그 미만이면 전부 버린다(아래 except)."""
-        MIN_WEBTOON_CUTS = max(1, webtoon_mod.N_CUTS - 2)
-        webtoon_bullets, webtoon_images = [], []
+    def _upload_card(path: Path, key: str) -> str:
+        nonlocal card_path
+        url = _upload(path, key)
+        card_path = path
+        return url
+
+    def _make_card() -> tuple[dict, list[str], list[dict]]:
+        """CMS의 웹툰 슬롯만 재사용한다. 실패해도 다른 모델·8컷·영상으로 대체하지 않는다."""
         try:
-            webtoon_script = run_webtoon_with_retry(webtoon_mod, name, article_path, out_dir, log_prefix=log_prefix)
-            episode = bool(webtoon_script.get("penguin_source"))
-            if episode and not all((out_dir / name / f"컷{n}.png").is_file() for n in range(1, 9)):
-                raise ValueError("펭귄 웹툰 8컷이 완성되지 않았습니다.")
-            for cut in webtoon_script["cuts"]:
-                n = cut["cut"]
-                cut_path = out_dir / name / f"컷{n}.png"
-                if not cut_path.exists():
-                    print(f"[{log_prefix}] {name} 컷{n} 파일 없음(생성 실패) — 이 컷만 건너뜀")
-                    continue
-                caption = external_caption(cut)
-                webtoon_bullets.append(caption)
-                # 나레이션을 그림에 굽지 않은 컷이면(웹툰 합성이 남긴 표시 파일) 사이트가 컷 아래 여백에 글자로 보여준다.
-                text_caption_flag = {"text_caption": True} if (out_dir / name / f"컷{n}.textcaption").exists() else {}
-                # 업로드는 WebP(품질 90)로 한다(1.5배 해상도 PNG는 컷당 2MB대, WebP는 약 300KB).
-                # 로컬 PNG는 세로 합치기(stitch)용으로 남기며, 변환 실패 시 PNG로 폴백한다.
-                try:
-                    from PIL import Image
-
-                    webp_path = cut_path.with_suffix(".webp")
-                    Image.open(cut_path).convert("RGB").save(webp_path, "WEBP", quality=90, method=6)
-                    key = f"media/{log_prefix}/{name}-webtoon-cut{n:03d}.webp"
-                    webtoon_images.append({"url": _upload(webp_path, key), "caption": caption, **text_caption_flag})
-                except Exception as e:
-                    print(f"[{log_prefix}] {name} 컷{n} WebP 변환 실패 — PNG로 업로드: {e}")
-                    key = f"media/{log_prefix}/{name}-webtoon-cut{n:03d}.png"
-                    webtoon_images.append({"url": _upload(cut_path, key), "caption": caption, **text_caption_flag})
-            # 핵심 정리 카드(컷9) — 파이프라인이 만들었을 때만 덧붙이며 최소 컷 수 판정에는 넣지 않는다.
-            if episode:
-                from penguin_episode import episode_images
-                webtoon_images = episode_images(webtoon_script, [img["url"] for img in webtoon_images])
-                webtoon_bullets = [img["caption"] for img in webtoon_images]
-            n_cut_images = len(webtoon_images)  # 카드는 제외한 컷 수 — 최소 컷 수 판정용
-            card_path = out_dir / name / "컷9.png"
-            if not episode and webtoon_images and card_path.exists():
-                try:
-                    from PIL import Image
-
-                    webp_path = card_path.with_suffix(".webp")
-                    Image.open(card_path).convert("RGB").save(webp_path, "WEBP", quality=90, method=6)
-                    webtoon_images.append({"url": _upload(webp_path, f"media/{log_prefix}/{name}-webtoon-card.webp"), "caption": "핵심 정리"})
-                except Exception as e:  # noqa: BLE001
-                    print(f"[{log_prefix}] {name} 핵심 정리 카드 업로드 실패(건너뜀): {e}")
-            if n_cut_images < MIN_WEBTOON_CUTS:
-                raise ValueError(
-                    f"컷 {len(webtoon_images)}/{len(webtoon_script['cuts'])}개만 성공 "
-                    f"(최소 {MIN_WEBTOON_CUTS}개 필요) — 웹툰 전체 폐기"
-                )
+            return make_card(article, out_dir / "cards", _upload_card, log_prefix)
         except Exception:
-            # 부분 성공이어도 MIN_WEBTOON_CUTS 미만이면 통째로 버린다. 부실한 웹툰보다 pending이 낫다.
             if results is not None:
                 results["degraded_no_webtoon"] = results.get("degraded_no_webtoon", 0) + 1
-            print(f"[{log_prefix}] {name} 웹툰 실패 — 웹툰 없이 발행\n{traceback.format_exc()}")
+            print(f"[{log_prefix}] {name} 카드 보류\n{traceback.format_exc()}")
             return {}, [], []
-        return webtoon_script, webtoon_bullets, webtoon_images
-
-    def _make_video_from_webtoon(webtoon_script: dict) -> dict | None:
-        """VIDEO_MODE=webtoon 일 때: 웹툰 8컷으로 영상을 만들고, 안 되면 기존 영상으로 대신한다."""
-        return episode_video(name, article, today_kst, webtoon_script, out_dir, log_prefix) or _make_video()
 
     def _make_video() -> dict | None:
-        return generate_video(
-            name, article_path, out_dir,
-            photo_url=article.get("photo_url"), photo_caption=article.get("photo_caption"),
-            log_prefix=log_prefix,
-        )
+        try:
+            return make_quiz(article, card_path, out_dir / name / "quiz")
+        except Exception as error:
+            # 근거·폰트·인코딩 문제가 있어도 다른 모델이나 유료 음성으로 전환하지 않는다.
+            print(f"[{log_prefix}] {name} 퀴즈 보류 ({type(error).__name__})")
+            return None
 
     def _publish(letters_raw: str, paragraphs: list[str], podcast_mp3: Path,
                  webtoon_script: dict, webtoon_bullets: list[str], webtoon_images: list[dict],
@@ -486,9 +433,7 @@ def publish_article(
 
         podcast_url = _upload(podcast_mp3, f"media/podcast/{log_prefix}/{name}-podcast.mp3")
 
-        # 팟캐스트/영상 스크립트를 접근성용 텍스트로 같이 저장한다. 팟캐스트는 podcast/pipeline.py가
-        # 저장한 대본.md(코드펜스가 안 벗겨진 원본)를 읽어 벗기고, 영상은 script.json의 컷별
-        # narration을 이어붙인다.
+        # 팟캐스트/영상 스크립트를 접근성용 텍스트로 같이 저장한다. 퀴즈는 실제로 렌더링한 문제와 정답을 제공한다.
         podcast_script_path = out_dir / name / "대본.md"
         podcast_transcript = (
             strip_code_fence(podcast_script_path.read_text(encoding="utf-8"))
@@ -502,12 +447,7 @@ def publish_article(
             video_url = _upload(video["mp4_path"], f"media/video/{log_prefix}/{name}-video.mp4")
             if video["thumb_path"]:
                 thumb_url = _upload(video["thumb_path"], f"media/video/{log_prefix}/{name}-thumb.jpg")
-            video_script_path = out_dir / name / "script.json"
-            if video_script_path.exists():
-                video_script_data = json.loads(video_script_path.read_text(encoding="utf-8"))
-                video_transcript = "\n\n".join(
-                    cut["narration"] for cut in video_script_data.get("cuts", []) if cut.get("narration")
-                ) or None
+            video_transcript = video["transcript"]
         else:
             status = "published_no_video"
 
@@ -565,7 +505,7 @@ def publish_article(
 
     try:
         # 0단계 — 공용 팩트시트(기준일/핵심 숫자/용어/논지)를 원문 뒤에 이어붙여
-        # 4포맷이 같은 파일을 읽게 한다. 실패하면 빈 문자열이라 원문만 쓴다.
+        # 레터·음성이 같은 파일을 읽게 한다. 실패하면 빈 문자열이라 원문만 쓴다.
         facts = _timed("팩트시트", lambda: extract_facts(article["content"], today_kst))
         article_text = compose_article_text(article, facts)
         article_path.write_text(article_text, encoding="utf-8")
@@ -582,28 +522,21 @@ def publish_article(
                 f_podcast = pool.submit(_timed, "팟캐스트", _make_podcast)
             letters_raw, paragraphs = f_letter.result()  # 실패하면 여기서 예외 — 2단계를 시작하지 않는다
             podcast_mp3 = f_podcast.result()
-            # 2단계 — 통과한 기사만 웹툰·영상을 만든다. 둘은 각자 실패를 흡수한다(웹툰 없이·영상 없이 발행).
-            if VIDEO_MODE == "webtoon":
-                # 웹툰 영상은 웹툰 컷 그림이 있어야 하므로 웹툰 다음에 만든다(병렬 아님).
-                webtoon_script, webtoon_bullets, webtoon_images = _timed("웹툰", _make_webtoon)
-                video = _timed("영상", lambda: _make_video_from_webtoon(webtoon_script))
-            else:
-                with ThreadPoolExecutor(max_workers=2, thread_name_prefix=f"{log_prefix}-media") as pool:
-                    f_webtoon = pool.submit(_timed, "웹툰", _make_webtoon)
-                    f_video = pool.submit(_timed, "영상", _make_video)
-                webtoon_script, webtoon_bullets, webtoon_images = f_webtoon.result()
-                video = f_video.result()
         else:
             letters_raw, paragraphs = _timed("레터", _make_letter)
             podcast_mp3 = _timed("팟캐스트", _make_podcast)
-            webtoon_script, webtoon_bullets, webtoon_images = _timed("웹툰", _make_webtoon)
-            video = _timed("영상", (lambda: _make_video_from_webtoon(webtoon_script)) if VIDEO_MODE == "webtoon" else _make_video)
+
+        # 원문과 확인한 편집 문안만 사용한다. 신규 카드에 8컷 영상 경로를 연결하지 않는다.
+        webtoon_script, webtoon_bullets, webtoon_images = _timed("한 장 카드", _make_card)
+        video = None
+        if VIDEO_MODE == "quiz" and webtoon_images and card_path is not None:
+            video = _timed("영상", _make_video)
 
         return _timed("업로드·발행", lambda: _publish(letters_raw, paragraphs, podcast_mp3,
                                                    webtoon_script, webtoon_bullets, webtoon_images, video))
     finally:
         # 병렬 실행이면 timings에 끝난 순서대로 쌓이므로, 회차 간 비교가 쉽게 고정 순서로 찍는다.
-        order = ["팩트시트", "레터", "팟캐스트", "웹툰", "영상", "업로드·발행"]
+        order = ["팩트시트", "레터", "팟캐스트", "한 장 카드", "영상", "업로드·발행"]
         parts = " / ".join(f"{k} {timings[k]:.0f}초" for k in order if k in timings)
-        mode = "2단계 병렬" if PUBLISH_PARALLEL else "순차"
+        mode = "텍스트 병렬" if PUBLISH_PARALLEL else "순차"
         print(f"[{log_prefix}] {name} ⏱ {parts} / 합계 {time.monotonic() - started:.0f}초 ({mode})")

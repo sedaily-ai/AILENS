@@ -75,6 +75,7 @@ class _Env:
         spec = importlib.util.spec_from_file_location("mustknow_run_under_test", RUN_PY)
         self.run = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.run)
+        monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 위 모의 발행만 허용
 
         fixed = datetime.fromisoformat(weekday_date + "T09:00:00").replace(tzinfo=self.run.KST)
 

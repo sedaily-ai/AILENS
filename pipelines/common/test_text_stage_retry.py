@@ -112,7 +112,8 @@ def _podcast_mod(monkeypatch, replies):
     calls = _Calls(replies)
     monkeypatch.setattr(mod, "call_text", calls)
     monkeypatch.setattr(mod.ddb_prompt, "load_prompt", lambda category: "지침")
-    monkeypatch.setattr(mod.podcast_voice, "synthesize", lambda text: b"mp3")
+    monkeypatch.setattr(mod.podcast_voice, "published_voice", lambda: "Charon")
+    monkeypatch.setattr(mod.podcast_voice, "synthesize", lambda text, **kw: b"mp3")
     return mod, calls
 
 

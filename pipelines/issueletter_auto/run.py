@@ -77,16 +77,15 @@ def pick_clusters(articles: List[Dict[str, Any]], used_keys: List[str], recent_t
     listing = "\n".join(f"{a['key']} | {a['title']}" for a in articles if a.get("key"))[:60000]
     system = (Path(__file__).with_name("cluster_prompt.md")).read_text(encoding="utf-8")
     from json_extract import extract_fenced_json_text, loads_lenient
-    raw = None
-    for _ in range(2):  # 모델이 JSON 앞에 설명을 붙이거나 형식이 깨지는 경우가 있어 한 번 더 시도한다
-        raw_text = call_model(system + "\n\n설명 없이 JSON 배열만 출력하세요.", "기사 목록:\n" + listing, max_tokens=8000)
-        body = extract_fenced_json_text(raw_text, opener="[") or raw_text[raw_text.find("["): raw_text.rfind("]") + 1]
-        try:
-            raw = loads_lenient(body)
-            break
-        except Exception:  # noqa: BLE001
-            log("cluster_parse_failed", head=raw_text[:200])
-    if raw is None:
+    # 선택형 모델 분류도 같은 기사 목록을 재전송하지 않는다.
+    raw_text = call_model(system + "\n\n설명 없이 JSON 배열만 출력하세요.", "기사 목록:\n" + listing, max_tokens=8000)
+    body = extract_fenced_json_text(raw_text, opener="[") or raw_text[raw_text.find("["): raw_text.rfind("]") + 1]
+    try:
+        raw = loads_lenient(body)
+    except ValueError:
+        log("cluster_parse_failed")
+        return []
+    if not isinstance(raw, list):
         return []
     clusters = core.clean_clusters(raw, by_key, used_keys)
     clusters.sort(key=core.source_advice_score)  # 권유 표현이 적은 기사 묶음부터(같으면 기존 크기순 유지)

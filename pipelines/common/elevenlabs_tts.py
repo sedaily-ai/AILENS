@@ -1,8 +1,6 @@
 """ElevenLabs 텍스트 음성 변환 모듈.
 
-팟캐스트 발행(podcast_voice.synthesize())은 발행 설정의 PROVIDER가 "elevenlabs"일 때
-이 모듈을 호출하며, 기본값은 Polly다(비용 사유: ElevenLabs 월 $95.81 vs Polly generative 월 $17).
-CMS "성우 미리듣기"는 voice_id/model_id를 요청마다 받아 합성만 하고 저장하지 않는다.
+영상 CMS "성우 미리듣기"는 voice_id/model_id를 요청마다 받아 합성만 하고 저장하지 않는다.
 
 영상 발행의 실제 TTS는 Node(pipelines/video/src/lib/tts.ts)에 있다. 이 모듈의 get_api_key()로
 얻은 키를 video_settings.get_render_env()가 ELEVENLABS_API_KEY 환경변수로 넘기며,

@@ -39,6 +39,7 @@ export function WebtoonCutGallery({
   articleId?: string | null;
   category?: string | null;
 }) {
+  const single = cuts.length === 1;
   const candidate = cuts[0]?.penguin;
   const episode = cuts.length === 8 && cuts.every(c => c.text_caption && /^(펭귄|분석가)　.+/.test(c.caption ?? '')) &&
     isPenguinEpisode(candidate) ? candidate : null;
@@ -87,6 +88,7 @@ export function WebtoonCutGallery({
   useEffect(() => {
     const root = containerRef.current;
     if (!root || !('IntersectionObserver' in window)) return;
+    if (cuts.length === 1) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const figs = Array.from(root.querySelectorAll<HTMLElement>('figure[data-cut-index]'));
     figs.forEach((f) => f.setAttribute('data-pre', ''));
@@ -146,9 +148,9 @@ export function WebtoonCutGallery({
           <div style={{ position: 'relative', width: '100%', background: '#fff' }}>
             <Image
               src={cut.url}
-              alt={cut.caption || `${ci + 1}번째 컷`}
-              width={1824}
-              height={episode ? 1216 : 1752}
+              alt={cut.caption || (single ? '기사 요약 카드' : `${ci + 1}번째 컷`)}
+              width={single ? 1024 : 1824}
+              height={single ? 1280 : episode ? 1216 : 1752}
               sizes="(min-width: 720px) 664px, calc(100vw - 40px)"
               quality={85}
               // 앞 두 컷만 일찍·우선(보이는 중이면 high, 숨겨진 탭이면 한가할 때 low로 미리), 나머지는 low로 뒤에서 받는다.

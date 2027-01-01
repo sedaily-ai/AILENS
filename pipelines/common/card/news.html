@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
+<style>
+@font-face{font-family:Paper;src:url(data:font/ttf;base64,$font) format('truetype');font-weight:100 900}
+@page{size:1024px 1280px;margin:0}
+*{box-sizing:border-box;margin:0}
+body{background:#f9efd9;color:#103953;width:1024px;height:1280px;font-family:Paper,sans-serif;position:relative;padding:42px 56px;letter-spacing:-1px;word-break:keep-all}
+header,footer,.brand{white-space:nowrap;display:flex;align-items:center;justify-content:space-between}
+header{border-bottom:4px solid #103953;padding:12px 0 13px;font-weight:750;font-size:29px;height:87px}
+.brand{white-space:nowrap;justify-content:flex-start;font-weight:900;font-size:42px;letter-spacing:-2px;gap:12px}
+.brand b{padding-left:12px;font-size:29px;letter-spacing:-1px}
+.category{font-size:29px;letter-spacing:0;width:390px;text-align:right;white-space:nowrap}
+h1{font-size:96px;height:255px;font-weight:900;letter-spacing:-.045em;line-height:1.09;padding-top:25px;text-wrap:balance;overflow-wrap:anywhere}
+h1 .accent{display:block;color:#bc4027}
+.scene{position:absolute;top:386px;left:0;width:100%;height:477px}
+.number{position:absolute;top:442px;left:56px;width:415px}
+.value{color:#bc4027;font-size:103px;line-height:1.15;letter-spacing:-.065em;font-weight:900;white-space:nowrap}
+.label{width:384px;height:119px;font-size:39px;line-height:1.32;font-weight:750;letter-spacing:-.045em;padding-top:7px;text-wrap:balance}
+
+.number:before{display:block;content:"";width:66px;height:8px;background:#103953;margin-bottom:19px}
+.summary{position:absolute;top:877px;width:912px;border-top:3px solid;padding-top:20px;font-size:43px;line-height:1.32;font-weight:650;letter-spacing:-.036em;height:272px;overflow-wrap:anywhere;text-wrap:pretty}
+footer{position:absolute;bottom:47px;width:912px;padding-top:22px;border-top:2px solid #103953;font-size:26px;font-weight:640;letter-spacing:0}
+footer strong{font-size:37px;font-weight:900;letter-spacing:-2px}
+.summary,.label{white-space:pre-line}
+.word{display:inline-block;white-space:nowrap}
+h1,.value,.label,.summary,.category{overflow-wrap:normal}
+</style>
+<header><div class="brand"><svg width="45" height="45" viewBox="0 0 44 44" fill="none"><circle cx="20" cy="24" r="15" stroke="#103953" stroke-width="7"/><path d="M32 0 L35 8 44 11 35 14 32 23 29 14 20 11 29 8Z" fill="#bc4027"/></svg><span>AI&#8198;LENS</span><b>한 장 경제</b></div><div class="category" data-fit="21">$category　 /　 $date</div></header>
+<h1 data-fit="62">$title<span class="accent">$accent</span></h1>
+<img class="scene" alt="" src="data:image/png;base64,$scene">
+<div class="number" style="display:$show_number"><div class="value" data-fit="52">$figure</div><div class="label" data-fit="32">$label</div></div>
+<p class="summary" data-fit="36">$summary</p>
+<footer><strong>서울경제</strong><span>원문　sedaily.com/article/$key</span><span>AI LENS</span></footer>
+</html>

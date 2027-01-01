@@ -108,6 +108,8 @@ def generate_gpt_image_bytes(prompt: str) -> bytes:
     """OpenAI Images API 1회 호출 — 성공 시 PNG bytes, 실패 시 예외(재시도는 호출부 책임).
     안전 필터 거부(moderation_blocked)는 Bedrock과 같은 "Filter reason: prompt" 문구의 ValueError로
     바꿔 generate_cut_image_to_file()의 프롬프트 순화 재시도를 그대로 탄다."""
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     import urllib.error
     import urllib.request
 
@@ -137,13 +139,19 @@ def generate_gpt_image_bytes(prompt: str) -> bytes:
 def _retry_generate_and_write(bytes_fn, out_path: Path, retries: int) -> bool:
     """공통 재시도 + 파일 쓰기 래퍼 — 모델별 생성 호출(bytes_fn)만 다르고
     재시도(12/24/36초 백오프)와 실패 로그는 같다."""
+    from cost_hold import GenerationPaused
     for attempt in range(retries):
         try:
             data = bytes_fn()
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_bytes(data)
             return True
+        except GenerationPaused:
+            raise
         except Exception as e:
+            # HTTPError는 래핑된 원인에 남는다. 할당량 오류를 재시도하지 않는다.
+            if getattr(e, "code", None) == 429 or getattr(e.__cause__, "code", None) == 429:
+                raise
             if attempt < retries - 1:
                 wait = (attempt + 1) * 12
                 print(f"    ⚠️  오류: {e} → {wait}초 후 재시도...")
@@ -183,6 +191,8 @@ def generate_cut_image(
     반환값은 (image_bytes, faces)이며 faces는 항상 None이다. 얼굴 감지 기반 말풍선 배치는
     제거되었고, compose_text.py는 faces가 None이면 균등분할로 배치한다. faces 값은
     compose_text.py 시그니처 호환을 위해 남겼다."""
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     prompt = build_background_prompt(
         camera, scene, style="",
         include_scene_reinforcement=False, include_character_reinforcement=False,
@@ -235,6 +245,8 @@ def generate_cut_image_to_file(
 
     콘텐츠 필터 거부(위 _soften_scene_for_filter 참고)는 한 번만 순화를
     시도한다 — 순화 후에도 걸리면 원래 재시도 루프(백오프)에 맡긴다."""
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     faces_holder: list = [None]
     scene_holder = [scene]
     softened = [False]

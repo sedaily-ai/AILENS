@@ -105,6 +105,7 @@ def test_reveal_frame(episode, tmp_path, mode):
 
 
 def test_short_failure_keeps_original_route(episode, monkeypatch, tmp_path):
+    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 경로 분기만 모의 검사
     script, article, _ = episode
     for i in range(1, 9):
         (tmp_path / f"컷{i}.png").touch()
@@ -224,3 +225,14 @@ def test_last_retry_still_requires_editor(episode):
             assert 'reveal' in data['feedback']
         return next(responses)
     assert quiz_plan.plan(script, article, '2026-12-24', ask=ask)['quiz'] == script['penguin']['quiz']
+
+
+@pytest.mark.parametrize("mode", ["quiz", "webtoon", "news", ""])
+def test_repair_never_starts_paid_video(monkeypatch, tmp_path, mode):
+    import publishing
+    import published_episode
+    mod = publishing.load_module("repair_guard", Path(__file__).resolve().parents[1] / "scripts/repair_missing_formats.py")
+    monkeypatch.setattr(publishing, "VIDEO_MODE", mode)
+    monkeypatch.setattr(published_episode, "restore", lambda *args: {})
+    monkeypatch.setattr(publishing, "generate_video", lambda *args, **kw: pytest.fail("유료 영상 전환"))
+    assert mod._make_video(dict(key="one", content="기사"), None, tmp_path, None, "20261223", {}) is None

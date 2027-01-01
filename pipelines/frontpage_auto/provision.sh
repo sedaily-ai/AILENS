@@ -60,7 +60,7 @@ aws ecs register-task-definition --cli-input-json file://taskdef.json --region "
 
 echo "=== 6/7 EventBridge 규칙(매일 07:00 KST = 22:00 UTC 전날) ==="
 aws events put-rule --name "${CLUSTER}-daily" \
-  --schedule-expression "cron(0 22 * * ? *)" --state ENABLED \
+  --schedule-expression "cron(0 22 * * ? *)" --state DISABLED \
   --description "매일 아침 7시(KST) 지면 1면 자동 발행" --region "$REGION"
 aws events tag-resource --resource-arn "arn:aws:events:${REGION}:${ACCOUNT_ID}:rule/${CLUSTER}-daily" --tags "$TAGS_JSON" --region "$REGION"
 

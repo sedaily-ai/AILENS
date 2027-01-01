@@ -26,7 +26,7 @@ FAMILY="sedaily-lens-issueletter-auto"
 # 활성화돼 있지 않아 청구 데이터에 나타나지 않으며 담당자 내부 마커일 뿐이다.
 # 주의: 크레딧 지원 종료일(2026-09-30) 이후 SERVICE_TAG를 "lens"로 되돌리고
 # tags-ecs.json의 Service 값도 함께 바꾼다.
-SERVICE_TAG="atlas4"  # 9/30 이후 "lens"
+SERVICE_TAG="$LENS_SERVICE_TAG"
 
 TAGS_KV="Key=Project,Value=Sedaily-LENS Key=CostCenter,Value=sedaily-ai Key=ServiceName,Value=Sedaily-LENS Key=Environment,Value=dev Key=Service,Value=${SERVICE_TAG} Key=Workload,Value=run-issueletter Key=WorkItem,Value=atlas-4444"  # iam (대문자 Key/Value)
 TAGS_EQ="Project=Sedaily-LENS,CostCenter=sedaily-ai,ServiceName=Sedaily-LENS,Environment=dev,Service=${SERVICE_TAG},Workload=run-issueletter,WorkItem=atlas-4444"  # logs

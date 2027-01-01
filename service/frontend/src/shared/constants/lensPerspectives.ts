@@ -137,8 +137,14 @@ export function lensFormatFor(item: { format?: LensFormat; label?: string } | un
   return (item?.label && legacy[item.label]) || lensFormatAt(index);
 }
 
-export function lensPerspectiveFor(item: { format?: LensFormat; label?: string } | undefined, index: number): LensPerspective {
-  return lensPerspectiveAt(LENS_FORMATS.indexOf(lensFormatFor(item, index)));
+export function lensPerspectiveFor(item: { format?: LensFormat; label?: string; images?: readonly unknown[] } | undefined, index: number): LensPerspective {
+  const format = lensFormatFor(item, index);
+  const perspective = lensPerspectiveAt(LENS_FORMATS.indexOf(format));
+  if (format === 'webtoon' && item?.images?.length === 1) {
+    return { ...perspective, short: '카드뉴스', full: '한 장으로 보는 뉴스', duration: '1장',
+      tagline: '기사의 핵심을 한눈에', content: '한 장에 담은 핵심 내용을 글로도 읽을 수 있어요.' };
+  }
+  return perspective;
 }
 
 /** 홈 티저 칩 → 상세 딥링크(/lens/{id}#lens-2)에서 쓰는 앵커 id. */

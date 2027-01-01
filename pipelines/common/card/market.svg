@@ -1,0 +1,39 @@
+<svg width="1024" height="477" viewBox="0 0 1024 477" xmlns="http://www.w3.org/2000/svg" fill="#103953" aria-hidden="true">
+<defs>
+ <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><path d="M0 0V6" stroke="#103953" stroke-width="2"/></pattern>
+ <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.25" fill="#fff1d2"/></pattern>
+ <pattern id="windows" width="13" height="16" patternUnits="userSpaceOnUse"><rect width="13" height="16" fill="#427084"/><path d="M3 2h6v10H3z" fill="#f1e6cd"/></pattern>
+ <pattern id="stripes" width="7" height="4" patternUnits="userSpaceOnUse"><rect width="7" height="4" fill="#103953"/><rect width="1.5" height="4" fill="#d4ceae"/></pattern>
+ <g id="tower"><path d="M0 0L55 -16 81 -1V220H0Z" fill="url(#windows)"/><path d="M55 -16L81 -1V220H55Z" fill="url(#stripes)"/><path d="M-3 1L55 -15 84 1" stroke="#103953" stroke-width="4" fill="none"/></g>
+ <g id="column" stroke="#103953" stroke-width="3"><path d="M-20 0H20L24 168H-24Z" fill="#fff1d2"/><path d="M-8 0H20L24 168H-9Z" fill="url(#hatch)"/><path d="M-12 8L-14 166M-2 8L-3 166M8 8L10 166M16 8L19 166" fill="none"/><path d="M-30 0H30V9H24V16H-24V9H-30ZM-25 157H25V164H30V174H-30V164H-25Z" fill="#e6d9bb"/></g>
+ <path id="gull" d="M0 0Q13 -3 22 5Q29 -8 45 -9Q31 -4 23 11Q14 2 0 0"/>
+ <g id="tree"><path d="M0 60V-8" stroke="#103953" stroke-width="6"/><path d="M-3 12Q-37 2 -21 -23T-5 -58Q12 -78 24 -31T-3 12Z"/><path d="M-3 4Q-28 -6 -15 -30T-4 -55L4 -1Z" fill="url(#dots)"/></g>
+</defs>
+<circle cx="755" cy="218" r="210" fill="#da623d"/><circle cx="755" cy="218" r="207" fill="url(#dots)" opacity=".34"/>
+<path d="M0 371L65 356 134 363 253 312 318 338 437 262 535 341 880 272 1024 183V475H0" fill="#bfc7b5"/>
+<path d="M0 391L108 377 233 338 332 355 450 277 538 356 1024 219V475H0" fill="url(#hatch)"/>
+<g fill="#f9efd9" stroke="#f9efd9" stroke-width="2"><path d="M816 124h208v-23q-37-15-52 2-49-58-91 8zM379 128h259l-64-13q-8-33-43-14-22-49-65-17-23-9-40 16z"/></g>
+<use href="#gull" x="400" y="60"/><use href="#gull" transform="translate(444 75) scale(.66)"/><use href="#gull" transform="translate(490 30) scale(.84)"/>
+<g opacity=".85"><use href="#tower" x="6" y="388"/><use href="#tower" x="104" y="354"/><use href="#tower" x="195" y="370"/><use href="#tower" x="312" y="344"/><use href="#tower" x="383" y="302"/><use href="#tower" x="450" y="244"/><use href="#tower" x="943" y="190"/></g>
+<path d="M0 443L0 412H55V392H132V420H176V376H233V430H302V376H339V411H362V353H432V320H516V447Z" fill="url(#stripes)"/>
+<g id="ruling" transform="translate(732,34)" stroke="#103953">
+ <path d="M-222 185H222V380H-222Z" fill="#153951"/>
+ <path d="M-218 200h436v163h-436z" fill="url(#hatch)" stroke="#ffeac0" stroke-width="2"/>
+ <path d="M-250 153L0 14 250 153V172H-250Z" fill="#f5e6c7" stroke-width="8"/>
+ <path d="M-202 146L0 36 202 146Z" fill="url(#hatch)" stroke-width="4"/>
+ <circle cy="104" r="39" fill="#f9efd9" stroke-width="5"/>
+ <g stroke-width="3.5" fill="none"><path d="M0 79V124M-12 124H12M-25 93H25M-17 93L-27 110H-7ZM17 93L7 110H27Z"/><path d="M-27 110q10 14 20 0M7 110q10 14 20 0" fill="#103953"/></g>
+ <path d="M-237 171H237V192H-237Z" fill="#f8e7c4" stroke-width="5"/>
+ <use href="#column" x="-197" y="190"/><use href="#column" x="-118" y="190"/><use href="#column" x="-39" y="190"/><use href="#column" x="40" y="190"/><use href="#column" x="119" y="190"/><use href="#column" x="198" y="190"/>
+ <path d="M-230 363H230V379H244V393H260V407H-260V393H-244V379H-230Z" fill="#f9efd9" stroke-width="5"/><path d="M-244 379H244M-260 393H260" stroke-width="4"/>
+</g>
+<g id="city" transform="translate(525,118)">
+ <use href="#tower" x="4" y="58" transform="scale(1.3 1.7)"/><use href="#tower" x="103" y="94" transform="scale(1.25 1.35)"/>
+ <use href="#tower" x="140" y="16" transform="scale(1.56 1.8)"/><use href="#tower" x="225" y="62" transform="scale(1.45 1.65)"/>
+ <use href="#tower" x="332" y="128" transform="scale(1.25 1.32)"/>
+ <use href="#tower" x="6" y="171"/><use href="#tower" x="63" y="121"/><use href="#tower" x="193" y="210"/><use href="#tower" x="275" y="145"/>
+</g>
+<use href="#tree" x="397" y="402"/><use href="#tree" x="434" y="380"/><use href="#tree" x="480" y="406"/><use href="#tree" x="987" y="392"/><use href="#tree" x="1020" y="374"/>
+<path d="M0 428Q235 413 466 437T1024 417V457H0Z"/>
+<path d="M0 465H1024" stroke="#103953" stroke-width="4"/>
+</svg>

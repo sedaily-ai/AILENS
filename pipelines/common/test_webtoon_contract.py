@@ -157,6 +157,7 @@ def test_admin_retry_softens_scene_after_filter_rejection(monkeypatch):
 
 def test_complete_image_prompt_keeps_style_first(monkeypatch):
     calls = []
+    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 모의 전송만 사용
     monkeypatch.setattr(wi, "generate_gpt_image_bytes", lambda prompt: calls.append(prompt) or b"png")
     scene = "Draw as a 2D Korean webtoon: clean black ink lines. TWO presenters in a navy studio."
     wi.generate_cut_image("", scene, "gpt_image")

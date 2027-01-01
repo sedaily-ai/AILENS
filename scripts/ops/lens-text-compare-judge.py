@@ -1,4 +1,4 @@
-"""블라인드 LLM 심사. 사용: python judge.py <claude|gpt>  → judge_<who>.json
+"""블라인드 LLM 심사. 사용: python judge.py <claude>  → judge_<who>.json
 결과물마다 모델명을 숨기고 [지침]+[원문]+[결과물]만 준다. 지침은 system(캐시)로 고정."""
 import json, os, re, sys, time, random
 from pathlib import Path
@@ -6,13 +6,14 @@ from concurrent.futures import ThreadPoolExecutor
 import boto3
 
 who = sys.argv[1]
+if who != "claude":
+    raise SystemExit("OpenAI 심사 중지")
 BASE = Path(__file__).parent
 GUIDES = {f: (BASE / "guides" / f"{g}.md").read_text() for f, g in
           (("letter", "letters"), ("podcast", "podcast"), ("webtoon", "webtoon"), ("video", "video"))}
 FMT_KO = {"letter": "뉴스레터", "podcast": "1분 팟캐스트 대본", "webtoon": "8컷 웹툰 각본(JSON)", "video": "숏폼 영상 대본(JSON)"}
 PATHS = {"letter": "letter/{k}/레터.md", "podcast": "podcast/{k}/대본.md", "webtoon": "webtoon/{k}/1_script.json", "video": "video/{k}/script.json"}
 CLAUDE_ARN = "arn:aws:bedrock:us-east-1:887078546492:application-inference-profile/3fncbnohw4z3"  # lens-eval-opus-5-5
-GPT_MODEL = "gpt-6.3-astra"
 
 RUBRIC = """너는 서울경제신문 AI LENS의 깐깐한 편집 데스크다. 아래 [제작 지침]으로 만든 {fmt} 결과물 하나를 심사한다.
 누가 만들었는지는 알려주지 않는다. 지침과 원문만 기준으로 채점한다.
@@ -52,12 +53,6 @@ def parse(raw: str) -> dict:
 
 
 _br = boto3.client("bedrock-runtime", region_name="us-east-1")
-_oa = None
-if who == "gpt":
-    from openai import OpenAI
-    k = json.loads(boto3.client("secretsmanager", region_name="us-east-1").get_secret_value(
-        SecretId="ai-labs/openai-webtoon-image")["SecretString"])["OPENAI_API_KEY"]
-    _oa = OpenAI(api_key=k, timeout=300, max_retries=3)
 
 
 def ask(system: str, user: str) -> tuple[dict, dict]:
@@ -67,9 +62,6 @@ def ask(system: str, user: str) -> tuple[dict, dict]:
                          inferenceConfig={"maxTokens": 8000}, additionalModelRequestFields={"thinking": {"type": "adaptive"}, "output_config": {"effort": "medium"}})
         txt = "".join(b.get("text", "") for b in r["output"]["message"]["content"])
         return parse(txt), r.get("usage", {})
-    r = _oa.responses.create(model=GPT_MODEL, instructions=system, input=user, max_output_tokens=4000,
-                             reasoning={"effort": "medium"})
-    return parse(r.output_text), r.usage.model_dump()
 
 
 jobs = []

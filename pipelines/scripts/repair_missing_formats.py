@@ -123,19 +123,9 @@ def _make_video(article, article_path, out_dir, upload, date, webtoon):
                       else restore(webtoon, article["content"], folder))
             video = pu.episode_video(name, article, date, script, out_dir, LOG)
         except (ValueError, KeyError, OSError, TypeError) as exc:
-            print(f"   웹툰 자료 복원 실패({type(exc).__name__}) — 뉴스 영상으로 전환")
-    # 각본이 렌더 전 스키마 검증(예: 빈 자막 text)에 걸리는 경우가 있어 각본부터 최대 3번 재시도한다.
-    for attempt in range(1, 4):
-        if video:
-            break
-        video = pu.generate_video(
-            name, article_path, out_dir, photo_url=article.get("photo_url"),
-            photo_caption=article.get("photo_caption"), log_prefix=LOG,
-        )
-        if not video:
-            print(f"   영상 생성 실패 — 재시도 {attempt}/3")
+            print(f"   웹툰 자료 복원 실패({type(exc).__name__}) — 영상 보류")
+    # 미복원·퀴즈·알 수 없는 모드 모두 유료 뉴스 각본과 음성 합성으로 전환하지 않는다.
     if not video:
-        print("   영상 생성 3번 모두 실패 — 저장 안 함")
         return None
     video_url = _upload_version(upload, video["mp4_path"], f"media/video/{LOG}/{name}-video")
     thumb_url = _upload_version(upload, video["thumb_path"], f"media/video/{LOG}/{name}-thumb") if video["thumb_path"] else None
@@ -160,6 +150,9 @@ def _kst_ymd(ts: str) -> str:
 
 
 def main():
+    if APPLY:
+        from cost_hold import require_generation_enabled
+        require_generation_enabled()
     urls = [a for a in sys.argv[1:] if a.startswith("http")]
     if not urls:
         sys.exit("source_url을 하나 이상 넘겨 주세요.")

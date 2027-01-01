@@ -185,3 +185,17 @@ def test_header_rewrite_fixes_invented_number_in_summary_without_regenerating():
          mock.patch.object(run, "fact_check", lambda d, c: []), mock.patch.object(run, "WINDOW", (0, 24)), mock.patch.dict(os.environ, {"ISSUELETTER_PICK": "llm"}):
         out = run.run(dry_run=False)
     assert out["published"] == 1
+
+
+def test_invalid_cluster_json_does_not_trigger_second_inference():
+    with mock.patch.dict(os.environ, {"ISSUELETTER_PICK": "model"}), \
+         mock.patch.object(run, "call_model", return_value="[bad]") as call:
+        assert run.pick_clusters(ARTS, []) == []
+        call.assert_called_once()
+
+
+def test_keyword_mode_never_invokes_cluster_model():
+    with mock.patch.dict(os.environ, {"ISSUELETTER_PICK": "keyword"}), \
+         mock.patch.object(run, "call_model") as call:
+        run.pick_clusters(ARTS, [])
+        call.assert_not_called()

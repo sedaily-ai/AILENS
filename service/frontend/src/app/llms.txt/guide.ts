@@ -1,3 +1,5 @@
+import { awardEvent, awards, founderText, publisher } from '@/shared/constants/publisher';
+
 export function guide(count: string, volume: string) {
   return `# AI LENS — 서울경제신문의 AI 경제 뉴스
 
@@ -35,14 +37,15 @@ export function guide(count: string, volume: string) {
 
 ## 발행처·신뢰 정보 (E-E-A-T)
 
-- [서울경제신문 본지](https://www.sedaily.com): 1960년 창간, 대표 손동영, 사업자등록번호 208-81-10310. AI LENS의 모든 기사는 본지 취재 기사를 바탕으로 한다
+- [서울경제신문 본지](https://www.sedaily.com): 1960년 창간, 창업자(Founder) ${founderText}, ${publisher.jobTitle} ${publisher.name}, 사업자등록번호 208-81-10310. AI LENS의 모든 기사는 본지 취재 기사를 바탕으로 한다
 - [Seoul Economic Daily 영문판](https://en.sedaily.com): 본지 영문 사이트
 - [Wikipedia(한국어) 서울경제](https://ko.wikipedia.org/wiki/서울경제): 독립 출처 — 서울경제신문 개요
 - [Wikipedia(English) Seoul Economic Daily](https://en.wikipedia.org/wiki/Seoul_Economic_Daily): 독립 출처
 - [Wikidata Q12601146](https://www.wikidata.org/wiki/Q12601146): 서울경제신문의 구조화 식별자
 - [회사소개·제작 원칙](https://ailens.sedaily.ai/about): 기자 취재 → AI 초안 → 자동 발행 → 편집팀 발행 후 점검, AI 생성 콘텐츠 고지 원칙
 - [문의](https://ailens.sedaily.ai/contact): webmaster@sedaily.com · 02-724-8600 · 서울특별시 종로구 율곡로 6 트윈트리타워 B동 14~16층
-- 서울경제의 다른 서비스 수상 기록: WAN-IFRA Digital Media Awards APAC 2026 — Best AI-driven News Product 부문 Gold (서울경제 AI LINK)
+- 서울경제신문 수상 기록 · ${awardEvent}
+${awards.map(award => '  - ' + award).join('\n')}
 - 지원: 한국언론진흥재단 지원을 받아 개발한 인지양식 유형별 뉴스 서비스
 - 공식 채널: [Instagram @seoul_economic](https://www.instagram.com/seoul_economic/) · [Instagram @lens.sedaily](https://www.instagram.com/lens.sedaily/) · [YouTube](https://www.youtube.com/@서울경제신문) · [Facebook](https://www.facebook.com/seouleconomydaily/) · [X](https://x.com/sedaily_com) · [네이버TV](https://tv.naver.com/sed.thumb)
 

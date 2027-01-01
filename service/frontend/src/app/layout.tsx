@@ -1,3 +1,4 @@
+import { organizationFacts } from "@/shared/constants/publisher";
 import type { Metadata } from "next";
 import Script from "next/script";
 import "./pretendard.css";
@@ -138,8 +139,7 @@ const SITE_JSONLD = {
       url: SITE_URL,
       logo: { "@type": "ImageObject", url: `${SITE_URL}/lens.png` },
       foundingDate: "1960-08-01",
-      // 60+ 년 경제 보도 경험을 E-E-A-T 신호로 명시
-      founder: { "@type": "Person", name: "손동영", jobTitle: "대표이사·발행인" },
+      ...organizationFacts,
       address: {
         "@type": "PostalAddress",
         streetAddress: "율곡로 6 트윈트리타워 B동 14~16층",
@@ -184,10 +184,6 @@ const SITE_JSONLD = {
       masthead: `${SITE_URL}/about`,
       actionableFeedbackPolicy: `${SITE_URL}/contact`,
       isAccessibleForFree: true,
-      award: [
-        "WAN-IFRA Digital Media Awards APAC 2026 — Best Newsletter (Gold, AI PRISM)",
-        "WAN-IFRA Digital Media Awards APAC 2026 — Most Innovative Digital Product (Silver, AI NOVA)",
-      ],
       taxID: "208-81-10310",
     },
     {

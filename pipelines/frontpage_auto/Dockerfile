@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev libasound2 \
     libxrandr2 libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 \
     libatk-bridge2.0-0 libcups2 libxss1 libx11-xcb1 libgtk-3-0 \
+    libpango-1.0-0 libpangoft2-1.0-0 librsvg2-bin poppler-utils \
     fonts-liberation ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
@@ -51,6 +52,10 @@ RUN pip install --no-cache-dir \
 
 # 나머지 코드는 pip install 레이어 뒤에 복사한다.
 COPY . .
+COPY --from=quizfonts Pretendard-Bold.otf Pretendard-Regular.otf NotoSerifKR-Bold.ttf common/quiz/fonts/
+# 이미지에는 시크릿 이름만 기록하고 실제 API 키는 합성할 때만 읽는다.
+ARG PODCAST_GOOGLE_SECRET_ID
+RUN test -n "$PODCAST_GOOGLE_SECRET_ID" && printf 'PODCAST_GOOGLE_SECRET_ID=%s\n' "$PODCAST_GOOGLE_SECRET_ID" > common/podcast_secret.env
 
 WORKDIR /app/pipelines/frontpage_auto
 ENTRYPOINT ["python3.11", "run.py"]

@@ -731,7 +731,7 @@ export function PromptTextLab({
                                     안에 직접 붙인다 — key={threadId}로 대화가
                                     바뀔 때마다 새로 시작. */}
                                 <div className="border-t ui-divider mt-2 pt-2">
-                                  <VoiceProductionPanel key={threadId ?? "draft"} format="podcast" wsOpen={wsOpen} send={wsSend} subscribe={subscribe} />
+                                  <VoiceProductionPanel key={`${threadId ?? "draft"}-${productionPodcastDefaults?.googleVoice ?? "default"}`} initialVoice={productionPodcastDefaults?.googleVoice} wsOpen={wsOpen} send={wsSend} subscribe={subscribe} />
                                 </div>
                                 {/* 2026-09-27, "4개 유형 모두 된건가요?" 재질문
                                     대응 — 조사 결과, 팟캐스트는 CmsChannel에
@@ -848,7 +848,6 @@ export function PromptTextLab({
             </div>
             {category === "podcast" && (
               <VoicePreviewGenerator
-                format="podcast"
                 stickyTop={productionCardHeight}
                 threadId={threadId}
                 restoredCards={restoredAudioCards}

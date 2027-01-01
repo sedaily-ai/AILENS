@@ -1,10 +1,6 @@
-"""팟캐스트 파이프라인 — 기사 1건 → 대본 + mp3.
-
-1단계 대본(Bedrock Claude), 2단계 음성 합성(AWS Polly). 대본을 파일로 남겨
-재실행 시 끝난 단계는 건너뛴다(webtoon과 같은 resume 관례). 성우·속도·음량은
-admin CMS에서 조정하며 `common/podcast_voice.py`가 매 실행 fresh 조회한다.
-합성 함수를 admin "음성 미리듣기"와 공유하므로 Polly 호출도 그 모듈에 둔다.
-"""
+"""기사 한 건 → Bedrock 대본 → 팟캐스트 전용 Google 음성 MP3."""
+import hashlib
+import tempfile
 import sys
 from pathlib import Path
 
@@ -13,7 +9,7 @@ import ddb_prompt
 import podcast_voice
 from bedrock_client import call_text
 from claim_guard import build_numeric_guardrail, build_party_guardrail, podcast_script_issues, unsupported_numeric_claims, unsupported_party_terms
-from content_rules import build_content_rules
+from content_rules import build_content_rules, overstates_appeal
 from content_style import common_problems
 from text_utils import fix_hangul_typos, strip_code_fence
 
@@ -38,6 +34,8 @@ def script_problems(script: str, article: str) -> list[str]:
     party_terms = unsupported_party_terms(script, article)
     if party_terms:
         problems.append("팟캐스트 대본에 취재 원문에 없는 여야 표현이 있습니다: " + ", ".join(party_terms))
+    if overstates_appeal(script, article):
+        problems.append("불복 절차의 검토 가능성을 진행 중인 사실로 단정했습니다.")
     issues = podcast_script_issues(script)
     if issues:
         problems.append("팟캐스트 대본 품질 검사 실패: " + " / ".join(issues))
@@ -56,8 +54,11 @@ def retry_note(feedback: str) -> str:
 
 
 def run_article(
-    name: str, article_path: str, output_root: Path = Path("."), resume: bool = True
+    name: str, article_path: str, output_root: Path = Path("."), resume: bool = True,
+    *, script_only: bool = False,
 ) -> Path:
+    # 발행 설정과 중지 여부를 유료 대본 생성 전에 확인한다.
+    voice = None if script_only else podcast_voice.published_voice()
     out = output_root / name
     out.mkdir(parents=True, exist_ok=True)
     article = Path(article_path).read_text(encoding="utf-8")
@@ -97,14 +98,30 @@ def run_article(
             feedback = "\n".join(problems + style)
         script_path.write_text(script, encoding="utf-8")
 
+    # 이전 작업 디렉터리의 대본도 합성·재사용 전에 같은 기준으로 검사한다.
+    if overstates_appeal(script, article):
+        raise ValueError("불복 절차의 검토 가능성을 단정한 대본입니다.")
+    if script_only:
+        return script_path
+    text = strip_code_fence(script)
     mp3_path = out / "팟캐스트.mp3"
-    if resume and mp3_path.exists():
-        print(f"{tag} 음성 재사용")
+    marker = out / "팟캐스트.google.sha256"
+    # 이전 Polly·OpenAI 음원이나 수정 전 대본을 재사용하지 않는다.
+    signature = hashlib.sha256("\0".join([
+        podcast_voice.google_tts.MODEL_ID, voice, podcast_voice.DIRECTION, text,
+    ]).encode()).hexdigest()
+    if (resume and mp3_path.is_file() and mp3_path.stat().st_size and marker.is_file()
+            and marker.read_text(encoding="ascii") == signature):
+        print(f"{tag} Google 음성 재사용")
     else:
-        print(f"{tag} Polly 음성 합성 중...")
-        text = strip_code_fence(script)
-        audio = podcast_voice.synthesize(text)
-        mp3_path.write_bytes(audio)
+        print(f"{tag} Google 음성 합성 중 (voice={voice})")
+        audio = podcast_voice.synthesize(text, google_voice=voice)
+        with tempfile.TemporaryDirectory(dir=out) as scratch:
+            staged = Path(scratch) / mp3_path.name
+            staged.write_bytes(audio)
+            marker.unlink(missing_ok=True)
+            staged.replace(mp3_path)
+            marker.write_text(signature, encoding="ascii")
 
     print(f"{tag} 완료 — {script_path}, {mp3_path}")
     return mp3_path

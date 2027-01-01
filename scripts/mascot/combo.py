@@ -8,10 +8,8 @@ import urllib.error
 import urllib.request
 import uuid
 
-import boto3
 
 MODEL = "gpt-image-2.5-sunburst"
-SECRET = "ai-labs/openai-webtoon-image"
 URL = "https://api.openai.com/v1/images/edits"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -32,8 +30,7 @@ TAIL = "\n\nThree-quarter view facing slightly right, the whole character visibl
 
 
 def key() -> str:
-    sm = boto3.Session(profile_name="yeonggwang", region_name="us-east-1").client("secretsmanager")
-    return json.loads(sm.get_secret_value(SecretId=SECRET)["SecretString"])["OPENAI_API_KEY"]
+    raise RuntimeError("OpenAI 이미지 호출 중지")
 
 
 def multipart(fields: dict, files: list) -> tuple:

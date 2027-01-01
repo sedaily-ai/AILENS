@@ -36,6 +36,8 @@ def generate_image_bytes(prompt: str, *, model: str = "gpt-image-1", size: str =
     `response_format` 파라미터 자체를 안 받는다("Unknown parameter" 오류로
     확인) — 항상 b64_json으로만 응답한다. size="1024x1536"(세로형) —
     gpt-image-1이 지원하는 크기 중 4:5에 가장 가까운 옵션."""
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     api_key = get_secret_json_field(_SECRET_ID, "OPENAI_API_KEY")
     body = json.dumps({
         "model": model,

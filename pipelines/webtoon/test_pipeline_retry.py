@@ -18,6 +18,7 @@ def _valid_script():
 
 @pytest.fixture
 def webtoon(monkeypatch):
+    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 모의 각본·이미지만 사용
     # pipeline.py import 시점의 OpenAI 키 조회(Secrets Manager)를 막는다.
     fake_openai = ModuleType("openai_client")
     fake_openai.get_client = lambda: None

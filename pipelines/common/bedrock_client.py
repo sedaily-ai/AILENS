@@ -8,6 +8,7 @@ import os
 
 import boto3
 from botocore.config import Config
+from generation_budget import reserve_text
 
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 from bedrock_models import profile_arn  # noqa: E402
@@ -27,7 +28,7 @@ MODEL_ID = profile_arn("video_sonnet5")  # lens-video-sonnet-5 (2026-10-11 Opus 
 # 로컬에서는 미설정이라 공개 엔드포인트를 쓴다.
 _ENDPOINT_URL = os.environ.get("BEDROCK_ENDPOINT_URL")
 
-_CONFIG = Config(read_timeout=300, connect_timeout=30, retries={"max_attempts": 3})
+_CONFIG = Config(read_timeout=300, connect_timeout=30, retries={"total_max_attempts": 1})
 
 _client = None
 
@@ -86,7 +87,6 @@ def call_text(
     cached_user_prefix로 그 고정 부분을 넘기면 [고정 부분][cachePoint][user_message] 순서로 보낸다.
     캐시는 앞에서부터 바이트가 같아야 맞으므로 고정 부분에 기사·시각 같은 가변값을 넣지 않는다.
     admin(routes/prompts.py::_call_bedrock)은 2026-09-24부터 같은 방식을 쓴다."""
-    client = _get_client()
     inference_config = {"maxTokens": max_tokens}
     if temperature is not None:
         inference_config["temperature"] = temperature
@@ -94,13 +94,15 @@ def call_text(
     if cached_user_prefix:
         user_content += [{"text": cached_user_prefix}, _CACHE_POINT]
     user_content.append({"text": user_message})
-    resp = client.converse(
+    settle = reserve_text(model, (system_prompt, user_message, cached_user_prefix), max_tokens)
+    resp = _get_client().converse(
         modelId=model,
         system=[{"text": system_prompt}, _CACHE_POINT],
         messages=[{"role": "user", "content": user_content}],
         inferenceConfig=inference_config,
         additionalModelRequestFields={"thinking": {"type": "disabled"}},
     )
+    settle(resp.get("usage") or {})
     _log_usage(model, resp.get("usage") or {})
     for block in resp["output"]["message"]["content"]:
         if "text" in block:

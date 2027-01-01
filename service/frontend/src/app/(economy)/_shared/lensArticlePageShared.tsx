@@ -1,3 +1,4 @@
+import { visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
 import { articleBody } from '@/shared/lib/seo/lens/articleBody';
 import type { Metadata } from 'next';
 import { cache } from 'react';
@@ -43,7 +44,7 @@ function breadcrumbCategory(lens: CmsLens): { name: string; url: string } {
 }
 
 function faqItems(lens: CmsLens) {
-  return lens.lenses
+  return visibleLensFormats(lens.lenses)
     .filter((l) => l.question && l.bullets.length > 0)
     .map((l) => ({
       '@type': 'Question',
@@ -130,7 +131,7 @@ function buildJsonLd(lens: CmsLens, shareImages: ShareImages) {
         },
         mainEntity: {
           '@type': 'ItemList',
-          itemListElement: lens.lenses.map((l, i) => ({
+          itemListElement: visibleLensFormats(lens.lenses).map((l, i) => ({
             '@type': 'ListItem',
             position: i + 1,
             name: l.label,

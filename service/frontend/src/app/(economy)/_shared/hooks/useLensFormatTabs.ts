@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { fetchLensBySlug, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
-import { lensFormatFor, lensPanelId, parseLensView } from '@/shared/constants/lensPerspectives';
+import { lensFormatFor, lensPanelId } from '@/shared/constants/lensPerspectives';
+import { initialFormatIndex, visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
 import { useNewsReadingSignal } from '@/entities/user';
 
 /**
@@ -11,7 +12,10 @@ import { useNewsReadingSignal } from '@/entities/user';
  * 기사 로딩, 활성 탭, 딥링크(?v=N) 복원, 탭 전환 계측·스크롤, 키보드 이동, 실제 미디어 길이를 한곳에서 관리한다.
  */
 export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | undefined) {
-  const [lens, setLens] = useState<CmsLens | null | undefined>(initialLens);
+  const [source, setLens] = useState<CmsLens | null | undefined>(initialLens);
+  const lens = useMemo(() => source && ({
+    ...source, lenses: visibleLensFormats(source.lenses ?? []),
+  }), [source]);
   const [active, setActive] = useState(0);
   useNewsReadingSignal(lens ? {
     id: lens.id, kind: 'news', title: lens.headline,
@@ -60,14 +64,11 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
   // 홈에서 고른 시선(?v=N)을 연다. 제목·사진·리드가 맥락을 주므로 스크롤은 건드리지 않는다.
   useEffect(() => {
     if (count === 0) return;
-    const explicit = parseLensView(window.location.search);
-    const preferred = new URLSearchParams(window.location.search).get('format');
-    const i = explicit ?? (preferred ? lens?.lenses?.findIndex((item,index)=>lensFormatFor(item,index)===preferred) ?? -1 : -1);
-    if (i < 0 || i >= count) return;
+    const i = initialFormatIndex(source?.lenses ?? [], window.location.search);
     const raf = requestAnimationFrame(() => setActive(i));
     return () => cancelAnimationFrame(raf);
     // 딥링크 진입에서는 설명(showDesc)을 띄우지 않는다. 탭을 직접 누르면(select()) 표시된다.
-  }, [count, lens]);
+  }, [count, source]);
 
   // KPI 계측(포맷 전환율)과 방향성 전환·형식 설명 토스트. setActive를 함수형 업데이트로 호출해 deps 없이 직전 active를 읽는다.
   // select는 useCallback([])로 유지해야 tabRefs 등의 참조가 깨지지 않는다.
@@ -87,10 +88,14 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
     setShowDesc(true);
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    url.searchParams.set('v', String(i + 1));
+    const item = lens?.lenses[i];
+    const original = item ? source?.lenses.indexOf(item) : undefined;
+    if (original === undefined || original < 0) return;
+    url.searchParams.delete('format');
+    url.searchParams.set('v', String(original + 1));
     window.history.replaceState(null, '', url);
     setScrollRequest({ index: i, target: scrollTarget });
-  }, [lens]);
+  }, [lens, source]);
 
 
   const onTabKeyDown = useCallback(

@@ -90,7 +90,7 @@ def gen_letter(mods, name, path, out):
 
 
 def gen_podcast(mods, name, path, out):
-    return (mods["podcast"].run_article(name, str(path), out, resume=False).parent / "대본.md").read_text(encoding="utf-8"), {}
+    return mods["podcast"].run_article(name, str(path), out, resume=False, script_only=True).read_text(encoding="utf-8"), {}
 
 
 def gen_webtoon(mods, name, path, out):
@@ -155,6 +155,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=3)
     args = ap.parse_args()
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     if not os.environ.get("LENS_PROMPT_FILE_CONTENT_RULES"):
         sys.exit("LENS_PROMPT_FILE_CONTENT_RULES 로 시험할 공통 규칙 파일을 지정해 주세요(운영 DB 미사용).")
     out = Path(args.out)
@@ -171,7 +173,6 @@ def main():
         "webtoon": pu.load_module("fe_webtoon", ROOT / "webtoon" / "pipeline.py"),
         "video": pu.load_module("fe_video", ROOT / "video" / "generate_script.py"),
     }
-    mods["podcast"].podcast_voice.synthesize = lambda text: b""  # 음성 합성 생략
 
     def _stop():
         raise _StopAfterScript()

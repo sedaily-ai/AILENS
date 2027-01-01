@@ -578,6 +578,8 @@ def _call_bedrock_for_category(category: str, content: str, article: str) -> str
         raise ValueError(f"지원하지 않는 채널입니다: {category}")
 
     if cfg["mode"] == "webtoon_json":
+        from cost_hold import require_generation_enabled
+        require_generation_enabled()
         return _call_bedrock(
             cfg["model"],
             _WEBTOON_SYSTEM_PROMPT,
@@ -682,6 +684,9 @@ def handle_test(body: dict, path_params: dict, query_params: dict) -> dict:
     레터 Opus 5는 max_tokens을 1500으로 줄여도 25초에 480자밖에 못 뽑았다)
     작업만 만들고 바로 돌아간다 — 실제 결과는 handle_test_status로 폴링."""
     category = (path_params or {}).get("category", "")
+    if category == "webtoon":
+        from cost_hold import MESSAGE
+        return response.err(MESSAGE, 409)
     name = (path_params or {}).get("name", "")
     if not category or not name:
         return response.err("category and name required", 400)
