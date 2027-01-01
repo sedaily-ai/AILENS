@@ -17,6 +17,7 @@ from routes import (
     audit as audit_route,
     chat_threads,
     cost,
+    data_health,
     drivers,
     elevenlabs,
     issue_letters,
@@ -74,6 +75,7 @@ HANDLERS: dict[str, tuple] = {
     "POST /admin/chat-threads/{thread_id}/messages": (chat_threads.handle_append_message, True),
     "PUT /admin/chat-threads/{thread_id}": (chat_threads.handle_update, True),
     "DELETE /admin/chat-threads/{thread_id}": (chat_threads.handle_delete, True),
+    "GET /admin/data-health": (data_health.handle_summary, True),
     "GET /admin/cost": (cost.handle_summary, True),
     # 홈 "독자 반응"(2026-11-12) — routes/analytics.py. ⚠️ API Gateway create-route 1개 필요(아래 video-lab 주석과 같은 함정).
     "GET /admin/analytics/summary": (analytics.handle_summary, True),

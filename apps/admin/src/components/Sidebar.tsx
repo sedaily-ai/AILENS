@@ -28,6 +28,12 @@ const svg = (path: React.ReactNode) =>
     );
   };
 
+const IconDatabase = svg(
+  <>
+    <ellipse cx="12" cy="5" rx="8" ry="3" />
+    <path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0" />
+  </>,
+);
 const IconGauge = svg(
   <>
     <path d="M12 20v-8" />
@@ -140,6 +146,7 @@ const MENU_GROUPS: MenuGroup[] = [
     title: "운영",
     items: [
       { label: "대시보드", href: "/", Icon: IconGauge },
+      { label: "데이터 관리", href: "/data-health", Icon: IconDatabase },
       { label: "비용", href: "/cost", Icon: IconCoin },
       { label: "스케줄·플래그", href: "/drivers", Icon: IconSliders },
       // "프롬프트" 독립 탭은 2026-08-09에 없앴다 — 콘텐츠 목록 화면

@@ -14,6 +14,7 @@ import type {
   PromptVersionDetail,
   ChatThreadSummary,
   ChatThreadDetail,
+  DataHealth,
   CostResponse,
   AnalyticsSummary,
   AuditResponse,
@@ -424,6 +425,8 @@ export const adminApi = {
     request<{ deleted: boolean }>(`/admin/chat-threads/${threadId}`, { method: "DELETE" }),
 
   // Cost & Audit
+  getDataHealth: (signal: AbortSignal) =>
+    request<DataHealth>("/admin/data-health", { signal, cache: "no-store" }),
   getCost: () => cachedGet("cost", () => request<CostResponse>("/admin/cost")),
   // 홈 "사용자 데이터 분석"(2026-11-12) — 백엔드가 BigQuery 결과를 1시간 캐시한다.
   getAnalyticsSummary: () =>
