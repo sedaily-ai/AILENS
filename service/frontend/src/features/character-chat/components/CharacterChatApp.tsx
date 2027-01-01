@@ -59,8 +59,19 @@ export type EditorStats = Record<string, { likes?: number; chats?: number }>;
 /** 숫자가 너무 작으면 오히려 썰렁해 보이므로 이 값 이상일 때만 보여 준다. */
 const MIN_SHOW = 10;
 const compact = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}천` : String(n));
+function LensHomeLink() {
+  return (
+    <Link href="/" className="cc-lens-home">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 12H4m7-7-7 7 7 7" />
+      </svg>
+      LENS 홈
+    </Link>
+  );
+}
+
 const NAV_ITEMS = [
-  ['home', '둘러보기', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
+  ['home', '둘러보기', 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 8l-2.5 5.5L8 16l2.5-5.5Z'],
   ['chats', '내 대화', 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'],
   ['saved', '저장', 'M6 3h12v18l-6-4-6 4z'],
 ] as const;
@@ -289,7 +300,10 @@ export function CharacterChatApp({ stories, topics, picks, stats = {} }: { stori
         {view.v === 'hub' && (
           <>
             <header className="cc-brand">
-              <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS<em>Talk</em></Link>
+              <div className="cc-brand-start">
+                <LensHomeLink />
+                <Link href="/" className="cc-logo" aria-label="LENS 홈으로">LENS<em>Talk</em></Link>
+              </div>
               <nav className="cc-nav" aria-label="에디터 톡 메뉴">
               <div className="cc-pill">
                 {NAV_ITEMS.map(([k, l, d]) => (
@@ -343,6 +357,7 @@ export function CharacterChatApp({ stories, topics, picks, stats = {} }: { stori
             <div className={`cc-hero cc-hero-char cc-story-hero${portraitOf(story.mainEditor) ? '' : ' cc-hero-sm'}`} style={{ background: edOf(story.mainEditor)?.tone.bg }}>
               <EditorPortrait editorId={story.mainEditor} large className={portraitOf(story.mainEditor) ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={portraitOf(story.mainEditor) ?? edOf(story.mainEditor)?.image ?? ''} />
               <button className="cc-back cc-float" onClick={() => goBack({ v: 'hub' })} aria-label="뒤로">‹</button>
+              <LensHomeLink />
               <span className="cc-hero-tag">{edOf(story.mainEditor) && editorFullName(edOf(story.mainEditor)!)} · AI 에디터</span>
             </div>
             <section className="cc-sheet">
@@ -369,7 +384,11 @@ export function CharacterChatApp({ stories, topics, picks, stats = {} }: { stori
 
         {view.v === 'room' && !story && !lifeRoom && past && (
           <div className="cc-room">
-            <header className="cc-top"><button className="cc-back" aria-label="뒤로" onClick={() => goBack({ v: 'hub' })}>‹</button><b>{past.headline ?? '지난 대화'}</b></header>
+            <header className="cc-top">
+              <button className="cc-back" aria-label="뒤로" onClick={() => goBack({ v: 'hub' })}>‹</button>
+              <b>{past.headline ?? '지난 대화'}</b>
+              <LensHomeLink />
+            </header>
             <div className="cc-stage">
               <p className="cc-empty">지난 지면의 대화예요. 기사 정보가 없어 기록만 볼 수 있어요.</p>
               {past.msgs.map((m,i) => <div key={i} className={m.role === 'user' ? 'cc-msg cc-me' : 'cc-msg cc-ed'}><p>{m.role === 'user' ? m.text : <Marked text={m.text} />}</p></div>)}
@@ -500,6 +519,7 @@ function Room({ autoQ, firstQuestion, canSend, authLoading, onLogin, onAskLogin,
         {onTopic ? <button className="cc-who" onClick={onTopic} aria-label="이 사안 소개 보기">{byline}</button>
           : <div className="cc-who">{byline}</div>}
         <button className="cc-alternate" aria-expanded={panel === 'editor'} onClick={() => setPanel(panel === 'editor' ? null : 'editor')}>에디터 변경</button>
+        <LensHomeLink />
       </header>
       {panel === 'editor' && <div className="cc-switch">{OPEN_CAST.filter((e) => e.id !== editorId).map((e) => <button key={e.id} onClick={() => onSwitch(e.id)} aria-label={josa(editorName(e), '와/과') + ' 이야기하기'}><Face id={e.id} size={38} /><small>{editorFullName(e)}</small></button>)}</div>}
       <div className="cc-stage" ref={timeline} onScroll={e => {
@@ -588,6 +608,7 @@ function CharIntro({ liked, likeCount, chats, onLike, editorId, stories, topics,
       <div className="cc-ci-hero" style={{ background: e.tone.bg }}>
         <EditorPortrait editorId={editorId} large className={por ? 'cc-p-img' : 'cc-p-img cc-p-small'} src={por ?? e.image} />
         <button className="cc-back cc-float" onClick={onBack} aria-label="뒤로">‹</button>
+        <LensHomeLink />
         <div className="cc-ci-say">
           {/* 음성이 있으면 음성이 읽는 대본(intro)을 그대로 보여 준다 — 듣는 말과 보이는 말이 같도록. */}
           <p>{e.voice && e.voiceText ? e.voiceText.split('\n\n').map((t) => <span key={t} style={{ display: 'block' }}>{t}</span>) : pe.greet}</p>
