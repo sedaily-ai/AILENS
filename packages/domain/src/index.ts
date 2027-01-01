@@ -26,3 +26,6 @@ export * from './content/games.js';
 export * from './letters/editors.js';
 
 export * from './content/articlePresentation.js';
+
+export * from './content/dayCard.js';
+export * from './content/livingCards.js';

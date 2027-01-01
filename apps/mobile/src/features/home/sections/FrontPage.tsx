@@ -10,7 +10,7 @@ import { headlineForScreen, kstDateTime } from '../../../lib/format';
 import { articleFormats } from '../../article/formats';
 import type { HomeData } from '../useHomeData';
 import { LatestSection } from './LatestSection';
-import { HomeShortcuts } from './HomeShortcuts';
+import { LivingCards, MemoryCards } from './HomeCards';
 import { frontStories, PAPER_TABS } from '../model';
 
 export function FrontPage({ data }: { data: HomeData }) {
@@ -91,7 +91,8 @@ export function FrontPage({ data }: { data: HomeData }) {
         )}
         <LatestSection items={others} />
       </> : <Text style={styles.empty}>{section === '전체' ? '종합' : section} 기사를 준비하고 있어요.</Text>}
-      <HomeShortcuts />
+      <LivingCards refreshKey={data} />
+      <MemoryCards refreshKey={data} />
       {rest.length > 0 && (
         <View style={styles.latest}>
           <LatestSection items={rest.slice(0, 3)} title="최신 기사" moreHref={{ pathname: '/discover', params: { topic: '' } }} />
