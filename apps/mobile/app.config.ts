@@ -14,7 +14,7 @@ const config: ExpoConfig = {
   // EAS 프로젝트 소유자 — 개인 계정이 아니라 회사 조직(expo.dev/accounts/seoul-economic-daily)이 소유한다.
   owner: 'seoul-economic-daily',
   scheme: 'ailens',
-  version: '0.0.2',
+  version: '1.0.3',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   backgroundColor: '#FFFFFF',
