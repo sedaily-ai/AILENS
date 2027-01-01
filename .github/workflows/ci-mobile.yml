@@ -30,6 +30,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci -w @ailens/mobile -w @ailens/domain -w @ailens/api-client -w @ailens/auth --prefer-offline --no-audit --no-fund
+      - run: npm ci -w @ailens/mobile -w @ailens/domain -w @ailens/api-client -w @ailens/auth -w @ailens/design-tokens --prefer-offline --no-audit --no-fund
       - run: npm run build:packages
       - run: npm run check:mobile

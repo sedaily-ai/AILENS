@@ -19,6 +19,7 @@ WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY packages/domain/package.json packages/domain/
 COPY packages/api-client/package.json packages/api-client/
+COPY packages/design-tokens/package.json packages/design-tokens/
 COPY packages/auth/package.json packages/auth/
 COPY service/frontend/package.json service/frontend/
 # BuildKit 캐시 마운트 — npm 다운로드 캐시를 빌드 사이에 유지(이미지엔 안 들어감).

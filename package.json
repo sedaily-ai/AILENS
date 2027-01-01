@@ -9,7 +9,7 @@
     "service/frontend"
   ],
   "scripts": {
-    "build:packages": "npm run build -w @ailens/domain -w @ailens/api-client -w @ailens/auth",
+    "build:packages": "npm run build -w @ailens/domain -w @ailens/api-client -w @ailens/auth -w @ailens/design-tokens",
     "dev:web": "npm run dev -w service/frontend",
     "check:web": "bash service/frontend/scripts/check.sh",
     "check:mobile": "npm run typecheck -w @ailens/mobile && npm test -w @ailens/mobile"

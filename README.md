@@ -23,7 +23,7 @@
 CI와 같은 Node 22 계열에서 22.13 이상과 npm을 사용합니다. 다음 명령은 Bash 기준입니다. 웹만 개발하면 루트에서 필요한 워크스페이스만 설치합니다. 웹과 앱을 함께 개발하면 첫 줄 대신 루트에서 `npm ci`를 실행합니다.
 
 ```bash
-npm ci -w service/frontend -w @ailens/domain -w @ailens/api-client -w @ailens/auth
+npm ci -w service/frontend -w @ailens/domain -w @ailens/api-client -w @ailens/auth -w @ailens/design-tokens
 npm run build:packages
 npm run check:web -- src/features/news-feed/lib/paperSections.ts
 npm run dev:web

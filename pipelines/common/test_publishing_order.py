@@ -197,3 +197,28 @@ def test_no_quiz_if_card_failed(tmp_path, monkeypatch):
     monkeypatch.setattr(pu, "make_quiz", lambda *a: pytest.fail("카드 없는 영상"))
     assert run() == "published_no_video"
     assert rec.payload["body_inline"]["lenses"][3]["pending"]
+
+
+def test_retry_checks_the_same_source_as_the_saved_post(tmp_path, monkeypatch):
+    rec, run = _run(tmp_path, monkeypatch)
+    assert run() == "published_no_video"
+    cms = sys.modules["lens_cms_client"]
+    monkeypatch.setattr(cms, "find_by_source_url",
+                        lambda url: rec.payload if url == rec.payload["source_url"] else None, raising=False)
+    assert pu.already_published("https://www.sedaily.com/article/1?tracking=retry")
+    assert not pu.already_published("https://www.sedaily.com/article/2")
+    assert not pu.already_published("")
+    assert rec.events.count("create_post") == 1
+
+
+def test_failed_status_does_not_retry_creation(tmp_path, monkeypatch):
+    rec, run = _run(tmp_path, monkeypatch)
+
+    def fail(post_id, status):
+        assert (post_id, status) == (1, "published")
+        raise TimeoutError("CMS")
+
+    monkeypatch.setattr(sys.modules["lens_cms_client"], "set_status", fail)
+    with pytest.raises(TimeoutError):
+        run()
+    assert rec.events.count("create_post") == 1

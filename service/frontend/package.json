@@ -17,6 +17,7 @@
   "dependencies": {
     "@ailens/api-client": "*",
     "@ailens/auth": "*",
+    "@ailens/design-tokens": "*",
     "@ailens/domain": "*",
     "@tailwindcss/typography": "^0.5.19",
     "@types/three": "^0.187.0",

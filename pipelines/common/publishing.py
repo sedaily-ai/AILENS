@@ -136,6 +136,11 @@ def run_webtoon_with_retry(webtoon_mod, name: str, article_path: Path, out_dir: 
     return webtoon_script
 
 
+def clean_source(source_url: str | None) -> str:
+    """중복 확인과 CMS 저장에서 같은 원문 주소를 사용한다."""
+    return (source_url or "").split("?", 1)[0]
+
+
 def already_published(source_url: str) -> bool:
     """이 source_url이 이미(다른 파이프라인 포함) 발행됐는지 확인한다.
 
@@ -145,7 +150,7 @@ def already_published(source_url: str) -> bool:
 
     if not source_url:
         return False
-    clean = source_url.split("?")[0]
+    clean = clean_source(source_url)
     return find_by_source_url(clean) is not None
 
 
@@ -277,6 +282,172 @@ def notify_revalidate(secret, log_prefix: str = "publish") -> None:
         print(f"[{log_prefix}] revalidate 웹훅 실패(콘텐츠는 이미 발행됨):\n{traceback.format_exc()}")
 
 
+def _generate_letter(article, article_text, name, out_dir, letters_mod, visual_candidates, log_prefix):
+    """레터 생성 + 본문 품질 검사. 생성 응답이 잘리거나 파싱에서 본문이 유실되면 리드 한 줄만
+    있는 레터가 발행되므로, 문단이 적으면 최대 MAX_LETTER_RETRIES번 재생성하고 그래도 부족하면
+    예외로 발행을 보류한다(seen 표시가 안 되어 다음 회차에 다시 후보가 된다). 정상 글은 10문단 안팎이다.
+    표로 못 고친 오타 후보 음절(text_utils.fix_hangul_typos)이 남아도 재생성하되, 끝까지 남으면 로그만 남기고 발행한다."""
+    from text_utils import find_rare_hangul  # noqa: lazy
+
+    letter_input = out_dir / f"{name}_letter_input.txt"
+    letter_input.write_text(letter_source(article, article_text), encoding="utf-8")
+    letters_path = letters_mod.run_article(name, str(letter_input), out_dir, visual_out=visual_candidates)
+    letters_raw = letters_path.read_text(encoding="utf-8")
+    paragraphs = parse_letters(letters_raw)
+    rare = find_rare_hangul(letters_raw)
+    for _attempt in range(1, MAX_LETTER_RETRIES + 1):
+        if len(paragraphs) >= MIN_LETTER_PARAGRAPHS and not rare:
+            break
+        reason = (f"본문 {len(paragraphs)}문단(최소 {MIN_LETTER_PARAGRAPHS})" if len(paragraphs) < MIN_LETTER_PARAGRAPHS
+                  else f"오타 후보 음절 {''.join(rare)}")
+        print(f"[{log_prefix}] {name} 레터 {reason} — 재생성 {_attempt}/{MAX_LETTER_RETRIES}")
+        letters_path = letters_mod.run_article(name, str(letter_input), out_dir, visual_out=visual_candidates)
+        letters_raw = letters_path.read_text(encoding="utf-8")
+        paragraphs = parse_letters(letters_raw)
+        rare = find_rare_hangul(letters_raw)
+    if len(paragraphs) < MIN_LETTER_PARAGRAPHS:
+        raise ValueError(f"레터 본문 {len(paragraphs)}문단 — 최소 {MIN_LETTER_PARAGRAPHS}문단 필요, 발행 보류")
+    if rare:
+        print(f"[{log_prefix}] {name} 레터 오타 후보 음절이 남은 채 발행(사람 확인 필요): {''.join(rare)}")
+    return letters_raw, paragraphs
+
+
+def _letter_title(article, article_text, letters_raw, paragraphs, log_prefix):
+    from claim_guard import original_article
+    from letter_style import qualifier_problems
+
+    # 정치 기사는 원제 유지. 그 밖에는 검증한 후보를 먼저 쓴다.
+    letter_title = None
+    try:
+        import headline as _headline  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
+        picked = _headline.generate(article["title"], article.get("sub_title") or "", "\n".join(paragraphs), article.get("top_category") or "")
+        letter_title = picked["title"] if picked else None
+    except Exception as e:  # noqa: BLE001 — 제목 생성이 발행을 막으면 안 된다
+        print(f"[{log_prefix}] 제목 생성 실패 — 폴백: {e}")
+    if letter_title and qualifier_problems(letter_title, original_article(article_text)):
+        letter_title = None
+    if not letter_title and (article.get("top_category") or "") not in ("정치",):
+        letter_title = parse_letter_title(letters_raw) or extract_title_from_lead(paragraphs)
+    letter_title = letter_title or article["title"]
+    return letter_title
+
+
+def _letter_visuals(article, paragraphs, visual_candidates, name):
+    from letter_visuals import visual_fields
+    from letter_diagrams import enrich
+
+    visuals = visual_fields(visual_candidates, article["content"], paragraphs)
+    visuals = enrich(visuals, article["content"], paragraphs)
+    kinds = [figure["kind"] for group in ("panels", "visuals") for figure in visuals.get(group, [])]
+    mode = ",".join(kinds) or ("inline" if "inline_focus" in visuals else "none")
+    print(f"[{name}] 레터 시각화 후보={len(visual_candidates)} 표시={mode}")
+    return visuals
+
+
+def _build_post(*, article, letter_title, today_kst, source_url, paper_section, display_order,
+                lenses, webtoon_images, needs_video, log_prefix):
+    publish_date_iso = f"{today_kst[:4]}-{today_kst[4:6]}-{today_kst[6:8]}"
+    # 분류 실패가 발행을 막으면 안 된다 — 모듈을 못 불러오거나 예외가 나도 분류 없음으로 발행하고 나중에 재분류(scripts/reclassify_*.py)로 채운다.
+    try:
+        from taxonomy import classify_article  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
+
+        category, subcategory = classify_article(article, letter_title, article.get("sub_title") or "")
+    except Exception as e:  # noqa: BLE001
+        print(f"[{log_prefix}] 분류 실패 — 분류 없이 발행: {e}")
+        category, subcategory = None, None
+    return {
+        "headline": letter_title,
+        "subtitle": article["sub_title"],
+        "publish_date": publish_date_iso,
+        "channels": ["lens"],
+        "cover_image_url": webtoon_images[0]["url"] if webtoon_images else None,
+        "source_url": clean_source(source_url),
+        "editor_id": "AI LENS",
+        "display_order": display_order,
+        "body_inline": {
+            "body": [], "key_points": [], "keywords": [], "images": [],
+            "lenses": lenses,
+            "photo_image_url": article["photo_url"],
+            "category": category,
+            "subcategory": subcategory,
+            "paper_section": paper_section,
+            "display_order": display_order,
+            "needs_video": needs_video,
+        },
+    }
+
+
+def _report_issues(data, article_text, log_prefix, name):
+    # 발행 직전 점검 — 알려 주기만 하고 글을 고치거나 발행을 막지 않는다.
+    try:
+        import prepublish_check  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
+
+        found = prepublish_check.report(prepublish_check.check_post(data, article_text))
+        print(f"[{log_prefix}] {name} 발행 전 점검 — " + (f"사람 확인 필요\n{found}" if found else "걸린 것 없음"))
+    except Exception as e:  # noqa: BLE001
+        print(f"[{log_prefix}] {name} 발행 전 점검 실패(발행은 계속): {type(e).__name__}: {e}")
+
+
+def _publish_formats(*, article, article_text, name, log_prefix, out_dir, today_kst,
+                     source_url, paper_section, display_order, upload,
+                     letters_raw, paragraphs, visual_candidates, podcast_mp3, card, video):
+    """업로드와 CMS 기록을 한 번만 실행한다. 생성 재시도에는 포함하지 않는다."""
+    from text_utils import strip_code_fence
+    from lens_cms_client import create_post, set_status
+
+    webtoon_script, webtoon_bullets, webtoon_images = card
+    visuals = _letter_visuals(article, paragraphs, visual_candidates, name)
+    letter_summary_bullets = parse_letter_summary_bullets(letters_raw)
+    letter_terms = parse_letter_terms(letters_raw)
+    letter_title = _letter_title(article, article_text, letters_raw, paragraphs, log_prefix)
+    podcast_url = upload(podcast_mp3, f"media/podcast/{log_prefix}/{name}-podcast.mp3")
+
+    # 팟캐스트/영상 스크립트를 접근성용 텍스트로 같이 저장한다. 퀴즈는 실제로 렌더링한 문제와 정답을 제공한다.
+    podcast_script_path = out_dir / name / "대본.md"
+    podcast_transcript = (
+        strip_code_fence(podcast_script_path.read_text(encoding="utf-8"))
+        if podcast_script_path.exists() else None
+    ) or None
+
+    video_url = thumb_url = None
+    video_transcript = None
+    status = "published"
+    if video:
+        video_url = upload(video["mp4_path"], f"media/video/{log_prefix}/{name}-video.mp4")
+        if video["thumb_path"]:
+            thumb_url = upload(video["thumb_path"], f"media/video/{log_prefix}/{name}-thumb.jpg")
+        video_transcript = video["transcript"]
+    else:
+        status = "published_no_video"
+
+    lenses = [
+        {"label": "레터", **visuals, "question": letter_title, "bullets": letter_summary_bullets, "paragraphs": paragraphs,
+         "images": [], "video_url": None, "media_url": None, "keywords": letter_terms},
+        {"label": "웹툰", "question": webtoon_script.get("core_question") or letter_title, "bullets": webtoon_bullets,
+         "paragraphs": [], "images": webtoon_images, "video_url": None, "media_url": None,
+         "pending": not webtoon_images},
+        {"label": "팟캐스트", "question": letter_title, "bullets": [], "paragraphs": [],
+         "images": [], "video_url": None, "media_url": podcast_url, "transcript": podcast_transcript,
+         "duration_seconds": measured_duration(podcast_mp3)},
+        {"label": "영상", "question": letter_title, "bullets": [], "paragraphs": [],
+         "images": [], "video_url": video_url, "media_url": None, "thumbnail_url": thumb_url,
+         "pending": video_url is None, "transcript": video_transcript,
+         "duration_seconds": measured_duration(video["mp4_path"]) if video_url else None},
+    ]
+
+    data = _build_post(article=article, letter_title=letter_title, today_kst=today_kst,
+                       source_url=source_url, paper_section=paper_section, display_order=display_order,
+                       lenses=lenses, webtoon_images=webtoon_images, needs_video=video is None,
+                       log_prefix=log_prefix)
+    _report_issues(data, article_text, log_prefix, name)
+    post = create_post(data, created_by=log_prefix)
+    set_status(post["id"], "published")
+    slug = post["slug"]
+
+    print(f"[{log_prefix}] 발행 완료 — {slug} (section={paper_section}, {status})")
+    return status
+
+
 def publish_article(
     article: dict,
     out_dir: Path,
@@ -318,12 +489,8 @@ def publish_article(
         return "skipped_brief"  # 집계(results[status])는 호출부가 한다
 
     from facts_extract import extract_facts  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
-    from text_utils import strip_code_fence  # noqa: lazy
     from s3_utils import upload_media  # noqa: lazy
     from config import CMS_MEDIA_BUCKET  # noqa: lazy — frontpage_auto/mustknow_auto 둘 다 같은 값
-    from lens_cms_client import create_post, set_status  # noqa: lazy
-
-    import json
 
     def _upload(local_path: Path, key: str) -> str:
         return upload_media(s3, local_path, key, CMS_MEDIA_BUCKET)
@@ -344,33 +511,7 @@ def publish_article(
     visual_candidates: list = []
 
     def _make_letter() -> tuple[str, list[str]]:
-        """레터 생성 + 본문 품질 검사. 생성 응답이 잘리거나 파싱에서 본문이 유실되면 리드 한 줄만
-        있는 레터가 발행되므로, 문단이 적으면 최대 MAX_LETTER_RETRIES번 재생성하고 그래도 부족하면
-        예외로 발행을 보류한다(seen 표시가 안 되어 다음 회차에 다시 후보가 된다). 정상 글은 10문단 안팎이다.
-        표로 못 고친 오타 후보 음절(text_utils.fix_hangul_typos)이 남아도 재생성하되, 끝까지 남으면 로그만 남기고 발행한다."""
-        from text_utils import find_rare_hangul  # noqa: lazy
-
-        letter_input = out_dir / f"{name}_letter_input.txt"
-        letter_input.write_text(letter_source(article, article_text), encoding="utf-8")
-        letters_path = letters_mod.run_article(name, str(letter_input), out_dir, visual_out=visual_candidates)
-        letters_raw = letters_path.read_text(encoding="utf-8")
-        paragraphs = parse_letters(letters_raw)
-        rare = find_rare_hangul(letters_raw)
-        for _attempt in range(1, MAX_LETTER_RETRIES + 1):
-            if len(paragraphs) >= MIN_LETTER_PARAGRAPHS and not rare:
-                break
-            reason = (f"본문 {len(paragraphs)}문단(최소 {MIN_LETTER_PARAGRAPHS})" if len(paragraphs) < MIN_LETTER_PARAGRAPHS
-                      else f"오타 후보 음절 {''.join(rare)}")
-            print(f"[{log_prefix}] {name} 레터 {reason} — 재생성 {_attempt}/{MAX_LETTER_RETRIES}")
-            letters_path = letters_mod.run_article(name, str(letter_input), out_dir, visual_out=visual_candidates)
-            letters_raw = letters_path.read_text(encoding="utf-8")
-            paragraphs = parse_letters(letters_raw)
-            rare = find_rare_hangul(letters_raw)
-        if len(paragraphs) < MIN_LETTER_PARAGRAPHS:
-            raise ValueError(f"레터 본문 {len(paragraphs)}문단 — 최소 {MIN_LETTER_PARAGRAPHS}문단 필요, 발행 보류")
-        if rare:
-            print(f"[{log_prefix}] {name} 레터 오타 후보 음절이 남은 채 발행(사람 확인 필요): {''.join(rare)}")
-        return letters_raw, paragraphs
+        return _generate_letter(article, article_text, name, out_dir, letters_mod, visual_candidates, log_prefix)
 
     def _make_podcast() -> Path:
         return podcast_mod.run_article(name, str(article_path), out_dir)
@@ -402,116 +543,6 @@ def publish_article(
             print(f"[{log_prefix}] {name} 퀴즈 보류 ({type(error).__name__})")
             return None
 
-    def _publish(letters_raw: str, paragraphs: list[str], podcast_mp3: Path,
-                 webtoon_script: dict, webtoon_bullets: list[str], webtoon_images: list[dict],
-                 video: dict | None) -> str:
-        """생성이 끝난 4포맷을 S3에 올리고 lens 글 하나로 발행한다."""
-        from claim_guard import original_article
-        from letter_visuals import visual_fields
-        from letter_diagrams import enrich
-        from letter_style import qualifier_problems
-
-        visuals = visual_fields(visual_candidates, article["content"], paragraphs)
-        visuals = enrich(visuals, article["content"], paragraphs)
-        kinds = [figure["kind"] for group in ("panels", "visuals") for figure in visuals.get(group, [])]
-        mode = ",".join(kinds) or ("inline" if "inline_focus" in visuals else "none")
-        print(f"[{name}] 레터 시각화 후보={len(visual_candidates)} 표시={mode}")
-        letter_summary_bullets = parse_letter_summary_bullets(letters_raw)
-        letter_terms = parse_letter_terms(letters_raw)
-        # 정치 기사는 원제 유지. 그 밖에는 검증한 후보를 먼저 쓴다.
-        letter_title = None
-        try:
-            import headline as _headline  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
-            picked = _headline.generate(article["title"], article.get("sub_title") or "", "\n".join(paragraphs), article.get("top_category") or "")
-            letter_title = picked["title"] if picked else None
-        except Exception as e:  # noqa: BLE001 — 제목 생성이 발행을 막으면 안 된다
-            print(f"[{log_prefix}] 제목 생성 실패 — 폴백: {e}")
-        if letter_title and qualifier_problems(letter_title, original_article(article_text)):
-            letter_title = None
-        if not letter_title and (article.get("top_category") or "") not in ("정치",):
-            letter_title = parse_letter_title(letters_raw) or extract_title_from_lead(paragraphs)
-        letter_title = letter_title or article["title"]
-
-        podcast_url = _upload(podcast_mp3, f"media/podcast/{log_prefix}/{name}-podcast.mp3")
-
-        # 팟캐스트/영상 스크립트를 접근성용 텍스트로 같이 저장한다. 퀴즈는 실제로 렌더링한 문제와 정답을 제공한다.
-        podcast_script_path = out_dir / name / "대본.md"
-        podcast_transcript = (
-            strip_code_fence(podcast_script_path.read_text(encoding="utf-8"))
-            if podcast_script_path.exists() else None
-        ) or None
-
-        video_url = thumb_url = None
-        video_transcript = None
-        status = "published"
-        if video:
-            video_url = _upload(video["mp4_path"], f"media/video/{log_prefix}/{name}-video.mp4")
-            if video["thumb_path"]:
-                thumb_url = _upload(video["thumb_path"], f"media/video/{log_prefix}/{name}-thumb.jpg")
-            video_transcript = video["transcript"]
-        else:
-            status = "published_no_video"
-
-        lenses = [
-            {"label": "레터", **visuals, "question": letter_title, "bullets": letter_summary_bullets, "paragraphs": paragraphs,
-             "images": [], "video_url": None, "media_url": None, "keywords": letter_terms},
-            {"label": "웹툰", "question": webtoon_script.get("core_question") or letter_title, "bullets": webtoon_bullets,
-             "paragraphs": [], "images": webtoon_images, "video_url": None, "media_url": None,
-             "pending": not webtoon_images},
-            {"label": "팟캐스트", "question": letter_title, "bullets": [], "paragraphs": [],
-             "images": [], "video_url": None, "media_url": podcast_url, "transcript": podcast_transcript,
-             "duration_seconds": measured_duration(podcast_mp3)},
-            {"label": "영상", "question": letter_title, "bullets": [], "paragraphs": [],
-             "images": [], "video_url": video_url, "media_url": None, "thumbnail_url": thumb_url,
-             "pending": video_url is None, "transcript": video_transcript,
-             "duration_seconds": measured_duration(video["mp4_path"]) if video_url else None},
-        ]
-
-        publish_date_iso = f"{today_kst[:4]}-{today_kst[4:6]}-{today_kst[6:8]}"
-        clean_source_url = (source_url or "").split("?")[0]
-        # 분류 실패가 발행을 막으면 안 된다 — 모듈을 못 불러오거나 예외가 나도 분류 없음으로 발행하고 나중에 재분류(scripts/reclassify_*.py)로 채운다.
-        try:
-            from taxonomy import classify_article  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
-
-            category, subcategory = classify_article(article, letter_title, article.get("sub_title") or "")
-        except Exception as e:  # noqa: BLE001
-            print(f"[{log_prefix}] 분류 실패 — 분류 없이 발행: {e}")
-            category, subcategory = None, None
-        data = {
-            "headline": letter_title,
-            "subtitle": article["sub_title"],
-            "publish_date": publish_date_iso,
-            "channels": ["lens"],
-            "cover_image_url": webtoon_images[0]["url"] if webtoon_images else None,
-            "source_url": clean_source_url,
-            "editor_id": "AI LENS",
-            "display_order": display_order,
-            "body_inline": {
-                "body": [], "key_points": [], "keywords": [], "images": [],
-                "lenses": lenses,
-                "photo_image_url": article["photo_url"],
-                "category": category,
-                "subcategory": subcategory,
-                "paper_section": paper_section,
-                "display_order": display_order,
-                "needs_video": video is None,
-            },
-        }
-        # 발행 직전 점검 — 알려 주기만 하고 글을 고치거나 발행을 막지 않는다.
-        try:
-            import prepublish_check  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
-
-            found = prepublish_check.report(prepublish_check.check_post(data, article_text))
-            print(f"[{log_prefix}] {name} 발행 전 점검 — " + (f"사람 확인 필요\n{found}" if found else "걸린 것 없음"))
-        except Exception as e:  # noqa: BLE001
-            print(f"[{log_prefix}] {name} 발행 전 점검 실패(발행은 계속): {type(e).__name__}: {e}")
-        post = create_post(data, created_by=log_prefix)
-        set_status(post["id"], "published")
-        slug = post["slug"]
-
-        print(f"[{log_prefix}] 발행 완료 — {slug} (section={paper_section}, {status})")
-        return status
-
     try:
         # 0단계 — 공용 팩트시트(기준일/핵심 숫자/용어/논지)를 원문 뒤에 이어붙여
         # 레터·음성이 같은 파일을 읽게 한다. 실패하면 빈 문자열이라 원문만 쓴다.
@@ -539,13 +570,18 @@ def publish_article(
         card_lines = None
         if visual_candidates and isinstance(visual_candidates[-1], dict) and visual_candidates[-1].get("kind") == "card":
             card_lines = visual_candidates.pop().get("items")
-        webtoon_script, webtoon_bullets, webtoon_images = _timed("한 장 카드", _make_card)
+        card = _timed("한 장 카드", _make_card)
         video = None
-        if VIDEO_MODE == "quiz" and webtoon_images and card_path is not None:
+        if VIDEO_MODE == "quiz" and card[2] and card_path is not None:
             video = _timed("영상", _make_video)
 
-        return _timed("업로드·발행", lambda: _publish(letters_raw, paragraphs, podcast_mp3,
-                                                   webtoon_script, webtoon_bullets, webtoon_images, video))
+        return _timed("업로드·발행", lambda: _publish_formats(
+            article=article, article_text=article_text, name=name, log_prefix=log_prefix,
+            out_dir=out_dir, today_kst=today_kst, source_url=source_url,
+            paper_section=paper_section, display_order=display_order, upload=_upload,
+            letters_raw=letters_raw, paragraphs=paragraphs, visual_candidates=visual_candidates,
+            podcast_mp3=podcast_mp3, card=card, video=video,
+        ))
     finally:
         # 병렬 실행이면 timings에 끝난 순서대로 쌓이므로, 회차 간 비교가 쉽게 고정 순서로 찍는다.
         order = ["팩트시트", "레터", "팟캐스트", "한 장 카드", "영상", "업로드·발행"]

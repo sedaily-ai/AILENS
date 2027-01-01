@@ -1,5 +1,6 @@
 "use client";
 
+import { PromptComposer } from "./PromptComposer";
 import { useEffect, useRef, useState } from "react";
 import { adminApi } from "@/lib/adminClient";
 import { useAdminChatSocket } from "@/lib/useAdminChatSocket";
@@ -280,7 +281,6 @@ export function PromptChatLab({
   // (반응 스트리밍 첫 토큰이든, 스토리보드 완성이든) 바로 끈다.
   const [waiting, setWaiting] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   // 좌측 사이드바 — 대화 스레드 목록/현재 스레드(2026-09-15, 사용자 요청:
   // "대화들.. 저장 가능한 세션들.. 좌측 사이드바.. 각 대화마다 어떤
   // 대화를 했고 출력물이 나왔는지 체크"). threads/threadId/threadIdRef는
@@ -370,17 +370,6 @@ export function PromptChatLab({
     refreshPromptHistory();
     refreshScriptServerVersion();
   }, [open]);
-
-  // 입력창 자동 높이 조절(2026-09-14, 사용자 요청 — "글이 많이 들어가면
-  // 크기가 늘어나도록") — height를 auto로 되돌린 다음 scrollHeight로
-  // 다시 재는 표준 패턴. rows={1} 고정이라 CSS만으로는 안 늘어난다.
-  // max-h-60(아래 textarea className)을 넘으면 CSS overflow-y로 자동 스크롤.
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [input]);
 
   useEffect(() => {
     if (!open || embedded) return;
@@ -578,21 +567,6 @@ export function PromptChatLab({
     }
   };
 
-  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      // 한글 등 IME로 글자를 조합하는 도중 Enter로 조합을 확정하면
-      // 브라우저가 그 확정용 keydown도 "Enter"로 흘려보낸다 —
-      // isComposing 체크 없이 그대로 send()를 부르면 조합이 아직 안 끝난
-      // 텍스트가 먼저 전송되고, 남은 글자가 뒤이어 또 전송돼 한 번 누른
-      // Enter가 두 번 보낸 것처럼 쪼개진다(2026-09-15, 사용자가 실제로
-      // 겪은 버그 — "안녕"/"넹"처럼 짧게 두 번 나뉘어 전송됨). keyCode
-      // 229는 조합 중임을 나타내는 구형 브라우저 호환 신호.
-      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-      e.preventDefault();
-      send();
-    }
-  };
-
   const headerNode = (
     <div className="ui-divider flex items-start justify-between gap-4 border-b px-5 pb-3 pt-5">
       <div className="flex min-w-0 items-start gap-3">
@@ -709,30 +683,8 @@ export function PromptChatLab({
             ? `v${scriptServerVersion} (프로덕션) 사용 중`
             : "프로덕션 (아직 발행 전) 사용 중"}
       </p>
-      <div className="ui-input flex items-end gap-2 rounded-2xl px-3 py-2">
-        <textarea
-          ref={textareaRef}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleComposerKeyDown}
-          placeholder={!wsOpen ? "연결 중..." : isGenerating ? "응답을 기다리는 중..." : "기사를 붙여넣어 스크립트를 만들어보세요"}
-          rows={1}
-          disabled={!wsOpen || isGenerating}
-          className="max-h-60 min-h-[24px] flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-faint)] disabled:opacity-60"
-          style={{ border: "none" }}
-        />
-        <button
-          type="button"
-          onClick={send}
-          disabled={!input.trim() || !wsOpen || isGenerating}
-          title={isGenerating ? "응답이 끝난 뒤에 다시 보낼 수 있어요" : undefined}
-          className="ui-btn ui-btn-primary flex-none rounded-xl px-3.5 py-2 text-sm font-semibold disabled:opacity-40"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 19V5M5 12l7-7 7 7" />
-          </svg>
-        </button>
-      </div>
+      <PromptComposer input={input} setInput={setInput} wsOpen={wsOpen}
+        isGenerating={isGenerating} send={send} placeholder="기사를 붙여넣어 스크립트를 만들어보세요" />
       <p className="mt-1.5 px-1 text-[11px] text-[var(--text-faint)]">
         Enter로 보내기 · Shift+Enter로 줄바꿈 — 지침을 바꾸려면 우측 상단 톱니바퀴에서 편집 후 저장해 주세요.
       </p>

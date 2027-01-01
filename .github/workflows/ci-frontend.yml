@@ -35,7 +35,7 @@ jobs:
           cache: npm
 
       - name: Install web dependencies
-        run: npm ci -w service/frontend -w @ailens/domain -w @ailens/api-client -w @ailens/auth --prefer-offline --no-audit --no-fund
+        run: npm ci -w service/frontend -w @ailens/domain -w @ailens/api-client -w @ailens/auth -w @ailens/design-tokens --prefer-offline --no-audit --no-fund
 
       - name: Build shared packages
         run: npm run build:packages

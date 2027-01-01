@@ -1,5 +1,6 @@
 "use client";
 
+import { PromptComposer } from "./PromptComposer";
 import { useEffect, useRef, useState } from "react";
 import { adminApi } from "@/lib/adminClient";
 import { useAdminChatSocket } from "@/lib/useAdminChatSocket";
@@ -185,7 +186,6 @@ export function PromptTextLab({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [promptHistory, setPromptHistory] = useState<PromptHistoryEntry[]>([]);
   const [promptVersion, setPromptVersion] = useState<number | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
 
@@ -215,13 +215,6 @@ export function PromptTextLab({
     refreshScriptServerVersion();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshPromptHistory/refreshScriptServerVersion은 category에서만 파생되는 안정적 함수, open/category만 감시
   }, [open, category]);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [input]);
 
   useEffect(() => {
     if (!open || embedded) return;
@@ -336,14 +329,6 @@ export function PromptTextLab({
       setTimeout(() => setCopiedId((prev) => (prev === m.id ? null : prev)), 1800);
     } catch (err) {
       console.error("클립보드 복사 실패", err);
-    }
-  };
-
-  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-      e.preventDefault();
-      send();
     }
   };
 
@@ -481,30 +466,8 @@ export function PromptTextLab({
             ? `v${scriptServerVersion} (프로덕션) 사용 중`
             : "프로덕션 (아직 발행 전) 사용 중"}
       </p>
-      <div className="ui-input flex items-end gap-2 rounded-2xl px-3 py-2">
-        <textarea
-          ref={textareaRef}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleComposerKeyDown}
-          placeholder={!wsOpen ? "연결 중..." : isGenerating ? "응답을 기다리는 중..." : "기사를 붙여넣어 보세요"}
-          rows={1}
-          disabled={!wsOpen || isGenerating}
-          className="max-h-60 min-h-[24px] flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-faint)] disabled:opacity-60"
-          style={{ border: "none" }}
-        />
-        <button
-          type="button"
-          onClick={send}
-          disabled={!input.trim() || !wsOpen || isGenerating}
-          title={isGenerating ? "응답이 끝난 뒤에 다시 보낼 수 있어요" : undefined}
-          className="ui-btn ui-btn-primary flex-none rounded-xl px-3.5 py-2 text-sm font-semibold disabled:opacity-40"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 19V5M5 12l7-7 7 7" />
-          </svg>
-        </button>
-      </div>
+      <PromptComposer input={input} setInput={setInput} wsOpen={wsOpen}
+        isGenerating={isGenerating} send={send} placeholder="기사를 붙여넣어 보세요" />
       <p className="mt-1.5 px-1 text-[11px] text-[var(--text-faint)]">
         Enter로 보내기 · Shift+Enter로 줄바꿈 — 지침을 바꾸려면 우측 패널에서 편집 후 저장해 주세요.
       </p>

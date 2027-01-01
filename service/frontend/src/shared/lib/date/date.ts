@@ -17,22 +17,7 @@ export function clampModifiedIso(updatedAt: string | null | undefined, published
 
 // "YYYY.MM.DD HH:MM"(KST). lens 콘텐츠는 published_at(UTC ISO, 발행 완료 시각을 초 단위로 기록)이 있어 날짜뿐 아니라 시:분까지 보여 줄 수 있다.
 // isoUtc가 없거나 파싱에 실패하면 null을 돌려주고, 호출부가 날짜만 있는 fallbackDate(YYYY-MM-DD)로 대체한다.
-export function kstDateTimeLabel(isoUtc: string | null | undefined): string | null {
-  if (!isoUtc) return null;
-  const d = new Date(isoUtc);
-  if (Number.isNaN(d.getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(d);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}.${get('month')}.${get('day')} ${get('hour')}:${get('minute')}`;
-}
+export { articleTimeKst as kstDateTimeLabel } from '@ailens/domain';
 
 // "HH:MM"(KST). 날짜가 이미 화면에 있고 시:분만 필요할 때 쓴다(예: /timeline/[date] 목록은 h1이 날짜를 이미 보여 주므로 줄마다 날짜를 반복하지 않는다).
 // features/news-feed의 NewsTimeMachineSection.formatTime과 같은 일을 하지만 features 간 lateral import가 금지라 shared로 올렸다(kstTodayStr과 같은 이유).

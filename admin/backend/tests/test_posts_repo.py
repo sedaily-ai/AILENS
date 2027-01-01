@@ -23,7 +23,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from repo import posts_repo  # noqa: E402
+from shared import cms_http
+from repo import posts_repo, selection_repo  # noqa: E402
 
 
 class _FakeResponse:
@@ -42,7 +43,7 @@ class _FakeResponse:
 
 @pytest.fixture(autouse=True)
 def _fake_token(monkeypatch):
-    monkeypatch.setattr(posts_repo, "get_secure", lambda name: "test-token")
+    monkeypatch.setattr(cms_http, "get_secure", lambda name: "test-token")
 
 
 def _capture_urlopen(monkeypatch, response_payload: dict):
@@ -55,7 +56,7 @@ def _capture_urlopen(monkeypatch, response_payload: dict):
         captured["body"] = json.loads(req.data) if req.data else None
         return _FakeResponse(response_payload)
 
-    monkeypatch.setattr(posts_repo.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(cms_http.urllib.request, "urlopen", fake_urlopen)
     return captured
 
 
@@ -81,7 +82,7 @@ def test_get_returns_none_on_404(monkeypatch):
     def fake_urlopen(req, timeout=None):
         raise HTTPError(req.full_url, 404, "not found", {}, None)
 
-    monkeypatch.setattr(posts_repo.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(cms_http.urllib.request, "urlopen", fake_urlopen)
     assert posts_repo.get("missing") is None
 
 
@@ -107,7 +108,7 @@ def test_update_returns_none_when_missing(monkeypatch):
     def fake_urlopen(req, timeout=None):
         raise HTTPError(req.full_url, 404, "not found", {}, None)
 
-    monkeypatch.setattr(posts_repo.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(cms_http.urllib.request, "urlopen", fake_urlopen)
     assert posts_repo.update("missing", {"subtitle": "x"}) is None
 
 
@@ -128,5 +129,30 @@ def test_soft_delete_returns_false_when_missing(monkeypatch):
     def fake_urlopen(req, timeout=None):
         raise HTTPError(req.full_url, 404, "not found", {}, None)
 
-    monkeypatch.setattr(posts_repo.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(cms_http.urllib.request, "urlopen", fake_urlopen)
     assert posts_repo.soft_delete("missing") is False
+
+
+def test_selection_uses_same_authenticated_transport(monkeypatch):
+    captured = _capture_urlopen(monkeypatch, {"dates": ["2027-01-01"]})
+    assert selection_repo.list_dates("뉴스 & 경제", 2) == ["2027-01-01"]
+    assert captured["headers"]["X-internal-token"] == "test-token"
+    assert captured["url"].endswith("?category=" + cms_http.urllib.parse.quote("뉴스 & 경제") + "&limit=2")
+
+
+@pytest.mark.parametrize("code", [400, 404, 503])
+def test_selection_http_errors(monkeypatch, code):
+    from io import BytesIO
+
+    def fail(req, timeout):
+        raise cms_http.urllib.error.HTTPError(req.full_url, code, "", {}, BytesIO(b'{"detail":"invalid"}'))
+
+    monkeypatch.setattr(cms_http.urllib.request, "urlopen", fail)
+    if code == 404:
+        assert selection_repo.get_day("2027-01-01") == {}
+    elif code == 400:
+        with pytest.raises(ValueError, match="invalid"):
+            selection_repo.get_day("2027-01-01")
+    else:
+        with pytest.raises(cms_http.urllib.error.HTTPError):
+            selection_repo.get_day("2027-01-01")

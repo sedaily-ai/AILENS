@@ -8,7 +8,7 @@ import { clock, spoken } from '@/shared/lib/media/mediaPlayerFormat';
  * 레터 예상 읽기 시간. 한글 묵독 속도를 분당 500자로 잡는다(보수적 추정 — 경제 기사는 수치·고유명사가 많아 통상 600~700자보다 느리다).
  * 추정치이므로 문구에서도 "약 N분"으로 표기한다.
  */
-import { readMinutes } from '@ailens/domain';
+import { readMinutes, visualFormat } from '@ailens/domain';
 export { readMinutes };
 
 /**
@@ -37,8 +37,9 @@ export function formatAmount(
 
   if (format === 'webtoon') {
     const cuts = l.images?.length ?? 0;
-    if (cuts === 1) return { text: '1장', spoken: '한 장' };
-    return cuts > 0 ? { text: `${cuts}컷`, spoken: `${cuts}컷` } : nope;
+    if (!cuts) return nope;
+    const { amount } = visualFormat(cuts);
+    return { text: amount, spoken: cuts === 1 ? '한 장' : amount };
   }
 
   // 오디오·영상은 파일에서 길이를 읽어야 안다. 아직 없으면 "⋯"만 둔다. 형식 이름 반복("영상 · 영상")이나 "--:--"(없는 플레이어 상태 흉내), 지어낸 길이는 쓰지 않는다.

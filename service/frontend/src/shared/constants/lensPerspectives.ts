@@ -1,3 +1,4 @@
+import { visualFormat } from '@ailens/domain';
 import { BookOpen, Image, Headphones, Video, type LucideIcon } from 'lucide-react';
 import { BRAND_ACCENTS } from '@/shared/data/brandAccents';
 
@@ -15,7 +16,7 @@ export const LENS_ACCENT = '#3b82f6';
  * 기사 상세 읽기 영역의 강조색. 서울경제 CI 로고 색을 밝은 파스텔로 올린 값이며, 작은 글자는 사용처에서 진하게 섞는다.
  * 읽기 영역 전체(챕터 번호·목차·완독 체크·서명·요약 번호)에 이 한 색만 쓰고, 형식 구분은 탭 아이콘이 맡는다.
  */
-export const READING_ACCENT = '#5b8def';
+export { READING_ACCENT } from '@ailens/design-tokens';
 export const LENS_CARD_BORDER = '1px solid rgba(0,0,0,0.06)';
 export const LENS_CARD_SHADOW = '0 1px 2px rgba(17,24,39,0.03), 0 3px 10px rgba(17,24,39,0.04)';
 
@@ -151,7 +152,8 @@ export function lensPerspectiveFor(item: { format?: LensFormat; label?: string; 
   const format = lensFormatFor(item, index);
   const perspective = lensPerspectiveAt(LENS_FORMATS.indexOf(format));
   if (format === 'webtoon' && item?.images?.length === 1) {
-    return { ...perspective, short: '카드뉴스', full: '한 장으로 보는 뉴스', duration: '1장',
+    const { name, amount } = visualFormat(item.images.length);
+    return { ...perspective, short: name, full: '한 장으로 보는 뉴스', duration: amount,
       tagline: '기사의 핵심을 한눈에', content: '한 장에 담은 핵심 내용을 글로도 읽을 수 있어요.' };
   }
   return perspective;
