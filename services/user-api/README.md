@@ -47,7 +47,7 @@ DB v1.48~55와 CMS 적용이 선행돼야 한다. 환경·인증·복구를 포�
 rm -rf lambda-build lambda_package.zip
 mkdir lambda-build
 pip3 install \
-  httpx==0.27.0 python-dotenv==1.0.1 requests==2.32.3 beautifulsoup4==4.12.3 \
+  httpx==0.27.0 python-dotenv==1.2.2 requests==2.34.2 beautifulsoup4==4.12.3 \
   boto3 botocore pg8000==1.31.2 "PyJWT[crypto]==2.10.1" \
   -t lambda-build --platform manylinux2014_x86_64 --python-version 3.11 \
   --only-binary=:all: --upgrade --no-cache-dir --quiet

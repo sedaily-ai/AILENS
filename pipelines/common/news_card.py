@@ -81,7 +81,7 @@ def caption(fields: dict) -> str:
 
 
 def _check_layout(doc, scene=None) -> None:
-    # WeasyPrint 67. 글자가 준비된 영역을 벗어나면 말줄임이나 자동 재생성 없이 편집으로 넘긴다.
+    # 글자가 준비된 영역을 벗어나면 말줄임이나 자동 재생성 없이 편집으로 넘긴다.
     if len(doc.pages) != 1:
         raise ValueError("한 장 분량 초과")
     limits = {"title": (968, 385), "summary": (968, 1149), "category": (970, 130),
@@ -105,12 +105,9 @@ def _check_layout(doc, scene=None) -> None:
 def render_card(fields: dict, directory: Path) -> Path:
     """네트워크·API 키·발행 없이 한 번 캡처. 같은 문안·서식·폰트의 결과는 재사용한다."""
     from PIL import Image
-    from weasyprint import HTML, default_url_fetcher
+    from weasyprint import HTML, URLFetcher
 
-    def offline(url, *args, **kwargs):
-        if not url.startswith("data:"):
-            raise ValueError("외부 리소스 금지")
-        return default_url_fetcher(url, *args, **kwargs)
+    offline = URLFetcher(allowed_protocols={"data"}, allow_redirects=False, fail_on_errors=True)
 
     font = FONT.read_bytes()
     scene_name = fields.get("scene")

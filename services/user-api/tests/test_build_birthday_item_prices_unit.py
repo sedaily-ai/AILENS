@@ -1,5 +1,5 @@
 """생일 '그때 1억 원' 품목 배수 수집 스크립트(scripts/build_birthday_item_prices.py) 단위 테스트. 외부 호출(KOSIS·SSM)은 전부 가짜.
-실행: cd services/user-api && uv run --no-project --with pytest==8.3.0 --with requests==2.32.3 --with boto3==1.35.0 \\
+실행: cd services/user-api && uv run --no-project --with pytest==9.0.3 --with requests==2.34.2 --with boto3==1.35.0 \\
         python -m pytest tests/test_build_birthday_item_prices_unit.py -q
 """
 import importlib.util

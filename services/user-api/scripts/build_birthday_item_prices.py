@@ -10,7 +10,7 @@
 - 웹은 이 파일을 번들에 넣어 기기에서 계산한다(새 요청 없음, 서버에는 생일이 가지 않는다).
 
 실행: cd services/user-api && AWS_DEFAULT_REGION=us-east-1 uv run --no-project --with boto3==1.35.0 \\
-        --with requests==2.32.3 python scripts/build_birthday_item_prices.py --now 2026-09
+        --with requests==2.34.2 python scripts/build_birthday_item_prices.py --now 2026-09
 KOSIS 인증키는 SSM(/sedaily-mbti/kosis-api-key)에서만 읽고 출력·기록하지 않는다.
 """
 import argparse

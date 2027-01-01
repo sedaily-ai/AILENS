@@ -45,8 +45,8 @@ mkdir lambda-build
 echo "  -> Installing runtime dependencies for Linux (Python 3.11)..."
 pip3 install \
   httpx==0.27.0 \
-  python-dotenv==1.0.1 \
-  requests==2.32.3 \
+  python-dotenv==1.2.2 \
+  requests==2.34.2 \
   beautifulsoup4==4.12.3 \
   boto3 \
   botocore \

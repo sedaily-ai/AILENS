@@ -44,9 +44,6 @@ const eslintConfig = defineConfig([
       "boundaries/ignore": ["**/*.test.*", "**/*.spec.*"],
     },
     rules: {
-      // "boundaries/element-types"는 eslint-plugin-boundaries@6에서 deprecated(→ "boundaries/dependencies")이고 features↔features lateral import 위반도 검출하지 못하므로 dependencies를 쓴다.
-      // 셀렉터 문법은 v6에서 문자열(`allow: ["x"]`)이 아니라 객체(`allow: { to: { type: [...] } }`)다(문자열을 쓰면 "legacy selector syntax" 경고만 뜨고 검출되지 않는다).
-      // 심각도는 "error"다. CI가 없어 "warn"으로는 위반이 빌드/배포를 막지 못한다.
       // 아래 "features → app" 예외는 features/onboarding/ConsumeStep.tsx가 app 레이어의 LensFormatPanel을 import하는 유일한 알려진 위반을 허용한다.
       // 그 컴포넌트는 widgets/SentenceSelectionPopover에 의존해 entities/shared로 내릴 수 없고, features → widgets도 규칙상 막혀 있어(widgets는 넓은 조합 레이어라 역방향 의존이 생긴다) 파일을 옮겨도 같은 예외가 필요하다.
       // 새로운 features → app import는 이 예외 때문에 검출되지 않으므로, 리뷰 시 LensFormatPanel과 같은 이유인지 확인하고 아니라면 컴포넌트를 shared/entities로 내릴 것.
@@ -54,23 +51,23 @@ const eslintConfig = defineConfig([
         "error",
         {
           default: "disallow",
-          rules: [
+          policies: [
             // app can import from pages, widgets, features, entities, shared, components(레거시)
-            { from: { type: "app" }, allow: { to: { type: ["pages", "widgets", "features", "entities", "shared", "components"] } } },
+            { from: { element: { type: "app" } }, allow: { to: { element: { type: ["pages", "widgets", "features", "entities", "shared", "components"] } } } },
             // pages can import from widgets, features, entities, shared
-            { from: { type: "pages" }, allow: { to: { type: ["widgets", "features", "entities", "shared"] } } },
+            { from: { element: { type: "pages" } }, allow: { to: { element: { type: ["widgets", "features", "entities", "shared"] } } } },
             // widgets can import from other widgets(Header 같은 전역 chrome을 FeedPage/StaticPageShell 등 페이지 단위 widget이 재사용), features, entities, shared
-            { from: { type: "widgets" }, allow: { to: { type: ["widgets", "features", "entities", "shared"] } } },
+            { from: { element: { type: "widgets" } }, allow: { to: { element: { type: ["widgets", "features", "entities", "shared"] } } } },
             // features can import from entities, shared (다른 features는 금지 — lateral import),
             // app(위 "features → app" 예외 참조. 알려진 예외 하나뿐이며 새 사례는 검토 필요)
-            { from: { type: "features" }, allow: { to: { type: ["entities", "shared", "app"] } } },
+            { from: { element: { type: "features" } }, allow: { to: { element: { type: ["entities", "shared", "app"] } } } },
             // entities can import from shared only
-            { from: { type: "entities" }, allow: { to: { type: "shared" } } },
+            { from: { element: { type: "entities" } }, allow: { to: { element: { type: "shared" } } } },
             // shared can only import from shared
-            { from: { type: "shared" }, allow: { to: { type: "shared" } } },
+            { from: { element: { type: "shared" } }, allow: { to: { element: { type: "shared" } } } },
             // components(레거시)는 shared만 — features/widgets를 끌어오면
             // 안 됨(역방향 의존), app 전용 escape hatch로만 남긴다.
-            { from: { type: "components" }, allow: { to: { type: "shared" } } },
+            { from: { element: { type: "components" } }, allow: { to: { element: { type: "shared" } } } },
           ],
         },
       ],

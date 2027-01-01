@@ -13,7 +13,7 @@
 - 연도 파일에는 생성 시각을 넣지 않는다(매달 갱신 때 지난 해 파일이 바뀌지 않게). 생성 시각은 latest.json 에만.
 
 실행: cd services/user-api && AWS_DEFAULT_REGION=us-east-1 uv run --no-project --with boto3==1.35.0 \\
-        --with requests==2.32.3 python scripts/build_birthday_assets.py [--until YYYY-MM-DD]
+        --with requests==2.34.2 python scripts/build_birthday_assets.py [--until YYYY-MM-DD]
 ECOS 인증키는 SSM(/sedaily-mbti/ecos-api-key)에서만 읽고 출력·기록하지 않는다.
 """
 import argparse
