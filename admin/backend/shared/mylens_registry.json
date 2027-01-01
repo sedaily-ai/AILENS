@@ -1,0 +1,46 @@
+{
+  "shared": [
+    [
+      "ECOS_API_KEY",
+      "ecos-api-key",
+      "환율·금리"
+    ],
+    [
+      "DATA_GO_KR_KEY",
+      "data-go-kr-key",
+      "공공데이터포털"
+    ],
+    [
+      "OPINET_API_KEY",
+      "opinet-api-key",
+      "주유 가격"
+    ],
+    [
+      "RONE_API_KEY",
+      "r-one-api-key",
+      "부동산 지수"
+    ],
+    [
+      "KAMIS_API_KEY",
+      "kamis-api-key",
+      "장보기"
+    ],
+    [
+      "KOSIS_API_KEY",
+      "kosis-api-key",
+      "통계"
+    ]
+  ],
+  "legacy": [
+    "SEOUL_API_KEY",
+    "SEOUL_API_KEY_2",
+    "SEOUL_SUBWAY_API_KEY",
+    "SEOUL_SUBWAY_API_KEY_2",
+    "DATA_GO_KR_AI11_KEY",
+    "DART_API_KEY",
+    "FINLIFE_API_KEY",
+    "BIGKINDS_API_KEY",
+    "BIGKINDS_SEDAILY_API_KEY",
+    "ANTHROPIC_API_KEY"
+  ]
+}

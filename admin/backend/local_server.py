@@ -126,12 +126,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         handler_fn, jwt_required = handler_info
 
-        # 로컬 개발 서버는 인증을 생략한다 — JWT는 실제 배포된 API에서만
+        # 데이터 관리 외 로컬 경로는 인증을 생략한다 — JWT는 실제 배포된 API에서만
         # 의미가 있고(SSM SecureString 시크릿이 필요), 여기서 그대로
         # 흉내내려 하면 admin_password 로그인 흐름까지 전부 로컬에서
         # 재현해야 해서 배보다 배꼽이 커진다. 실험 도구 용도라 감수.
-        _ = jwt_required
-
         body: dict = {}
         if raw_body:
             try:
@@ -141,7 +139,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
         try:
-            result = handler_fn(body, path_params, query_params)
+            # 데이터 관리에는 로컬에서도 운영과 동일한 인증 게이트 적용
+            if handler_fn is admin_handler.HANDLERS["GET /admin/data-health"][0]:
+                result = admin_handler.lambda_handler({
+                    "requestContext": {"routeKey": "GET /admin/data-health",
+                                       "http": {"method": method, "path": path, "sourceIp": self.client_address[0]}},
+                    "headers": {"authorization": self.headers.get("Authorization", "")},
+                }, None)
+            else:
+                result = handler_fn(body, path_params, query_params)
         except Exception as e:  # noqa: BLE001 — 로컬 개발 서버 최상위, 스택트레이스를 그대로 보여준다
             import traceback
             traceback.print_exc()
@@ -186,7 +192,7 @@ def main():
     args = parser.parse_args()
 
     print(f"[local_server] admin/backend 로컬 서버 — http://localhost:{args.port}")
-    print(f"[local_server] 등록된 라우트 {len(_ROUTES)}개 (인증 생략 — 로컬 전용)")
+    print(f"[local_server] 등록된 라우트 {len(_ROUTES)}개 (데이터 관리만 JWT 인증 — 로컬 전용)")
     print("[local_server] 실제 AWS(DynamoDB/S3/Bedrock)를 호출합니다 — 로컬 쉘의 AWS 자격증명 사용")
     server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
     try:

@@ -112,3 +112,10 @@ def test_session_from_claims_converts_iat_to_iso() -> None:
     assert handler._session_from_claims({"iat": 1785000000}) == "2026-07-25T17:20:00Z"
     assert handler._session_from_claims({}) is None
     assert handler._session_from_claims(None) is None
+
+
+def test_data_health_requires_jwt(monkeypatch):
+    def reject(_headers):
+        raise auth.AuthError("invalid")
+    monkeypatch.setattr(auth, "verify_jwt", reject)
+    assert handler.lambda_handler(_event("GET /admin/data-health"), None)["statusCode"] == 401
