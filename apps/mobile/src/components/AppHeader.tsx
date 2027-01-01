@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { LensMark } from '../ui/LensMark';
 import { Text } from '../ui/Text';
 import { useRouter } from 'expo-router';
 import { CaretLeft, GearSix, MagnifyingGlass, User } from '../ui/icons';
@@ -28,11 +29,7 @@ export function AppHeader({ title, settings, back }: { title?: string; settings?
         </View>
       ) : (
         <View style={styles.brandRow} accessibilityRole="header">
-          <View style={styles.mark}>
-            {['#3984fc', '#f34249', '#06bf89', '#ffa20a'].map(color => (
-              <View key={color} style={{ width: 11, height: 11, backgroundColor: color }} />
-            ))}
-          </View>
+          <LensMark size={23} />
           <Text style={styles.brand} accessibilityLabel="AI LENS">LENS</Text>
         </View>
       )}
@@ -64,7 +61,6 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  mark: { width: 23, height: 23, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', gap: 1 },
   brand: { fontFamily: 'serif', fontWeight: 'bold', fontSize: 29, letterSpacing: -1.4, color: colors.text },
   icons: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // 아이콘은 테두리·배경 없이 24px 선 아이콘만 둔다(터치 영역은 40px). 로그인 상태의 프로필만 파랑으로 채운다.
