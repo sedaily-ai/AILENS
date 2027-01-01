@@ -2,6 +2,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, Pressable, StyleSheet, V
 import { Text } from '../../ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
+import { TimeTarot } from './TimeTarot';
 import { MiniPlayer } from '../../components/MiniPlayer';
 import { colors } from '../../theme';
 import { useHomeData } from './useHomeData';
@@ -11,7 +12,7 @@ export function HomeScreen() {
   const { state, refreshing, reload, refresh } = useHomeData({ media: false });
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <AppHeader />
+      <AppHeader beforeSearch={<TimeTarot />} />
       <View style={styles.body}>
         {state.status === 'loading' ? (
           <View style={styles.center}>

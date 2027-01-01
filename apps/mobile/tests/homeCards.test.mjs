@@ -22,3 +22,14 @@ test('타임머신 카드의 실제 날짜와 주제별 이야기 위치를 보�
   assert.equal(memoryPath('/timemachine/../other'), '/timemachine');
   assert.deepEqual(memories({ columns: [null, { lead: {}, image: 'https://example.org/x' }] }), []);
 });
+
+test('타로 세 장은 서로 다른 발행일이며 등록된 1면만 연다', async () => {
+  const { drawIssues } = await import('../src/features/home/homeCards.ts');
+  const dates = drawIssues().map(([date]) => date);
+  assert.equal(new Set(dates).size, 3);
+  for (const date of dates) {
+    const path = '/timemachine/result/' + date;
+    assert.equal(memoryPath(path), path);
+  }
+  assert.equal(memoryPath('/timemachine/result/1999-99-99'), '/timemachine');
+});
