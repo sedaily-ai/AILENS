@@ -1,5 +1,6 @@
 'use client';
 
+import type { WebtoonVariant } from '@/shared/lib/tracking/webtoonVariant';
 import { lensFormatFor, lensPerspectiveFor, lensTabId } from '@/shared/constants/lensPerspectives';
 import type { CmsLensItem } from '@/shared/lib/api/cmsPostsApi';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
@@ -18,7 +19,7 @@ export function FormatStepNav({
   articleId: string;
   category?: string | null;
   /** 웹툰 패널에서만 의미 — 웹툰→레터 이동을 기존 지표(webtoon_cta_click)로도 계속 센다 */
-  webtoonVariant?: 'v1' | 'v2';
+  webtoonVariant?: WebtoonVariant;
 }) {
   if (lenses.length < 2) return null;
 

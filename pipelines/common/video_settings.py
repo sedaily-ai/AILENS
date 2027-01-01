@@ -1,9 +1,7 @@
 """영상 렌더 설정 — admin DB 발행 문서(PROMPT#video-settings/published).
 
-podcast_voice.py와 같은 패턴이다(## 헤딩 발행 문서, 캐시 없는 DDB 조회, 실패 시 코드 내 기본값
-폴백). 저장은 범용 라우트 `POST /admin/prompts/video-settings/published`
-(VideoRenderSettingsPanel.tsx의 "발행")를 쓴다. 성우/엔진 조합표와 RATE/VOLUME 값 집합은
-podcast_voice.py와 같으며(Polly 한국어 보이스 제약, SSML <prosody> 허용값), FORMAT은
+podcast_voice.py와 같은 패턴이다(## 헤딩 발행 문서, 캐시 없는 DDB 조회, 공급자 확인 실패 시 중지). 저장은 범용 라우트 `POST /admin/prompts/video-settings/published`
+(VideoRenderSettingsPanel.tsx의 "발행")를 쓴다. FORMAT은
 render.ts의 `--format vertical|horizontal`이다.
 
 실제 영상 TTS는 Node(pipelines/video/src/lib/tts.ts)가 수행하므로, get_render_env()가 설정을
@@ -29,10 +27,10 @@ _DOC_HEADING_RE = re.compile(
 )
 
 # google(2026-10-22) — CMS 영상 탭은 Polly/Google만 보여 준다(ElevenLabs는 화면에서 숨김, 코드는 유지).
-_VALID_PROVIDERS = ("polly", "elevenlabs", "google", "openai")  # openai(2026-12-12): 렌더는 tts.ts, 실패 시 영상 전체 Polly
+_VALID_PROVIDERS = ("polly", "elevenlabs", "google", "openai")  # openai(2026-12-12): 자동 대체 금지
 _DEFAULT_PROVIDER = "polly"  # 설정이 없으면 Polly
 
-# 실제 AWS 지원 조합(podcast_voice.py::_VOICE_ENGINE_OPTIONS와 동일).
+# 실제 AWS 지원 조합.
 _VOICE_ENGINE_OPTIONS = {
     "Seoyeon": ("generative", "neural", "standard"),
     "Jihye": ("neural",),
@@ -59,7 +57,7 @@ def language_for(voice: str) -> str:
 _VALID_FORMATS = ("horizontal", "vertical")
 _DEFAULT_FORMAT = "horizontal"  # render_from_script.py 기본값과 동일
 
-# podcast_voice.py와 동일한 값 집합(같은 SSML <prosody> 속성 허용값).
+# SSML <prosody> 속성 허용값.
 _VALID_RATES = ("80%", "90%", "100%", "110%", "120%")
 _DEFAULT_RATE = "100%"
 _VALID_VOLUMES = ("-6dB", "-3dB", "+0dB", "+3dB", "+6dB")
@@ -67,7 +65,7 @@ _DEFAULT_VOLUME = "+0dB"
 
 _AWS_PROFILE = os.environ.get("AWS_PROFILE")
 _REGION = os.environ.get("AWS_REGION", "us-east-1")
-_POLLY_MAX_CHARS = 2800  # podcast_voice.py와 동일(동기 API 상한 3,000자 미만)
+_POLLY_MAX_CHARS = 2800  # 동기 API 상한 3,000자 미만
 
 _polly_client = None
 
@@ -154,22 +152,13 @@ def parse_prompt_doc(content: str, category: str = SETTINGS_CATEGORY) -> dict:
 
 
 def _load_prompt_doc(category: str = SETTINGS_CATEGORY) -> dict:
-    """DDB(PROMPT#{category}/published)를 캐시 없이 매번 읽는다. 문서가 없거나
-    조회가 실패해도 영상 생성을 막으면 안 되므로 빈 값으로 폴백한다."""
-    try:
-        import ddb_prompt  # pipelines/common/ 내 sibling — flat import
+    """비용 중지 중에는 설정 오류로 유료 기본 공급자를 선택하지 않는다."""
+    import ddb_prompt
 
-        content = ddb_prompt.load_prompt(category, "published")
-        return parse_prompt_doc(content, category)
-    except Exception as e:  # noqa: BLE001 — 영상 생성 자체를 절대 막으면 안 됨
-        print(
-            f"[video_settings] {category}/published 로드 실패"
-            f"({type(e).__name__}: {e}) — 코드 내 기본값 사용"
-        )
-        return {
-            "provider": "", "voice": "", "engine": "", "format": "", "rate": "", "volume": "",
-            "elevenlabs_voice": "", "elevenlabs_model": "", "elevenlabs_voice_settings": {}, "google_voice": "",
-        }
+    doc = parse_prompt_doc(ddb_prompt.load_prompt(category, "published"), category)
+    if doc.get("provider") not in _VALID_PROVIDERS:
+        raise ValueError("음성 공급자 설정 확인 필요")
+    return doc
 
 
 def get_render_settings(override: dict | None = None, category: str = SETTINGS_CATEGORY) -> dict:
@@ -218,9 +207,7 @@ def get_render_env(override: dict | None = None, category: str = SETTINGS_CATEGO
     따로 받으므로 넣지 않는다. voice_settings 5개는 저장된 키만 넘기고, 없는 키는 tts.ts가
     기본값·범위 클램프를 적용한다.
 
-    provider가 "google"이면 GOOGLE_TTS_VOICE·GOOGLE_TTS_API_KEY를 넘긴다. Polly 성우(TTS_VOICE_ID 등)도
-    그대로 넘기는 이유는 Google 합성에 실패하면 영상 전체를 Polly로 다시 읽기 때문이다(resolveAudio.ts). 키를 못 읽어도
-    (권한 누락 등) 렌더를 막지 않고 빈 키로 넘겨 tts.ts가 Polly로 대신하게 한다.
+    Google 설정을 읽을 수 없으면 합성을 중지한다.
     """
     settings = get_render_settings(override, category)
     env = {
@@ -253,22 +240,10 @@ def get_render_env(override: dict | None = None, category: str = SETTINGS_CATEGO
 
         env["GOOGLE_TTS_VOICE"] = settings["google_voice"] or google_tts.DEFAULT_VOICE
         env["GOOGLE_TTS_MODEL"] = google_tts.MODEL_ID
-        try:
-            env["GOOGLE_TTS_API_KEY"] = google_tts.get_api_key()
-        except Exception as e:  # noqa: BLE001 — 키를 못 읽어도 영상은 Polly로 나가야 함
-            print(f"[video_settings] Google TTS 키 조회 실패({type(e).__name__}: {e}) — Polly로 대신 읽음")
-            env["GOOGLE_TTS_API_KEY"] = ""
+        env["GOOGLE_TTS_API_KEY"] = google_tts.get_api_key()
     elif settings["provider"] == "openai":
-        import openai_tts  # pipelines/common/ 내 sibling — flat import(admin)/같은 디렉터리(ECS)
-
-        env["OPENAI_TTS_MODEL"] = openai_tts.MODEL
-        env["OPENAI_TTS_VOICE"] = openai_tts.VOICE
-        env["OPENAI_TTS_INSTRUCTIONS"] = openai_tts.INSTRUCTIONS
-        try:
-            env["OPENAI_TTS_API_KEY"] = openai_tts.get_api_key()
-        except Exception as e:  # noqa: BLE001 — 키를 못 읽어도 영상은 Polly로 나가야 함
-            print(f"[video_settings] OpenAI TTS 키 조회 실패({type(e).__name__}: {e}) — Polly로 대신 읽음")
-            env["OPENAI_TTS_API_KEY"] = ""
+        from cost_hold import require_generation_enabled
+        require_generation_enabled()
     return env
 
 
@@ -281,7 +256,7 @@ def _polly() -> "boto3.client":
 
 
 def _split_for_polly(text: str) -> list[str]:
-    """podcast_voice.py::_split_for_polly와 동일 — 문장 경계로 청크 분할."""
+    """문장 경계로 청크 분할."""
     if len(text) <= _POLLY_MAX_CHARS:
         return [text]
     sentences = re.split(r"(?<=[.!?다요]\s)", text)
@@ -336,15 +311,12 @@ def synthesize(
     if settings["provider"] == "openai":
         import openai_tts  # pipelines/common/ 내 sibling — flat import(admin)/같은 디렉터리(ECS)
 
-        try:
-            return openai_tts.synthesize(text)
-        except Exception as e:  # noqa: BLE001 — OpenAI 실패는 Polly로 읽어 발행을 막지 않는다
-            print(f"[video_settings] OpenAI TTS 실패 → Polly({settings['voice']}) 폴백: {type(e).__name__}: {str(e)[:200]}")
+        return openai_tts.synthesize(text)
     return _synthesize_polly(text, settings)
 
 
 def _synthesize_polly(text: str, settings: dict) -> bytes:
-    """<prosody rate volume>으로 감싼 SSML로 합성한다(podcast_voice.py와 동일 패턴).
+    """<prosody rate volume>으로 감싼 SSML로 합성한다.
     rate/volume은 닫힌 값 집합에서만 오므로 내레이션 텍스트만 이스케이프한다."""
     from xml.sax.saxutils import escape as xml_escape
 

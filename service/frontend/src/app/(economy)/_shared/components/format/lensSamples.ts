@@ -37,6 +37,7 @@ export function formatAmount(
 
   if (format === 'webtoon') {
     const cuts = l.images?.length ?? 0;
+    if (cuts === 1) return { text: '1장', spoken: '한 장' };
     return cuts > 0 ? { text: `${cuts}컷`, spoken: `${cuts}컷` } : nope;
   }
 

@@ -47,6 +47,7 @@ def test_generate_prints_usage_and_returns_png(monkeypatch, capsys):
         def __exit__(self, *a):
             return False
 
+    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 모의 전송만 사용
     monkeypatch.setattr(W, "_get_gpt_image_key", lambda: "k")
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: _Res(json.dumps(payload).encode()))
     assert W.generate_gpt_image_bytes("prompt") == b"PNG"

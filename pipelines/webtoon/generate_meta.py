@@ -18,6 +18,8 @@ PROMPT_TMPL = """다음은 뉴스 기사를 8컷 웹툰으로 만든 스크립�
 
 
 def process(folder: Path):
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     script_path = folder / "1_script.json"
     meta_path = folder / "meta.json"
     if not script_path.exists():

@@ -320,7 +320,12 @@ def list_published_posts(channel: str, date: Optional[str], limit: int = 20) -> 
         if channel == "lens" and rows:
             pub_ids = [r["publication_id"] for r in rows]
             cur.execute(
-                "SELECT publication_id, format FROM renditions WHERE publication_id = ANY(%s) "
+                # 목록에는 URL을 싣지 않으므로 저장된 형식 이름만으로 빈 바로가기를 만들지 않는다.
+                "SELECT publication_id, format FROM renditions r WHERE publication_id = ANY(%s) "
+                "AND (format <> 'webtoon' OR EXISTS (SELECT 1 FROM webtoon_panels wp "
+                "WHERE wp.rendition_id = r.id AND btrim(wp.image_url) <> '')) "
+                "AND (format <> 'video' OR EXISTS (SELECT 1 FROM media_assets ma "
+                "WHERE ma.rendition_id = r.id AND btrim(ma.file_url) <> '')) "
                 "ORDER BY publication_id, "
                 "CASE format WHEN 'letter' THEN 0 WHEN 'webtoon' THEN 1 "
                 "WHEN 'podcast' THEN 2 WHEN 'video' THEN 3 ELSE 4 END",

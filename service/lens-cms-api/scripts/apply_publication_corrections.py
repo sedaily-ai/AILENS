@@ -17,6 +17,32 @@ LENS_FIELDS = {'question', 'bullets', 'paragraphs', 'transcript', 'images'}
 FORMATS = {'레터': 'letter', '웹툰': 'webtoon', '팟캐스트': 'podcast', '영상': 'video'}
 
 
+def _preserve_layout(letter, change):
+    """검토한 1:1 문단 교정에서만 기존 도표와 인용문의 근거를 확인한다."""
+    before, after = change['before'], change['after']
+    if len(before) != len(after) or len(set(before)) != len(before):
+        raise ValueError('문단 순서와 고유성을 확인하세요')
+
+    def digest(lines):
+        compact = json.dumps(lines, ensure_ascii=False, separators=(',', ':')).encode()
+        return hashlib.sha256(compact).hexdigest()
+
+    if letter.get('panels'):
+        if letter.get('panel_digest') != digest(before) or any(
+                p['anchor'] not in before or after[before.index(p['anchor'])] != p['anchor']
+                for p in letter['panels']):
+            raise ValueError('표 근거 변경 감지')
+        letter['panel_digest'] = digest(after)
+    for visual in letter.get('visuals') or []:
+        anchor = visual['anchor']
+        replacement = after[before.index(anchor)]
+        if anchor != replacement:
+            if (visual.get('kind') != 'quote' or not visual.get('items')
+                    or any(q not in anchor or q not in replacement for q in visual['items'])):
+                raise ValueError('인용 근거 변경 감지')
+            visual['anchor'] = replacement
+
+
 def revise(publication, changes):
     result = copy.deepcopy(publication)
     for change in changes:
@@ -38,6 +64,10 @@ def revise(publication, changes):
             old, new = change['before'], change['after']
             if len(old) != len(new) or any(a.get('url') != b.get('url') for a, b in zip(old, new)):
                 raise ValueError('이미지 URL 또는 순서 변경은 허용하지 않음')
+        if change.get('preserve_letter_layout'):
+            if path != ['lenses', '레터', 'paragraphs']:
+                raise ValueError('레터 문단에만 레이아웃 보존 가능')
+            _preserve_layout(parent, change)
         parent[key] = copy.deepcopy(change['after'])
     return result
 

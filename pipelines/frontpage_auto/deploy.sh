@@ -12,7 +12,7 @@ REPO="sedaily-lens-frontpage-auto"
 ECR_URI="${ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com/${REPO}"
 
 echo "=== 1/3 이미지 빌드 (linux/arm64 — Fargate 태스크 정의와 일치) ==="
-docker build --platform linux/arm64 -f frontpage_auto/Dockerfile -t "${REPO}:latest" .
+docker build --platform linux/arm64 --build-context quizfonts=../apps/mobile/assets/fonts --build-arg PODCAST_GOOGLE_SECRET_ID="${PODCAST_GOOGLE_SECRET_ID:?}" -f frontpage_auto/Dockerfile -t "${REPO}:latest" .
 
 echo "=== 2/3 ECR push ==="
 aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com"

@@ -33,4 +33,6 @@ def _get_api_key() -> str:
 
 def get_client() -> OpenAI:
     """raw OpenAI 클라이언트 — webtoon의 이미지 생성(image_generation 툴) 전용."""
-    return OpenAI(api_key=_get_api_key())
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
+    return OpenAI(api_key=_get_api_key(), max_retries=0)

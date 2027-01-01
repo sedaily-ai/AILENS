@@ -46,7 +46,6 @@ from config import AWS_REGION
 discovery = publishing.load_module("mustknow_auto_discovery", _ROOT / "discovery" / "pipeline.py")
 _letters_mod = publishing.load_module("mustknow_auto_letters", _ROOT / "letters" / "pipeline.py")
 _podcast_mod = publishing.load_module("mustknow_auto_podcast", _ROOT / "podcast" / "pipeline.py")
-_webtoon_mod = publishing.load_module("mustknow_auto_webtoon", _ROOT / "webtoon" / "pipeline.py")
 
 REGION = AWS_REGION
 # 글 발행은 publishing.publish_article()이 lens-cms-api(Postgres)로 처리한다.
@@ -237,12 +236,14 @@ def _publish(
         name=article["key"], source_url=article["url"],
         paper_section=paper_section, display_order=display_order,
         log_prefix="mustknow-auto",
-        letters_mod=_letters_mod, podcast_mod=_podcast_mod, webtoon_mod=_webtoon_mod,
+        letters_mod=_letters_mod, podcast_mod=_podcast_mod,
         results=results,
     )
 
 
 def main():
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     session = boto3.Session(region_name=REGION)
     s3 = session.client("s3")
     seen_table = _open_seen_table(session)

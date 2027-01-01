@@ -2,7 +2,7 @@
 
 CMS 영상 탭의 제공자 "Google"이 쓴다. 영상 렌더의 실제 TTS는 Node(pipelines/video/src/lib/tts.ts)가
 하며, video_settings.get_render_env()가 이 모듈의 get_api_key()로 읽은 키를 GOOGLE_TTS_API_KEY 환경변수로
-넘긴다(elevenlabs_tts.py와 같은 구조). 이 모듈의 synthesize()는 CMS "성우 미리듣기" 전용이다.
+넘긴다(elevenlabs_tts.py와 같은 구조). 영상 미리듣기는 synthesize(), 팟캐스트는 전용 키로 request_wav()를 쓴다.
 
 API 키는 Secrets Manager `ai-labs/google-tts`({"api_key": "..."})이며, 회사 구글 계정의 AI Studio에서
 만든 키다. 성우는 언어별로 나뉘지 않는다 — 같은 성우가 대본 언어(영어·한국어)대로 읽는다.
@@ -89,8 +89,24 @@ def _pcm_to_wav(pcm: bytes, rate: int = 24000) -> bytes:
 def synthesize(text: str, voice: str | None = None) -> bytes:
     """text → WAV bytes. 목록에 없는 성우면 DEFAULT_VOICE로 합성한다."""
     voice = voice if voice in VOICE_IDS else DEFAULT_VOICE
+    return request_wav(text, voice, api_key=get_api_key())
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise RuntimeError("Google 음성 요청 리디렉션 차단")
+
+
+def request_wav(text: str, voice: str, *, api_key: str, style: str | None = None, settle=None) -> bytes:
+    """호출부가 지정한 키로 딱 한 번 요청한다. 다른 키·성우·모델을 선택하지 않는다."""
+    if voice not in VOICE_IDS or not text.strip() or not api_key.strip():
+        raise ValueError("Google 음성 요청 설정 확인 필요")
+    # Gemini 3.8은 text를 그대로 낭독한다. 연출 지시는 대본과 분리한다.
+    part = {"text": text}
+    if style:
+        part["speechMetadata"] = {"style": style}
     body = {
-        "contents": [{"parts": [{"text": text}]}],
+        "contents": [{"parts": [part]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
@@ -99,21 +115,39 @@ def synthesize(text: str, voice: str | None = None) -> bytes:
     req = urllib.request.Request(
         f"{_API_BASE}/models/{MODEL_ID}:generateContent",
         data=json.dumps(body).encode("utf-8"),
-        headers={"x-goog-api-key": get_api_key(), "Content-Type": "application/json"},
+        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=_TIMEOUT_SECONDS) as res:
+        with urllib.request.build_opener(_NoRedirect()).open(req, timeout=_TIMEOUT_SECONDS) as res:
             data = json.loads(res.read())
     except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")[:300]
-        raise RuntimeError(f"Google TTS 오류({e.code}, voice: {voice}): {detail}") from e
+        # 오류 본문에 요청 내용이 포함될 수 있다.
+        raise RuntimeError(f"Google TTS 오류({e.code}, voice: {voice})") from None
+    if settle is not None:
+        settle(data.get("usageMetadata"))
     try:
-        inline = data["candidates"][0]["content"]["parts"][0]["inlineData"]
-    except (KeyError, IndexError) as e:
-        raise RuntimeError(f"Google TTS 응답에 오디오가 없습니다(voice: {voice})") from e
-    audio = base64.b64decode(inline["data"])
-    # 스트리밍이 아니면 WAV로 오지만, 헤더 없는 PCM(audio/l16)으로 오면 WAV로 감싼다.
-    if inline.get("mimeType", "").lower().startswith("audio/l16"):
-        return _pcm_to_wav(audio)
-    return audio
+        candidate = data["candidates"][0]
+        if candidate.get("finishReason") != "STOP":
+            raise ValueError("불완전한 음성 응답")
+        parts = candidate["content"]["parts"]
+        if len(parts) != 1:
+            raise ValueError("단일 음성 응답 필요")
+        inline = parts[0]["inlineData"]
+        audio = base64.b64decode(inline["data"], validate=True)
+        mime = inline["mimeType"].lower().replace(" ", "")
+        if mime.split(";")[0] == "audio/l16":
+            if any(v.startswith("rate=") and v != "rate=24000" for v in mime.split(";")):
+                raise ValueError("지원하지 않는 재생 속도")
+            if not audio or len(audio) % 2:
+                raise ValueError("PCM 길이 오류")
+            return _pcm_to_wav(audio)
+        if mime.split(";")[0] not in {"audio/wav", "audio/x-wav"}:
+            raise ValueError("지원하지 않는 음성 형식")
+        with wave.open(io.BytesIO(audio), "rb") as f:
+            n = f.getnframes()
+            if not n or f.getparams()[:3] != (1, 2, 24000) or len(f.readframes(n)) != 2*n:
+                raise ValueError("WAV 형식 오류")
+        return audio
+    except (AttributeError, KeyError, IndexError, TypeError, ValueError, EOFError, wave.Error):
+        raise RuntimeError("Google TTS에서 정상적인 음성을 받지 못했습니다.") from None

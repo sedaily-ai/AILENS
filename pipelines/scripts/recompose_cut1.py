@@ -46,6 +46,9 @@ def _find_workdir(key: str) -> Path | None:
 
 
 def main():
+    if APPLY:
+        from cost_hold import require_generation_enabled
+        require_generation_enabled()
     from PIL import Image
     import boto3
 

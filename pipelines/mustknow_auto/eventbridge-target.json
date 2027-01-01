@@ -3,6 +3,7 @@
     "Id": "mustknow-auto-fargate-task",
     "Arn": "arn:aws:ecs:us-east-1:887078546492:cluster/sedaily-lens-frontpage-auto",
     "RoleArn": "arn:aws:iam::887078546492:role/sedaily-lens-mustknow-auto-eventbridge-role",
+    "RetryPolicy": { "MaximumRetryAttempts": 0 },
     "EcsParameters": {
       "TaskDefinitionArn": "arn:aws:ecs:us-east-1:887078546492:task-definition/sedaily-lens-mustknow-auto",
       "TaskCount": 1,

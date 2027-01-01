@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { displayHeadline, lensPath } from '@ailens/domain';
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Headphones, MessageCircle, Newspaper, PanelsTopLeft, Video } from 'lucide-react';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
+import { lensFormatFor } from '@/shared/constants/lensPerspectives';
 import { useAuth } from '@/features/auth';
 import s from './HomePreview.module.css';
 
@@ -66,7 +67,7 @@ function Reading({ stories }: { stories: CmsLens[] }) {
         <div className={s.formats}>
           {story.lenses.map(({ label }, index) => {
             const Icon = formats.find(f => f.label === label)?.icon ?? BookOpen;
-            return <Link href={href + '?v=' + (index + 1)} prefetch={false} key={label}>
+            return <Link href={href + '?format=' + lensFormatFor(story.lenses[index], index)} prefetch={false} key={label}>
               <Icon size={17} />{label === '레터' ? '읽기' : label}
             </Link>;
           })}

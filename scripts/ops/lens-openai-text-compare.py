@@ -4,6 +4,7 @@ import json, os, sys, threading, time, traceback, importlib.util
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
+raise SystemExit("웹툰·OpenAI 비교 실행 중지")
 PIPE = Path(os.environ["PIPE"])
 variant, oa_model, arts = sys.argv[1], sys.argv[2], sys.argv[3:]
 if oa_model != "-":
@@ -53,7 +54,6 @@ video = load("x_video", PIPE / "video" / "generate_script.py")
 for m in (letters, podcast, webtoon, video):
     if hasattr(m, "call_text"):
         m.call_text = _call
-podcast.podcast_voice.synthesize = lambda text: b""
 class StopAfterScript(Exception): pass
 def _stop():
     raise StopAfterScript()
@@ -67,7 +67,7 @@ def run(fmt, art):
         if fmt == "letter":
             letters.run_article(key, art, OUT / "letter")
         elif fmt == "podcast":
-            podcast.run_article(key, art, OUT / "podcast", resume=False)
+            podcast.run_article(key, art, OUT / "podcast", resume=False, script_only=True)
         elif fmt == "webtoon":
             try:
                 webtoon.run_article(key, art, OUT / "webtoon", resume=False)

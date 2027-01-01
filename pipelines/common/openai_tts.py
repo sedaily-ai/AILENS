@@ -1,7 +1,7 @@
-"""OpenAI 음성 합성(gpt-4o-mini-tts) — 팟캐스트·영상 음성 공급자 "openai"(2026-12-12).
+"""OpenAI 음성 합성(gpt-4o-mini-tts) — 기존 영상 음성 공급자 "openai"(2026-12-12).
 
-Polly 대체. 발행 설정 문서(podcast-voice / video-settings)의 `## PROVIDER`를 openai로 두면 쓴다.
-실패하면 호출부가 Polly로 다시 읽는다(podcast_voice.synthesize, 영상은 resolveAudio.ts).
+팟캐스트는 이 모듈을 사용하지 않는다.
+비용 중지 기간에는 키를 조회하지 않으며 Polly 대체 합성도 하지 않는다.
 
 목소리·말투: 남성 onyx(허브 시험 2026-12-12). 지시문은 2026-12-21 블라인드 비교(10종)에서 고른 뉴스 앵커 톤으로 바꿈(이전: 해설자 톤).
 키: OpenAI 지원 크레딧 프로젝트 AI_LENS 키(기본 `ai-labs/openai-webtoon-image`, 2026-12-12 프로젝트 모델 전체 허용).
@@ -30,6 +30,8 @@ _key: str | None = None
 
 
 def get_api_key() -> str:
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     global _key
     if _key is None:
         sm = boto3.client("secretsmanager", region_name=os.environ.get("AWS_REGION", "us-east-1"))
@@ -54,7 +56,9 @@ def split_text(text: str, limit: int = _MAX_CHARS) -> list[str]:
 
 
 def synthesize(text: str) -> bytes:
-    """text → mp3 bytes. 오류면 예외(호출부가 Polly로 대신 읽는다)."""
+    """text → mp3 bytes. 중지 중에는 키 조회 전 종료하며 다른 공급자로 전환하지 않는다."""
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     headers = {"Authorization": f"Bearer {get_api_key()}", "Content-Type": "application/json"}
     audio = b""
     for chunk in split_text(text):

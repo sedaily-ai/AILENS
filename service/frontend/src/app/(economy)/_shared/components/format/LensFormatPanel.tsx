@@ -100,10 +100,13 @@ export function LensFormatPanel({
   // 실제 미디어 보유 여부 — 있으면 정적 목업 대신 실제 콘텐츠를 그린다. 유튜브·네이버TV 판별은 /video 페이지와 같은 resolveVideo를 재사용한다.
   const realWebtoonCuts = format === 'webtoon' && l.images && l.images.length > 0 ? l.images : null;
   const realVideo = format === 'video' && l.video_url ? resolveVideo(l.video_url) : null;
-  const realPodcast = format === 'podcast' && l.media_url ? resolveVideo(l.media_url) : null;
+  // 정정 전 녹음 파일만 보류한다. 교체본은 새 URL로 게시한다.
+  const heldRecording = format === 'podcast' && lens.source_url?.endsWith('/article/20132793')
+    && l.media_url?.endsWith('/frontpage-auto/20132793-podcast.mp3');
+  const realPodcast = !heldRecording && format === 'podcast' && l.media_url ? resolveVideo(l.media_url) : null;
   // 유튜브·네이버TV가 아닌 직링크(S3 등의 mp4/mp3). resolveVideo()는 두 플랫폼만 인식해 null을 돌려주므로, URL은 있는데 매칭되지 않을 때만 직접 재생한다.
   const directVideoUrl = format === 'video' && l.video_url && !realVideo ? l.video_url : null;
-  const directPodcastUrl = format === 'podcast' && l.media_url && !realPodcast ? l.media_url : null;
+  const directPodcastUrl = !heldRecording && format === 'podcast' && l.media_url && !realPodcast ? l.media_url : null;
   const hasPodcast = Boolean(realPodcast || directPodcastUrl);
   const hasVideo = Boolean(realVideo || directVideoUrl);
 
@@ -135,7 +138,8 @@ export function LensFormatPanel({
       style={{ marginTop: 'clamp(24px, 3.4vw, 32px)' }}
     >
       {/* 패널 제목줄은 두지 않는다. 형식 이름·분량은 sticky 탭이 보여 준다. 남은 것은 "준비 중"일 때의 안내 한 줄뿐이다. */}
-      {note && <p className="fmt-note">{note}</p>}
+      {heldRecording && <p className="fmt-note">불복 절차를 검토 중이라고 단정한 표현을 바로잡았습니다. 원문은 검토 가능성을 전했습니다. 아래에서 정정한 대본을 읽을 수 있습니다.</p>}
+      {!heldRecording && note && <p className="fmt-note">{note}</p>}
 
       {/* 질문 — 네 형식의 첫 줄 크기를 통일한다. 탭을 옮길 때 크기가 바뀌면 다른 페이지처럼 느껴진다. */}
       {/* 맨 위 제목과 똑같은 문장이 탭 바로 아래에 한 번 더 나와 반복돼 보여서 눈에는 숨긴다(스크린리더·구조는 유지). */}
@@ -185,9 +189,16 @@ export function LensFormatPanel({
           컷 이어붙임 렌더와 완주율 계측은 WebtoonCutGallery가 담당한다. */}
       {format === 'webtoon' && realWebtoonCuts && <WebtoonCutGallery cuts={realWebtoonCuts} articleId={lens.id} category={lens.category ?? null} />}
 
+      {format === 'webtoon' && realWebtoonCuts?.length === 1 && realWebtoonCuts[0].caption && (
+        <details className="fmt-fold">
+          <summary>카드 내용을 글로 읽기</summary>
+          <p style={{ fontSize: '1.0625rem', lineHeight: 1.8, wordBreak: 'keep-all' }}>{realWebtoonCuts[0].caption}</p>
+        </details>
+      )}
+
       {/* 대사 전문 — 컷 안 말풍선의 대사를 접어서 한 번 더 보여 준다(소리를 못 듣거나 이미지가 안 뜨는 경우, 인용 목적). hidden으로만 감춰 DOM에는 항상 있다. */}
       {/* 대사 전문 텍스트 — 컷 안 글자는 이미지라 검색엔진·AI·스크린리더가 읽지 못하므로 같은 대사를 텍스트로 DOM에 둔다(시각적으로만 숨김, sr-only). */}
-      {format === 'webtoon' && realWebtoonCuts && realWebtoonCuts.some((c) => c.caption) && (
+      {format === 'webtoon' && realWebtoonCuts && realWebtoonCuts.length > 1 && realWebtoonCuts.some((c) => c.caption) && (
         <div className="sr-only">
           <h3>웹툰 대사 전문</h3>
           <ol>
@@ -277,7 +288,7 @@ export function LensFormatPanel({
           ArticleAudioPlayer의 chapters는 짧은 요약 3~5줄뿐이라 전체 원고는 별도로 둔다. */}
       {/* 재생기가 있으면 그 안의 대본 패널이 이 원고를 보여 주므로 아래에 또 두지 않는다. 음성이 없는 글만 이 단독 대본을 쓴다. */}
       {format === 'podcast' && l.transcript && !directPodcastUrl && (
-        <details className="fmt-fold">
+        <details className="fmt-fold" open={heldRecording || undefined}>
           <summary>음성 원고 보기</summary>
           <PodcastTranscript text={l.transcript} />
         </details>

@@ -113,6 +113,12 @@ def handle_disconnect(event: dict) -> dict:
     return {"statusCode": 200}
 
 
+def _generation_paused(kind, data: dict) -> bool:
+    return (kind == "cut_image"
+            or ((data.get("category") or "webtoon") == "webtoon" and kind in {"article", "chat"})
+            or data.get("provider") == "openai")
+
+
 def handle_message(event: dict) -> dict:
     request_context = event.get("requestContext") or {}
     connection_id = request_context.get("connectionId")
@@ -143,6 +149,10 @@ def handle_message(event: dict) -> dict:
         "stage": stage,
         "data": body.get("data") or {},
     }
+    if _generation_paused(kind, payload["data"]):
+        from cost_hold import MESSAGE
+        _make_push(domain_name, stage, connection_id)({"type": "error", "message": MESSAGE})
+        return {"statusCode": 200}
     _self_invoke_async(payload)
     return {"statusCode": 200}
 
@@ -225,6 +235,10 @@ def run_async_job(payload: dict) -> None:
     # 생략 가능 — 기본값으로 기존 동작 유지). saved_draft도 이제 그
     # category의 지침이어야 해서 category를 먼저 정해야 한다.
     category = data.get("category") or "webtoon"
+    if _generation_paused(kind, data):
+        from cost_hold import MESSAGE
+        push({"type": "error", "message": MESSAGE})
+        return
     saved_draft = _resolve_saved_draft(category)
 
     if kind == "chat":
@@ -236,7 +250,7 @@ def run_async_job(payload: dict) -> None:
     elif kind == "synthesize_audio":
         _run_synthesize_audio_flow(
             push, data.get("text") or "", data.get("slot_id") or "",
-            provider=data.get("provider") or "polly",
+            provider=data.get("provider") or "",
             voice_id=data.get("voice_id"),
             model_id=data.get("model_id"),
             voice_settings=data.get("voice_settings"),
@@ -246,7 +260,7 @@ def run_async_job(payload: dict) -> None:
     elif kind == "render_video":
         _run_render_video_flow(
             push, data.get("text") or "", data.get("slot_id") or "",
-            provider=data.get("provider") or "polly",
+            provider=data.get("provider") or "",
             voice_id=data.get("voice_id"),
             model_id=data.get("model_id"),
             voice_settings=data.get("voice_settings"),
@@ -657,58 +671,12 @@ _MAX_SYNTHESIZE_TEXT_BYTES = 20000  # webtoon/jobs.py::MAX_TEXT_BYTES와 같은 
 
 
 def _run_synthesize_audio_flow(
-    push: Push, text: str, slot_id: str, provider: str = "polly",
+    push: Push, text: str, slot_id: str, provider: str = "",
     voice_id: str | None = None, model_id: str | None = None,
     voice_settings: dict | None = None, polly_settings: dict | None = None,
     format: str = "podcast",
 ) -> None:
-    """팟캐스트·영상 탭 공용 "성우 미리듣기" — 2026-09-22 신설, 같은 날
-    재설계, 2026-09-24에 영상 탭도 같은 함수를 쓰도록 일반화(사용자 요청:
-    "근데 영상에도 음성이 들어가잖아요?? ... 팟캐스트 부분이랑 영상 탭에
-    대해서 구조가 좀 통일될 건 통일 하면 좋지 않을까요").
-    처음엔 채팅 메시지마다 버튼을 달았는데(사용자 요청 1차: "대본만
-    텍스트로 출력이 되는건가요? 음성도 출력이 되면 좋겠는데"), 사용자가
-    다시 요청: "왼쪽은 텍스트만, 우측은 음성을 생성하는거죠 — 웹툰처럼
-    컷별로 있는것처럼 음성도 여러개를 리스트 형태로" — 웹툰의
-    WebtoonCutGenerator(컷별 슬롯 + "cut_image" WS kind가 cut 번호를
-    echo해 상관관계를 잡는 패턴)와 똑같이, 여기도 slot_id를 그대로
-    돌려줘서 PodcastAudioGenerator.tsx가 동시에 여러 슬롯을 돌려도 어느
-    응답이 어느 슬롯 것인지 구분한다.
-
-    format(2026-09-24 추가) — "podcast"|"video". provider="polly"일 때
-    어느 모듈을 부를지 이걸로 고른다: podcast_voice.synthesize() 또는
-    video_settings.synthesize() — 2026-09-25부터 둘 다 SSML <prosody>로
-    속도/음량을 반영한다(video는 tts.ts에 prosody 지원을 새로 추가하면서
-    맞췄다, video_settings.py 모듈 docstring 참고). 둘 다 "지금 CMS에
-    발행된 설정을 fresh 조회"라는 원칙은 동일하다.
-
-    provider(2026-09-24 추가, 사용자 요청: "일레븐랩스도... 선택할 수
-    있도록") — 기본값 "polly"면 위 format 분기, "elevenlabs"면 format과
-    무관하게 elevenlabs_tts.synthesize(voice_id, model_id)를 부른다 —
-    이건 저장되는 설정이 아니라 이 한 번의 슬롯 생성에만 쓰이는 값이고,
-    실제 발행 파이프라인(podcast/pipeline.py, video 렌더)은 이 분기를
-    아예 모른다(2026-08-27에 비용 때문에 ElevenLabs→Polly로 이미 전환한
-    결정을 그대로 유지 — 되돌리지 않는다. elevenlabs_tts.py 모듈
-    docstring 참고).
-
-    polly_settings(2026-09-24 추가, 사용자 요청: "폴리를 클릭했을때
-    튜닝할 수 있는거는 합치면 좋겠네요" — ElevenLabs 카드처럼 Polly도
-    카드마다 독립적으로 성우/엔진(팟캐스트는 속도/음량도)을 바꿔가며
-    비교하고 싶다는 뜻) — provider="polly"일 때만 의미 있다. 있으면
-    podcast_voice.synthesize()/video_settings.synthesize()에 그대로
-    넘겨 "지금 이 카드에서 고른 값"으로 합성한다. 없으면(예: 구버전
-    프론트) 두 함수 다 인자 없이 불러 예전처럼 발행 설정을 그대로
-    쓴다 — 기본 동작은 안 바뀐다.
-
-    웹툰 컷 이미지 랩과 같은 방식(webtoon_jobs.s3()/bucket(), 공개 S3
-    URL, 발행 미디어와 구분되는 별도 lab 접두사)으로 S3에 올려 URL을
-    돌려준다. admin Lambda 역할의 polly:SynthesizeSpeech 권한은
-    2026-09-22 사용자 승인 후 추가 완료(AdminPodcastVoicePolly),
-    secretsmanager:GetSecretValue(ai-labs/elevenlabs)는 2026-09-24 추가.
-
-    provider="google"(2026-10-22) — 영상 탭의 Google 성우. voice_id가 Google 성우 이름이다.
-    Google은 WAV를 돌려주므로 .wav·audio/wav로 올린다(브라우저가 그대로 재생). 권한은
-    secretsmanager:GetSecretValue(ai-labs/google-tts)."""
+    """팟캐스트는 전용 Google 키로만 미리듣는다. 영상은 기존 영상 설정을 사용한다."""
     if not text.strip():
         push({"type": "audio_error", "slot_id": slot_id, "message": "합성할 텍스트가 없습니다."})
         return
@@ -720,18 +688,22 @@ def _run_synthesize_audio_flow(
         return
     try:
         ps = polly_settings or {}
-        if provider == "elevenlabs":
+        if format == "podcast":
+            if provider != "google" or not voice_id:
+                raise ValueError("팟캐스트는 Google 성우를 선택해 주세요.")
+            audio = podcast_voice.preview_wav(text, voice_id)
+        elif format != "video":
+            raise ValueError("음성 미리듣기 형식을 확인하세요.")
+        elif provider == "elevenlabs":
             audio = elevenlabs_tts.synthesize(text, voice_id, model_id, voice_settings)
         elif provider == "google":
             audio = google_tts.synthesize(text, voice_id)
-        elif format == "video":
+        elif provider == "polly":
             audio = video_settings.synthesize(
                 text, voice=ps.get("voice"), engine=ps.get("engine"), rate=ps.get("rate"), volume=ps.get("volume"),
             )
         else:
-            audio = podcast_voice.synthesize(
-                text, voice=ps.get("voice"), engine=ps.get("engine"), rate=ps.get("rate"), volume=ps.get("volume"),
-            )
+            raise ValueError("지원하지 않는 음성 공급자입니다.")
     except Exception as e:  # noqa: BLE001 — 합성 실패를 사용자에게 명확히 알려야 함(무한 대기 방지)
         logger.exception(f"성우 미리듣기 합성 실패(format={format}, provider={provider})")
         push({"type": "audio_error", "slot_id": slot_id, "message": f"음성 합성 실패: {e}"})
@@ -803,7 +775,7 @@ def _run_remake_script_flow(push: Push, post_id: str, article_override: str | No
 
 
 def _run_render_video_flow(
-    push: Push, text: str, slot_id: str, provider: str = "polly",
+    push: Push, text: str, slot_id: str, provider: str = "",
     voice_id: str | None = None, model_id: str | None = None,
     voice_settings: dict | None = None, polly_settings: dict | None = None,
     photo_url: str | None = None, photo_credit: str | None = None,
@@ -838,6 +810,9 @@ def _run_render_video_flow(
             "message": f"각본이 너무 깁니다 (최대 {_MAX_RENDER_TEXT_BYTES // 1000}KB)",
         })
         return
+    if provider not in ("polly", "google", "elevenlabs"):
+        push({"type": "render_error", "slot_id": slot_id, "message": "영상 음성 공급자를 확인하세요."})
+        return
     job_id = uuid.uuid4().hex[:16]
     input_key = f"media/video-lab/input/{job_id}.txt"
     try:
@@ -857,9 +832,9 @@ def _run_render_video_flow(
             "elevenlabs_voice_settings": voice_settings or {},
         }
     elif provider == "google":
-        # Polly 성우는 발행 설정 그대로 둔다 — Google이 실패하면 영상 전체를 그 성우로 다시 읽는다(resolveAudio.ts).
         settings_override = {"provider": "google", "google_voice": voice_id}
-    elif polly_settings:
+    elif provider == "polly":
+        polly_settings = polly_settings or {}
         settings_override = {
             "provider": "polly",
             "voice": polly_settings.get("voice"),

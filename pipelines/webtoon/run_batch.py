@@ -8,9 +8,7 @@
 예시:
     python3 run_batch.py 01_삼성HBM4 articles/삼성HBM4.txt 02_현대차파업 articles/현대차파업.txt
 
-여러 기사를 병렬로 처리하고 싶으면, 이 스크립트를 인자를 나눠서 여러 번
-백그라운드로 띄우면 된다(예: 4개씩 나눠서 4번 실행). OpenAI 레이트리밋을
-고려해 동시 실행은 4~5개 이내를 권장한다.
+비용 중지 기간에는 배치 실행을 차단한다.
 
 기사 텍스트 파일 형식: 특별한 형식 없음, 기사 본문 그대로 텍스트 파일에
 저장하면 된다(제목 포함해서 붙여넣어도 무방).
@@ -19,6 +17,8 @@ import sys
 from pipeline import run_article
 
 if __name__ == "__main__":
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     pairs = sys.argv[1:]
     if not pairs or len(pairs) % 2 != 0:
         print(__doc__)

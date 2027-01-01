@@ -3,86 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { SendResult, WsPushBase } from "@/lib/useAdminChatSocket";
 import type { ChatThreadMessage, PromptHistoryEntry } from "@/lib/types";
-import { adminApi } from "@/lib/adminClient";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { PromptVersionReference, type PromptVersionReferenceHandle } from "./PromptVersionReference";
 import { ApplyReviewModal } from "./ApplyReviewModal";
 import { StepTabs } from "./StepTabs";
-import { VoiceProviderFields } from "./VoiceProviderFields";
-import {
-  ELEVENLABS_FALLBACK_VOICE_SETTINGS,
-  ELEVENLABS_FALLBACK_RANGES,
-  type ElevenLabsVoiceSettings,
-} from "./ElevenLabsVoiceSettingsFields";
-import { POLLY_VOICES, POLLY_VOICE_ENGINE_OPTIONS } from "./PollyVoiceSettingsFields";
-import type { ParsedDoc as PodcastParsedDoc } from "./PodcastVoiceSettingsPanel";
-
-import { Provider, PollySettings, POLLY_DEFAULTS, SlotState, newSlot, restoredSlot } from "./voiceSlotModel";
-/* 팟캐스트·영상 탭 공용 "성우 미리듣기" 패널 — 2026-09-22 팟캐스트용으로
-   신설(원래 이름 PodcastAudioGenerator.tsx), 2026-09-24에 영상 탭도
-   쓰도록 일반화하며 이름을 바꿨다(사용자 요청: "근데 영상에도 음성이
-   들어가잖아요?? ... 팟캐스트 부분이랑 영상 탭에 대해서 구조가 좀
-   통일될 건 통일 하면 좋지 않을까요").
-
-   1차로는 채팅 메시지마다 "음성으로 듣기" 버튼을 달았는데, 사용자가
-   다시 요청: "이전 대화 쓰레드... 사용자가 입력한 말풍선은 안보이더라고.
-   그리고, 바로 음성 출력하지말구... 음성 부분도, 웹툰처럼... 컷별로..
-   있는것처럼.. 음성도.. 여러개를 리스트 형태로 만들면 어떤가요? 스크립트를
-   넣고 생성을 누르면 음성이 생성되도록요... 왼쪽은 텍스트만, 우측은
-   음성을 생성하는거죠." — WebtoonCutGenerator.tsx(웹툰 컷 이미지 패널)와
-   똑같은 골격: 슬롯 목록 + 슬롯마다 직접 텍스트를 채워 넣고 "생성"을
-   누르면 그 슬롯만 합성된다(자동 생성 없음, 웹툰 컷 슬롯도 "사용자가
-   직접 복붙" 원칙과 동일). 웹툰은 슬롯이 8개 고정(발행 포맷이 8컷
-   고정이라서)이지만 대본엔 그런 고정 개수가 없어 "+추가"로 늘어나는
-   목록으로 뒀다.
-
-   소켓 연결은 부모(PromptTextLab)가 useAdminChatSocket()으로 한 번만
-   만들어 내려준다 — WebtoonCutGenerator와 같은 이유(그 컴포넌트
-   docstring 참고, useAdminChatSocket.ts도 마찬가지)로 이 컴포넌트가
-   따로 소켓을 열면 같은 화면에 연결이 2개가 된다.
-
-   slot_id 상관관계 — WebtoonCutGenerator가 "cut_image" 응답의 cut
-   번호로 슬롯을 찾는 것과 같은 이유로, routes/chat_ws.py::
-   _run_synthesize_audio_flow가 요청에 실어 보낸 slot_id를 그대로
-   돌려준다(audio_ready/audio_error 둘 다) — 여러 슬롯을 동시에 생성
-   중이어도 응답이 엇갈리지 않는다.
-
-   제공자(provider, 2026-09-24 추가) — 사용자 요청: "일레븐랩스의 어떤
-   모델들이 있을거고... api로... 그런것처럼 음성 부분도 모델 선택할 수
-   있도록요." 기본은 "polly"(실제 발행과 똑같은 함수·설정을 그대로 씀,
-   기존 동작 100% 유지). "elevenlabs"를 고르면 성우/모델 드롭다운이
-   나타나고, 그 값은 이 슬롯 생성 요청에만 실려간다 — 저장되는 발행
-   설정(PodcastVoiceSettingsPanel/VideoRenderSettingsPanel)과는 완전히
-   분리된, 저장 안 되는 일회성 실험값이다(2026-08-27에 비용 때문에
-   ElevenLabs→Polly로 전환했던 결정을 실제 발행 파이프라인에서는
-   되돌리지 않는다 — CMS 미리듣기에서만 씀).
-
-   카드별 독립 설정(2026-09-24, 사용자 요청: "음성별로 A/B/C 테스트까지
-   해야하니... 일관되도록 하지말고 카드별로 모델을 설정 할 수있도록") —
-   제공자/성우/모델을 패널 전체가 아니라 카드(슬롯) 각각이 따로 가진다.
-   Polly는 "발행 설정 그대로" 하나뿐이라 카드별로 더 고를 게 없지만(그
-   값 자체를 바꾸고 싶으면 오른쪽 "음성 설정" 패널에서 발행 설정을
-   바꾸는 게 맞다 — 거긴 실제 프로덕션 진실이라 카드마다 쪼갤 이유가
-   없음), ElevenLabs는 카드마다 다른 성우·모델을 골라 나란히 비교할 수
-   있다. 새 카드는 직전 카드의 설정을 그대로 이어받는다(매번 처음부터
-   다시 고르지 않게) — 그래도 각 카드는 독립적으로 바꿀 수 있다.
-
-   요약 배지(2026-09-24) — "생성" 누른 시점의 설정을 그 카드에 고정해
-   보여준다(사용자 요청: "카드별로 설정한 값을 볼 수 있으면 좋겠는데..
-   클릭할 때마다.. 그러면 비교가 될 수 있지 않을려나"). 드롭다운을 나중에
-   바꿔도 이미 만든 카드의 배지는 그대로라, 여러 카드를 비교할 때 "이
-   소리가 뭘로 만든 건지" 안 헷갈린다.
-
-   세부 설정(voiceSettings, 2026-09-24 추가) — 사용자 요청: "일래븐 랩스쪽은
-   폴리처럼 파라미터들? 피치나 속도나 조정하도록 하는건 안되는건가요" →
-   "어던 것들을 제어할 수 있는지 봐주실랴요? 포함 시켜야 합니다". 실제
-   ElevenLabs API(GET /v1/voices/{id}/settings)를 직접 확인해 존재하는
-   파라미터만 넣었다 — pitch는 그 API에 아예 없는 값이라(보내도 조용히
-   무시됨) 뺐다. stability/similarity_boost/style/speed/use_speaker_boost
-   5개가 실제로 검증되는 전부(elevenlabs_tts.py 모듈 docstring 참고). */
+import { PodcastVoiceSelect, type ParsedDoc as PodcastParsedDoc } from "./PodcastVoiceSettingsPanel";
+import { type SlotState, newSlot, restoredSlot, summarize, previewRequest, podcastDoc, resetAudio } from "./voiceSlotModel";
 
 export function VoicePreviewGenerator({
-  format,
   placeholder,
   stickyTop = 0,
   threadId = null,
@@ -102,11 +30,6 @@ export function VoicePreviewGenerator({
   category,
   name,
 }: {
-  /** 실제 발행 파이프라인과 같은 함수를 고르는 기준(routes/chat_ws.py::
-   *  _run_synthesize_audio_flow의 format 분기) — "podcast"면
-   *  podcast_voice.synthesize(SSML 속도/음량 반영), "video"면
-   *  video_settings.synthesize(SSML 없이 평문, 실제 tts.ts와 동일). */
-  format: "podcast" | "video";
   placeholder?: string;
   /** 2026-09-27 — "테스트 추가" 띠 sticky 고정용, WebtoonCutGenerator.tsx
    *  주석 참고(프로덕션 카드 실측 높이). */
@@ -133,7 +56,7 @@ export function VoicePreviewGenerator({
   /** 2026-09-26(후속), 사용자 지적 — "생성 프롬프트에서도 프로덕션 적용,
    *  이미지 생성 컷에서도 프로덕션 적용 이렇게 따로 있는게 아니고...
    *  테스트 카드에서 적용할 수 있게": "테스트 N" 카드의 통합 "프로덕션에
-   *  적용" 버튼이 부른다 — 이 슬롯의 성우/엔진/속도/음량 설정을 그 자리에서
+   *  적용" 버튼이 부른다 — 이 슬롯의 Google 성우 설정을 그 자리에서
    *  바로 발행까지 한다(PodcastVoiceSettingsPanel.tsx::applyAndPublish).
    *  format==="video"일 땐 부모가 이 prop 자체를 안 넘긴다 —
    *  VideoCardGenerator.tsx가 그 탭을 전담한다. */
@@ -160,18 +83,7 @@ export function VoicePreviewGenerator({
   category: string;
   name: string;
 }) {
-  const [elevenVoices, setElevenVoices] = useState<{ id: string; label: string; gender: string; sample_url: string }[]>([]);
-  const [elevenModels, setElevenModels] = useState<{ id: string; label: string; supports_style: boolean; supports_speaker_boost: boolean }[]>([]);
-  const [voiceSettingsDefaults, setVoiceSettingsDefaults] = useState<ElevenLabsVoiceSettings>(ELEVENLABS_FALLBACK_VOICE_SETTINGS);
-  const [voiceSettingsRanges, setVoiceSettingsRanges] = useState(ELEVENLABS_FALLBACK_RANGES);
-  const [elevenOptionsLoaded, setElevenOptionsLoaded] = useState(false);
-  const [slots, setSlots] = useState<SlotState[]>(() => [
-    newSlot({ provider: "polly", voiceId: "", modelId: "", voiceSettings: ELEVENLABS_FALLBACK_VOICE_SETTINGS, pollySettings: POLLY_DEFAULTS }),
-  ]);
-  // 2026-09-26, 사용자 지적(WebtoonCutGenerator.tsx와 동일 요청) — "테스트
-  // 카드에 해당 테스트에서 어떤 버전을 활성화 했는지... 정보가 부족":
-  // 각 카드의 PromptVersionReference가 로드해 둔 버전을 모아 "테스트 N"
-  // 헤더에 펼치지 않고도 보이게 한다.
+  const [slots, setSlots] = useState<SlotState[]>(() => [newSlot()]);
   const [activeInfos, setActiveInfos] = useState<Record<string, { version: number; label: string | null } | null>>({});
   // 2026-09-26(후속), 사용자 지적 — "생성 프롬프트에서도 프로덕션 적용,
   // 이미지 생성 컷에서도 프로덕션 적용 이렇게 따로 있는게 아니고... 테스트
@@ -214,34 +126,9 @@ export function VoicePreviewGenerator({
       if (stillPending.length > 0) return [...stillPending, ...restored];
       return restored.length > 0
         ? restored
-        : [newSlot({ provider: "polly", voiceId: "", modelId: "", voiceSettings: ELEVENLABS_FALLBACK_VOICE_SETTINGS, pollySettings: POLLY_DEFAULTS })];
+        : [newSlot()];
     });
   }
-
-  const ensureElevenOptions = () => {
-    if (elevenOptionsLoaded) return;
-    setElevenOptionsLoaded(true);
-    adminApi
-      .getElevenLabsOptions()
-      .then((r) => {
-        setElevenVoices(r.voices);
-        setElevenModels(r.models);
-        // 2026-09-24 — 백엔드가 구버전이면(로컬 dev 서버 재기동 누락 등)
-        // 이 필드가 없을 수 있다 — 폴백으로 방어(실제로 한 번 겪음).
-        setVoiceSettingsDefaults(r.voice_settings_defaults ?? ELEVENLABS_FALLBACK_VOICE_SETTINGS);
-        setVoiceSettingsRanges(r.voice_settings_ranges ?? ELEVENLABS_FALLBACK_RANGES);
-        // 아직 아무 카드도 성우/모델을 못 고른 상태(초기 로드)였다면
-        // 첫 옵션으로 채워준다 — 빈 채로 두면 "생성"이 빈 voice_id를 보낸다.
-        setSlots((prev) =>
-          prev.map((s) =>
-            s.provider === "elevenlabs" && !s.voiceId
-              ? { ...s, voiceId: r.voices[0]?.id ?? "", modelId: r.models[0]?.id ?? "", voiceSettings: r.voice_settings_defaults ?? ELEVENLABS_FALLBACK_VOICE_SETTINGS }
-              : s
-          )
-        );
-      })
-      .catch((err) => console.error("ElevenLabs 옵션 조회 실패", err));
-  };
 
   useEffect(() => {
     return subscribe((msg) => {
@@ -254,11 +141,8 @@ export function VoicePreviewGenerator({
           persistArtifact?.(
             {
               audioPreview: {
-                provider: next.provider,
-                voiceId: next.provider === "elevenlabs" ? next.voiceId : undefined,
-                modelId: next.provider === "elevenlabs" ? next.modelId : undefined,
-                voiceSettings: next.provider === "elevenlabs" ? next.voiceSettings : undefined,
-                pollySettings: next.provider === "polly" ? next.pollySettings : undefined,
+                provider: "google",
+                voiceId: next.voiceId,
                 audioUrl: m.audio_url,
                 summary: next.summary ?? "",
                 text: next.text,
@@ -296,64 +180,13 @@ export function VoicePreviewGenerator({
     setSlots((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   };
 
-  const setSlotProvider = (id: string, provider: Provider) => {
-    if (provider === "elevenlabs") ensureElevenOptions();
-    updateSlot(id, {
-      provider,
-      voiceId: provider === "elevenlabs" ? elevenVoices[0]?.id ?? "" : "",
-      modelId: provider === "elevenlabs" ? elevenModels[0]?.id ?? "" : "",
-      voiceSettings: voiceSettingsDefaults,
-      pollySettings: POLLY_DEFAULTS,
-    });
-  };
-
-  const updateVoiceSetting = <K extends keyof ElevenLabsVoiceSettings>(id: string, key: K, value: ElevenLabsVoiceSettings[K]) => {
-    setSlots((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, voiceSettings: { ...s.voiceSettings, [key]: value } } : s))
-    );
-  };
-
-  const updatePollySetting = <K extends keyof PollySettings>(id: string, key: K, value: PollySettings[K]) => {
-    setSlots((prev) =>
-      prev.map((s) => {
-        if (s.id !== id) return s;
-        const next = { ...s.pollySettings, [key]: value };
-        // 성우를 바꾸면 그 성우가 안 쓰는 엔진일 수 있다 — 첫 지원 엔진으로 자동 보정.
-        if (key === "voice") next.engine = POLLY_VOICE_ENGINE_OPTIONS[next.voice][0].id;
-        return { ...s, pollySettings: next };
-      })
-    );
-  };
-
-  const summarize = (s: SlotState): string => {
-    if (s.provider === "polly") {
-      const voiceLabel = POLLY_VOICES.find((v) => v.id === s.pollySettings.voice)?.label ?? s.pollySettings.voice;
-      const engineLabel =
-        POLLY_VOICE_ENGINE_OPTIONS[s.pollySettings.voice]?.find((e) => e.id === s.pollySettings.engine)?.label ??
-        s.pollySettings.engine;
-      const base = `Polly · ${voiceLabel} · ${engineLabel}`;
-      return format === "podcast" ? `${base} · ${s.pollySettings.rate} · ${s.pollySettings.volume}` : base;
-    }
-    const voiceLabel = elevenVoices.find((v) => v.id === s.voiceId)?.label ?? s.voiceId;
-    const modelLabel = elevenModels.find((m) => m.id === s.modelId)?.label ?? s.modelId;
-    return `ElevenLabs · ${voiceLabel} · ${modelLabel}`;
-  };
-
   const handleGenerate = (id: string) => {
     const s = slots.find((x) => x.id === id);
     if (!s || !s.text.trim() || !wsOpen || s.status === "pending") return;
     // send()가 소켓 상태 확인과 32KB 프레임 크기 가드를 둘 다 내부에서
     // 처리한다(useAdminChatSocket 참고) — 반환값을 확인 안 하면 슬롯이
     // "생성 중"에 영원히 멈춘다.
-    const result = send(
-      "synthesize_audio",
-      s.provider === "elevenlabs"
-        ? {
-            text: s.text, slot_id: id, provider: s.provider, voice_id: s.voiceId, model_id: s.modelId,
-            voice_settings: s.voiceSettings, format,
-          }
-        : { text: s.text, slot_id: id, provider: s.provider, polly_settings: s.pollySettings, format }
-    );
+    const result = send("synthesize_audio", previewRequest(s));
     if (!result.sent) {
       const error = result.tooLarge
         ? `요청이 너무 커서(${result.byteLength?.toLocaleString()}바이트) 보낼 수 없습니다 — 내용을 줄여서 다시 시도해 주세요.`
@@ -364,21 +197,7 @@ export function VoicePreviewGenerator({
     updateSlot(id, { status: "pending", error: null, summary: summarize(s), ownerThreadId: threadId });
   };
 
-  const addSlot = () =>
-    setSlots((prev) => {
-      const last = prev[prev.length - 1];
-      return [
-        ...prev,
-        newSlot(
-          last
-            ? {
-                provider: last.provider, voiceId: last.voiceId, modelId: last.modelId,
-                voiceSettings: last.voiceSettings, pollySettings: last.pollySettings,
-              }
-            : { provider: "polly", voiceId: "", modelId: "", voiceSettings: voiceSettingsDefaults, pollySettings: POLLY_DEFAULTS }
-        ),
-      ];
-    });
+  const addSlot = () => setSlots((prev) => [...prev, newSlot(prev[prev.length - 1]?.voiceId)]);
   const removeSlot = (id: string) =>
     setSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.id !== id) : prev));
 
@@ -388,16 +207,7 @@ export function VoicePreviewGenerator({
   const handleApplyTestToProduction = async (s: SlotState) => {
     if (!onApplyToProduction) return;
     await promptRefs.current[s.id]?.activateIfNeeded();
-    await onApplyToProduction({
-      provider: s.provider,
-      voice: s.pollySettings.voice,
-      engine: s.pollySettings.engine,
-      rate: s.pollySettings.rate,
-      volume: s.pollySettings.volume,
-      elevenlabsVoice: s.voiceId,
-      elevenlabsModel: s.modelId,
-      elevenlabsSettings: s.voiceSettings,
-    });
+    await onApplyToProduction(podcastDoc(s.voiceId));
   };
   const reviewingSlot = slots.find((s) => s.id === reviewSlotId) ?? null;
 
@@ -435,17 +245,7 @@ export function VoicePreviewGenerator({
             info != null &&
             serverVersion !== null &&
             info.version === serverVersion &&
-            productionDefaults !== null &&
-            JSON.stringify({
-              provider: s.provider,
-              voice: s.pollySettings.voice,
-              engine: s.pollySettings.engine,
-              rate: s.pollySettings.rate,
-              volume: s.pollySettings.volume,
-              elevenlabsVoice: s.voiceId,
-              elevenlabsModel: s.modelId,
-              elevenlabsSettings: s.voiceSettings,
-            }) === JSON.stringify(productionDefaults);
+            productionDefaults?.googleVoice === s.voiceId;
           return (
           <div key={s.id} className="overflow-hidden border-b bg-[var(--surface-card)]" style={{ borderColor: "var(--border-hairline)" }}>
           <CollapsibleSection
@@ -475,7 +275,7 @@ export function VoicePreviewGenerator({
                       e.preventDefault();
                       setReviewSlotId(s.id);
                     }}
-                    disabled={unchanged}
+                    disabled={unchanged || s.status === "pending"}
                     title={unchanged ? "이미 프로덕션과 같은 버전·설정입니다" : undefined}
                     className="ui-btn ui-btn-primary rounded-lg px-2 py-1 text-[10.5px] font-semibold disabled:opacity-50"
                   >
@@ -529,37 +329,15 @@ export function VoicePreviewGenerator({
                   label: "음성 설정",
                   content: (
                     <div className="flex flex-col gap-2 px-3.5 py-2">
-                      <VoiceProviderFields
-                        compact
-                        provider={s.provider}
-                        onProviderChange={(p) => setSlotProvider(s.id, p)}
-                        pollyVoice={s.pollySettings.voice}
-                        pollyEngine={s.pollySettings.engine}
-                        onPollyVoiceChange={(v) => updatePollySetting(s.id, "voice", v)}
-                        onPollyEngineChange={(v) => updatePollySetting(s.id, "engine", v)}
-                        pollyAdvanced={
-                          format === "podcast"
-                            ? {
-                                rate: s.pollySettings.rate,
-                                volume: s.pollySettings.volume,
-                                onRateChange: (v) => updatePollySetting(s.id, "rate", v),
-                                onVolumeChange: (v) => updatePollySetting(s.id, "volume", v),
-                              }
-                            : undefined
-                        }
-                        elevenVoiceId={s.voiceId}
-                        elevenModelId={s.modelId}
-                        onElevenVoiceChange={(v) => updateSlot(s.id, { voiceId: v })}
-                        onElevenModelChange={(v) => updateSlot(s.id, { modelId: v })}
-                        elevenVoices={elevenVoices}
-                        elevenModels={elevenModels}
-                        elevenVoiceSettings={s.voiceSettings}
-                        onElevenVoiceSettingChange={(k, v) => updateVoiceSetting(s.id, k, v)}
-                        elevenRanges={voiceSettingsRanges}
+                      <PodcastVoiceSelect
+                        value={s.voiceId}
+                        disabled={s.status === "pending"}
+                        onChange={(voiceId) => updateSlot(s.id, { ...resetAudio, voiceId })}
                       />
                       <textarea
                         value={s.text}
-                        onChange={(e) => updateSlot(s.id, { text: e.target.value })}
+                        disabled={s.status === "pending"}
+                        onChange={(e) => updateSlot(s.id, { ...resetAudio, text: e.target.value })}
                         placeholder={placeholder ?? "왼쪽 대본을 복사해 붙여넣으세요"}
                         rows={4}
                         className="ui-input w-full resize-none rounded-lg px-2.5 py-2 text-[12px] leading-relaxed"
@@ -622,7 +400,7 @@ export function VoicePreviewGenerator({
             </div>
           }
           resultPreview={
-            reviewingSlot.status === "done" && reviewingSlot.audioUrl ? (
+            reviewingSlot.status === "done" && reviewingSlot.summary === summarize(reviewingSlot) && reviewingSlot.audioUrl ? (
               <audio controls preload="none" src={reviewingSlot.audioUrl} className="h-9 w-full" />
             ) : (
               <p className="text-[11px] text-[var(--text-faint)]">

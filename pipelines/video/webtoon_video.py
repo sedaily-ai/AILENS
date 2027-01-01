@@ -80,6 +80,8 @@ def segments_match(mp3: Path, durations: list[float], lines: list[str], tmp: Pat
 def generate_webtoon_video(name: str, article_raw: str, headline: str, published_at: str, webtoon_script: dict, out_dir: Path,
                            *, log_prefix: str = "publish") -> dict | None:
     """성공하면 {"mp4_path", "thumb_path"} (publishing.generate_video 와 같은 모양), 아니면 None."""
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     tag = f"[{log_prefix}] {name} 웹툰영상"
     try:
         work = out_dir / name

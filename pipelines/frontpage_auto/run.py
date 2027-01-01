@@ -33,7 +33,6 @@ from config import AWS_REGION
 discovery = publishing.load_module("frontpage_auto_discovery", _ROOT / "discovery" / "pipeline.py")
 _letters_mod = publishing.load_module("frontpage_auto_letters", _ROOT / "letters" / "pipeline.py")
 _podcast_mod = publishing.load_module("frontpage_auto_podcast", _ROOT / "podcast" / "pipeline.py")
-_webtoon_mod = publishing.load_module("frontpage_auto_webtoon", _ROOT / "webtoon" / "pipeline.py")
 
 REGION = AWS_REGION
 
@@ -61,11 +60,13 @@ def process_article(article: dict, out_dir: Path, s3, today_kst: str) -> str:
         name=name, source_url=source_url,
         paper_section="전체", display_order=article["_display_order"],
         log_prefix="frontpage-auto",
-        letters_mod=_letters_mod, podcast_mod=_podcast_mod, webtoon_mod=_webtoon_mod,
+        letters_mod=_letters_mod, podcast_mod=_podcast_mod,
     )
 
 
 def main():
+    from cost_hold import require_generation_enabled
+    require_generation_enabled()
     session = boto3.Session(region_name=REGION)
     s3 = session.client("s3")
     revalidate_secret = publishing.get_revalidate_secret(session, log_prefix="frontpage-auto")

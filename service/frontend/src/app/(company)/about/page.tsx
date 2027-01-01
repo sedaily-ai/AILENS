@@ -1,3 +1,4 @@
+import { awardEvent, awards, founderText, publisher } from '@/shared/constants/publisher';
 import type { Metadata } from 'next';
 import { StaticPageShell } from '@/widgets/StaticPageShell';
 
@@ -69,38 +70,13 @@ export default function AboutPage() {
         함께 제공합니다.
       </p>
 
-      <h2 style={h2}>수상 및 인정</h2>
+      <h2 style={h2}>서울경제신문 수상 내역</h2>
       <p>
-        서울경제신문은 WAN-IFRA(세계신문협회) Digital Media Awards에서 AI 저널리즘·뉴스레터·
-        디지털 프로덕트 혁신 부문에 걸쳐 여러 차례 수상·본선에 올랐습니다.
+        <a href="https://wan-ifra.org/events/digital-media-asia-2026/?pagetype=participants">{awardEvent}</a>
       </p>
       <div style={awardTable}>
-        <div>
-          <strong>APAC Gold — Best Newsletter</strong>
-          <br />
-          WAN-IFRA Digital Media Awards APAC 2026 · AI PRISM
-        </div>
-        <div>
-          <strong>APAC Silver — Most Innovative Digital Product</strong>
-          <br />
-          WAN-IFRA Digital Media Awards APAC 2026 · AI NOVA
-        </div>
-        <div>
-          <strong>Finalist — Best Newsletter</strong>
-          <br />
-          WAN-IFRA Digital Media Awards 2026 · AI PRISM
-        </div>
-        <div>
-          <strong>Winner — AI LINK</strong>
-          <br />
-          WAN-IFRA Digital Media Awards 2026
-        </div>
+        {awards.map(award => <div key={award}><strong>{award}</strong></div>)}
       </div>
-      <p style={{ marginTop: 10 }}>
-        Best Newsletter 부문 Gold는 서울경제신문의 영문 뉴스레터 AI PRISM이, Most Innovative
-        Digital Product 부문 Silver는 AI NOVA가 받았습니다 — 한국 경제 저널리즘을 디지털로
-        확장하려는 서울경제신문의 투자가 인정받은 결과입니다.
-      </p>
 
       <h2 style={h2}>운영 방식 — AI가 만들고, 사람이 점검합니다</h2>
       <p>
@@ -147,8 +123,10 @@ export default function AboutPage() {
       <p>서울경제신문 (Seoul Economic Daily Co., Ltd.)</p>
       <h3 style={h3}>창간</h3>
       <p>1960년</p>
-      <h3 style={h3}>대표자</h3>
-      <p>손동영</p>
+      <h3 style={h3}>창업자 (Founder)</h3>
+      <p>{founderText}</p>
+      <h3 style={h3}>대표이사·발행인 ({publisher.jobTitle})</h3>
+      <p>{publisher.name}</p>
       <h3 style={h3}>주소</h3>
       <p>서울특별시 종로구 율곡로 6 트윈트리타워 B동 14~16층</p>
       <h3 style={h3}>전화</h3>

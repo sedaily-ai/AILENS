@@ -24,17 +24,17 @@ def _fresh_rules():
     content_rules._cache.clear()
 
 
-def test_rules_block_is_empty_when_prompt_cannot_be_read(monkeypatch):
+def test_modality_rule_survives_cms_failure(monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("404")
     monkeypatch.setattr(content_rules.ddb_prompt, "load_prompt", boom)
-    assert content_rules.build_content_rules() == ""
+    assert "검토할 수 있다" in content_rules.build_content_rules()
 
 
 def test_rules_block_is_read_once_per_run(monkeypatch):
     calls = []
     monkeypatch.setattr(content_rules.ddb_prompt, "load_prompt", lambda c, n="published": calls.append(c) or "[공통 정보 규칙]\n규칙")
-    assert content_rules.build_content_rules() == "\n\n---\n[공통 정보 규칙]\n규칙"
+    assert content_rules.build_content_rules() == "\n\n---\n[공통 정보 규칙]\n규칙\n" + content_rules.MODALITY_RULE
     content_rules.build_content_rules()
     assert calls == ["content-rules"]
 
@@ -58,7 +58,8 @@ def _podcast_mod(monkeypatch, replies):
     calls = _Calls(replies)
     monkeypatch.setattr(mod, "call_text", calls)
     monkeypatch.setattr(mod.ddb_prompt, "load_prompt", lambda c, n="published": "[공통 정보 규칙]" if c == "content-rules" else "지침")
-    monkeypatch.setattr(mod.podcast_voice, "synthesize", lambda text: b"mp3")
+    monkeypatch.setattr(mod.podcast_voice, "published_voice", lambda: "Charon")
+    monkeypatch.setattr(mod.podcast_voice, "synthesize", lambda text, **kw: b"mp3")
     return mod, calls
 
 

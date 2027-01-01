@@ -133,7 +133,7 @@ export interface ChatThreadMessage {
    *  패널 전용 데이터(persistArtifact는 로컬 messages를 안 건드리므로
    *  이 필드가 실제로 채팅 화면에 렌더되는 일은 없다). */
   audioPreview?: {
-    provider: "polly" | "elevenlabs";
+    provider: "polly" | "elevenlabs" | "google";
     voiceId?: string;
     modelId?: string;
     voiceSettings?: { stability: number; similarity_boost: number; style: number; use_speaker_boost: boolean; speed: number };

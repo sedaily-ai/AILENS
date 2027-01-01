@@ -56,6 +56,7 @@ def test_gpt_image_dispatch_uses_shared_prompt(monkeypatch):
         payload = {"data": [{"b64_json": base64.b64encode(b"PNG").decode()}]}
         return _FakeResponse(json.dumps(payload).encode())
 
+    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 모의 전송만 사용
     monkeypatch.setattr(webtoon_image, "_gpt_image_key", "sk-test")
     monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 
@@ -75,6 +76,7 @@ def test_gpt_image_moderation_maps_to_filter_error(monkeypatch):
         raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {},
                                      io.BytesIO(b'{"error":{"code":"moderation_blocked"}}'))
 
+    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 모의 전송만 사용
     monkeypatch.setattr(webtoon_image, "_gpt_image_key", "sk-test")
     monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
 

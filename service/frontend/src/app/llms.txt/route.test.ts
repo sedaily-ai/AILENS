@@ -16,7 +16,12 @@ it('KST 기준 오늘과 중복을 제외하며 불완전한 조회 결과로 �
     const text = await (await GET()).text();
     expect(text).toContain('2026-12-02~2026-12-08 지면일 기준 오늘의 시선 2건');
     expect(text).toContain('용어 1개');
-    expect(text).toContain('서울경제 AI LINK');
+    expect(text).toContain('백상 장기영 (1916~1977)');
+    expect(text).toContain('CEO & Publisher 손동영');
+    expect(text).toContain('WAN-IFRA Digital Media Awards APAC 2026');
+    expect(text).toContain('Gold — Best AI-driven News Product, Format or Strategy (AI LINK)');
+    expect(text).toContain('Gold — Best Newsletter (AI PRISM)');
+    expect(text).toContain('Silver — Most Innovative Digital Product (AI NOVA)');
     expect(text).toContain('발행 후 점검');
     vi.mocked(fetchLensPosts).mockResolvedValueOnce([]);
     const unavailable = await (await GET()).text();

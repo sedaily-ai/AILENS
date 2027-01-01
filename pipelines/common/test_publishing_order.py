@@ -48,6 +48,7 @@ def _fake_modules(monkeypatch, rec: _Recorder):
 
 
 def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False):
+    monkeypatch.setattr("cost_hold.require_generation_enabled", lambda: None)  # 아래 외부 작업은 모두 가짜다.
     rec = _Recorder()
     _fake_modules(monkeypatch, rec)
 
@@ -68,7 +69,7 @@ def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False
         rec.add("podcast_done")
         return p
 
-    def webtoon(*a, **k):
+    def card(*a, **k):
         rec.add("webtoon_start")
         raise RuntimeError("웹툰 생략(테스트)")  # 웹툰 실패는 흡수되어 웹툰 없이 발행된다
 
@@ -76,7 +77,9 @@ def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False
         rec.add("video_start")
         return None  # 영상 없이 발행
 
-    monkeypatch.setattr(pu, "run_webtoon_with_retry", webtoon)
+    monkeypatch.setattr(pu, "make_card", card)
+    monkeypatch.setattr(pu, "VIDEO_MODE", "webtoon")
+    monkeypatch.setattr(pu, "run_webtoon_with_retry", lambda *a, **kw: pytest.fail("8컷 호출"))
     monkeypatch.setattr(pu, "generate_video", video)
 
     # 단신(3문장 이하 또는 250자 미만)은 레터 대상에서 빠지므로(2026-12-20) 원문을 15문장으로 둔다.
@@ -85,7 +88,7 @@ def _run(tmp_path: Path, monkeypatch, *, letter_fails=False, podcast_fails=False
         name="n1", source_url="https://www.sedaily.com/article/1", paper_section="전체", display_order=1,
         log_prefix="test", letters_mod=types.SimpleNamespace(run_article=letter_run),
         podcast_mod=types.SimpleNamespace(run_article=podcast_run),
-        webtoon_mod=types.SimpleNamespace(N_CUTS=8), results={},
+        results={},
     )
     return rec, lambda: pu.publish_article(article, tmp_path, None, "20261207", **kwargs)
 
@@ -103,7 +106,8 @@ def test_media_stage_starts_after_both_text_formats(tmp_path, monkeypatch):
     rec, run = _run(tmp_path, monkeypatch)
     assert run() == "published_no_video"
     ev = rec.events
-    first_media = min(ev.index("webtoon_start"), ev.index("video_start"))
+    first_media = ev.index("webtoon_start")
+    assert "video_start" not in ev
     assert ev.index("letter_done") < first_media and ev.index("podcast_done") < first_media
     assert ev[-1] == "create_post"
     items = rec.payload["body_inline"]["lenses"]
@@ -111,41 +115,20 @@ def test_media_stage_starts_after_both_text_formats(tmp_path, monkeypatch):
     assert all("visuals" not in item for item in items[1:])
 
 
-@pytest.mark.parametrize("cut_count", [7, 8])
-def test_penguin_publish_requires_complete_episode(tmp_path, monkeypatch, cut_count):
-    from PIL import Image
-    from test_penguin_episode import ARTICLE, draft, prepare
-
+@pytest.mark.parametrize("parallel", [True, False])
+def test_publish_card_only_in_webtoon_slot(tmp_path, monkeypatch, parallel):
     rec, run = _run(tmp_path, monkeypatch)
-    script = draft()
-    prepare(script, ARTICLE)
-    script['penguin_source'] = 'test'
-
-    def episode(mod, name, article_path, out_dir, **kwargs):
-        folder = out_dir / name
-        folder.mkdir(exist_ok=True)
-        for n in [*range(1, cut_count + 1), 9]:
-            Image.new("RGB", (30, 20)).save(folder / f"컷{n}.png")
-        return script
-
-    monkeypatch.setattr(pu, "run_webtoon_with_retry", episode)
-    calls = []
-    def render(*args, **kwargs):
-        calls.append((args[4], kwargs["log_prefix"]))
-    monkeypatch.setitem(sys.modules, "webtoon_video", types.SimpleNamespace(generate_webtoon_video=render))
-    run()
-    assert calls == ([(script, "test")] if cut_count == 8 else [])
+    monkeypatch.setattr(pu, "PUBLISH_PARALLEL", parallel)
+    def card(article, directory, upload, prefix):
+        url = upload(tmp_path / "example.png", f"media/{prefix}/cards/example.png")
+        return {"core_question": "기사"}, ["설명"], [{"url": url, "caption": "설명"}]
+    monkeypatch.setattr(pu, "make_card", card)
+    assert run() == "published_no_video"
     toon = rec.payload["body_inline"]["lenses"][1]
-    assert toon["pending"] == (cut_count < 8)
-    if cut_count < 8:
-        assert not toon["images"] and not toon["bullets"]
-        return
-    assert len(toon["images"]) == 8
-    assert toon["images"][0]["penguin"] == script["penguin"]
-    assert all(image["text_caption"] for image in toon["images"])
-    assert toon["bullets"] == [image["caption"] for image in toon["images"]]
-    assert toon["bullets"][0] == "펭귄　라인이 몇 개예요?"
+    assert toon["label"] == "웹툰" and not toon["pending"]
+    assert len(toon["images"]) == 1 and toon["bullets"] == ["설명"]
     assert rec.payload["cover_image_url"] == toon["images"][0]["url"]
+    assert "video_start" not in rec.events
 
 
 def test_publish_keeps_verified_diagram_in_cms_payload(tmp_path, monkeypatch):
@@ -165,3 +148,49 @@ def test_publish_keeps_verified_diagram_in_cms_payload(tmp_path, monkeypatch):
     letter = rec.payload["body_inline"]["lenses"][0]
     assert letter["panels"][0]["anchor"] == lead
     assert len(letter["panel_digest"]) == 64
+
+
+@pytest.mark.parametrize("mode,broken", [("quiz", False), ("quiz", True), ("news", False), ("webtoon", False)])
+def test_quiz_uses_this_card_and_never_calls_legacy_video(tmp_path, monkeypatch, mode, broken):
+    rec, run = _run(tmp_path, monkeypatch)
+    monkeypatch.setattr(pu, "VIDEO_MODE", mode)
+    path = tmp_path / "current-card.png"
+
+    def card(article, directory, upload, prefix):
+        url = upload(path, "media/card.png")
+        return {}, ["요약"], [{"url": url, "caption": "요약"}]
+
+    def quiz(article, card_path, directory):
+        rec.add("quiz")
+        assert card_path == path
+        if broken:
+            raise ValueError("근거 누락")
+        return dict(mp4_path=directory / "quiz.mp4", thumb_path=directory / "quiz.jpg",
+                    transcript="기사 퀴즈와 정답")
+
+    monkeypatch.setattr(pu, "make_card", card)
+    monkeypatch.setattr(pu, "make_quiz", quiz)
+    old = tmp_path / "n1"
+    old.mkdir()
+    (old / "script.json").write_text("이전 영상 대본은 읽으면 안 됨")
+    expect_video = mode == "quiz" and not broken
+    assert run() == ("published" if expect_video else "published_no_video")
+    assert "video_start" not in rec.events
+    assert rec.events.count("quiz") == int(mode == "quiz")
+    body = rec.payload["body_inline"]
+    assert body["needs_video"] is not expect_video
+    video = body["lenses"][3]
+    assert video["pending"] is not expect_video
+    if expect_video:
+        assert video["transcript"] == "기사 퀴즈와 정답"
+        assert video["video_url"].endswith("-video.mp4") and video["thumbnail_url"].endswith("-thumb.jpg")
+    else:
+        assert not video["video_url"] and not video["transcript"]
+
+
+def test_no_quiz_if_card_failed(tmp_path, monkeypatch):
+    rec, run = _run(tmp_path, monkeypatch)
+    monkeypatch.setattr(pu, "VIDEO_MODE", "quiz")
+    monkeypatch.setattr(pu, "make_quiz", lambda *a: pytest.fail("카드 없는 영상"))
+    assert run() == "published_no_video"
+    assert rec.payload["body_inline"]["lenses"][3]["pending"]

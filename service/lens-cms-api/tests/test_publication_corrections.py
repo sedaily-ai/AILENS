@@ -64,3 +64,23 @@ def test_media_replacement_is_rejected():
 def test_unknown_field_is_rejected():
     with pytest.raises(ValueError, match='허용되지 않은'):
         module.revise(sample(PLAN[0]), [{'path': ['status'], 'before': 'published', 'after': 'draft'}])
+
+
+def test_approved_quote_keeps_its_anchor_and_unchanged_intro():
+    import hashlib
+    before = ['표의 근거', '“유감”이라며 검토한다고 밝혔다.']
+    after = [before[0], '“유감”이라고 밝혔다. 검토할 수 있다.']
+    def digest(p):
+        return hashlib.sha256(json.dumps(p, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+    change = dict(path=['lenses', '레터', 'paragraphs'], before=before, after=after, preserve_letter_layout=True)
+    doc = sample({'slug': 'example', 'changes': [change]})
+    letter = doc['admin_extra']['body_inline']['lenses'][0]
+    letter.update(panels=[dict(anchor=before[0])], panel_digest=digest(before),
+                  visuals=[dict(kind='quote', anchor=before[1], items=['유감'])])
+    revised = module.revise(doc, [change])['admin_extra']['body_inline']['lenses'][0]
+    assert revised['panel_digest'] == digest(after)
+    assert revised['visuals'][0]['anchor'] == after[1]
+    assert letter['visuals'][0]['anchor'] == before[1]
+    for invalid in [[after[0], '검토할 수 있다.'], ['바뀐 표', after[1]]]:
+        with pytest.raises(ValueError):
+            module.revise(doc, [dict(change, after=invalid)])

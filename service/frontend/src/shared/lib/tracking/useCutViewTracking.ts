@@ -1,3 +1,4 @@
+import type { WebtoonVariant } from '@/shared/lib/tracking/webtoonVariant';
 import { useEffect, useRef } from 'react';
 import { trackEvent } from './trackEvent';
 
@@ -16,7 +17,7 @@ export function useCutViewTracking(
   containerRef: React.RefObject<HTMLElement | null>,
   articleId: string | null | undefined,
   totalCuts: number,
-  variant: 'v1' | 'v2' = 'v1',
+  variant: WebtoonVariant = 'v1',
   category?: string | null,
 ) {
   const firedRef = useRef<Set<number>>(new Set());
@@ -41,6 +42,12 @@ export function useCutViewTracking(
           const idx = Number(entry.target.getAttribute('data-cut-index'));
           if (Number.isNaN(idx) || firedRef.current.has(idx)) continue;
           firedRef.current.add(idx);
+          // 한 장의 노출이 8컷 완독으로 잡히지 않도록 구분한다.
+          if (variant === 'card') {
+            trackEvent('news_card_view', common);
+            observer.disconnect();
+            return;
+          }
           if (startedAt === null) {
             startedAt = Date.now();
             trackEvent('webtoon_start', common);
