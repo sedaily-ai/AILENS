@@ -5,7 +5,13 @@ on:
     branches: [main]
     paths:
       - "service/frontend/**"
+      # current-web.sh에서도 같은 파일을 제외한다. PR 검사는 테스트 변경도 실행한다.
+      - "!service/frontend/*.md"
+      - "!service/frontend/src/**/README.md"
+      - "!service/frontend/src/**/*.test.ts"
       - "packages/**"
+      # domain 테스트는 웹 Vitest에서 실행하며 공용 패키지 빌드에서는 제외한다.
+      - "!packages/domain/src/**/*.test.ts"
       - "package.json"
       - "package-lock.json"
       - ".dockerignore"

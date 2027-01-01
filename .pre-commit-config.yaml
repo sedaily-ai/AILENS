@@ -11,13 +11,8 @@
 #   pip install pre-commit   (또는 이미 설치돼 있으면 생략)
 #   pre-commit install
 #
-# 이후 `git commit`마다 자동으로 돈다. 급할 때는 `git commit --no-verify`로
-# 건너뛸 수 있다(pre-commit 자체 기본 기능) — 베타 단계라 속도가 우선일 때
-# 쓰되, 나중에 그냥 넘어가지 말고 후속 커밋으로 고칠 것.
-#
-# CI는 아직 없다(.github/workflows 자체가 없음) — 이 훅은 "설치한 사람"에게만
-# 적용된다는 한계가 있다. 여러 명이 기여하게 되면 GitHub Actions로 같은
-# 검사를 push/PR에도 걸어 우회를 막는 걸 고려할 것.
+# 설치하면 커밋할 파일 중 아래 경로에 해당하는 것만 검사한다.
+# PR 검사는 .github/workflows/ci-*.yml에서 서비스별로 실행한다.
 
 repos:
   - repo: local

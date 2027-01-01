@@ -73,7 +73,7 @@ export interface FormatCard {
 }
 const FORMATS: Record<0 | 1 | 2 | 3, { label: string; base: string }> = {
   0: { label: '읽기', base: '차분히 읽는 레터' },
-  1: { label: '웹툰', base: '컷으로 쉽게 보는 웹툰' },
+  1: { label: '카드·웹툰', base: '한 장 요약과 웹툰' },
   2: { label: '듣기', base: '귀로 듣는 오늘의 기사' },
   3: { label: '영상', base: '한눈에 보는 영상' },
 };
@@ -87,7 +87,7 @@ const ORDER: Record<Moment, Array<0 | 1 | 2 | 3>> = {
 };
 const HINT: Record<Moment, Partial<Record<0 | 1 | 2 | 3, string>>> = {
   commute: { 2: '이동 중엔 귀로 듣기' },
-  lunch: { 1: '점심엔 한 컷씩 가볍게' },
+  lunch: { 1: '점심엔 그림으로 가볍게' },
   evening: { 0: '퇴근 후엔 차분히 읽기' },
   night: { 2: '자기 전엔 소리로 정리' },
   weekend: { 0: '주말엔 깊이 있게' },

@@ -31,3 +31,9 @@ tmp
 **/.env.*
 !**/.env.example
 .kiro
+
+# 웹 이미지는 루트 매니페스트, packages, service/frontend만 사용한다.
+apps
+output
+timemachine-data
+**/*.tsbuildinfo

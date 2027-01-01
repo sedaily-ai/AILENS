@@ -17,6 +17,8 @@ on:
     branches: [main]
     paths:
       - "admin/frontend/**"
+      - "!admin/frontend/*.md"
+      - "!admin/frontend/tests/**"
       - ".github/workflows/deploy-admin-frontend.yml"
   workflow_dispatch:
 
@@ -46,7 +48,7 @@ jobs:
           cache-dependency-path: admin/frontend/package-lock.json
 
       - name: Install
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Lint (실패하면 배포하지 않음)
         run: npm run lint

@@ -40,3 +40,22 @@ export function relativeTime(iso?: string | null, fallbackDate?: string | null, 
   }
   return dateLabel(iso ?? fallbackDate);
 }
+
+export function mediaClock(seconds: number): string {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+}
+
+// API 채널 이름은 웹툰으로 유지한다. 상세에서 실제 이미지 수로 형식을 구분한다.
+export function visualFormat(count: number) {
+  if (count === 1) return { name: '카드뉴스', amount: '1장' };
+  if (count > 1) return { name: '웹툰', amount: count + '컷' };
+  return { name: '카드·웹툰', amount: '준비 중' };
+}
+
+/** 트랙 정보가 늦게 오는 동안에는 기존 가로형 플레이어 크기를 유지한다. */
+export function videoRatio(size?: { width: number; height: number } | null): number {
+  if (!size || size.width <= 0 || size.height <= 0) return 16 / 9;
+  const ratio = size.width / size.height;
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9;
+}

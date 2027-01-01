@@ -11,7 +11,7 @@ import { pickPaperSection } from '../home/model';
 import { markOnboardingCompleted, saveFormat } from './prefs';
 
 const BLUE = '#5b8def';
-const FORMAT_SHORT = ['레터', '웹툰', '팟캐스트', '영상'];
+const FORMAT_SHORT = ['레터', '카드·웹툰', '팟캐스트', '영상'];
 
 /**
  * 시작하기 — 질문 2개 + 결과(웹 /start 대응). 1) 뉴스를 주로 언제 보는지 2) 그때 무엇이 먼저 보이는지 → 내 유형과 추천 형식,

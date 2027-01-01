@@ -1,6 +1,5 @@
 'use client';
 
-import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
 import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 import { LensPreviewSection } from "./sections/LensPreviewSection";
@@ -20,8 +19,6 @@ import { RecoverHomeFeed } from "./RecoverHomeFeed";
 
 interface Props {
   living?: unknown;
-  selectedGroup: MbtiGroupId;
-  onMbtiChange?: (group: MbtiGroupId) => void;
   // 빌드타임(app/page.tsx) 서버 프리페치 값을 각 섹션에 하향 전달한다. 없으면 각 섹션이 클라이언트에서 로드한다.
   initialLensPosts?: CmsLens[];
   // "최신 뉴스" 그리드와 카테고리 레일이 공유하는 letters 원본. 한 번만 fetch해 최신순 슬라이스와 카테고리별 필터에 함께 사용한다(app/page.tsx 참조).

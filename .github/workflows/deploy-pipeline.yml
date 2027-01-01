@@ -11,7 +11,7 @@
 # - Actions 화면의 Run workflow 버튼으로 수동 배포(다시 배포할 때)
 #
 # 안전장치: 브랜치 보호 규칙이 없어 검사에 실패한 PR 도 병합될 수 있다.
-# 그래서 배포 직전에 ci-pipeline.yml 과 같은 검사(test 잡)를 다시 돌리고, 통과해야만 배포한다.
+# 배포 직전에 공용 이미지 대상 테스트를 다시 실행한다. 별도 배포하는 이슈레터 테스트는 PR에서만 실행한다.
 name: Deploy pipeline
 
 on:
@@ -20,6 +20,8 @@ on:
     paths:
       - "pipelines/**"
       - "!pipelines/issueletter_auto/**"
+      - "!pipelines/**/README.md"
+      - "!pipelines/**/test_*.py"
       - ".github/workflows/deploy-pipeline.yml"
   workflow_dispatch:
 
@@ -32,45 +34,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ── 1. 검사: ci-pipeline.yml 과 같은 단계. 실패하면 deploy 는 시작하지 않는다 ──
+  # 공용 검사 실패 시 deploy는 시작하지 않는다.
   test:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install (Dockerfile 과 같은 requirements)
-        working-directory: pipelines
-        run: |
-          pip install \
-            -r letters/requirements.txt \
-            -r podcast/requirements.txt \
-            -r webtoon/requirements.txt \
-            -r discovery/requirements.txt \
-            -r frontpage_auto/requirements.txt \
-            -r mustknow_auto/requirements.txt \
-            pytest
-
-      - name: Test common
-        working-directory: pipelines/common
-        run: python -m pytest -q
-      - name: Test video
-        if: success() || failure()
-        working-directory: pipelines/video
-        run: python -m pytest -q
-      - name: Test webtoon
-        if: success() || failure()
-        working-directory: pipelines/webtoon
-        run: python -m pytest -q
-      - name: Test mustknow_auto
-        if: success() || failure()
-        working-directory: pipelines/mustknow_auto
-        run: python -m pytest -q
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-pipeline.yml
 
   # ── 2. 배포: 검사가 통과해야만 ──
   deploy:

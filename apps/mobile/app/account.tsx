@@ -14,7 +14,7 @@ const SITE = 'https://ailens.sedaily.ai';
 // 온보딩에서 고른 선호 형식(레터 0·웹툰 1·팟캐스트 2·영상 3). 형식마다 앱 전체에서 같은 색을 쓴다(theme.formatColors).
 const FORMATS = [
   { label: '읽기', desc: '글로 차분히 읽는 걸 좋아해요', icon: BookOpenText, tone: formatColors.letter },
-  { label: '웹툰', desc: '만화로 쉽게 이해하는 걸 좋아해요', icon: ImageSquare, tone: formatColors.webtoon },
+  { label: '카드·웹툰', desc: '카드뉴스와 웹툰으로 보는 걸 좋아해요', icon: ImageSquare, tone: formatColors.webtoon },
   { label: '듣기', desc: '이동 중에 귀로 듣는 걸 좋아해요', icon: Headphones, tone: formatColors.podcast },
   { label: '영상', desc: '영상으로 한눈에 보는 걸 좋아해요', icon: VideoCamera, tone: formatColors.video },
 ];
@@ -88,7 +88,7 @@ export default function AccountScreen() {
           <View style={styles.wayText}>
             <Text style={styles.wayLabel}>내 읽기 방식</Text>
             <Text style={styles.wayTitle}>{pref ? pref.label : '나에게 맞는 방식 찾기'}</Text>
-            <Text style={styles.wayDesc}>{pref ? pref.desc : '질문 2개로 읽기·웹툰·듣기·영상 중 골라 드려요'}</Text>
+            <Text style={styles.wayDesc}>{pref ? pref.desc : '질문 2개로 읽기·카드·웹툰·듣기·영상 중 골라 드려요'}</Text>
           </View>
           <CaretRight size={18} color="#9aa3b2" weight="bold" />
         </Pressable>

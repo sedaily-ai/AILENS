@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
 import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
 
@@ -22,17 +21,12 @@ const HomeIntro = dynamic(() => import("./HomeIntro").then((m) => m.HomeIntro));
 
 interface Props {
   living?: unknown;
-  selectedGroup: MbtiGroupId;
-  onChangeGroup?: () => void;
-  onSwitchToStory?: () => void;
-  onMbtiChange?: (group: MbtiGroupId) => void;
   // 빌드타임(app/page.tsx) 서버 프리페치 값. NewsFeedTab까지 그대로 하향 전달한다.
   initialLensPosts?: CmsLens[];
   initialArchiveItems?: ArchiveItem[];
   /** 지면 안 '20년 전 오늘' 카드 두 장. */
   dayCards?: DayCards;
   restDay?: RestDay | null;
-  /** 서버가 화면을 만든 날(KST). */
   /** 기사 카드 오른쪽 '최신 글' 목록. */
   latest?: LatestItem[];
   /** 에디터 톡 카드의 문장. */
@@ -40,8 +34,6 @@ interface Props {
 }
 
 export function FeedPage({
-  selectedGroup,
-  onMbtiChange,
   living,
   initialLensPosts,
   initialArchiveItems,
@@ -105,8 +97,6 @@ export function FeedPage({
             topBanner={preview}
             editorPicks={editorPicks}
             banners={<><SeoulBanner /><NewsTasteBanner top={pickSection(initialLensPosts ?? [], 0)[0] ?? null} /></>}
-            selectedGroup={selectedGroup}
-            onMbtiChange={onMbtiChange}
             initialLensPosts={initialLensPosts}
             initialArchiveItems={initialArchiveItems}
             dayCards={dayCards}

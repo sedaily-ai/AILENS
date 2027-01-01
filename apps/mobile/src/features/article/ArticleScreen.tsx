@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { categoryForDataLabel, displayCategoryLabel, displayHeadline, letterChapters, lensPath, readMinutes } from '@ailens/domain';
 import type { LensItem, LensPost } from '@ailens/api-client';
 import { AsyncView } from '../../components/AsyncView';
-import { kstDateTime } from '../../lib/format';
+import { kstDateTime, visualFormat } from '../../lib/format';
 import { colors } from '../../theme';
 import { FONT_SCALES, useFontScale } from './FontScale';
 import { FormatPanel, FORMATS } from './FormatPanels';
@@ -155,7 +155,10 @@ function LensArticle({ lens, scale, onSaveText, formatParam, onToc }: { lens: Le
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lens.id, formatParam]);
   const current = tabs[Math.min(active, tabs.length - 1)];
-  const picker: PickerTab[] = tabs.map((t) => ({ key: t.key, name: t.name, icon: t.icon, amount: formatAmount(t.key, t.item!) }));
+  const picker: PickerTab[] = tabs.map(({ key, name, icon, item }) => {
+    if (key === 'webtoon') return { key, icon, ...visualFormat(item?.images?.length ?? 0) };
+    return { key, icon, name, amount: formatAmount(key, item!) };
+  });
 
   return (
     <View>
@@ -183,13 +186,12 @@ function LensArticle({ lens, scale, onSaveText, formatParam, onToc }: { lens: Le
   );
 }
 
-/** 형식 선택기의 분량 표기 — 웹 formatAmount: 레터 약 N분 / 웹툰 N컷 / 팟캐스트·영상은 길이를 파일에서 읽어야 해서 로딩 전에는 "음성"·"영상", 없으면 "준비 중". */
-function formatAmount(key: PickerTab['key'], item: LensItem): string {
+/** 형식 선택기의 분량 표기 — 웹 formatAmount: 레터 약 N분 / 팟캐스트·영상은 길이를 파일에서 읽어야 해서 로딩 전에는 "음성"·"영상", 없으면 "준비 중". */
+function formatAmount(key: Exclude<PickerTab['key'], 'webtoon'>, item: LensItem): string {
   if (key === 'letter') {
     const chars = (item.paragraphs?.length ? item.paragraphs : item.bullets).join('').length;
     return chars > 0 ? `약 ${readMinutes(chars)}분` : '준비 중';
   }
-  if (key === 'webtoon') return item.images?.length ? `${item.images.length}컷` : '준비 중';
   if (key === 'podcast') return item.media_url ? '음성' : '준비 중';
   return item.video_url ? '영상' : '준비 중';
 }

@@ -7,6 +7,7 @@ import type { PromptHistoryEntry, ChatThreadMessage } from "@/lib/types";
 import { LatestPublishedContentLink } from "./LatestPublishedContentLink";
 import { PromptVersionReference, type PromptVersionReferenceHandle } from "./PromptVersionReference";
 import { StepTabs } from "./StepTabs";
+import { usePanelLayout } from "./usePanelLayout";
 import { ChatThreadSidebar } from "./ChatThreadSidebar";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { ActivationHistoryButton } from "./ActivationHistory";
@@ -122,73 +123,16 @@ export function PromptTextLab({
   // 프로덕션 모델이 같아서 안 드러났다. 사용자가 드롭다운에서 직접
   // 고를 때만 그 값을 보낸다.
   const [textModel, setTextModel] = useState<string>("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  // 2026-09-24, 사용자 요청 — "웹툰쪽처럼.. 사이드를 끌고 당길 수 있도록":
-  // 우측 패널 폭 드래그 조절. 2026-09-25 — 팟캐스트/영상 가운데 칸(음성
-  // 생성/미리듣기)과 우측 "설정" 칼럼을 하나로 합쳤다(사용자 지적:
-  // "중간 섹션이랑.. 우측 사이드 섹션.. 통합하면 어떨까.. 공통된
-  // 기능들이잖아요?" — PromptChatLab.tsx와 동일 결정·동일 구조, 그
-  // 파일 주석 참고) — 폭 state도 하나로 합쳤다(이전 mediaPanelWidth+
-  // settingsPanelWidth 두 개 드래그 핸들 → 하나).
-  const [settingsPanelWidth, setSettingsPanelWidth] = useState(640);
-  const handleSettingsPanelResizeStart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = settingsPanelWidth;
-    const onMove = (moveEvent: MouseEvent) => {
-      const delta = startX - moveEvent.clientX;
-      const next = Math.min(900, Math.max(320, startWidth + delta));
-      setSettingsPanelWidth(next);
-    };
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
-  // 2026-09-26, 사용자 요청 — "프로덕션 부분은.. 고정하고 싶네요...
-  // 위아래로 잡아당기고 끌 수 있도록": 프로덕션 카드가 스크롤에 고정된
-  // 채로 펼쳐지면 테스트 카드들을 가려서, 기본은 접힌 채로 시작하되
-  // (그 아래 CollapsibleSection defaultOpen 제거) 펼쳤을 때도 사용자가
-  // 직접 높이를 줄일 수 있게 세로 드래그 핸들을 하나 더 둔다 — 위
-  // settingsPanelWidth 드래그와 동일 패턴(가로→세로만 다름).
-  const [productionHeight, setProductionHeight] = useState(360);
-  // 2026-09-27 — PromptChatLab.tsx와 동일 요청 대응("테스트 추가" 띠
-  // sticky 고정 + <details> toggle 강제 재측정 이중 방어), 그 파일 주석
-  // 참고.
-  const productionCardRef = useRef<HTMLDivElement>(null);
-  const [productionCardHeight, setProductionCardHeight] = useState(0);
-  useEffect(() => {
-    const el = productionCardRef.current;
-    if (!el) return;
-    const measure = () => setProductionCardHeight(el.getBoundingClientRect().height);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    const detailsEls = Array.from(el.querySelectorAll("details"));
-    detailsEls.forEach((d) => d.addEventListener("toggle", measure));
-    return () => {
-      observer.disconnect();
-      detailsEls.forEach((d) => d.removeEventListener("toggle", measure));
-    };
-  }, []);
-  const handleProductionResizeStart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const startY = e.clientY;
-    const startHeight = productionHeight;
-    const onMove = (moveEvent: MouseEvent) => {
-      const delta = moveEvent.clientY - startY;
-      const next = Math.min(720, Math.max(120, startHeight + delta));
-      setProductionHeight(next);
-    };
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
+  const {
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    settingsPanelWidth,
+    handleSettingsPanelResizeStart,
+    productionHeight,
+    productionCardRef,
+    productionCardHeight,
+    handleProductionResizeStart,
+  } = usePanelLayout();
   // 2026-09-26(후속×3), 사용자 요청(PromptChatLab.tsx와 동일) — "프로덕션
   // 부분 카드도.. 테스트 카드랑 동일한 구조가 되도록": PromptSectionsPanel
   // (별도 prompt_lab_docs 저장소, VersionSwitcher 드롭다운)을 걷어내고

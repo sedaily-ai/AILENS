@@ -10,11 +10,15 @@ import { formatCards, momentOf, type SituationKey } from '../editorVoice';
  * 같은 소식을 4가지 형식(읽기·웹툰·듣기·영상)으로 볼 수 있다는 서비스의 약속을 홈에서 한 번 보여 준다.
  */
 const ICON = { 0: BookOpenText, 1: ImageSquare, 2: Headphones, 3: VideoCamera } as const;
-const ROUTE: Record<0 | 1 | 2 | 3, Href> = { 0: '/letter', 1: '/webtoon', 2: '/listen', 3: '/video' };
+const ROUTE: Record<0 | 1 | 3, Href> = { 0: '/letter', 1: '/webtoon', 3: '/video' };
 
-export function FormatCarousel({ situation }: { situation: SituationKey | null }) {
+export function FormatCarousel({ situation, podcastId }: { podcastId?: string; situation: SituationKey | null }) {
   const router = useRouter();
-  const cards = formatCards(momentOf(new Date(), situation));
+  const cards = formatCards(momentOf(new Date(), situation)).filter(c => c.index !== 2 || podcastId);
+  const open = (index: 0 | 1 | 2 | 3) => {
+    if (index !== 2) router.push(ROUTE[index]);
+    else if (podcastId) router.push({ pathname: '/article/[slug]', params: { slug: podcastId, format: '2' } });
+  };
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={styles.scroll}>
@@ -22,7 +26,7 @@ export function FormatCarousel({ situation }: { situation: SituationKey | null }
           const Icon = ICON[c.index];
           const first = i === 0;
           return (
-            <Pressable key={c.index} onPress={() => router.push(ROUTE[c.index])} style={({ pressed }) => [styles.card, first && styles.first, pressed && { opacity: 0.88 }]} accessibilityRole="link" accessibilityLabel={`${c.label}, ${c.line}`}>
+            <Pressable key={c.index} onPress={() => open(c.index)} style={({ pressed }) => [styles.card, first && styles.first, pressed && { opacity: 0.88 }]} accessibilityRole="link" accessibilityLabel={`${c.label}, ${c.line}`}>
               <View style={[styles.icon, first && styles.iconFirst]}>
                 <Icon size={22} color={first ? '#fff' : colors.textSub} weight={first ? 'fill' : 'regular'} />
               </View>

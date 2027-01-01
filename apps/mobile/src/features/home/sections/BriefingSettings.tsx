@@ -15,7 +15,7 @@ import { formatCards, momentOf, openingLine, voiceOf } from '../editorVoice';
 const SITUATIONS: { key: Situation | null; label: string; hint: string; Icon: typeof Bus | null }[] = [
   { key: null, label: '지금 시각에 맞춰요', hint: '자동', Icon: null },
   { key: 'commute', label: '출근길', hint: '귀로 듣기', Icon: Bus },
-  { key: 'lunch', label: '점심시간', hint: '웹툰으로 가볍게', Icon: ForkKnife },
+  { key: 'lunch', label: '점심시간', hint: '카드뉴스와 웹툰으로 가볍게', Icon: ForkKnife },
   { key: 'evening', label: '퇴근 후', hint: '차분히 읽기', Icon: Coffee },
   { key: 'night', label: '잠들기 전', hint: '소리로 정리', Icon: Moon },
 ];

@@ -1,3 +1,4 @@
+import { mediaClock } from '../../../lib/format';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Text } from '../../../ui/Text';
@@ -9,8 +10,6 @@ import { colors } from '../../../theme';
  * 에디터 자기소개 음성(6~12초 mp3). 막대 전체가 재생·멈춤 버튼이고, 진행 막대와 시간은 보기용이다(웹 EditorVoiceBar 와 같은 구성).
  * 뉴스 오디오가 재생 중이면 소개를 시작하기 전에 멈춰 소리가 겹치지 않게 하고, 에디터를 바꾸거나 화면을 벗어나면 소개는 멈춘다.
  */
-const clock = (s: number) => `0:${String(Math.max(0, Math.round(s))).padStart(2, '0')}`;
-
 export function EditorVoice({ src, name, tint, compact }: { src: string; name: string; tint: { bg: string; fg: string }; compact?: boolean }) {
   const news = usePlayer();
   const player = useAudioPlayer({ uri: src });
@@ -34,7 +33,7 @@ export function EditorVoice({ src, name, tint, compact }: { src: string; name: s
     return (
       <Pressable style={({ pressed }) => [styles.mini, { backgroundColor: tint.bg }, pressed && { opacity: 0.85 }]} onPress={toggle} accessibilityRole="button" accessibilityLabel={`${name} 자기소개 ${status.playing ? '멈추기' : '듣기'}`}>
         {status.playing ? <Pause size={14} color={tint.fg} weight="fill" /> : <Play size={14} color={tint.fg} weight="fill" />}
-        <Text style={[styles.miniText, { color: tint.fg }]}>{status.playing ? `듣는 중 ${clock(status.currentTime)}` : `자기소개 듣기 ${status.duration > 0 ? clock(status.duration) : ''}`.trim()}</Text>
+        <Text style={[styles.miniText, { color: tint.fg }]}>{status.playing ? `듣는 중 ${mediaClock(status.currentTime)}` : `자기소개 듣기 ${status.duration > 0 ? mediaClock(status.duration) : ''}`.trim()}</Text>
       </Pressable>
     );
   }
@@ -49,7 +48,7 @@ export function EditorVoice({ src, name, tint, compact }: { src: string; name: s
           <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: tint.fg }]} />
         </View>
       </View>
-      <Text style={styles.time}>{started ? clock(status.currentTime) : status.duration > 0 ? clock(status.duration) : ''}</Text>
+      <Text style={styles.time}>{started ? mediaClock(status.currentTime) : status.duration > 0 ? mediaClock(status.duration) : ''}</Text>
     </Pressable>
   );
 }

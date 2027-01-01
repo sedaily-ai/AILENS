@@ -30,3 +30,13 @@ test('신문이 안 나오는 날에는 마지막 지면 날짜가 그대로 남
 test('새 지면이 올라오면 날짜도 함께 바뀐다', () => {
   expect(dateOn([...issue('2027-01-02'), ...old], '2027-01-02T07:10')).toBe('2027년 1월 2일 토요일 지면');
 });
+
+test('지난 지면의 날짜 선택기를 유지하고 홈 전용 이동 버튼은 만들지 않는다', () => {
+  const html = renderToStaticMarkup(createElement(LensPreviewSection, {
+    initialItems: old, variant: 'archive', headerAction: createElement('button', null, '날짜 고르기'),
+  }));
+  expect(html).toContain('날짜 고르기');
+  expect(html).toContain('지난 지면');
+  expect(html).toContain('sp-lead-h');
+  expect(html).not.toContain('이전 지면 보기');
+});

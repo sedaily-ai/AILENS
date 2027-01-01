@@ -21,7 +21,7 @@ export interface LensPostLike {
 export interface FollowUp {
   index: number;
   label: string;
-  /** "웹툰으로 볼까요?" 같은 칩 문구. */
+  /** "그림으로 볼까요?" 같은 칩 문구. */
   text: string;
 }
 
@@ -56,7 +56,7 @@ export function asQuestion(text: string): string {
 }
 
 const FOLLOW: Array<{ label: string; index: number; text: string }> = [
-  { label: '웹툰', index: 1, text: '웹툰으로 볼까요?' },
+  { label: '웹툰', index: 1, text: '그림으로 볼까요?' },
   { label: '팟캐스트', index: 2, text: '귀로 들어 볼까요?' },
   { label: '영상', index: 3, text: '영상으로 볼까요?' },
 ];

@@ -21,6 +21,9 @@ on:
       - "pipelines/discovery/**"
       - "pipelines/video/**"
       - "pipelines/webtoon/**"
+      # 관리 API 번들은 지정된 실행 모듈과 자산만 복사한다. 발행 테스트는 CI pipeline에서 검사한다.
+      - "!pipelines/**/README.md"
+      - "!pipelines/**/test_*.py"
       - ".github/workflows/deploy-admin-api.yml"
   workflow_dispatch:
 

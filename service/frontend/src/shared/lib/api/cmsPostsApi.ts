@@ -145,14 +145,9 @@ export function toLensPreviewSummaries(lenses: CmsLens[]): CmsLens[] {
   }));
 }
 
-// limit 파라미터화: 기본 1000(전체 목록: sitemap·카테고리·/lens 목록). 홈 미리보기·사이드바처럼 최신 몇 건만 쓰는 호출부는
-// 작은 값을 넘긴다. 전체 목록 응답(~3MB)은 Next 데이터 캐시 한도(2MB)를 넘어 캐시되지 않기 때문이다. 캐시 키·URL이 limit별로 갈린다.
-// 큰 목록(limit≥200, 1,000건이면 ~3MB)은 Next 데이터 캐시에 들어가지 않아 기사 첫 렌더·RSS·뉴스 사이트맵·사이트맵·분류 목록이 렌더마다 오리진에서 다시 받았다.
-// 봇이 서로 다른 글을 훑으면 오리진 응답이 폭주하므로, 서버(SSR) 프로세스 메모리에 5분 보관한다. 갱신이 실패하면 오래된 값을 대신 돌려준다(빈 목록보다 낫다).
-// 보관본이 있으면 오래됐어도 바로 돌려주고, 오래된 경우엔 뒤에서 새로 받아 바꿔 둔다(stale-while-revalidate).
-// 보관본이 아예 없을 때(서버 시작 직후)만 기다린다. 예전에는 webhook이 보관본을 비워, 발행 직후 첫 기사 렌더가
-// 1,000건(~2.9MB)을 다시 받느라 첫 바이트가 1~2초로 늘었다(2026-10-28 실측). 지금은 webhook이 "오래됨" 표시만 하고
-// (markLensListMemoStale) 다음 요청이 옛 목록으로 즉시 그린 뒤 새 목록으로 바꾼다 — 하단 추천·이전/다음만 몇 초 늦게 반영된다.
+// 서버의 큰 목록은 Next 태그 캐시에 압축 상태로, 프로세스 메모리에 펼친 상태로 보관한다.
+// 발행 웹훅은 메모리의 보관본을 지우지 않고 오래됨으로 표시한다. 첫 방문만 응답을 기다리고
+// 이후에는 갱신 중이거나 API가 실패해도 이전 목록을 계속 보여 준다.
 const BIG_LIST_MIN = 200;
 const lensListMemo = new Map<number, { at: number; posts: CmsLens[] }>();
 /** 상세 렌더 시간 로그용 — 지금 보관본 상태(없음·신선·오래됨). */
@@ -195,20 +190,25 @@ export async function fetchLensPosts(limit: number = 1000): Promise<CmsLens[]> {
 
 async function fetchLensPostsFromApi(limit: number): Promise<CmsLens[]> {
   return cached(`lens:${limit}`, async () => {
-    // limit=1000: 목록(다건) 응답은 백엔드가 축약판(label/question/bullets만)을 돌려주므로(cms_posts_shaping.py의
-    // shape_lens_summary) 상한을 올려도 Lambda 동기 응답 한도(6MB)를 넘지 않는다. webtoon/video와 동일하다.
     const url = `${CMS_API_URL}/api/v2/posts?channel=lens&limit=${limit}`;
+    const packed = typeof window === 'undefined' && limit >= BIG_LIST_MIN;
     // 이 fetch가 간헐적으로 실패해 빈 배열이 조용히 반환되면 홈 히어로가 통째로 사라진다.
     // 재시도 1회와 실패 로그로 일시적 실패의 영향을 줄이고 원인을 CloudWatch에서 추적할 수 있게 한다.
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const res = await fetch(url, cacheOpts('posts:lens'));
+        // 구버전 CMS는 옵션을 무시하고 JSON을 반환한다. 압축 응답이 손상돼도 원래 경로로 한 번 재시도한다.
+        const target = packed && attempt === 1 ? `${url}&packed=gzip` : url;
+        const res = await fetch(target, cacheOpts('posts:lens'));
         if (!res.ok) {
           console.error(`fetchLensPosts: HTTP ${res.status} (attempt ${attempt}/2)`);
           continue;
         }
-        const data = (await res.json()) as { posts?: CmsLens[] };
-        return plainMarks(data.posts ?? []);
+        const response = res.headers.get('content-type')?.split(';')[0] === 'application/gzip' && res.body
+          ? new Response(res.body.pipeThrough(new DecompressionStream('gzip')))
+          : res;
+        const data = (await response.json()) as { posts?: CmsLens[] };
+        if (!Array.isArray(data.posts)) throw new Error('Invalid CMS lens list');
+        return plainMarks(data.posts);
       } catch (e) {
         console.error(`fetchLensPosts: fetch threw (attempt ${attempt}/2):`, e);
       }
@@ -331,7 +331,17 @@ async function memoAll<T extends { id: string; date: string }>(key: 'lens' | 'vi
 }
 
 export async function fetchAllLensPosts(): Promise<CmsLens[]> {
-  return memoAll('lens', async () => extendBeyondCap('lens', await fetchLensPosts(1000)));
+  return memoAll('lens', async () => {
+    // 전체 목록 자체가 이전 결과를 제공한다. 갱신 작업까지 오래된 최신 목록을 쓰면
+    // 웹훅 직전의 사이트맵이 다시 5분 동안 신선한 것으로 기록된다.
+    const latest = typeof window === 'undefined' && lensListMemoState() === 'stale'
+      ? await refreshLensListMemo(1000)
+      : await fetchLensPosts(1000);
+    // 최신 목록 조회 실패 시 refreshLensListMemo는 이전 데이터를 반환한다.
+    // 전체 보관본이 있으면 만료 시각도 유지해 다음 요청에서 재시도한다.
+    if (typeof window === 'undefined' && lensListMemoState() === 'stale' && allMemo.has('lens')) return [];
+    return extendBeyondCap('lens', latest);
+  });
 }
 export async function fetchAllVideos(): Promise<CmsVideo[]> {
   return memoAll('video', async () => extendBeyondCap('video', await fetchVideos()));

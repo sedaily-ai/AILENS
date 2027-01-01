@@ -14,9 +14,6 @@ import type { LatestItem } from "@/features/news-feed";
 import { buildLatestItems } from "./(content)/lens/lensListShared";
 import { homeDayCards } from "@/widgets/TimemachinePage/journey/archiveSource";
 
-// 홈은 항상 메인 피드를 보여 준다. FeedPage는 selectedGroup: MbtiGroupId를 필수 prop으로 받지만 내부적으로 거의 쓰지 않으므로 고정 상수만 넘긴다.
-const DEFAULT_GROUP = "SF";
-
 interface HomeContentProps {
   living?: unknown;
   initialLensPosts: CmsLens[];
@@ -39,7 +36,6 @@ function HomeContent({
   return (
     <FeedPage
       living={living}
-      selectedGroup={DEFAULT_GROUP}
       initialLensPosts={initialLensPosts}
       initialArchiveItems={initialArchiveItems}
       dayCards={dayCards}

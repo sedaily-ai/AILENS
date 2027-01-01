@@ -9,6 +9,7 @@ Lambda 버전과의 차이는 순수 인프라 계층뿐(커넥션 풀 재사용
 """
 from __future__ import annotations
 
+import gzip
 import json
 import threading
 import time
@@ -92,11 +93,15 @@ def list_posts(
     channel: str = Query(default="letters"),
     date: Optional[str] = Query(default=None),
     limit: int = Query(default=20),
+    packed: Optional[str] = None,
 ):
     if channel not in _VALID_CHANNELS:
         raise HTTPException(status_code=400, detail=f"invalid channel: {channel}")
     limit = max(1, min(limit, 1000))
-    key = (channel, date, limit)
+    # Next.js는 HTTP Content-Encoding을 해제한 본문을 캐시에 넣는다.
+    # 서버가 요청한 경우에만 gzip 파일로 응답해 캐시에도 압축된 바이트가 남게 한다.
+    as_gzip = packed == "gzip" and channel == "lens" and date is None and limit >= 200
+    key = (channel, date, limit, as_gzip)
     body = _list_cache_get(key)
     if body is None:
         # 같은 키가 동시에 만료돼도 쿼리는 한 번만 돈다(나머지는 앞선 요청이 채울 때까지 기다렸다 캐시를 읽는다).
@@ -112,8 +117,11 @@ def list_posts(
                     "posts": [_LIST_SHAPERS[channel](r) for r in rows],
                 }
                 body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8")
+                if as_gzip:
+                    body = gzip.compress(body, compresslevel=1, mtime=0)
                 _list_cache_put(key, body)
-    return Response(content=body, media_type="application/json", headers={"Cache-Control": _CACHE_CONTROL})
+    media_type = "application/gzip" if as_gzip else "application/json"
+    return Response(content=body, media_type=media_type, headers={"Cache-Control": _CACHE_CONTROL})
 
 
 def _list_cache_get(key: tuple) -> Optional[bytes]:

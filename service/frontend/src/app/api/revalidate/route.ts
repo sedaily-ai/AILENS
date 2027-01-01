@@ -14,8 +14,7 @@ import { pingIndexNow } from '@/shared/lib/seo/indexNow';
 //
 // payload에 변경된 채널 정보가 없어(admin/backend/shared/notify.py가 빈 바디 `{}`로 호출) posts 관련 채널 태그를 전부 무효화한다.
 // 무효화 대상을 넓게 잡아 몇 건 더 다시 가져오는 비용은 무시할 수준이고, 채널을 골라 무효화하다 하나를 빠뜨리는 쪽이 더 위험하다.
-// 'posts:home_player'는 /listen 목록·상세가 SSR 캐시(force-cache + tags)를 쓰므로 포함한다(homePlayerApi.ts ssrCacheOpts 참조). 빠지면 admin 발행이 5분 안전망 TTL까지 지연된다.
-const CONTENT_TAGS = ['posts:letters', 'posts:paper', 'posts:feed', 'posts:trend_card', 'posts:webtoon', 'posts:video', 'posts:lens', 'posts:home_player'];
+const CONTENT_TAGS = ['posts:letters', 'posts:paper', 'posts:feed', 'posts:trend_card', 'posts:webtoon', 'posts:video', 'posts:lens'];
 
 function isAuthorized(request: Request): boolean {
   const provided = request.headers.get('x-revalidate-secret') ?? '';

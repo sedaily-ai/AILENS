@@ -135,3 +135,38 @@ def test_category_page_parameters_and_public_cache(monkeypatch):
         client.get(url, params={"slug": "finance", "start": "2026-12-01", "end": "2026-12-22"})
     assert load.call_count == 4
     load.assert_called_with("금융", None, date(2026, 12, 1), date(2026, 12, 22), 1, 20)
+
+
+def test_lens_packed_list_keeps_all_fields_and_separates_cache(monkeypatch):
+    import gzip
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(main, "_list_cache", {})
+    rows = [{"id": str(i), "lenses": [{"bullets": ["기사 요약"], "keywords": ["금리"]}]} for i in range(1000)]
+    load = MagicMock(return_value=rows)
+    monkeypatch.setattr(main.posts_client, "list_published_posts", load)
+    monkeypatch.setitem(main._LIST_SHAPERS, "lens", lambda row: row)
+    client = TestClient(main.app)
+    url = "/api/v2/posts?channel=lens&limit=1000"
+    for _ in range(2):
+        packed = client.get(url + "&packed=gzip")
+        plain = client.get(url)
+        assert packed.headers["content-type"] == "application/gzip"
+        assert "content-encoding" not in packed.headers
+        assert packed.headers["cache-control"] == "no-store"
+        assert plain.headers["content-type"] == "application/json"
+        assert gzip.decompress(packed.content) == plain.content
+        assert plain.json()["posts"] == rows
+    assert load.call_count == 2
+
+
+def test_packed_option_only_applies_to_large_undated_lens_lists(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(main, "_list_cache", {})
+    monkeypatch.setattr(main.posts_client, "list_published_posts", MagicMock(return_value=[]))
+    client = TestClient(main.app)
+    for query in ["channel=video&limit=1000", "channel=lens&limit=199", "channel=lens&limit=1000&date=2027-01-01"]:
+        response = client.get("/api/v2/posts?packed=gzip&" + query)
+        assert response.headers["content-type"] == "application/json"
+        assert response.json()["posts"] == []

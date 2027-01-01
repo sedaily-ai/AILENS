@@ -7,7 +7,7 @@ import { getPost, type WebtoonPost } from '@ailens/api-client';
 import { displayHeadline } from '@ailens/domain';
 import { AsyncView } from '../../src/components/AsyncView';
 import { WebtoonCuts } from '../../src/components/WebtoonCuts';
-import { kstDateTime } from '../../src/lib/format';
+import { kstDateTime, visualFormat } from '../../src/lib/format';
 import { useAsync } from '../../src/lib/useAsync';
 import { colors } from '../../src/theme';
 
@@ -20,7 +20,7 @@ export default function WebtoonView() {
   }, [state.status]);
   return (
     <View style={styles.root}>
-      <Stack.Screen options={{ headerShown: true, title: '웹툰' }} />
+      <Stack.Screen options={{ headerShown: true, title: visualFormat(state.status === 'ready' ? state.data.panels?.length ?? 0 : 0).name }} />
       <AsyncView state={state} onRetry={reload}>
         {(post) => (
           <ScrollView contentContainerStyle={styles.content}>

@@ -13,7 +13,9 @@ import { ChatThreadSidebar } from "./ChatThreadSidebar";
 import { TEXT_MODELS, DEFAULT_TEXT_MODEL } from "./textModels";
 import { useChatLabThread } from "./useChatLabThread";
 import { useCurrentModelLabel } from "./useCurrentModel";
-import { WebtoonCutGenerator, WebtoonProductionCutGrid } from "../WebtoonCutGenerator/WebtoonCutGenerator";
+import type { RestoredImages } from "../WebtoonCutGenerator/cutSlots";
+import { WebtoonCutGenerator } from "../WebtoonCutGenerator/WebtoonCutGenerator";
+import { WebtoonProductionCutGrid } from "../WebtoonCutGenerator/WebtoonProductionCutGrid";
 import { LatestPublishedContentLink } from "./LatestPublishedContentLink";
 import { CustomSelect } from "@/components/CustomSelect";
 
@@ -184,7 +186,7 @@ export function PromptChatLab({
   // 바깥 키로 한 겹 더 둔다. 구버전(testId 없이 저장된) 메시지는 "legacy"
   // 키 하나로 묶는다 — 그 글자 자체는 의미 없고, 그냥 restoredImages의
   // Object.entries() 순서상 첫 번째 테스트로 복원되기만 하면 된다.
-  const [restoredCutImages, setRestoredCutImages] = useState<Record<string, Record<number, { imageUrl: string; model?: string; caption?: string; textCaption?: boolean }>>>({});
+  const [restoredCutImages, setRestoredCutImages] = useState<RestoredImages>({});
   const {
     sidebarCollapsed,
     setSidebarCollapsed,
@@ -421,7 +423,7 @@ export function PromptChatLab({
           : null
       );
       setRestoredCutImages(
-        detail.messages.reduce<Record<string, Record<number, { imageUrl: string; model?: string; caption?: string; textCaption?: boolean }>>>((acc, m) => {
+        detail.messages.reduce<RestoredImages>((acc, m) => {
           if (m.imagePreview) {
             const testId = m.imagePreview.testId ?? "legacy";
             acc[testId] = { ...acc[testId], [m.imagePreview.cut]: { imageUrl: m.imagePreview.imageUrl, model: m.imagePreview.model, caption: m.imagePreview.caption, textCaption: m.imagePreview.textCaption } };

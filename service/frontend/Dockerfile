@@ -29,9 +29,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no
 # 2) 전체 소스 복사 후 공유 패키지 빌드 → 프런트 빌드.
 COPY packages/ packages/
 # @ailens/domain 등 공유 패키지의 dist 를 먼저 만든다(프런트가 dist 를 소비).
-RUN npm run build --workspace @ailens/domain \
-    && npm run build --workspace @ailens/api-client \
-    && npm run build --workspace @ailens/auth
+RUN npm run build:packages
 COPY service/frontend/ service/frontend/
 
 # BuildKit이 검사와 Next 빌드를 병렬 실행한다. 한쪽이라도 실패하면 이미지가 나오지 않는다.

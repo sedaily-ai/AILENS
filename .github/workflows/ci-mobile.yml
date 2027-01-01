@@ -1,0 +1,35 @@
+name: CI mobile
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "!apps/mobile/*.md"
+      - "packages/**"
+      # domain 테스트는 웹 Vitest에서 실행하며 공용 패키지 빌드에서는 제외한다.
+      - "!packages/domain/src/**/*.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ci-mobile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci -w @ailens/mobile -w @ailens/domain -w @ailens/api-client -w @ailens/auth --prefer-offline --no-audit --no-fund
+      - run: npm run build:packages
+      - run: npm run check:mobile
