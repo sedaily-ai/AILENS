@@ -1,8 +1,9 @@
+import { stripMarks } from '@ailens/domain';
 import { useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import { EditorPortrait } from '@/entities/editor';
 import { portraitOf } from '../lib/editorScript';
-import { designs } from '../lib/editorTheme';
+import { designs, editorFullName } from '../lib/editorTheme';
 import { threadRows, type Drafts } from '../lib/threads';
 import type { Convo } from '../lib/localHistory';
 
@@ -50,12 +51,12 @@ export function ConversationList({ convos, pending, drafts, headlineOf, query, o
                     src={portraitOf(row.editor) ?? row.member.image} />
                   <span className="cc-thread-text">
                     <span className="cc-thread-meta">
-                      <strong style={{ color: designs[row.editor]?.accent }}>{row.name}</strong>
+                      <strong style={{ color: designs[row.editor]?.accent }}>{editorFullName(row.member)}</strong>
                       {row.status && <em>{row.status}</em>}
                       {row.at > 0 && <time>{dateFormat.format(row.at)}</time>}
                     </span>
-                    <b>{row.headline}</b>
-                    <span>{row.preview}</span>
+                    <b>{stripMarks(row.headline)}</b>
+                    <span>{stripMarks(row.preview)}</span>
                   </span>
                 </button>
               </li>

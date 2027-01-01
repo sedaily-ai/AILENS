@@ -1,6 +1,6 @@
 // 레터 본문 한 줄(문단)의 인라인 서식 해석 — 웹·앱 공용(@ailens/domain). UI 비의존 순수 함수.
 //
-//  · 마크다운 **굵게** / *기울임* — 기호가 그대로 보이지 않게 푼다.
+//  · 강조 ==굵게== · 마크다운 **굵게** / *기울임* — 기호가 그대로 보이지 않게 푼다.
 //  · 따옴표로 묶인 말(“…” ‘…’ "…" '…')은 기호가 없어도 자동으로 굵게. 홑따옴표는 영어 아포스트로피와 겹치지 않게 글자·숫자 바로 옆에 붙은 경우를 빼고, 길이도 제한한다.
 //  · 금액·퍼센트·배수(예: 1,500억 원 / 20% / 5배)는 굵게 — 한 번에 너무 많이 튀지 않게 문단당 앞 1곳까지만. 연도·날짜·면적·대수 같은 숫자는 그대로 둔다.
 //  · "->" 화살표는 "→"로.
@@ -13,8 +13,29 @@ export type InlineSegment =
   /** 금액·퍼센트 강조(문단당 1곳). 화면은 bold 와 같이 그린다. */
   | { kind: 'number'; text: string };
 
+// 강조 표시의 짝. 발행 전 점검(pipelines/common/prepublish_check.py)이 같은 규칙을 쓴다 — 바꾸면 같이 바꾼다.
+const HIGHLIGHT = String.raw`==(?=[^\s=])[^=\n]*[^\s=]==`;
+const STRONG = String.raw`\*\*[^*\n]+\*\*`;
+const MARK_SPLIT = new RegExp(`(${HIGHLIGHT}|${STRONG})`, 'g');
+const isMarked = (part: string) => new RegExp(`^(?:${HIGHLIGHT}|${STRONG})$`).test(part);
+
+/** 강조 기호만 떼고 글자는 그대로 둔다. 굵은 글씨를 쓸 수 없는 곳(탭 제목·검색 설명·대체 글·공유 카드·목록 카드)용. */
+export function stripMarks(text: string): string {
+  if (!text.includes('==') && !text.includes('**')) return text;
+  const once = text.split(MARK_SPLIT).map((part) => (isMarked(part) ? part.slice(2, -2) : part)).join('');
+  return once === text ? text : stripMarks(once);
+}
+
+/** 강조 표시(==…== · **…**)만 푼다. 따옴표·숫자는 건드리지 않아 대본·캡션·대화처럼 자동 강조가 없는 글에 쓴다. */
+export function markSegments(text: string): { text: string; bold: boolean }[] {
+  return text.split(MARK_SPLIT).filter(Boolean)
+    .map((part) => (isMarked(part) ? { text: stripMarks(part), bold: true } : { text: part, bold: false }));
+}
+
 const INLINE_SPLIT =
-  /(\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*|“[^”\n]{1,60}”|‘[^’\n]{1,40}’|"[^"\n]{1,60}"|(?<![\p{L}\p{N}])'[^'\n]{1,40}'(?![\p{L}\p{N}]))/gu;
+  /(==(?=[^\s=])[^=\n]*[^\s=]==|\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*|“[^”\n]+”|‘[^’\n]{1,40}’|"[^"\n]+"|(?<![\p{L}\p{N}])'[^'\n]{1,40}'(?![\p{L}\p{N}]))/gu;
+/** 이보다 긴 인용은 굵게 하지 않는다. 그래도 짝은 맞춰 읽어야 닫는 따옴표와 다음 여는 따옴표 사이("이라며 ")가 인용으로 잡히지 않는다. */
+const MAX_QUOTE = 62;
 const QUOTED = /^(?:“[^”]+”|‘[^’]+’|"[^"]+"|'[^']+')$/u;
 const NUMBER_SPLIT =
   /(\d[\d,.]*(?:\s?(?:조|억|만)(?:\s?\d[\d,.]*(?:억|만)?)?)?\s?원|\d[\d,.]*\s?(?:%p|%|배)(?![\p{L}]))/gu;
@@ -38,11 +59,14 @@ export function inlineSegments(raw: string, opts: { numbers?: boolean } = {}): I
       } else out.push({ kind: 'text', text: seg });
     });
   };
+  // 곧은 따옴표가 홀수면 어느 것이 여는 쪽인지 알 수 없어 자동 굵게를 하지 않는다.
+  const unpaired = (text.match(/"/g)?.length ?? 0) % 2 === 1;
   for (const part of text.split(INLINE_SPLIT)) {
-    if (/^\*\*[^*]+\*\*$/.test(part)) out.push({ kind: 'bold', text: part.slice(2, -2) });
+    if (isMarked(part)) out.push({ kind: 'bold', text: stripMarks(part) });
     else if (/^\*[^*]+\*$/.test(part)) out.push({ kind: 'italic', text: part.slice(1, -1) });
-    else if (QUOTED.test(part)) out.push({ kind: 'bold', text: part });
-    else plain(part);
+    else if (QUOTED.test(part) && part.length <= MAX_QUOTE && !(unpaired && part.startsWith('"'))) out.push({ kind: 'bold', text: stripMarks(part) });
+    // 굵게 하지 않는 긴 인용 안에도 강조 표시가 있을 수 있다.
+    else for (const seg of markSegments(part)) if (seg.bold) out.push({ kind: 'bold', text: seg.text }); else plain(seg.text);
   }
   return out;
 }

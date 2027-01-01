@@ -14,10 +14,13 @@ export const editorForCategory = (c?: string | null, n = 0): string => {
   return l.length ? l[n % l.length] : OPEN_IDS[n % OPEN_IDS.length];
 };
 
-export function toStories(posts: CmsLens[], limit = 8): ChatStory[] {
+/** extra: 앞의 limit건에 들지 않아도 꼭 실을 글(에디터가 고른 문장의 기사). */
+export function toStories(posts: CmsLens[], limit = 8, extra: string[] = []): ChatStory[] {
   const dated = posts.filter((p) => p.paper_section);
   const day = dated[0]?.date;
-  return dated.filter((p) => p.date === day).slice(0, limit).map((p, n) => ({
+  const first = dated.filter((p) => p.date === day).slice(0, limit);
+  const more = posts.filter((p) => extra.includes(p.id) && !first.includes(p));
+  return [...first, ...more].map((p, n) => ({
     id: p.id,
     headline: displayHeadline(p.headline).replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim(),
     deck: String(p.context ?? '').split(/\n+/).map((t) => t.replace(/^[\s■□▪▫●○·•▶▷\-–—]+/, '').trim()).filter(Boolean)[0] ?? '',

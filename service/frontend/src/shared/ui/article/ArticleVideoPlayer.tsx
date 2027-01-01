@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Repeat, Check, Volume2, VolumeX, Maximize, ChevronDown } from 'lucide-react';
 import { clock, spoken, PLAYBACK_RATES, PLAYBACK_RATE_LABELS } from '@/shared/lib/media/mediaPlayerFormat';
+import { Marked } from './Marked';
 import { usePlaybackRateMenu, useMediaTransport } from '@/shared/lib/media/useMediaPlayerControls';
 
 /**
@@ -398,7 +399,7 @@ export function ArticleVideoPlayer({
                             void ref.current?.play().catch(() => {});
                           }}
                         >
-                          {c.text}
+                          <Marked text={c.text} />
                         </button>
                       </li>
                     ))}

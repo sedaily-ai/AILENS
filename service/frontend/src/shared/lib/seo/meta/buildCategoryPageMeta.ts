@@ -7,7 +7,7 @@ import { SITE_URL } from '@/shared/constants/site';
 
 /** 검색 결과·공유 카드용 설명. 화면 부제(config.description)에 서비스 설명을 붙여 80~130자로 만든다. */
 function metaDescription(config: EconCategoryConfig): string {
-  return `${config.description} 서울경제신문 기자가 취재한 ${config.label} 이슈를 AI LENS가 레터·웹툰·팟캐스트·영상 4가지 형식으로 매일 새롭게 정리합니다.`;
+  return `${config.description} 서울경제신문 기자가 취재한 ${config.label} 이슈를 AI LENS가 레터·웹툰·팟캐스트·영상 4가지 형식으로 정리합니다.`;
 }
 
 export function buildCategoryMetadata(config: EconCategoryConfig): Metadata {

@@ -97,3 +97,14 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
   return next ? item(next, next.subcategory === current.subcategory && current.subcategory
     ? current.subcategory : '같은 분야') : null;
 }
+
+/** 이어서 읽기 목록. 가장 가까운 글부터, 고른 글을 빼 가며 다음 글을 고른다. */
+export function readingList(cards: LensCard[], current: Parameters<typeof readingQueue>[1], skip: string[], editorialTopics: readonly string[] = [], limit = 5) {
+  const list: ReadingItem[] = [];
+  while (list.length < limit) {
+    const next = readingQueue(cards, current, [...skip, ...list.map(entry => entry.id)], editorialTopics);
+    if (!next) break;
+    list.push(next);
+  }
+  return list;
+}

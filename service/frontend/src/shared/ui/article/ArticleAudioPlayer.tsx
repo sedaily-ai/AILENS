@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Repeat, RotateCcw, RotateCw, ChevronDown, Check } from 'lucide-react';
 import { clock, spoken, boldenQuotes, PLAYBACK_RATES, PLAYBACK_RATE_LABELS } from '@/shared/lib/media/mediaPlayerFormat';
+import { stripMarks } from '@ailens/domain';
 import { usePlaybackRateMenu, useMediaTransport } from '@/shared/lib/media/useMediaPlayerControls';
 import { aapCss } from './articleAudioPlayerStyles';
 
@@ -350,7 +351,7 @@ export function ArticleAudioPlayer({
                           data-active={i === activeChapterIdx}
                           onClick={() => playFrom(c.time as number)}
                           aria-current={i === activeChapterIdx ? 'true' : undefined}
-                          aria-label={`${spoken(c.time as number)}로 이동: ${c.text}`}
+                          aria-label={`${spoken(c.time as number)}로 이동: ${stripMarks(c.text)}`}
                         >
                           {boldenQuotes(c.text)}
                         </button>

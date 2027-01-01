@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import Link from 'next/link';
 import { ArrowUpRight, Play } from 'lucide-react';
 import { fetchLensBySlug } from '@/shared/lib/api/cmsPostsApi';
 import type { CmsLensItem } from '@/shared/lib/api/cmsPostTypes';
-import type { ChatStory, EditorTopics } from '../types';
+import type { ChatStory, EditorTopics, TalkPick } from '../types';
+import { josa } from '@/shared/lib/content/josa';
 import type { CastMember } from '../lib/cast';
-import { designs, editorName } from '../lib/editorTheme';
+import { designs, editorFullName, editorName } from '../lib/editorTheme';
 import { perspectivesOf } from '../lib/storyPerspectives';
 
 interface Props {
   stories: ChatStory[];
   topics: EditorTopics;
   editor: CastMember;
+  picks: TalkPick[];
+  onPick: (index: number) => void;
   hasChat: (editor: string, id: string) => boolean;
   onStory: (id: string) => void;
   onStart: (editor: string, id: string) => void;
@@ -73,7 +77,40 @@ function BriefingAudio({ story }: { story: ChatStory }) {
   );
 }
 
-export function EditorBriefing({ stories, topics, editor, hasChat, onStory, onStart }: Props) {
+export function EditorBriefing({ stories, topics, editor, picks, hasChat, onPick, onStory, onStart }: Props) {
+  if (picks.length) return <PickedLines picks={picks} editor={editor} stories={stories} hasChat={hasChat} onPick={onPick} />;
+  return <StoryBriefing {...{ stories, topics, editor, hasChat, onStory, onStart }} />;
+}
+
+/** 메인 화면의 카드와 똑같은 문장들. 제목은 기사 속 그 문장으로, 문장은 대화방으로 간다. */
+function PickedLines({ picks, editor, stories, hasChat, onPick }: Pick<Props, 'picks' | 'editor' | 'stories' | 'hasChat' | 'onPick'>) {
+  const name = editorName(editor);
+  return (
+    <section className="cc-briefing" aria-labelledby="cc-briefing-title" style={{ '--briefing-accent': designs[editor.id]?.accent } as CSSProperties}>
+      <h2 id="cc-briefing-title">오늘의 브리핑</h2>
+      <p className="cc-briefing-byline">{josa(editorFullName(editor), '이/가')} 오늘 기사에서 고른 {picks.length}문장</p>
+      <ol className="cc-picks">
+        {picks.map((pick, i) => {
+          const story = stories.find(item => item.id === pick.storyId);
+          const action = hasChat(editor.id, pick.storyId) ? '대화 이어가기' : '이 기사 물어보기';
+          return (
+            <li key={pick.line}>
+              <Link href={pick.href} prefetch={false} className="cc-pick-title">{pick.day && `${pick.day} 기사 · `}{pick.title} <ArrowUpRight size={14} aria-hidden /></Link>
+              <button className="cc-pick-line" onClick={() => onPick(i)}>{pick.line}</button>
+              <div className="cc-briefing-actions">
+                {story?.hasAudio && <BriefingAudio key={editor.id + ':' + story.id} story={story} />}
+                <button aria-label={`${name}에게 ${action}`} onClick={() => onPick(i)}>{action} <ArrowUpRight size={15} aria-hidden /></button>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** 고른 문장이 없는 날에는 추천 기사 하나를 보인다. */
+function StoryBriefing({ stories, topics, editor, hasChat, onStory, onStart }: Omit<Props, 'picks' | 'onPick'>) {
   const name = editorName(editor);
   const topic = topics[editor.id];
   const recommended = stories.find(item => item.id === topic?.storyId);

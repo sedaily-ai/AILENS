@@ -191,10 +191,11 @@ const mailLink = new URLSearchParams(location.search).get('settings') === 'email
 initAccount().then(() => {
   if (mailLink && !$('dialog').open) mailSettings();
 });
-// 홈 '오늘의 숫자' 칸에서 오면 그 브리핑을 바로 연다.
-if (new URLSearchParams(location.search).get('brief') === 'stock') {
+// 홈 '까치의 생활경제' 세 번째 칸에서 오면 그 브리핑을 바로 연다.
+const brief = new URLSearchParams(location.search).get('brief');
+if (brief === 'stock' || brief === 'basket') {
   history.replaceState(null, '', '/mylens#home');
-  openBrief('stock');
+  openBrief(brief);
 }
 if (new URLSearchParams(location.search).get('login') === 'failed') {
   history.replaceState(null, '', '/mylens#home');

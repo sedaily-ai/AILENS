@@ -176,19 +176,6 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
   color:#14213d;letter-spacing:-.02em
 }
 .reader-poll .poll-head,.reader-poll .poll-head>* {display:flex;align-items:center;gap:6px}
-.reader-poll .poll-avatars {display:flex;margin-right:2px}
-.reader-poll .poll-avatars>span {
-  width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 2px white;
-  background:#eef2f7 url('/poll-avatars.webp') 0 0 / 200% 200% no-repeat;
-}
-.reader-poll .poll-avatars>span+span {margin-left:-7px}
-.reader-poll .poll-avatars>span:nth-child(2) {background-position:100% 0;animation-delay:40ms}
-.reader-poll .poll-avatars>span:nth-child(3) {background-position:0 100%;animation-delay:80ms}
-.reader-poll .poll-avatars>span:nth-child(4) {background-position:100% 100%;animation-delay:120ms}
-@media (prefers-reduced-motion:no-preference) {
-  .reader-poll .poll-avatars>span {animation:poll-appear .24s ease-out backwards}
-  @keyframes poll-appear {from {opacity:0;transform:translateY(3px) scale(.9)}}
-}
 .reader-poll .poll-head {min-height:24px;flex-wrap:wrap;justify-content:space-between;font-size:14px;color:#51617b}
 .reader-poll .poll-head strong {color:#204fcd;font-weight:800}
 .reader-poll .poll-question {font-size:calc(clamp(20px,3vw,24px) * var(--lens-font-scale,1));line-height:1.38;font-weight:800;letter-spacing:-.04em;margin:12px 0 20px;text-wrap:balance}
@@ -297,11 +284,11 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 .edition .cut-sample[open] summary svg {transform:rotate(180deg)}
 .edition .cut-tools {justify-content:flex-end;margin:-8px 0 4px}
 .edition .cut-nav {margin-bottom:14px}
-.edition .reader-poll {background:none;padding:28px 0 0;border-radius:0;border-top:1px solid var(--hair);margin-top:48px}
-.edition .poll-head strong {color:#576275}
+.edition .reader-poll {background:#e3edff;padding:clamp(20px,4vw,28px);border-radius:14px;margin-top:48px}
+.edition .poll-head strong {color:#1f4fbf}
 .edition .poll-head strong svg,.edition .format-links svg {display:none}
 .edition .reader-poll .poll-question {font-size:calc(21px * var(--lens-font-scale,1))}
-.edition .reader-poll .pl-row {border-radius:9px;min-height:54px;--c:var(--blue)}
+.edition .reader-poll .pl-row {background:#fff;border-color:#c5d6f5;border-radius:9px;min-height:54px;--c:var(--blue)}
 .edition .format-links {border-block:1px solid var(--hair);gap:0}
 .edition .format-links button {border:0;font-weight:550;font-size:14px;border-radius:0;color:#455269}
 .edition .rail>summary,.edition .chn summary {list-style:none;cursor:pointer;color:#637085;font-size:13px;letter-spacing:-.01em}
@@ -388,3 +375,6 @@ html .sky-shell:has(.art-main.edition)::after,html[data-sky] .art-main.edition {
 @media screen and (min-width:1240px) and (max-width:1439px) {
   .art-main.edition {margin-right:200px}
 }
+/* 에디터 톡에서 고른 문장. 기사에서 연한 색으로 칠한다. */
+::highlight(picked-line) {background-color:#ffefb0;color:inherit}
+.lread [data-picked] {background:#ffefb0}

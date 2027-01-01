@@ -3,7 +3,7 @@ import { ArticlePageShell } from '@/widgets/ArticlePageShell';
 import { SubscriptionResult } from '@/features/letter';
 
 export const metadata: Metadata = {
-  title: '레터 메일 | AI LENS',
+  title: '레터 메일',
   robots: { index: false, follow: false },
   referrer: 'no-referrer', // 주소의 토큰이 다른 사이트로 새지 않게 한다
 };

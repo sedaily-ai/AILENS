@@ -177,3 +177,17 @@ def test_panels_expire_when_any_evidence_paragraph_changes():
         item = shaping.shape_lens(post)["lenses"][0]
         assert item.get("panels") == ([panel] if paragraphs == body else None)
         assert "panel_digest" not in item
+
+
+def test_source_reporter_comes_from_collected_article_only():
+    # 원문 기자 이름은 수집 기사(articles)에서 찾은 값만 싣는다. 없으면 응답에도 넣지 않는다.
+    cur = MagicMock()
+    cur.fetchone.return_value = {"reporter_name": " 홍길동 "}
+    assert cms_repo._source_reporter(cur, "https://www.sedaily.com/article/20123456?ref=x") == "홍길동"
+    assert cur.execute.call_args.args[1] == ("20123456",)
+    for row in (None, {"reporter_name": None}, {"reporter_name": " "}):
+        cur.fetchone.return_value = row
+        assert cms_repo._source_reporter(cur, "https://www.sedaily.com/article/20123456") is None
+    cur.reset_mock()
+    assert cms_repo._source_reporter(cur, None) is None
+    cur.execute.assert_not_called()

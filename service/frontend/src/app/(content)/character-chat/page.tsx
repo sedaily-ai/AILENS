@@ -1,14 +1,14 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { fetchLensPosts } from '@/shared/lib/api/cmsPostsApi';
+import { fetchLensBySlug, fetchLensPosts } from '@/shared/lib/api/cmsPostsApi';
 import { CMS_API_URL } from '@/shared/config/apiClient';
-import { CharacterChatApp, toStories, pickTopics } from '@/features/character-chat';
+import { CharacterChatApp, toStories, pickTopics, storyQuestions } from '@/features/character-chat';
 import type { EditorStats } from '@/features/character-chat';
-import { dayTakesOf } from '@/features/news-feed';
+import { loadEditorPicks, plainHeadline } from '@/features/news-feed';
 
 export const metadata: Metadata = {
-  title: '캐릭터 챗 — 에디터와 오늘 뉴스 이야기하기 | AI LENS',
-  description: '숫자부터 보는 사람, 사람 이야기를 듣는 사람, 달라지는 것만 짚는 사람. 에디터 캐릭터와 오늘 지면을 기사 근거로 이야기해요.',
+  title: '에디터 톡 — AI 에디터와 오늘 뉴스 이야기하기',
+  description: '숫자부터 보는 사람, 사람 이야기를 듣는 사람, 달라지는 것만 짚는 사람. AI가 만든 에디터 캐릭터와 오늘 지면을 기사 근거로 이야기해요.',
   robots: { index: false },
 };
 
@@ -26,11 +26,13 @@ async function fetchStats(): Promise<EditorStats> {
 
 export default async function CharacterChatPage() {
   const [posts, stats] = await Promise.all([fetchLensPosts(100), fetchStats()]);
-  const stories = toStories(posts);
-  // 취향 분류가 있는 에디터 4명은 오늘 사안 전체에서 자기 취향에 맞는 문장을 고르고, 그 문장이 나온 사안이 곧 "지금 이야기 중인 주제"다.
-  const takes = dayTakesOf(stories.map((s) => ({ key: s.id, headline: s.headline, sentences: [...s.bullets, s.deck].filter(Boolean) })));
-  const picks: Record<string, { storyId: string; line: string }> = {};
-  for (const t of takes) if (t.text) picks[t.id] = { storyId: t.key, line: t.text };
+  // 메인 화면의 에디터 톡 카드와 같은 함수로 골라 두 화면의 문장이 늘 같다.
+  const picks = await loadEditorPicks(posts);
+  const picked = Object.values(picks).flat().map((p) => p.storyId);
+  const listed = toStories(posts, 8, picked);
+  const details = await Promise.all(listed.map((s) => fetchLensBySlug(s.id)));
+  const stories = listed.map((s, i) => ({ ...s, headline: plainHeadline(s.headline), questions: details[i] ? storyQuestions(details[i]) : [] }));
+  const leads = Object.fromEntries(Object.entries(picks).filter(([, list]) => list.length).map(([id, [lead]]) => [id, { storyId: lead.storyId, line: lead.line }]));
   // 화면 상태를 주소 쿼리로 읽는 클라이언트 컴포넌트라 Suspense 경계가 필요하다.
-  return <Suspense fallback={null}><CharacterChatApp stories={stories} topics={pickTopics(stories, picks)} stats={stats} /></Suspense>;
+  return <Suspense fallback={null}><CharacterChatApp stories={stories} topics={pickTopics(stories, leads)} picks={picks} stats={stats} /></Suspense>;
 }

@@ -3,7 +3,8 @@
 @media (max-width: 1099px) {
   .top { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
-/* 영상 옆에 놓일 때는 생일 신문 칸이 남는 높이를 채워 두 칸의 아래 끝이 맞는다. */
+/* 영상 옆에 놓일 때는 배너들이 높이를 나눠 채워 두 칸의 아래 끝이 맞는다. */
 @media (min-width: 1100px) {
-  .side { align-self: stretch; grid-template-rows: 1fr; }
+  .side { align-self: stretch; grid-auto-rows: minmax(0, 1fr); }
+  .top .side > * { height: 100%; }
 }

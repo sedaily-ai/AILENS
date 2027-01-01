@@ -7,6 +7,8 @@ export interface LivingCard {
   source: string;
   unit: string;
   basis: string;
+  /** 숫자를 잘못 읽지 않게 카드에 늘 보이는 조건. */
+  scope: string;
   chart: 'line' | 'bars';
   note: string;
   action: string;
@@ -15,14 +17,14 @@ export interface LivingCard {
 
 export const LIVING_CARDS: LivingCard[] = [
   {
-    key: 'yen', title: '일본 여행', basis: '100엔당', chart: 'line', source: '한국은행 ECOS',
-    unit: '원', note: '매매기준율 · 환전 수수료 제외',
+    key: 'yen', title: '일본 여행', basis: '100엔당 매매기준율', scope: '은행 실시간·현찰 환율과 달라요', chart: 'line', source: '한국은행 ECOS',
+    unit: '원', note: '하루 한 번 고시하는 매매기준율 · 환전 수수료 제외 · 은행의 실시간·현찰 환율과 다름',
     action: '내 예산 계산하기',
     href: '/mylens?topic=fx&card=fx-jpy&from=ailens',
   },
   {
-    key: 'yellowtail', title: '포항 방어', basis: '마리당 최저 위판가', chart: 'bars', source: '해양수산부',
-    unit: '원', note: '포항수협 판매1과 · 활어 · 규격 ‘대’ · 월별 일일 저가 중앙값(2021.12.27~2026.12.26)',
+    key: 'yellowtail', title: '포항 방어', basis: '마리당 최저 위판가', scope: '포항수협 판매1과 · 활어 · 규격 ‘대’', chart: 'bars', source: '해양수산부',
+    unit: '원', note: '포항수협 판매1과 · 활어 · 규격 ‘대’ · 소매가나 전국 평균이 아님 · 월별 일일 저가 중앙값(2021.12.27~2026.12.26)',
     action: '위판 기록 보기',
     href: '/mylens/yellowtail',
   },
@@ -71,12 +73,23 @@ export function chartPoints(row: Reading | null, chart: LivingCard['chart']): Po
   return last && last.date === row.observed && last.value === Number(row.value.replaceAll(',','')) ? points : [];
 }
 
-export interface Profit { change: number; year: number; quarter: number; amounts: [number, number] | null }
+export interface Profit { company: string; change: number; year: number; quarter: number; amounts: [number, number] | null; filed?: string }
 
-/** '오늘의 숫자' 칸 — NAVER 최근 분기 영업이익의 전년 동기 대비 증감률. */
+/** '최근 실적' 칸 — 최근 7일 안에 공시한 회사의 분기 영업이익, 전년 동기 대비 증감률. */
 export function profitOf(feed: unknown): Profit | null {
   const row = feed && typeof feed === 'object' ? (feed as { profit?: Partial<Profit> }).profit : null;
-  if (!row || !Number.isFinite(row.change) || !Number.isInteger(row.year) || !Number.isInteger(row.quarter)) return null;
+  if (!row || typeof row.company !== 'string' || !row.company || !Number.isFinite(row.change) || !Number.isInteger(row.year) || !Number.isInteger(row.quarter)) return null;
   const amounts = Array.isArray(row.amounts) && row.amounts.length === 2 && row.amounts.every((n) => Number.isFinite(n) && n > 0) ? row.amounts : null;
-  return { change: row.change!, year: row.year!, quarter: row.quarter!, amounts };
+  return { company: row.company, change: row.change!, year: row.year!, quarter: row.quarter!, amounts, ...(date(row.filed) && { filed: row.filed }) };
+}
+
+export interface Basket { name: string; unit: string; date: string; price: number; before: number; change: number }
+
+/** '오늘의 장바구니' 칸 — 최근 7일 안에 새로 나온 실적이 없을 때 보인다. */
+export function basketOf(feed: unknown): Basket | null {
+  const row = feed && typeof feed === 'object' ? (feed as { basket?: Partial<Basket> | null }).basket : null;
+  if (!row || typeof row.name !== 'string' || typeof row.unit !== 'string' || !date(row.date)) return null;
+  const { price, before, change } = row;
+  if (![price, before].every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0) || !Number.isFinite(change)) return null;
+  return { name: row.name, unit: row.unit, date: row.date, price: price!, before: before!, change: change! };
 }

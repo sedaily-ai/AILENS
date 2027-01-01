@@ -1,5 +1,5 @@
 import type { CmsLens, CmsLensItem } from '@/shared/lib/api/cmsPostTypes';
-import { seoHeadline } from '@ailens/domain';
+import { seoHeadline, stripMarks } from '@ailens/domain';
 import { displayCategoryLabel } from '@ailens/domain';
 import { LENS_FORMATS, lensPerspectiveAt, type LensFormat } from '@/shared/constants/lensPerspectives';
 
@@ -31,11 +31,10 @@ export interface CompareCardData {
 // 이모지 본체 + 변형 선택자·ZWJ·키캡·피부색 수식자(displayHeadline.ts와 같은 범위). 카드 렌더러는 이모지 글꼴을 싣지 않는다.
 const EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}]/gu;
 
-/** 레터 인라인 서식(**굵게**, *기울임*, ->)과 소제목 기호를 걷어 낸 한 줄 텍스트. */
+/** 레터 인라인 서식(==강조==, **굵게**, *기울임*, ->)과 소제목 기호를 걷어 낸 한 줄 텍스트. */
 export function plainText(raw: string): string {
-  return raw
+  return stripMarks(raw)
     .replace(EMOJI, '')
-    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
     .replace(/\*([^*\s][^*\n]*)\*/g, '$1')
     .replace(/\s*(?:-+|=)>\s*/g, ' → ')
     .replace(/^[\s◾■□▪•·\-–—]+/u, '')

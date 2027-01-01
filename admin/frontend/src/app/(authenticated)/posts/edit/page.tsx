@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/adminClient";
+import { usePublishCheck } from "@/components/PublishCheck";
 import { useToast } from "@/components/Toast";
 import { PostForm, splitRichBody } from "@/components/PostForm";
 import { useRichTextEditor, EditorToolbar } from "@/components/RichTextEditor";
@@ -116,6 +117,7 @@ function PostEditPage() {
   const [saved, setSaved] = useState<CmsPost | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const publishCheck = usePublishCheck();
 
   // 2026-08-09 — "웹툰"/"영상"은 사이드바 별도 메뉴(/webtoon, /video)로
   // 옮겨갔고, "칼럼 카드"는 분류(인사이트) + 본문 비움으로 흡수됐다(save()
@@ -403,9 +405,9 @@ function PostEditPage() {
                 // 발행할 수 있다"는 신호 자체가 더 뚜렷해진다.
                 <button
                   type="button"
-                  disabled={busy || !saved}
+                  disabled={busy || publishCheck.checking || !saved}
                   title={saved ? "지금 상태 그대로 독자에게 공개합니다" : "먼저 저장하세요"}
-                  onClick={() => saved && act(() => adminApi.publishPost(saved.id), "발행했습니다")}
+                  onClick={() => saved && void publishCheck.check(saved.id, () => void act(() => adminApi.publishPost(saved.id), "발행했습니다"))}
                   className={`ui-btn rounded-lg px-4 py-2 text-sm font-semibold ${saved ? "ui-btn-ok-soft" : "ui-btn-ghost"}`}
                 >
                   발행
@@ -445,6 +447,7 @@ function PostEditPage() {
         )}
       </div>
 
+      {publishCheck.dialog}
       {previewOpen && <PostPreviewModal post={draft} onClose={() => setPreviewOpen(false)} />}
     </div>
   );

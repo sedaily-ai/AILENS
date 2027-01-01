@@ -1,74 +1,56 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import { useState } from 'react';
 import Link from 'next/link';
-import { Cake, ChevronsUpDown, Dices, Keyboard } from 'lucide-react';
-import { FRONT_PAGE_RULES } from '../birthday/lib/birthdayFrontPage';
-import { frontRequestDate, loadSedailyNewspaperMonth } from '../birthday/lib/birthdayNewspaper';
+import { Cake, CalendarDays, X } from 'lucide-react';
+import { isPaperlessSunday, newspaperPreviewSrcSet, newspaperPreviewUrl } from '../birthday/lib/birthdayNewspaper';
 import { MEMORY_PATHS } from '../memory/data/memoryRoutes';
-import { randomIssueDay, randomIssueMonth } from '../../lib/randomIssue';
-import { yearsAgo } from '../../lib/yearsAgo';
-import { PaperDateInput } from './PaperDateInput';
-import { PaperDateWheel } from './PaperDateWheel';
+import { previousPaper } from '../memory/data/paperCalendar';
+import { BirthdayDial } from './BirthdayDial';
 import s from './BirthdayPaper.module.css';
 
-const WHEEL_COLORS = { bg: '#fff', ink: '#fff', inkSoft: '#fff', meta: '#e9e4da', hair: '#aeb4bb' };
-const LIST_WAIT = 1500; // 그달 신문 목록을 기다리는 시간. 넘으면 일요일만 피해 고른다.
+const WEEKDAYS = '일월화수목금토';
+const read = (date: string) => { const [y, m, d] = date.split('-').map(Number); return { y, m, d, weekday: WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] }; };
 
-async function drawIssue(today: string): Promise<string> {
-  const at = randomIssueMonth(today, Math.random());
-  const late = new Promise<null>((done) => { window.setTimeout(() => done(null), LIST_WAIT); });
-  const list = await Promise.race([loadSedailyNewspaperMonth(at.year, at.month), late]);
-  return randomIssueDay(at, Object.keys(list?.days ?? {}), Math.random());
+/** 그날 신문이 없어 앞선 신문을 보일 때의 안내. 일요일이 아니면 신문이 안 나온 날인지 보관본이 빠진 날인지 알 수 없어 '1면이 없어'라고만 쓴다. */
+function insteadNotice(day: string, issue: string): string | null {
+  if (day === issue) return null;
+  const from = read(day), to = read(issue);
+  const when = `${to.y === from.y ? '' : `${to.y}년 `}${to.m}월 ${to.d}일자`;
+  return `${from.y}년 ${from.m}월 ${from.d}일은 ${isPaperlessSunday(day) ? '일요일 휴간이라' : '1면이 없어'} ${when} 1면을 보여드립니다`;
 }
 
-/** 홈의 '내 생일 신문' — 화면을 열 때마다 신문이 있는 날짜 하나를 뽑아 보여 준다. 다이얼을 굴리거나 숫자를 쳐서 바꿀 수 있다. date는 오늘 지면의 날짜. */
-export function BirthdayPaper({ date }: { date: string }) {
-  // 서버 화면은 모두에게 같으므로 10년 전 날짜로 시작하고, 화면이 열리면 한 번 뽑는다.
-  const [day, setDay] = useState(() => yearsAgo(date, 10));
-  const [drawn, setDrawn] = useState(false);
-  const [typing, setTyping] = useState(false);
-  const [chosen, setChosen] = useState(false); // 날짜를 직접 바꾸면 '랜덤뽑기'가 아니므로 단추 이름을 바꾼다.
-  const touched = useRef(false); // 뽑는 사이에 먼저 고른 날짜는 덮어쓰지 않는다.
-  useEffect(() => {
-    let alive = true;
-    void drawIssue(date).then((picked) => {
-      if (!alive || touched.current) return;
-      setDay(picked);
-      setDrawn(true);
-    });
-    return () => { alive = false; };
-  }, [date]);
-
-  const touch = () => { touched.current = true; };
-  const choose = (picked: string) => { if (picked !== day) setChosen(true); setDay(picked); };
-  // 일요일은 신문이 없어 다음 날 신문으로 간다. 그날이 아직 오지 않았으면 고른 날짜를 그대로 넘긴다.
-  const issue = frontRequestDate(day);
+/** 홈의 '내 생일 신문' — 20년 전 오늘(day)의 1면을 펼쳐 두고, '다른 날짜 보기'를 누르면 다이얼을 연다. date는 오늘 지면의 날짜. */
+export function BirthdayPaper({ date, day }: { date: string; day: string }) {
+  const [open, setOpen] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const issue = previousPaper(day);
+  const shown = missing ? null : issue;
+  const at = read(shown ?? day);
+  const notice = shown && insteadNotice(day, shown);
   return (
     <section className={s.root} aria-labelledby="home-birthday">
-      <Image src="/timemachine/story-art/birthday-night.webp" alt="" fill sizes="(max-width: 1099px) 100vw, 420px" className={s.art} />
-      <div className={s.party} aria-hidden>
-        {(['yellow', 'pink', 'green'] as const).map((color) => (
-          <span key={color} className={`${s.balloon} ${s[color]}`}><Image src={`/timemachine/story-art/birthday-${color}.webp`} alt="" width={132} height={322} unoptimized /></span>
-        ))}
-        <Image src="/timemachine/story-art/birthday-news.webp" alt="" width={152} height={180} unoptimized className={s.news} />
-        <Image src="/timemachine/story-art/birthday-cake.webp" alt="" width={192} height={204} unoptimized className={s.cake} />
-        <Image src="/timemachine/story-art/birthday-gift.webp" alt="" width={144} height={148} unoptimized className={s.gift} />
-      </div>
       <div className={s.head}>
-        <h2 id="home-birthday"><Cake size={17} aria-hidden />내 생일 신문</h2>
-        <button type="button" onClick={() => { touch(); setTyping(!typing); }}>
-          {typing ? <><ChevronsUpDown size={14} aria-hidden />다이얼로 선택</> : <><Keyboard size={15} aria-hidden />숫자로 입력</>}
+        <h2 id="home-birthday"><Cake size={19} aria-hidden />내 생일 신문</h2>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <><X size={16} aria-hidden />닫기</> : <><CalendarDays size={16} aria-hidden />다른 날짜 보기</>}
         </button>
-        <Link href={`${MEMORY_PATHS.result}#date=${issue > date ? day : issue}`} prefetch={false}>{chosen ? '생일 신문 보기' : <><Dices size={16} aria-hidden />랜덤뽑기</>}</Link>
       </div>
-      <p>내가 태어난 날 세상에는 어떤 일이 일어났을까요?</p>
-      <div className={s.date} onPointerDown={touch} onWheel={touch} onKeyDown={touch}>
-        {typing
-          ? <PaperDateInput value={day} first={FRONT_PAGE_RULES.founded} last={date} action="적용" onValid={choose}
-              onApply={(picked) => { choose(picked); setTyping(false); }} onCancel={() => setTyping(false)} />
-          : <PaperDateWheel key={drawn ? 'drawn' : 'first'} value={day} first={FRONT_PAGE_RULES.founded} last={date} onChange={choose} colors={WHEEL_COLORS} intro={drawn} />}
+      <div className={s.desk} data-page={shown ? '' : undefined}>
+        {shown && (
+          <Link href={`${MEMORY_PATHS.result}#date=${shown}`} prefetch={false} className={s.page} aria-label={`${at.y}년 ${at.m}월 ${at.d}일 서울경제 1면 펼치기`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 1면 사진은 날짜로 정해진 축소 주소를 그대로 쓴다. */}
+            <img src={newspaperPreviewUrl(shown)} srcSet={newspaperPreviewSrcSet(shown)} sizes="(max-width: 767px) 92vw, 800px" alt="" width={1024} height={1422} loading="lazy" decoding="async" onError={() => setMissing(true)} />
+          </Link>
+        )}
+        {open ? <BirthdayDial date={date} /> : (
+          <div className={s.note}>
+            <p className={s.when}>{notice ? '20년 전 오늘의 직전 발행일' : '20년 전 오늘'}</p>
+            <p className={s.date}>{at.y}년 {at.m}월 {at.d}일 <span>{at.weekday}요일</span></p>
+            <p className={s.info}>{shown ? notice ?? '그날 아침 서울경제 1면입니다' : '이날의 1면을 불러오지 못했어요. 다른 날짜를 골라 보세요'}</p>
+            {shown && <Link href={`${MEMORY_PATHS.result}#date=${shown}`} prefetch={false} className={s.go}>이 신문 펼쳐 보기 →</Link>}
+          </div>
+        )}
       </div>
     </section>
   );

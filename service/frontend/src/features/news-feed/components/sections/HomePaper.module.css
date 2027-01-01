@@ -4,6 +4,22 @@
   scroll-margin-top: calc(76px + var(--hdr-mast, 0px));
 }
 
+/* 홈은 종이 모양(색·테두리·겹친 그림자) 없이 흰 배경 위에 바로 놓는다. 종이 스타일이 인라인과 !important라 같은 세기로 끈다. */
+.front.front { border: 0 !important; background: none !important; box-shadow: none !important; }
+.front.front::before, .front.front::after { display: none; }
+/* 종이가 없으니 안쪽 여백도 없애 헤더와 양 끝을 맞춘다. 휴대폰은 화면 가장자리 여백을 그대로 쓴다. */
+@media (min-width: 640px) { .front.front { padding-inline: 0 !important; } }
+
+/* 메뉴 아래 굵은 선과 지면 탭 사이의 빈 자리. 높이가 0이라 아래 기사를 밀지 않는다. */
+.about { position: relative; height: 0; }
+.about div { position: absolute; bottom: 0; left: 0; display: flex; align-items: center; height: clamp(28px, 3.2vw, 46px); }
+.about a { display: flex; align-items: center; height: 100%; color: #757575; font-size: 13px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+.about a + a::before { content: ''; width: 1px; height: 11px; margin: 0 10px; background: #d2d2d2; }
+.about a:hover { color: #333; }
+
+/* 옆의 '최신 글' 제목(HomeLatest)과 같은 글씨 크기로 맞춘다. */
+.front.front :global(.lz-tab-name) { font-size: 18px; line-height: 1.35; letter-spacing: -.04em; }
+
 .front :global(.lz-tab.is-active) {
   color: var(--paper-blue);
 }
@@ -13,62 +29,7 @@
   bottom: 0;
 }
 
-/* 제호 앞 펭귄 — 크기는 LENS 글자 크기를 따라간다. 줄 높이를 밀지 않게 위아래를 음수 여백으로 뺀다. */
-.penguin {
-  position: relative;
-  display: inline-block;
-  height: 1.3em;
-  aspect-ratio: 560 / 655;
-  margin: -.2em .2em -.2em 0;
-  vertical-align: -.055em; /* 펭귄의 가운데를 LENS 대문자의 가운데에 맞춘다 */
-}
-.penguin img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.penguin img + img { opacity: 0; }
-@media (hover: hover) {
-  .front :global(.lz-np-title):hover .penguin img { opacity: 0; }
-  .front :global(.lz-np-title):hover .penguin img + img { opacity: 1; }
-}
-
 @media (min-width: 900px) {
-  .front :global(.lz-np) {
-    align-items: center;
-    padding: 0 0 18px;
-  }
-
-  .front :global(.lz-np-title) {
-    font: 700 clamp(54px, 4.3vw, 64px)/.96 Georgia, 'Times New Roman', serif;
-    letter-spacing: -.055em;
-    padding-right: .055em;
-  }
-
-  .front :global(.lz-ear) {
-    border: 0;
-    padding: 0;
-    gap: 4px;
-    line-height: 1.4;
-  }
-
-  .front :global(.lz-ear:last-child) {
-    justify-self: end;
-    text-align: right;
-  }
-
-  .front :global(.lz-ear-k) {
-    font-weight: 750;
-    font-size: 13px;
-    letter-spacing: -.02em;
-  }
-
-  .front :global(.lz-ear-v) {
-    font-size: 12.5px; font-weight: 500;
-    font-family: inherit;
-    color: #5a554e;
-  }
-
-  .front :global(.lz-mast) { padding: 4px 0; min-height: 43px; }
-  .front :global(.lz-kick) { font-size: 13.5px; letter-spacing: -.02em; }
-  .front :global(.lz-step) { width: 34px; height: 34px; border-color: #a29e95; }
-  .front :global(.lz-step:disabled) { opacity: .45; }
 
   .front :global(.lz-mode:has(.lz-soon)) { border: 0; margin-bottom: 9px; }
   .front :global(.lz-mode:has(.lz-soon) button) {
@@ -80,13 +41,14 @@
   }
   .front :global(.lz-mode button.lz-soon) { opacity: 1; padding-right: 0; font-weight: 500; }
   .front :global(.lz-mode button.lz-soon small) { font-size: inherit; font-weight: 500; letter-spacing: normal; }
-  .front :global(.lz-tab-name) { font-size: 14px; }
   .front :global(.lz-tabbar) { margin-bottom: 20px; }
 }
 
 @media (max-width: 639px) {
-  .front :global(.lz-tabs) { width: 100%; justify-content: space-between; }
-  .front :global(.lz-tab) { flex: 1; justify-content: center; padding-inline: 4px; }
+  .front :global(.lz-tabs) { flex: 1; justify-content: space-between; }
+  .front.front :global(.lz-tab) { flex: 1 1 auto; justify-content: center; padding-inline: 2px; }
+  .front.front :global(.lz-tab-name) { font-size: clamp(15px, 4.3vw, 18px); }
+  .front :global(.lz-tabbar) { gap: 6px; }
   .front :global(.lz-tab)::before { display: none; }
   .front :global(.lz-tab.is-active)::after { inset-inline: 15%; }
 }
@@ -137,25 +99,33 @@
   .story strong { width: 82%; font-size: 17px; }
   .story img { opacity: .8; mask-image: linear-gradient(90deg,transparent,#0005 52%,black); }
 }
-/* 에디터 네 명 — 홈에서는 세로선 없이 흰 카드로 하나씩 떼어 뉴스 카드처럼 두 줄에 두 장씩 놓는다. */
+/* 에디터 톡 — 카드 모양은 PaperTakes.tsx에 있다. */
 .front.front :global(.pt) { margin: 26px 0 0; padding-top: 14px; border: 0; border-top: 1px solid #d2cfc5; }
-.front.front :global(.pt-row) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.front.front :global(.pt-cell) { padding: 6px 12px 9px; border: 1px solid #dedbd2; border-radius: 12px; background: #fff; }
-/* 낱말 단위로 넘기면 줄 끝이 많이 비어, 신문 본문처럼 글자 단위로 줄을 채운다. */
-.front.front :global(.pt-item) { min-height: 0; line-height: 1.55; word-break: normal; text-wrap: pretty; }
-.front.front :global(.pt-head) { margin-bottom: 2px; }
-@media (max-width: 599px) {
-  .front.front :global(.pt-row) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+
+/* 면 탭 줄 오른쪽 — 보이는 기사의 지면 날짜와 기사 넘기기. 휴대폰은 날짜를 '12.31'처럼 짧게 쓴다. */
+.right { display: flex; flex: none; align-items: center; align-self: center; gap: 18px; }
+.right time { color: #5a6475; font-size: 14px; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
+.brief { display: none; }
+/* 대표 자리의 기사를 넘긴다. */
+.pager { display: flex; flex: none; align-items: center; align-self: center; gap: 6px; color: #475469; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.pager span { margin-right: 4px; }
+.pager button { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid #d3dae6; border-radius: 50%; background: #fff; color: #1f5fd0; cursor: pointer; }
+/* 손가락으로 누르기 쉽게 누르는 자리만 넓힌다. */
+.pager button::after { content: ''; position: absolute; inset: -7px -3px; }
+.pager button:hover:not(:disabled) { background: #eaf0fd; }
+.pager button:disabled { color: #b6bfcc; cursor: default; }
+.pager button:focus-visible { outline: 2px solid #1f5fd0; outline-offset: 2px; }
+
+@media (max-width: 639px) {
+  .pager { gap: 5px; font-size: 12.5px; }
+  .pager span { margin-right: 1px; }
+  .right { gap: 8px; }
+  .right time { font-size: 12.5px; }
+  .full { display: none; }
+  .brief { display: inline; }
 }
-.front :global(.lz-kick a):hover { text-decoration: underline; text-underline-offset: 3px; }
-@media (min-width: 900px) {
-  /* 이름 옆이 비지 않게 문장을 이름 오른쪽에 둔다. */
-  .front.front :global(.pt-cell) { display: grid; grid-template-columns: 136px minmax(0, 1fr); align-items: center; gap: 14px; padding: 8px 14px; }
-  .front.front :global(.pt-head) { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 0 10px; margin: 0; }
-  .front.front :global(.pt-av) { grid-row: span 2; align-self: center; }
-  .front.front :global(.pt-profile) { gap: 0; }
-  .front.front :global(.pt-talk) { margin: 0; }
-  .front.front :global(.pt-item) { font-size: 15px; }
+@media (max-width: 359px) {
+  .right time { display: none; }
 }
 
 /* 신문이 없는 날 — 지면 탭 위 안내 한 줄. */

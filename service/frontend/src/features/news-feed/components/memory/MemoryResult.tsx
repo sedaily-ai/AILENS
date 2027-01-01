@@ -12,6 +12,7 @@ import { StampCelebration, type CelebrationContent } from '../birthday/StampCele
 import { ArticleModal } from './ArticleModal';
 import { MEMORY_PATHS, publicIssuePath } from './data/memoryRoutes';
 import { ArchiveIssue } from './ArchiveIssue';
+import { nearestPaper } from './data/paperCalendar';
 import { newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
 import { ITEM_PRICES, itemMultiples } from '../birthday/lib/birthdayItemPrices';
 import { CPI_MONTHLY } from '../birthday/data/birthdayCatalog';
@@ -195,13 +196,17 @@ function ResultBody({
   const headline = headlineOf(draft.headline);
   const subline = draft.story.trim().split('\n')[0]?.slice(0, 30) || undefined;
 
+  // 원본 지면은 신문이 없는 날이면 가장 가까운 발행일의 1면과 기사를 함께 보여 준다. 보관된 1면이 없으면 null.
+  const archived = nearestPaper(draft.date);
+  const paperDate = original ? archived ?? draft.date : draft.date;
+
   // 날짜가 바뀔 때마다 그날의 지표(연도 파일)와 기사 3건을 받는다. 같은 날짜로 돌아오면 이전 결과를 쓰지 않도록 취소 표시를 둔다.
   useEffect(() => {
     let cancelled = false;
     void loadYearFile(Number(draft.date.slice(0, 4))).then((file) => {
       if (!cancelled) setRows(indicatorRows(draft.date, file));
     });
-    void loadDayArticles(draft.date).then((state) => {
+    void loadDayArticles(paperDate).then((state) => {
       if (!cancelled) setArticles(state);
     });
     return () => {
@@ -209,7 +214,7 @@ function ResultBody({
       setRows(null);
       setArticles({ status: 'loading' });
     };
-  }, [draft.date]);
+  }, [draft.date, paperDate]);
 
   // 모바일에서는 프린터가 보일 때까지 자동 출력을 기다린다.
   const feedPaper = useCallback(() => {
@@ -385,7 +390,7 @@ function ResultBody({
     query.addEventListener('change', onSize);
     return () => query.removeEventListener('change', onSize);
   }, []);
-  const issueDate = articles.status === 'ok' ? (articles.substitutedFor ?? draft.date) : draft.date;
+  const issueDate = articles.status === 'ok' ? (articles.substitutedFor ?? paperDate) : paperDate;
   const stories = original && (
     <section id="day-stories" className={archive.stories}>
       <div className={archive.recordTitle}>
@@ -440,7 +445,8 @@ function ResultBody({
             />
           ) : (
             <div className={archive.archive}>
-              <ArchiveIssue key={draft.date} date={draft.date} />
+              {paperDate !== draft.date && <p role="note" className={archive.substitute}>{draft.date.replaceAll('-', '.')}에는 신문이 나오지 않아 가장 가까운 {paperDate.replaceAll('-', '.')} 지면을 보여 드려요.</p>}
+              <ArchiveIssue key={paperDate} date={paperDate} />
             </div>
           )}
           <div className={archive.issueBar}>
@@ -530,7 +536,7 @@ function ResultBody({
       {!phone && stories}
       <div role="group" aria-label="지면 도구" className={styles.pressActions}>
         {original ? (
-          <a href={newspaperImageUrl(draft.date)} target="_blank" rel="noreferrer">
+          archived && <a href={newspaperImageUrl(archived)} target="_blank" rel="noreferrer">
             지면 원본 열기 ↗
           </a>
         ) : (

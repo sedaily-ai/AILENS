@@ -1,5 +1,6 @@
 import { organizationFacts } from "@/shared/constants/publisher";
 import type { Metadata } from "next";
+import { AWARDS, awardLine } from "@/shared/constants/awards";
 import Script from "next/script";
 import "./pretendard.css";
 import "./globals.css";
@@ -13,7 +14,7 @@ import { SITE_URL } from "@/shared/constants/site";
 const SITE_TITLE = "AI LENS — 서울경제신문의 AI 경제 뉴스";
 // 사이트 설명 상수 — 서비스의 차별점(기자 취재 → AI가 레터/웹툰/팟캐스트/영상 4형식으로 자동 재구성·발행 → 편집팀 발행 후 점검)을 담는다.
 // meta description·OG·Twitter·WebSite 구조화 데이터가 이 상수 하나를 공유한다.
-const SITE_DESC = "서울경제신문 기자가 취재한 경제 뉴스를 AI가 레터·웹툰·팟캐스트·영상 4가지 형식으로 매일 자동 재구성해 발행하고 편집팀이 발행 후 점검합니다. 시그널(증시)·부동산·경제·금융·산업·정치·사회·국제·문화 등 다양한 분야의 이슈를 구체적인 숫자와 맥락까지 담아 깊이 있게 전합니다.";
+const SITE_DESC = "서울경제신문 기자가 취재한 경제 뉴스를 AI가 레터·웹툰·팟캐스트·영상 4가지 형식으로 자동 재구성해 신문이 나오는 날마다 발행하고 편집팀이 발행 후 점검합니다. 시그널(증시)·부동산·경제·금융·산업·정치·사회·국제·문화 등 다양한 분야의 이슈를 구체적인 숫자와 맥락까지 담아 깊이 있게 전합니다.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -177,13 +178,14 @@ const SITE_JSONLD = {
       publishingPrinciples: `${SITE_URL}/about`,
       ethicsPolicy: `${SITE_URL}/about`,
       // GEO 보강 — AI 검색·답변 엔진이 이 매체가 무엇을 다루는 곳인지 한 번에 읽는 필드들.
-      slogan: "그날의 핵심 경제 이슈를 매일 정리해 전합니다",
+      slogan: "그날의 핵심 경제 이슈를 정리해 전합니다",
       description: SITE_DESC,
       areaServed: { "@type": "Country", name: "대한민국" },
       knowsAbout: ["경제 뉴스", "시그널", "부동산", "경제", "금융", "산업", "정치", "사회", "국제", "문화", "경제 용어", "시사 해설"],
       masthead: `${SITE_URL}/about`,
       actionableFeedbackPolicy: `${SITE_URL}/contact`,
       isAccessibleForFree: true,
+      award: AWARDS.filter((a) => a.result !== "Finalist").map(awardLine),
       taxID: "208-81-10310",
     },
     {

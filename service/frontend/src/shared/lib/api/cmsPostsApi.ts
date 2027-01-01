@@ -7,7 +7,11 @@
  * 실패해도 throw 하지 않는다 — 이 API 가 죽어도 기존 레터는 그대로 보여야 한다
  * (spec §8 fail-open). 호출부는 빈 배열만 다루면 된다.
  */
+import { homeBrief } from '@/shared/lib/content/homeBrief';
+import { lensHasMedia } from '@/shared/constants/lensPerspectives';
 import { validPanel } from '@/shared/lib/content/letterPanel';
+import { plainMarks } from '@/shared/lib/content/plainMarks';
+import { stripMarks } from '@ailens/domain';
 import { CMS_API_URL } from '@/shared/config/apiClient';
 import type { CmsChannel, CmsLetter, CmsWebtoon, CmsVideo, CmsLens } from "./cmsPostTypes";
 // 진행 중 요청 묶기(in-flight coalescing). 같은 파라미터의 요청이 진행 중인 동안만 Promise를 공유하고,
@@ -36,6 +40,14 @@ const CACHE_TTL_FALLBACK_SECONDS = 300; // 웹훅이 유실돼도 5분 뒤 자�
 // `cache: 'force-cache'` + `next.tags`는 SSR 중에만 해석되며, 브라우저 fetch()에서는 `next.tags`가 무시되고
 // `force-cache`만 남아 /api/revalidate가 무효화할 수 없는 브라우저 HTTP 캐시가 켜진다.
 // 따라서 브라우저 호출은 no-store로 캐시를 끄고, 서버(SSR) 호출에서만 태그 캐시를 쓴다.
+/** 단건 글 — 제목·질문·용어는 화면 밖(탭 제목·대체 글)에도 쓰여 강조 기호를 떼고, 본문·캡션·대본은 화면이 굵게 풀도록 그대로 둔다. */
+function plainTitles(post: CmsLens): CmsLens {
+  return {
+    ...post, headline: stripMarks(post.headline ?? ''),
+    lenses: (post.lenses ?? []).map((l) => ({ ...l, question: stripMarks(l.question ?? ''), ...(l.keywords && { keywords: plainMarks(l.keywords) }) })),
+  };
+}
+
 function cacheOpts(tag: string): RequestInit {
   if (typeof window !== 'undefined') {
     return { cache: 'no-store' };
@@ -56,7 +68,7 @@ export async function fetchCmsPosts(
       const res = await fetch(`${CMS_API_URL}/api/v2/posts?${qs}`, cacheOpts(`posts:${channel}`));
       if (!res.ok) return [];
       const data = (await res.json()) as { posts?: CmsLetter[] };
-      return data.posts ?? [];
+      return plainMarks(data.posts ?? []);
     } catch {
       return [];
     }
@@ -74,7 +86,7 @@ export async function fetchWebtoons(): Promise<CmsWebtoon[]> {
       const res = await fetch(`${CMS_API_URL}/api/v2/posts?channel=webtoon&limit=1000`, cacheOpts('posts:webtoon'));
       if (!res.ok) return [];
       const data = (await res.json()) as { posts?: CmsWebtoon[] };
-      return data.posts ?? [];
+      return plainMarks(data.posts ?? []);
     } catch {
       return [];
     }
@@ -99,7 +111,7 @@ export async function fetchVideos(): Promise<CmsVideo[]> {
       const res = await fetch(`${CMS_API_URL}/api/v2/posts?channel=video&limit=1000`, cacheOpts('posts:video'));
       if (!res.ok) return [];
       const data = (await res.json()) as { posts?: CmsVideo[] };
-      return data.posts ?? [];
+      return plainMarks(data.posts ?? []);
     } catch {
       return [];
     }
@@ -196,7 +208,7 @@ async function fetchLensPostsFromApi(limit: number): Promise<CmsLens[]> {
           continue;
         }
         const data = (await res.json()) as { posts?: CmsLens[] };
-        return data.posts ?? [];
+        return plainMarks(data.posts ?? []);
       } catch (e) {
         console.error(`fetchLensPosts: fetch threw (attempt ${attempt}/2):`, e);
       }
@@ -212,7 +224,7 @@ async function fetchChannelOnDate<T>(channel: 'lens' | 'webtoon' | 'video', date
       const res = await fetch(`${CMS_API_URL}/api/v2/posts?channel=${channel}&date=${date}&limit=1000`, cacheOpts(`posts:${channel}`));
       if (!res.ok) return [];
       const data = (await res.json()) as { posts?: T[] };
-      return data.posts ?? [];
+      return plainMarks(data.posts ?? []);
     } catch {
       return [];
     }
@@ -358,7 +370,7 @@ export async function fetchCategoryCards(slug: string, page: number, size: numbe
       || data.items.length !== Math.min(size, Math.max(0, data.total - (data.page - 1) * size))) {
       throw new Error('Invalid CMS category page');
     }
-    return data;
+    return plainMarks(data);
   });
 }
 
@@ -368,7 +380,7 @@ export async function fetchLensCards(): Promise<LensCard[]> {
       const res = await fetch(`${CMS_API_URL}/api/v2/posts/cards/latest`, cacheOpts('posts:lens'));
       if (res.ok) {
         const data = await res.json() as { cards?: LensCard[] };
-        if (Array.isArray(data.cards) && data.cards.length) return data.cards;
+        if (Array.isArray(data.cards) && data.cards.length) return plainMarks(data.cards);
       }
     } catch {
       // CMS가 교체되거나 응답이 깨져도 기존 목록으로 링크를 그린다.
@@ -387,7 +399,7 @@ export async function loadArticle(slug: string): Promise<CmsLens | null> {
       if (!res.ok) throw new Error(`CMS article HTTP ${res.status}`);
       const data = (await res.json()) as { post?: CmsLens };
       if (!data.post?.id) throw new Error('Missing article');
-      return data.post;
+      return plainTitles(data.post);
     } catch (error) {
       if (attempt >= 1) throw error;
       await new Promise(resolve => setTimeout(resolve, 120));
@@ -404,13 +416,21 @@ export async function fetchLensBySlug(slug: string): Promise<CmsLens | null> {
 // 소제목 줄(◾·■로 시작)은 뺀다. 단건 조회가 실패하면 원래 bullets를 그대로 둔다. 응답은 cacheOpts로 캐시된다.
 // 나중에 백엔드 목록 축약판(cms_posts_shaping.shape_lens_summary)이 본문 앞부분을 주게 되면 이 함수는 지운다.
 const LETTER_LEAD_MAX_POSTS = 16;
-export async function withLetterLead(posts: CmsLens[]): Promise<CmsLens[]> {
+/** brief를 켜면 홈 대표 기사용 요약과 원 기자 이름도 붙인다(지난 지면은 쓰지 않아 뺀다). */
+export async function withLetterLead(posts: CmsLens[], { brief = false } = {}): Promise<CmsLens[]> {
   const targets = new Set(posts.filter((l) => l.paper_section).slice(0, LETTER_LEAD_MAX_POSTS).map((l) => l.id));
   const details = await Promise.all(posts.map((l) => (targets.has(l.id) ? fetchLensBySlug(l.id) : Promise.resolve(null))));
-  return posts.map((l, i) => {
+  return posts.map((post, i) => {
+    // 만들지 못한 웹툰·영상은 형식 아이콘이 뜨지 않게 뺀다.
+    const ready = details[i]?.lenses && new Set(details[i].lenses.filter(lensHasMedia).map((f) => f.label));
+    const l = ready ? {
+      ...post,
+      ...(brief && { brief: homeBrief(details[i]!), reporter_name: details[i]!.reporter_name }),
+      lenses: (post.lenses ?? []).filter((f) => ready.has(f.label)),
+    } : post;
     const letter = (details[i]?.lenses ?? []).find((f) => f.format === 'letter' || f.label === '레터');
     const paras = (letter?.paragraphs ?? [])
-      .map((t) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+      .map((t) => stripMarks(t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()))
       .filter((t) => t && !/^[◾■▶●◆]/.test(t));
     if (paras.length === 0) return l;
     // 상세 응답에서 검증된 도입 도해 한 개만 지면에 전달한다.

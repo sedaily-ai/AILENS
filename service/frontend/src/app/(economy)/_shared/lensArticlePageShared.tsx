@@ -1,10 +1,12 @@
 import { visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
+import { fetchSourceReporters } from '@/shared/lib/content/sourceReporter';
+import { plainMarks } from '@/shared/lib/content/plainMarks';
 import { articleBody } from '@/shared/lib/seo/lens/articleBody';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { fetchLensCards, loadArticle, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
-import { readingQueue } from './components/article/readingQueue';
+import { readingList } from './components/article/readingQueue';
 import { buildPageTitle } from '@/shared/lib/seo/meta/buildPageTitle';
 import { buildSeoDescription } from '@/shared/lib/seo/meta/sanitizeDescription';
 import { clampModifiedIso } from '@/shared/lib/date/date';
@@ -261,11 +263,11 @@ export async function LensArticlePageContent(
   }
 
   // 링크 목록과 공유 사진 확인은 서로 기다릴 필요가 없다.
-  const [cards, shareImages] = await Promise.all([fetchLensCards(), pickShareImages(lens)]);
+  const [cards, shareImages, sourceReporter] = await Promise.all([fetchLensCards(), pickShareImages(lens), fetchSourceReporters(lens.source_url)]);
   const tList = performance.now();
   const feature = letterFeature(lens);
-  const queue = readingQueue(cards, lens, [], feature?.topics);
-  const jsonLd = buildJsonLd(lens, shareImages);
+  const queue = readingList(cards, lens, [], feature?.topics);
+  const jsonLd = plainMarks(buildJsonLd(lens, shareImages));
   const tEnd = performance.now();
   console.log(`[detail-timing] ${JSON.stringify({
     slug,
@@ -282,7 +284,7 @@ export async function LensArticlePageContent(
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
-      <LensViewClient feature={feature} slug={slug} initialLens={lens} queue={queue} />
+      <LensViewClient sourceReporter={sourceReporter} feature={feature} slug={slug} initialLens={lens} queue={queue} />
     </>
   );
 }

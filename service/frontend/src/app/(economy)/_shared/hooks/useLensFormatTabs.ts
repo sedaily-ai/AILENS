@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { fetchLensBySlug, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
-import { lensFormatFor, lensPanelId } from '@/shared/constants/lensPerspectives';
-import { initialFormatIndex, visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
+import { LENS_FORMATS, parseLensView, lensFormatFor, lensPanelId } from '@/shared/constants/lensPerspectives';
+import { visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
+import { articleFormatSample } from '../components/format/lensSamples';
 import { useNewsReadingSignal } from '@/entities/user';
 
 /**
@@ -13,9 +14,15 @@ import { useNewsReadingSignal } from '@/entities/user';
  */
 export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | undefined) {
   const [source, setLens] = useState<CmsLens | null | undefined>(initialLens);
-  const lens = useMemo(() => source && ({
-    ...source, lenses: visibleLensFormats(source.lenses ?? []),
-  }), [source]);
+  const lens = useMemo(() => {
+    if (!source) return source;
+    const items = source.lenses ?? [];
+    const visible = new Set(visibleLensFormats(items));
+    return {
+      ...source,
+      lenses: items.filter((item, i) => visible.has(item) || articleFormatSample(source.id, lensFormatFor(item, i))),
+    };
+  }, [source]);
   const [active, setActive] = useState(0);
   useNewsReadingSignal(lens ? {
     id: lens.id, kind: 'news', title: lens.headline,
@@ -64,11 +71,15 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
   // 홈에서 고른 시선(?v=N)을 연다. 제목·사진·리드가 맥락을 주므로 스크롤은 건드리지 않는다.
   useEffect(() => {
     if (count === 0) return;
-    const i = initialFormatIndex(source?.lenses ?? [], window.location.search);
+    // v는 고정된 네 형식의 순서다. 빠진 형식이 있어도 같은 주소가 같은 형식을 연다.
+    const explicit = parseLensView(window.location.search);
+    const preferred = explicit === null ? new URLSearchParams(window.location.search).get('format') : LENS_FORMATS[explicit];
+    const i = preferred ? lens?.lenses?.findIndex((item, index) => lensFormatFor(item, index) === preferred) ?? -1 : -1;
+    if (i < 0 || i >= count) return;
     const raf = requestAnimationFrame(() => setActive(i));
     return () => cancelAnimationFrame(raf);
     // 딥링크 진입에서는 설명(showDesc)을 띄우지 않는다. 탭을 직접 누르면(select()) 표시된다.
-  }, [count, source]);
+  }, [count, lens]);
 
   // KPI 계측(포맷 전환율)과 방향성 전환·형식 설명 토스트. setActive를 함수형 업데이트로 호출해 deps 없이 직전 active를 읽는다.
   // select는 useCallback([])로 유지해야 tabRefs 등의 참조가 깨지지 않는다.
@@ -88,14 +99,11 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
     setShowDesc(true);
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    const item = lens?.lenses[i];
-    const original = item ? source?.lenses.indexOf(item) : undefined;
-    if (original === undefined || original < 0) return;
     url.searchParams.delete('format');
-    url.searchParams.set('v', String(original + 1));
+    url.searchParams.set('v', String(LENS_FORMATS.indexOf(lensFormatFor(lens?.lenses?.[i], i)) + 1));
     window.history.replaceState(null, '', url);
     setScrollRequest({ index: i, target: scrollTarget });
-  }, [lens, source]);
+  }, [lens]);
 
 
   const onTabKeyDown = useCallback(

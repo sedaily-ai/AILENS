@@ -22,5 +22,5 @@ it('연속 읽기도 레터 도표와 웹툰 정보를 유지하고 다른 포�
   expect(result?.lens.lenses).toHaveLength(2);
   expect(result?.lens.lenses[0]).toMatchObject(letter);
   expect(result?.lens.lenses[1]).toMatchObject({format:'webtoon',images});
-  expect(result?.next).toBeNull();
+  expect(result?.next).toEqual([]);
 });

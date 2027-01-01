@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUp } from 'lucide-react';
+import { stripMarks } from '@ailens/domain';
 import { useAuth } from '@/features/auth';
+import { Marked } from '@/shared/ui/article/Marked';
 import type { httpChatClient } from '@/features/chat';
 import { optimizedImageUrl } from '@/shared/lib/media/optimizedImage';
 import { rememberReturnTo } from '@/shared/lib/auth/returnTo';
@@ -102,12 +104,12 @@ export function LensAiPanel({ q = '', story }: Props) {
           {turns.map((t, i) => t.role === 'user' ? <p key={i} data-turn className={styles.me}>{t.content}</p> : (
             <div key={i} data-turn className={styles.answer}>
               <Penguin size={28} />
-              <p>{t.content}</p>
+              <p><Marked text={t.content} /></p>
               {t.reply.notice && <small>{t.reply.notice}</small>}
               {!!t.reply.evidence?.length && (
                 <ul aria-label="근거 기사">
                   <li aria-hidden>근거 기사</li>
-                  {t.reply.evidence.map((e, j) => <li key={j}>{e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer">{e.title}</a> : e.title} <small>{e.date}</small></li>)}
+                  {t.reply.evidence.map((e, j) => <li key={j}>{e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer">{stripMarks(e.title)}</a> : stripMarks(e.title)} <small>{e.date}</small></li>)}
                 </ul>
               )}
             </div>

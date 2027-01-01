@@ -2,7 +2,7 @@
 
 import { LIVING_HOME } from '@/shared/constants/living';
 import { useEffect, useState } from 'react';
-import { LIVING_CARDS, LIVING_FEED, reading, chartPoints, profitOf, type LivingCard, type Point } from '../../lib/livingCards';
+import { LIVING_CARDS, LIVING_FEED, reading, chartPoints, profitOf, basketOf, type Basket, type LivingCard, type Point } from '../../lib/livingCards';
 import styles from './LivingSlot.module.css';
 
 function Trend({ points, card }: { points: Point[]; card: LivingCard }) {
@@ -57,7 +57,7 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
           <Trend points={chartPoints(data,card.chart)} card={card}/>
         </div>
         <div className={styles.bottom}>
-          <small>{card.source}{data?.observed && ' · '+shortDate(data.observed)+(data.through?' 관측':' 기준')}
+          <small>{card.scope}<br/>{card.source}{data?.observed && ' · '+shortDate(data.observed)+(data.through?' 관측':' 기준')}
             {data?.through && ' · '+shortDate(data.through)+'까지 조회'}</small>
           <span className={styles.link}>{card.action} →</span>
         </div>
@@ -68,17 +68,52 @@ function Starter({ card, feed }: { card: LivingCard; feed: unknown }) {
 
 const eok = (won:number) => Math.round(won / 1e8).toLocaleString('ko-KR')+'억';
 
+const won = (n:number) => n.toLocaleString('ko-KR');
+
+function BasketPrice({ data }: { data: Basket }) {
+  const bars = [{ label:'1년 전', price:data.before }, { label:shortDate(data.date), price:data.price }];
+  const high = Math.max(data.before, data.price);
+  return (
+    <article>
+      <a href={`${LIVING_HOME}?brief=basket`}>
+        <h3 className={styles.row}><b>오늘의 장바구니</b><span>1년 새 가장 크게 바뀐 품목</span></h3>
+        <div className={styles.strip}>
+          <div>
+            <b className={styles.subject}>{data.name} {data.unit}</b>
+            <strong>{won(data.price)}<em>원</em></strong>
+            <p>1년 전보다 {Math.abs(data.change)}% {data.change < 0 ? '내렸어요' : '올랐어요'}</p>
+          </div>
+          <figure>
+            <div className={styles.pair} role="img" aria-label={bars.map(b => b.label+' '+won(b.price)+'원').join(', ')}>
+              {bars.map((b,i) => (
+                <span key={b.label}><small>{won(b.price)}</small><i style={{ height:`${68 * b.price / high}%`, opacity:i ? 1 : .55 }}/></span>
+              ))}
+            </div>
+            <figcaption>{bars.map(b => <span key={b.label}>{b.label}</span>)}</figcaption>
+          </figure>
+        </div>
+        <div className={styles.bottom}>
+          <small>서울 소매가 · 매장마다 달라요<br/>KAMIS · {shortDate(data.date)} 조사</small>
+          <span className={styles.link}>다른 품목 보기 →</span>
+        </div>
+      </a>
+    </article>
+  );
+}
+
 function TodayNumber({ feed }: { feed: unknown }) {
+  const basket = basketOf(feed);
   const data = profitOf(feed);
+  if (!data && basket) return <BasketPrice data={basket}/>;
   const years = data ? [data.year - 1, data.year] : [];
   const amounts = data?.amounts;
   return (
     <article>
       <a href={`${LIVING_HOME}?brief=stock`}>
-        <h3 className={styles.row}><b>오늘의 숫자</b></h3>
+        <h3 className={styles.row}><b>최근 실적</b></h3>
         <div className={styles.strip}>
           <div>
-            <b className={styles.subject}>NAVER 영업이익</b>
+            {data && <b className={styles.subject}>{data.company} 영업이익</b>}
             {data ? <strong>{data.change < 0 ? '−' : '+'}{Math.abs(data.change)}<em>%</em></strong>
               : <b>{feed === undefined ? '불러오는 중' : '자료 미확인'}</b>}
             {data && <p>전년 같은 분기와 비교</p>}
@@ -95,7 +130,7 @@ function TodayNumber({ feed }: { feed: unknown }) {
           )}
         </div>
         <div className={styles.bottom}>
-          <small>OpenDART{data && ' · '+data.year+'년 '+data.quarter+'분기'}</small>
+          <small>연결 기준{data?.filed && ' · '+shortDate(data.filed)+' 공시'}<br/>OpenDART{data && ' · '+data.year+'년 '+data.quarter+'분기'}</small>
           <span className={styles.link}>브리핑 자세히 보기 →</span>
         </div>
       </a>
@@ -143,11 +178,12 @@ export function LivingSlot({ feed: initial }: { feed: unknown }) {
           const data = reading(feed,card.key);
           return <p key={card.key}>{card.title} · {card.source}{data?.observed && " · "+data.observed+(data.through?" 관측":" 기준")}{data?.through && " · "+data.through+"까지 조회"} · {card.note}</p>;
         })}
-        <p>오늘의 숫자 · OpenDART 단일회사 주요계정 · NAVER 연결 기준 영업이익 · 전년 금액은 증감률로 계산한 어림값</p>
+        <p>최근 실적 · OpenDART 단일회사 주요계정 · 연결 기준 영업이익(정기보고서) · 최근 7일 안에 공시한 회사만 · 전년 금액은 증감률로 계산한 어림값</p>
+        <p>오늘의 장바구니 · KAMIS 농수산물 소매가격(서울, 일별) · 최근 7일 안에 새 실적이 없을 때 · 조사 품목 중 1년 전보다 값이 가장 크게 바뀐 하나</p>
       </div>
       <div className={styles.rail}>
         {LIVING_CARDS.map(card => <Starter key={card.key} card={card} feed={feed} />)}
-        <TodayNumber feed={profitOf(refreshed) ? refreshed : initial ?? refreshed} />
+        <TodayNumber feed={profitOf(refreshed) || basketOf(refreshed) ? refreshed : initial ?? refreshed} />
       </div>
     </section>
   );

@@ -339,6 +339,8 @@ def shape_lens(post: Dict[str, Any]) -> Dict[str, Any]:
         choice = "none"
     return {
         **({"my_lens_card": choice} if "my_lens_card" in b else {}),
+        # 원문 기자 이름 — 단건 조회에서 articles.reporter_name을 찾았을 때만 싣는다.
+        **({"reporter_name": post["reporter_name"]} if post.get("reporter_name") else {}),
         "id": post["slug"],
         "editor_id": post.get("editor_id") or DEFAULT_EDITOR,
         "headline": post.get("headline") or "",

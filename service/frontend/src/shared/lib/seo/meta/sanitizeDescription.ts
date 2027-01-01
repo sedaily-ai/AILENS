@@ -1,3 +1,5 @@
+import { stripMarks } from '@ailens/domain';
+
 /**
  * 콘텐츠 상세 페이지 generateMetadata()의 description(메타 디스크립션) 필드용.
  *
@@ -26,7 +28,7 @@ const MIN_TRUSTWORTHY_LENGTH = 20;
  */
 function sanitizeDescription(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const trimmed = raw.trim();
+  const trimmed = stripMarks(raw).trim();
   if (trimmed.length < MIN_TRUSTWORTHY_LENGTH) return null;
   if (BYLINE_PATTERN.test(trimmed) && trimmed.length < 40) return null;
 

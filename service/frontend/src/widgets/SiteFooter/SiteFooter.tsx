@@ -82,7 +82,7 @@ export function SiteFooter() {
   return (
     <footer className="sf">
       <style>{`
-        .sf { position: relative; margin-top: 0; background: #f3f2ee; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #f3f2ee; padding: 0 clamp(20px, 4vw, 44px) clamp(20px, 3vw, 28px); }
+        .sf { position: relative; margin-top: 0; background: #fff; color: ${INK}; border-top: 1px solid ${INK}; box-shadow: inset 0 2px 0 #fff; padding: 0 clamp(20px, 4vw, 44px) clamp(20px, 3vw, 28px); }
         .sf::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; border-top: 1px solid ${RULE}; }
         .sf a { color: inherit; text-decoration: none; }
         .sf-in { max-width: 1232px; margin: 0 auto; }

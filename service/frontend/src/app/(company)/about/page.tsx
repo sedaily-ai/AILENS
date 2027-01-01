@@ -1,4 +1,5 @@
-import { awardEvent, awards, founderText, publisher } from '@/shared/constants/publisher';
+import { awardEvent, founderText, publisher } from '@/shared/constants/publisher';
+import { AWARDS } from '@/shared/constants/awards';
 import type { Metadata } from 'next';
 import { StaticPageShell } from '@/widgets/StaticPageShell';
 
@@ -75,8 +76,18 @@ export default function AboutPage() {
         <a href="https://wan-ifra.org/events/digital-media-asia-2026/?pagetype=participants">{awardEvent}</a>
       </p>
       <div style={awardTable}>
-        {awards.map(award => <div key={award}><strong>{award}</strong></div>)}
+        {AWARDS.map((a) => (
+          <div key={a.event + a.category}>
+            <strong>{a.result} — {a.category}</strong>
+            <br />
+            {a.event} · {a.service}
+          </div>
+        ))}
       </div>
+      <p style={{ marginTop: 10 }}>
+        AI PRISM, AI LINK, AI NOVA는 서울경제신문이 만드는 다른 디지털 서비스입니다. AI LENS가 받은 상이 아니라,
+        같은 회사가 만든 서비스의 수상 기록입니다.
+      </p>
 
       <h2 style={h2}>운영 방식 — AI가 만들고, 사람이 점검합니다</h2>
       <p>

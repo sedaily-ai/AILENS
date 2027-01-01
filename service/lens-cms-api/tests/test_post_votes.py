@@ -75,3 +75,19 @@ def test_my_vote_hides_counts_until_voted(monkeypatch):
     assert r.my_vote("s", "voter") == {"my_choice": None, "counts": None}
     STATE["had"] = "o2"
     assert r.my_vote("s", "voter")["counts"] == {"o1": 3, "o2": 5}
+
+
+def test_daily_totals_reads_only_and_keeps_voter_hash_inside(monkeypatch):
+    r = _repo(monkeypatch)
+    rows = [
+        [{"d": "2026-12-01", "n": 6}],
+        [{"d": "2026-12-01", "slug": f"s{i}", "n": 9 - i} for i in range(7)],
+        [{"slug": "s0", "title": "첫 기사"}],
+    ]
+    monkeypatch.setattr(FakeCursor, "fetchall", lambda self: rows.pop(0))
+    out = r.daily_totals()
+    assert out["days"][0]["voters"] == 6
+    assert [p["slug"] for p in out["days"][0]["top"]] == ["s0", "s1", "s2", "s3", "s4"]
+    assert out["titles"] == {"s0": "첫 기사"}
+    assert "hash" not in str(out)
+    assert all(q.startswith("SELECT") for q, _ in STATE["sql"])

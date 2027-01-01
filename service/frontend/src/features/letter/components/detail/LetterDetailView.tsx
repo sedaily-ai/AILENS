@@ -14,6 +14,8 @@ import { RelatedLetters, relatedOf } from './RelatedLetters';
 import { ReadingTools } from './ReadingTools';
 import { SubscribeDialog } from '../dialog/SubscribeDialog';
 import { TermTooltip } from '@/shared/ui/notice/TermTooltip';
+import { Marked } from '@/shared/ui/article/Marked';
+import { markSegments } from '@ailens/domain';
 import { splitByGlossary } from '../../data/glossary';
 import { formatLetterDate } from '../list/LetterCard';
 import { LetterVote } from './LetterVote';
@@ -37,7 +39,7 @@ function InlineLink({ part, source, letterSlug }: { part: { text: string; href: 
         onClick={() => trackEvent('letter_source_click', { letter: letterSlug, place: 'inline', outbound })}
         {...(outbound ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       >
-        {part.text}
+        <Marked text={part.text} />
       </a>
       {source && (
         <span className="ld-link-card" role="tooltip">
@@ -50,14 +52,17 @@ function InlineLink({ part, source, letterSlug }: { part: { text: string; href: 
   );
 }
 
-function Segments({ parts, letterSlug, sources, pieces }: { parts: LetterSegment[]; letterSlug: string; sources: LetterSource[]; pieces: Map<string, ReturnType<typeof splitByGlossary>> }) {
+/** 용어 풀이와 강조 표시로 나눈 본문 조각. */
+type Piece = ReturnType<typeof splitByGlossary>[number] & { bold: boolean };
+
+function Segments({ parts, letterSlug, sources, pieces }: { parts: LetterSegment[]; letterSlug: string; sources: LetterSource[]; pieces: Map<string, Piece[]> }) {
   const byKey = new Map(sources.map((s) => [articleKey(s.href), s]));
   return (
     <>
       {parts.map((p, i) =>
         typeof p === 'string' ? (
           <span key={i}>
-            {(pieces.get(p) ?? [{ text: p }]).map((piece, j) => ('term' in piece ? <TermTooltip key={j} term={piece.term.term} explain={piece.term.explain}>{piece.text}</TermTooltip> : <span key={j}>{piece.text}</span>))}
+            {(pieces.get(p) ?? [{ text: p, bold: false }]).map((piece, j) => ('term' in piece ? <TermTooltip key={j} term={piece.term.term} explain={piece.term.explain}>{piece.text}</TermTooltip> : piece.bold ? <strong key={j}>{piece.text}</strong> : <span key={j}>{piece.text}</span>))}
           </span>
         ) : 'href' in p ? (
           <InlineLink key={i} part={p} source={byKey.get(articleKey(p.href))} letterSlug={letterSlug} />
@@ -74,8 +79,8 @@ export function LetterDetailView({ letter, prevSlug, nextSlug, others = [] }: { 
   // 레터 한 편에서 같은 용어는 처음 한 번만 표시한다. 렌더 중에 부수효과가 없도록 본문 문자열별 조각을 미리 계산해 둔다(서버·클라이언트 결과가 같다).
   const termPieces = useMemo(() => {
     const seen = new Set<string>();
-    const map = new Map<string, ReturnType<typeof splitByGlossary>>();
-    for (const sec of letter.sections) for (const para of sec.paragraphs) for (const part of para) if (typeof part === 'string' && !map.has(part)) map.set(part, splitByGlossary(part, seen));
+    const map = new Map<string, Piece[]>();
+    for (const sec of letter.sections) for (const para of sec.paragraphs) for (const part of para) if (typeof part === 'string' && !map.has(part)) map.set(part, markSegments(part).flatMap((seg) => splitByGlossary(seg.text, seen).map((piece) => ({ ...piece, bold: seg.bold }))));
     return map;
   }, [letter.sections]);
   const editors = editorsOfLetter(letter).slice(0, 2);
@@ -95,7 +100,7 @@ export function LetterDetailView({ letter, prevSlug, nextSlug, others = [] }: { 
           <span className="ld-cat-no">제 {letter.issueNumber}호</span>
         </div>
         <h1 className="ld-title">{letter.title}</h1>
-        <p className="ld-deck">{letter.deck}</p>
+        <p className="ld-deck"><Marked text={letter.deck ?? ''} /></p>
         <div className="ld-byline">
           <div className="ld-authors">
           {editorsOfLetter(letter).slice(0, 2).map((e) => (
@@ -132,11 +137,11 @@ export function LetterDetailView({ letter, prevSlug, nextSlug, others = [] }: { 
         {summaryOpen ? (
           <ol>
             {letter.summary.map((s, i) => (
-              <li key={i}>{s}</li>
+              <li key={i}><Marked text={s} /></li>
             ))}
           </ol>
         ) : (
-          <p className="ld-sum-peek">{letter.summary[0]}</p>
+          <p className="ld-sum-peek"><Marked text={letter.summary[0] ?? ''} /></p>
         )}
       </section>
 
@@ -163,7 +168,7 @@ export function LetterDetailView({ letter, prevSlug, nextSlug, others = [] }: { 
             <span className="ld-axis-label" style={{ color: AXIS_META[sec.axis].tone }}>{AXIS_META[sec.axis].label}</span>
           </div>
           <h2 className="ld-sec-h">{sec.heading}</h2>
-          <p className="ld-key"><span className="ld-key-l">핵심:</span> {sec.keyLine}</p>
+          <p className="ld-key"><span className="ld-key-l">핵심:</span> <Marked text={sec.keyLine ?? ''} /></p>
           {sec.paragraphs.map((para, j) => {
             const block = asBlock(para);
             return block ? (
@@ -190,7 +195,7 @@ export function LetterDetailView({ letter, prevSlug, nextSlug, others = [] }: { 
             </div>
           );
         })()}
-        <p>{letter.editorNote}</p>
+        <p><Marked text={letter.editorNote} /></p>
       </section>
 
       {letter.vote && <LetterVote slug={letter.slug} vote={letter.vote} />}

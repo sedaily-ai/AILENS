@@ -496,6 +496,14 @@ def publish_article(
                 "needs_video": video is None,
             },
         }
+        # 발행 직전 점검 — 알려 주기만 하고 글을 고치거나 발행을 막지 않는다.
+        try:
+            import prepublish_check  # noqa: lazy — 호출부가 sys.path 세팅 완료 후 부름
+
+            found = prepublish_check.report(prepublish_check.check_post(data, article_text))
+            print(f"[{log_prefix}] {name} 발행 전 점검 — " + (f"사람 확인 필요\n{found}" if found else "걸린 것 없음"))
+        except Exception as e:  # noqa: BLE001
+            print(f"[{log_prefix}] {name} 발행 전 점검 실패(발행은 계속): {type(e).__name__}: {e}")
         post = create_post(data, created_by=log_prefix)
         set_status(post["id"], "published")
         slug = post["slug"]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseVoteChoices } from './PostVote';
+import { parseVoteChoices } from '@ailens/domain';
 
 describe('parseVoteChoices', () => {
   it('원형 번호로 이어진 한 문단을 보기로 쪼개고 번호 기호를 뗀다', () => {

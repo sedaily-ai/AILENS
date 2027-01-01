@@ -1,10 +1,10 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { Flower2, Heart, MessageCircle, Pause, Play, Snowflake } from 'lucide-react';
-import { EditorPortrait, scenePortraits } from '@/entities/editor';
+import { EditorPortrait, hookOf, scenePortraits } from '@/entities/editor';
 import type { CastMember } from '../lib/cast';
-import { hookOf, portraitOf } from '../lib/editorScript';
+import { portraitOf } from '../lib/editorScript';
 import type { TalkScene } from '../types';
-import { designs, editorName } from '../lib/editorTheme';
+import { designs, editorFullName } from '../lib/editorTheme';
 import { Greeting } from './Greeting';
 
 const particles = Array.from({ length: 17 }, (_, i): CSSProperties => ({
@@ -55,7 +55,7 @@ export function EditorStage({ editor, editors, liked, onLike, onProfile, onSelec
       touch.current=null;
       if (Math.abs(dx)>54 && Math.abs(dx)>Math.abs(dy)*1.5) move(dx<0 ? 1 : -1);
     }}>
-      <button className="cc-stage-art" aria-label={theme.name+' '+editor.nickname+' 소개 보기'} onClick={() => onProfile(id)}>
+      <button className="cc-stage-art" aria-label={editorFullName(editor)+' 소개 보기'} onClick={() => onProfile(id)}>
         <EditorPortrait key={id} large editorId={id} active={!scenePortrait} src={scenePortrait ?? portraitOf(id) ?? editor.image} />
       </button>
       <div className="cc-scene-effects" data-paused={effectsPaused} aria-hidden>
@@ -74,17 +74,18 @@ export function EditorStage({ editor, editors, liked, onLike, onProfile, onSelec
         </button>
       </div>
       <div className="cc-stage-copy" aria-live="polite">
-        <div className="cc-kicker">{editor.nickname}<i />{editor.role}</div>
-        <h1>{theme.name}
+        <div className="cc-kicker"><b className="cc-ai">AI 에디터</b>{editor.role}</div>
+        <h1>{theme.name}<small> · {editor.nickname}</small>
           {theme.ink && <svg aria-hidden viewBox="0 0 190 80"><path key={id} d={theme.ink} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" pathLength="1" /></svg>}
         </h1>
         <p>{hookOf(id)}</p>
+        <p className="cc-ai-note">AI가 만든 가상 인물이며 답변도 AI가 씁니다.</p>
         <div className="cc-stage-actions">
           <a className="cc-start" href="#talk-choices">
             <MessageCircle size={19} aria-hidden />이야기 고르기
           </a>
           <button className="cc-about" onClick={() => onProfile(id)}>프로필 보기</button>
-          <button className="cc-like" aria-pressed={liked} aria-label={theme.name+' '+editor.nickname+' 좋아요'} onClick={() => onLike(id)}>
+          <button className="cc-like" aria-pressed={liked} aria-label={editorFullName(editor)+' 좋아요'} onClick={() => onLike(id)}>
             <Heart size={21} fill={liked ? 'currentColor' : 'none'} aria-hidden />
           </button>
         </div>
@@ -97,7 +98,7 @@ export function EditorStage({ editor, editors, liked, onLike, onProfile, onSelec
       <div className="cc-options" role="group" aria-label="에디터 선택">
         {editors.map(e => <button key={e.id} aria-pressed={id===e.id} onClick={() => onSelect(e.id)}>
           <EditorPortrait editorId={e.id} src={portraitOf(e.id) ?? e.image} size={58} />
-          <span><b>{editorName(e)}</b><small>{e.nickname}</small></span>
+          <span><b>{editorFullName(e)}</b></span>
         </button>)}
       </div>
     </div>

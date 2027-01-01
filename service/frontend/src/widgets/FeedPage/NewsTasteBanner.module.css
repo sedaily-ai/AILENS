@@ -1,4 +1,10 @@
 .dialog {
+  /* 설문 그림이 쓰는 빛 색. 홈에는 하늘 배경이 없어 여기서 정한다. */
+  --sky-ink: #14233a;
+  --sky-accent: #3f84ee;
+  --sky-shadow: rgba(80, 150, 230, .4);
+  --sky-rim: rgba(255, 255, 255, .95);
+  --sky-wash: rgba(170, 215, 255, .3);
   width: min(820px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   margin: auto;

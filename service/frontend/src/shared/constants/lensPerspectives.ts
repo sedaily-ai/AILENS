@@ -137,6 +137,16 @@ export function lensFormatFor(item: { format?: LensFormat; label?: string } | un
   return (item?.label && legacy[item.label]) || lensFormatAt(index);
 }
 
+/** 그 형식을 실제로 볼 수 있는지 — 웹툰은 컷, 팟캐스트는 음성, 영상은 영상 주소가 있어야 한다. 단건(상세) 응답에만 쓴다(목록 응답에는 이 값들이 없다). */
+export function lensHasMedia(item: { format?: LensFormat; label?: string; images?: unknown[]; media_url?: string | null; video_url?: string | null }, index: number): boolean {
+  switch (lensFormatFor(item, index)) {
+    case 'webtoon': return !!item.images?.length;
+    case 'podcast': return !!item.media_url;
+    case 'video': return !!item.video_url;
+    default: return true;
+  }
+}
+
 export function lensPerspectiveFor(item: { format?: LensFormat; label?: string; images?: readonly unknown[] } | undefined, index: number): LensPerspective {
   const format = lensFormatFor(item, index);
   const perspective = lensPerspectiveAt(LENS_FORMATS.indexOf(format));

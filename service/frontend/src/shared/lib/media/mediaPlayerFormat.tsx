@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { stripMarks } from '@ailens/domain';
+import { Marked } from '@/shared/ui/article/Marked';
 
 /**
  * 오디오·영상 플레이어(ArticleAudioPlayer / ArticleVideoPlayer)가 공유하는 순수 포맷 함수·상수.
@@ -38,6 +40,8 @@ export function spoken(sec: number): string {
  * 강제로 굵게 만들 대상을 지어내지 않는다.
  */
 export function boldenQuotes(text: string): ReactNode {
+  // 편집자가 강조 표시(==…==)를 넣은 문단은 그 표시만 굵게 한다.
+  if (stripMarks(text) !== text) return <Marked text={text} />;
   const re = /"([^"]+)"/g;
   const parts: ReactNode[] = [];
   let last = 0;
