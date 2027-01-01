@@ -9,6 +9,8 @@ export async function GET(): Promise<Response> {
   const ids = await sitemapIds();
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    `  <sitemap><loc>${SITE_URL}/timemachine/cards/sitemap.xml</loc></sitemap>\n` +
+    `  <sitemap><loc>${SITE_URL}/timemachine/result/sitemap.xml</loc></sitemap>\n` +
     ids
       .map(({ id, lastModified }) => `  <sitemap><loc>${SITE_URL}/sitemap/${id}.xml</loc><lastmod>${new Date(lastModified).toISOString()}</lastmod></sitemap>`)
       .join('\n') +

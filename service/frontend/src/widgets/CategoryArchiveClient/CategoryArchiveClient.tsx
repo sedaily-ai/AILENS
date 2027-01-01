@@ -93,7 +93,7 @@ export function CategoryArchiveClient({
 
   const dateRow = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 0 4px', minHeight: 44 }}>
-      <span style={{ fontSize: 'clamp(15px, 2.2vw, 16.5px)', fontWeight: 700, letterSpacing: '-0.01em', color: '#374151' }}>{headDate ? dateHeaderText(headDate) : ''}</span>
+      <span style={{ fontSize: 'clamp(15px, 2.2vw, 16.5px)', fontWeight: 700, letterSpacing: '-0.01em', color: 'var(--lens-secondary, #374151)' }}>{headDate ? dateHeaderText(headDate) : ''}</span>
       <DateRangeFilter
         value={dateRange}
         today={today}
@@ -128,7 +128,7 @@ export function CategoryArchiveClient({
                     marginBottom: -1,
                     fontSize: 14.5,
                     fontWeight: active ? 700 : 500,
-                    color: active ? '#111827' : '#6b7280',
+                    color: active ? 'var(--lens-ink, #111827)' : 'var(--lens-muted, #6b7280)',
                     background: 'none',
                     border: 'none',
                     borderBottom: active ? '3px solid #5b8def' : '3px solid transparent',

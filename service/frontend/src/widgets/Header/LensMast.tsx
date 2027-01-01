@@ -23,7 +23,7 @@ type Scene = { ms: number; ease: string; ball: number; word: number; line: numbe
  * 끝난 뒤에는 마우스를 올리면 다시 볼 수 있다. transform과 clip-path만 바꾸므로 메뉴와 본문의 자리는 움직이지 않는다.
  */
 export function LensMast({ intro = false }: { intro?: boolean }) {
-  const ball = useRef<HTMLImageElement>(null);
+  const ball = useRef<HTMLSpanElement>(null);
   const word = useRef<HTMLSpanElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const running = useRef<Animation[]>([]);
@@ -121,8 +121,7 @@ export function LensMast({ intro = false }: { intro?: boolean }) {
   return (
     <Link href="/" onPointerEnter={intro ? (e) => { if (e.pointerType === 'mouse') play(); } : undefined}>
       {/* 브라우저 탭 아이콘(파비콘)과 같은 그림 */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={ball} src="/icon.svg" alt="" width={64} height={64} draggable={false} className="hdr-favicon" />
+      <span ref={ball} aria-hidden="true" className="hdr-favicon" />
       <span ref={word} className="hdr-wordmark">LENS</span>
       {intro && <span ref={line} aria-hidden className="hdr-line">{PHRASE}</span>}
     </Link>

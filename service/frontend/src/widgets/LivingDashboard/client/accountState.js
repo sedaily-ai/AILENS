@@ -66,8 +66,8 @@ function renderAccountButton() {
     button.innerHTML = `<span aria-hidden="true" class="account-avatar">${esc(name.slice(0, 1).toUpperCase())}</span><span class="account-hint">${hint || '내 계정'}</span>`;
     button.setAttribute('aria-label', hint ? '내 계정 · ' + hint : '내 계정');
   } else {
-    button.textContent = '로그인';
-    button.setAttribute('aria-label', '로그인');
+    button.textContent = '로그인하고 내 조건 저장';
+    button.removeAttribute('aria-label');
   }
 }
 function compareAccount() {

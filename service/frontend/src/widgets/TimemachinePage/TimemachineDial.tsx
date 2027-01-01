@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
+import { preload } from 'react-dom';
 import { ChevronDown, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Plus, Hand, ZoomIn, X } from 'lucide-react';
 import { parseDate } from '@/features/news-feed/components/birthday/lib/birthdayModel';
 import { newspaperPreviewUrl, newspaperPreviewSrcSet, newspaperImageUrl, newspaperThumbUrl, newspaperLargeUrl } from '@/features/news-feed/components/birthday/lib/birthdayNewspaper';
@@ -14,6 +15,7 @@ import { sources, archiveYears, sceneImage } from '@/features/news-feed/componen
 import { DateReels, InkIcon } from './InkControls';
 import { drawDate, scrollTarget } from '@/features/news-feed/components/memory/data/paperCalendar';
 import { PageTurn } from './PageTurn';
+import type { MemoryCard } from './journey/memoryCardData';
 import { CardPreview } from './journey/CardPreview';
 import s from './Dial.module.css';
 import controls from './DialControls.module.css';
@@ -68,7 +70,7 @@ const hasPaper = (day: string) =>
   });
 
 /** 카드 뽑기처럼 좌우로 넘기는 연도 다이얼. ←/→ 키, 트랙패드 좌우 스와이프, 드래그, 버튼 모두 같은 go()로 모인다. */
-export function TimemachineDial() {
+export function TimemachineDial({ cards }: { cards: MemoryCard[] }) {
   const mobileFolder = useRef<HTMLSpanElement>(null);
   const sheet = useRef<HTMLDialogElement>(null);
   const [draftDay, setDraftDay] = useState('');
@@ -115,7 +117,10 @@ export function TimemachineDial() {
   const articleUrl = source?.articleId ? frontArticleHref({ news_id: source.articleId, original_link: '' }) : null;
   const era = annual ? year : eraOf(year);
   const print = annual || era === 1960;
-  const artwork = `url(${sceneImage(era)})`;
+  const image = sceneImage(era);
+  // 첫 시대 풍경은 CSS 배경이라 HTML 스캐너가 발견하지 못한다.
+  if (index === 0) preload(image, { as: 'image' });
+  const artwork = `url(${image})`;
   const markReady = useCallback((day: string, src?: string) => {
     setLoaded(prev => prev[day] ? prev : { ...prev, [day]: true });
     if (src) setLoadedSrc(prev => prev[day] === src ? prev : { ...prev, [day]: src });
@@ -442,6 +447,7 @@ export function TimemachineDial() {
 
   return (
     <main id="main-content" className={s.root}>
+      <h1 className="sr-only">타임머신 · 날짜별 서울경제 신문 1면 찾기</h1>
       <MemoryNav current="maker" />
 
       <section id="dial" className={s.dial} aria-label="연도 다이얼">
@@ -499,7 +505,7 @@ export function TimemachineDial() {
                   sizes={DIAL_PAPER_SIZES}
                   fetchPriority={near === 0 ? 'high' : 'low'}
                   decoding="async"
-                  alt={near === 0 ? day + ' 서울경제 1면' : ''}
+                  alt={day + ' 서울경제 1면'}
                   draggable={false}
                   data-ready={loaded[day] ? '' : undefined}
                   ref={loaded[day] ? undefined : el => {
@@ -787,7 +793,7 @@ export function TimemachineDial() {
           <h2>그 시절 카드 뉴스</h2>
           <Link prefetch={false} href={MEMORY_PATHS.cards} className={s.shelfMore} aria-label="그 시절 카드 뉴스 더 둘러보기">더 둘러보기 <ArrowRight aria-hidden="true" /></Link>
         </div>
-        <CardPreview />
+        <CardPreview cards={cards} />
       </section>
       {zoom && (
         <div className={s.zoom} role="dialog" aria-modal="true" aria-label={date + ' 지면 크게 보기'} onClick={() => setZoom(false)}>

@@ -188,7 +188,7 @@ export function LensFormatPanel({
 
       {/* 실제 웹툰 컷 — admin이 WebtoonPanelsEditor로 올린 이미지+캡션이 있으면 목업 캐러셀 대신 실제 컷을 보여 준다.
           컷 이어붙임 렌더와 완주율 계측은 WebtoonCutGallery가 담당한다. */}
-      {format === 'webtoon' && realWebtoonCuts && <WebtoonCutGallery cuts={realWebtoonCuts} articleId={lens.id} category={lens.category ?? null} />}
+      {format === 'webtoon' && realWebtoonCuts && <WebtoonCutGallery headline={lens.headline} cuts={realWebtoonCuts} articleId={lens.id} category={lens.category ?? null} />}
 
       {format === 'webtoon' && realWebtoonCuts?.length === 1 && realWebtoonCuts[0].caption && (
         <details className="fmt-fold">

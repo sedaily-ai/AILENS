@@ -1,13 +1,11 @@
 'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { MbtiGroupId } from "@/shared/data/mbtiGroups";
 import type { CmsLens } from "@/shared/lib/api/cmsPostsApi";
 import type { ArchiveItem } from "@/shared/lib/content/archiveItems";
-import { SearchOverlay } from "@/shared/ui/search/SearchOverlay";
-import { Header } from "@/widgets/Header";
 
 // Feature Tab Components
 import { NewsFeedTab, pickSection, type DayCards, type EditorPicks } from "@/features/news-feed";
@@ -17,7 +15,6 @@ import { SeoulBanner } from "./SeoulBanner";
 import { useDayCards } from "./useDayCards";
 import type { LatestItem } from "@/features/news-feed";
 import type { RestDay } from "@/shared/lib/content/homeEdition";
-import { buildHeaderTabs } from "@/shared/lib/headerTabs";
 
 // 질문창·뉴스 습관 투표·오늘의 1면 카드 묶음. 2026-12-29 홈에서 뺐고(사용자 결정) 로컬 시안(HomePreview)에서만 쓴다. 설문만은 2026-12-31 홈 배너의 팝업(NewsTasteBanner)으로 돌아왔다.
 const HomeIntro = dynamic(() => import("./HomeIntro").then((m) => m.HomeIntro));
@@ -53,7 +50,6 @@ export function FeedPage({
   editorPicks,
 }: Props) {
   const dayCards = useDayCards(servedCards);
-  const [showSearch, setShowSearch] = useState(false);
 
   const { edition, controls } = useHomePreview();
   const preview = edition !== 'original' && initialLensPosts?.length
@@ -88,18 +84,6 @@ export function FeedPage({
 
   return (
     <div className="min-h-screen bg-white flex flex-col isolate">
-      {/* Header - 1단 통합 */}
-      {/* 탭 배열은 headerTabs.ts의 buildHeaderTabs()를 그대로 쓴다. 이 배열의 항목은 모두 href 이동이라 onClick 전환이 없으며,
-          별도 사본을 두면 상단 탭 개편 때 옛 링크가 남는다(SiteFooter.tsx CONTENT_LINKS는 아직 별도 사본이므로 주의).
-          홈 화면에는 활성 탭이 없어 active 인자도 필요 없다. */}
-      <Header
-        searchOpen={showSearch} onSearch={() => setShowSearch((open) => !open)}
-        tabs={buildHeaderTabs()}
-        intro
-      />
-
-      <SearchOverlay open={showSearch} onClose={() => setShowSearch(false)} />
-
       {/* 메인 콘텐츠 */}
       <style>{`
         @media screen and (max-width: 639px) { #main-content .tab-fade-in { --feed-gutter: clamp(16px, 5.13vw, 22px); } }

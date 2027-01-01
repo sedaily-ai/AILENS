@@ -66,3 +66,18 @@ export function previousPaper(date: string): string | null {
   }
   return null;
 }
+
+// 실제 보관된 날짜만 공개한다. 보관 범위 밖 실시간 조회와 휴간일의 대체 지면은 제외한다.
+export function archivedDates() {
+  const days: string[] = [];
+  for (const month of keys) {
+    for (let n = 1; n <= 31; n++) {
+      if (months[month] & (1 << (n - 1))) days.push(month + '-' + String(n).padStart(2, '0'));
+    }
+  }
+  return days;
+}
+
+export function archivedPaper(date: string) {
+  return date.slice(0, 7) <= keys[keys.length - 1] ? nearestPaper(date) : null;
+}

@@ -1,5 +1,5 @@
 import { visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
-import { fetchSourceReporters } from '@/shared/lib/content/sourceReporter';
+import { fetchSourceCredits } from '@/shared/lib/content/sourceReporter';
 import { plainMarks } from '@/shared/lib/content/plainMarks';
 import { articleBody } from '@/shared/lib/seo/lens/articleBody';
 import type { Metadata } from 'next';
@@ -72,7 +72,7 @@ function articleDescription(lens: CmsLens): string {
   return buildSeoDescription(`${base === fallback ? '' : `${base} `}${extra}`, fallback);
 }
 
-function buildJsonLd(lens: CmsLens, shareImages: ShareImages) {
+function buildJsonLd(lens: CmsLens, shareImages: ShareImages, credits: Awaited<ReturnType<typeof fetchSourceCredits>>) {
   const url = `${SITE_URL}${lensPath(lens)}`;
   const headline = seoHeadline(lens.headline);
   // 발행 시각(초 단위)이 있으면 쓴다(Google 날짜 가이드: 정확한 시각+타임존). 옛 글은 date로 폴백한다.
@@ -124,7 +124,9 @@ function buildJsonLd(lens: CmsLens, shareImages: ShareImages) {
           ? {
               citation: lens.source_url,
               // 이 글이 어느 원문 취재 기사를 바탕으로 했는지(서울경제 원문 링크) — 출처 신호.
-              isBasedOn: { '@type': 'NewsArticle', url: lens.source_url, publisher: { '@id': `${SITE_URL}/#organization` } },
+              isBasedOn: { '@type': 'NewsArticle', url: lens.source_url,
+                author: credits?.authors.map(a => ({ '@type': 'Person', name: a.name, jobTitle: a.title || undefined, url: a.url, knowsAbout: a.expertise })),
+                publisher: { '@id': `${SITE_URL}/#organization` } },
             }
           : {}),
         speakable: {
@@ -263,11 +265,11 @@ export async function LensArticlePageContent(
   }
 
   // 링크 목록과 공유 사진 확인은 서로 기다릴 필요가 없다.
-  const [cards, shareImages, sourceReporter] = await Promise.all([fetchLensCards(), pickShareImages(lens), fetchSourceReporters(lens.source_url)]);
+  const [cards, shareImages, sourceReporter] = await Promise.all([fetchLensCards(), pickShareImages(lens), fetchSourceCredits(lens.source_url)]);
   const tList = performance.now();
   const feature = letterFeature(lens);
   const queue = readingList(cards, lens, [], feature?.topics);
-  const jsonLd = plainMarks(buildJsonLd(lens, shareImages));
+  const jsonLd = plainMarks(buildJsonLd(lens, shareImages, sourceReporter));
   const tEnd = performance.now();
   console.log(`[detail-timing] ${JSON.stringify({
     slug,
@@ -284,7 +286,7 @@ export async function LensArticlePageContent(
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
-      <LensViewClient sourceReporter={sourceReporter} feature={feature} slug={slug} initialLens={lens} queue={queue} />
+      <LensViewClient sourceReporter={sourceReporter?.label} sourceAuthors={sourceReporter?.authors} feature={feature} slug={slug} initialLens={lens} queue={queue} />
     </>
   );
 }

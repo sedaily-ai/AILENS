@@ -1,3 +1,4 @@
+import { signal } from './scope.js';
 import { esc, clone } from './format.js';
 import { state, account } from './state.js';
 import { renderNoticeBadge } from './notices.js';
@@ -74,6 +75,7 @@ async function initAccount() {
   } catch {}
 }
 function openAccount() {
+  if (signal.aborted) return;
   if (!account.me) {
     location.replace('/mylens/login');
     return;
@@ -156,6 +158,6 @@ async function accountLogout() {
     return;
   }
   clearAccount('로그아웃했어요. 조건은 이 기기에 그대로 있어요.');
-  location.replace('/mylens');
+  if (!signal.aborted) location.replace('/mylens');
 }
 export { accountRefresh, initAccount, openAccount, accountSave, accountApply, accountLogout };

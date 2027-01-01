@@ -41,7 +41,7 @@ export default async function LensListPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <LensListClient initialView={buildLensListView(items, 1)} initialPage={1} initialHotLetters={hotLetters} />
     </>

@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { fetchLensPosts } from '@/shared/lib/api/cmsPostsApi';
 import { fetchFollowingLetters } from '@/shared/lib/api/todayLettersApi';
@@ -28,17 +29,16 @@ export async function generateMetadata({
   params: Promise<{ n: string }>;
 }): Promise<Metadata> {
   const { n } = await params;
+  const description = `경제 뉴스 목록 ${n}페이지. ${LENS_LIST_DESCRIPTION}`;
   const url = `${SITE_URL}/lens/page/${n}`;
   const title = `${LENS_LIST_TITLE} — ${n}페이지`;
   return {
     title,
-    description: LENS_LIST_DESCRIPTION,
+    description,
     alternates: { canonical: url },
-    // 뒷장(2페이지 이후)은 얇은 목록이라 색인에서 뺀다(링크는 따라가게 follow) — 기사는 사이트맵·내부 링크로 발견된다.
-    robots: { index: false, follow: true },
     openGraph: {
       title,
-      description: LENS_LIST_DESCRIPTION,
+      description,
       url,
       type: 'website',
       images: [{ url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: 'AI LENS — 4가지 시선' }],
@@ -48,7 +48,7 @@ export async function generateMetadata({
     twitter: {
       card: 'summary_large_image',
       title,
-      description: LENS_LIST_DESCRIPTION,
+      description,
       images: [`${SITE_URL}/og-image.png`],
     },
   };
@@ -61,14 +61,17 @@ export default async function LensListPageN({ params }: { params: Promise<{ n: s
   const n = Number.isFinite(parsedN) && parsedN > 1 ? parsedN : 1;
 
   const [items, hotLetters] = await Promise.all([fetchLensPosts(), fetchFollowingLetters(10)]);
-  const jsonLd = buildLensJsonLd(items);
+  const view = buildLensListView(items, n);
+  if (String(n) !== rawN || n > view.totalPages) notFound();
+  const byId = new Map(items.map(item => [item.id, item]));
+  const jsonLd = buildLensJsonLd(view.pageItems.flatMap(item => byId.get(item.key) ?? []), n);
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <LensListClient initialView={buildLensListView(items, n)} initialPage={n} initialHotLetters={hotLetters} />
+      <LensListClient initialView={view} initialPage={n} initialHotLetters={hotLetters} />
     </>
   );
 }

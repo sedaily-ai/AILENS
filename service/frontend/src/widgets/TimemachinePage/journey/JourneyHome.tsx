@@ -1,11 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import Image from 'next/image';
 import { useRef, useState, useEffect, useMemo } from 'react';
 import { ArrowUpRight, ArrowRight, ArrowLeft, X, Pencil, LayoutGrid, Grid3X3 } from 'lucide-react';
 import { swipe, thumbnail } from './pagination';
 import { buildArchive, PAGE_SIZE, type ArchivePage } from './archive';
-import { series as initial, cardImage, cardKey } from './memoryCardData';
+import { series as initial, cardImage, cardKey, cardPath, cardAlt } from './memoryCardData';
 import { MemoryCollections, MemoryNav, Pager, memoryRootClass } from '@/features/news-feed';
 import { sources, sceneImage } from '@/features/news-feed/components/memory/data/dialStories';
 import { availableYears } from './journey';
@@ -85,7 +86,7 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
   useEffect(()=>{
     const target=returnTo.current;
     if (!target || reading || pending || page!==data.page-1) return;
-    const button=grid.current?.querySelectorAll('button')[target.pos-offset];
+    const button=grid.current?.querySelectorAll<HTMLElement>('[data-card]')[target.pos-offset];
     if (!button) {returnTo.current=null;return;}
     returnTo.current=null;
     button.focus({preventScroll:true});
@@ -228,7 +229,7 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
   const open = (feature:boolean,i:number) => {
     if (pending) return;
     const start=feature?0:offset;
-    if (!feature) openedAt.current=grid.current?.querySelectorAll('button')[i]?.getBoundingClientRect().top ?? 0;
+    if (!feature) openedAt.current=grid.current?.querySelectorAll<HTMLElement>('[data-card]')[i]?.getBoundingClientRect().top ?? 0;
     setReading({deck:feature?featured:visible,pos:start+i,start,count:feature?data.featureCount:total,feature});
     setTurnError(false);
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -267,6 +268,12 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
       }
     }
   };
+  // 일반 클릭은 기존 팝업을 유지하고 새 탭과 링크 복사는 카드 원문 주소를 쓴다.
+  const readCard = (feature: boolean, index: number) => (event: React.MouseEvent) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    open(feature, index);
+  };
   const lastYear = available[available.length-1];
   return <main className={s.page} id="main-content">
     <MemoryNav current="memories" />
@@ -279,7 +286,7 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
         <div className={s.spread}>
           <div className={s.lead}>
             <Image unoptimized fill loading="eager" key={focusYear}
-              src={picture ? sceneImage(focusYear) : '/timemachine/living-room.webp'} alt="" />
+              src={picture ? sceneImage(focusYear) : '/timemachine/living-room.webp'} alt={picture ? picture.title + ' · AI 시대 풍경' : ''} />
             <DayLead key={day} day={day} label={ago+'오늘'}/>
           </div>
           <div className={s.features} aria-busy={settling}>
@@ -289,12 +296,12 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
               <YearPicker years={available} value={focusYear} onYear={year=>setChosenYear(year===dayYear ? null : year)}/>
             </div>
             {featured.slice(0,2).map((card,i)=>
-              <button className={s.feature} key={cardImage(card)} onClick={()=>open(true,i)}>
-                <Image unoptimized width={140} height={175} alt="" src={thumbnail(cardImage(card))}/>
+              <a href={cardPath(card)} className={s.feature} key={cardImage(card)} onClick={readCard(true,i)}>
+                <Image unoptimized width={140} height={175} alt={cardAlt(card)} src={thumbnail(cardImage(card))}/>
                 <span><time dateTime={card.dateISO}>{card.dateISO.replaceAll('-', '. ')}</time>
                   <strong>{card.title}</strong>
                   <small>카드 읽기 <ArrowUpRight size={15}/></small></span>
-              </button>)}
+              </a>)}
           </div>
         </div>
       </section>
@@ -325,6 +332,7 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
             onApply={(names,year)=>{setPicked(names);setSearchYear(year);setFiltering(false);goPage(0);}}/>
         </div>}
         <div className={s.summary}>
+          <Link href="/timemachine/cards">연도별 카드뉴스 <ArrowRight size={14}/></Link>
           {(filterYear || searchYear) && <span>{filterYear==='undated'?'비교 자료':filterYear?filterYear+'년 기사':searchYear+'년과 가까운 순서'}</span>}
           {previewCount>0 && <a href="http://127.0.0.1:3245/" target="_blank" rel="noreferrer">비공개 미리보기 · 우선 검토 425장 <ArrowUpRight size={14}/></a>}
           <div role="group" aria-label="보기 방식">
@@ -336,11 +344,11 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
         {!pending && !matches.length && <p className={s.empty}>조건에 맞는 카드가 없습니다. 연도나 필터를 바꿔 보세요.</p>}
         <div ref={grid} className={s.posters} aria-busy={pending} data-dense={dense}>
           {visible.map((c,i)=>
-            <button key={cardImage(c)} onClick={()=>open(false,i)}>
-              <span className={s.print}><Image unoptimized width={400} height={500} src={thumbnail(cardImage(c))} alt={c.alt}/></span>
+            <a data-card href={cardPath(c)} key={cardImage(c)} onClick={readCard(false,i)}>
+              <span className={s.print}><Image unoptimized width={400} height={500} src={thumbnail(cardImage(c))} alt={cardAlt(c)}/></span>
               <small>{c.dateISO.replaceAll('-','. ') || '비교 자료'}{c.status && <em>{c.status}</em>}</small>
               <strong>{c.title}</strong>
-            </button>)}
+            </a>)}
         </div>
         {moreError && <p role="alert">다음 카드를 불러오지 못했습니다. 더 보기를 다시 눌러 주세요.</p>}
         <div ref={pager}>
@@ -410,12 +418,12 @@ export function JourneyHome({ today:serverToday }:{ today:string }) {
         {story.text && <p>{story.text}</p>}
         <CardRelated key={cardKey(story)} card={story} load={loadRelated} onOpen={setDetour}/>
         <small className={s.credit}>서울경제 기사·지면 기반 AI 삽화{story.status && ' · '+story.status}</small></aside>
-        <button className={s.picture} aria-label="그림 크게 보기" onClick={()=>zoom.current?.showModal()}><Image loading="eager" unoptimized src={cardImage(story)} alt={story.alt} width={700} height={875}/></button>
+        <button className={s.picture} aria-label="그림 크게 보기" onClick={()=>zoom.current?.showModal()}><Image loading="eager" unoptimized src={cardImage(story)} alt={cardAlt(story)} width={700} height={875}/></button>
       </article>}
     </dialog>
     <dialog className={s.zoom} ref={zoom} aria-label="그림 크게 보기" onClick={()=>zoom.current?.close()}>
       <button aria-label="닫기"><X/></button>
-      {story && <Image unoptimized src={cardImage(story)} alt={story.alt} width={1024} height={1280}/>}
+      {story && <Image unoptimized src={cardImage(story)} alt={cardAlt(story)} width={1024} height={1280}/>}
     </dialog>
   </main>;
 }

@@ -157,7 +157,6 @@ state.manualTopic = false;
 state.pins = normalizedPins(local.get('pins', DATA.meta.defaultPins));
 state.selected = DATA.meta.defaultTopic;
 state.activeMenu = 'home';
-state.theme = local.get('theme', 'light') === 'dark' ? 'dark' : 'light';
 state.currentModels = new Map();
 state.todayItems = [];
 state.dialogMode = '';

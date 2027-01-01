@@ -1,3 +1,7 @@
+import { EDITORS } from '@ailens/domain';
+import { indicators, indicatorPath } from '@/shared/constants/publicIndicators';
+import { STORY_BUNDLES } from '@/shared/constants/storyBundles';
+import { curations } from '@/features/news-feed/components/memory/data/curations';
 import { ERAS, DECADES } from '@/shared/data/timelineEvents';
 import type { MetadataRoute } from 'next';
 import { fetchIssueLetterCards, issueLetterPath } from '@/shared/lib/api/issueLettersSeoApi';
@@ -13,6 +17,7 @@ import { GAMES } from '@/shared/data/games';
 
 import { SITE_URL as BASE } from '@/shared/constants/site';
 import { lensPath } from '@ailens/domain';
+import { watchMedia, watchPath } from '@/shared/lib/seo/lens/watch';
 
 // MetadataRoute.Sitemap의 video/image 확장은 텍스트 필드를 자동 이스케이프하지 않는다.
 // 제목의 "&"(예: "E&S", "M&A")가 그대로 들어가면 XML 파싱 오류로 사이트맵 전체를 읽을 수 없으므로 직접 이스케이프한다.
@@ -42,7 +47,9 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
   { path: '/lens',         priority: 0.7, changeFrequency: 'daily',   lastModified: '2026-11-18' }, // 오늘의 이슈, 4가지 시선 목록
   { path: '/games',        priority: 0.5, changeFrequency: 'monthly', lastModified: '2026-10-05' },
   { path: '/mylens/yellowtail', priority: 0.6, changeFrequency: 'daily', lastModified: '2026-12-30' },
-  { path: '/mylens', priority: 0.8, changeFrequency: 'daily', lastModified: '2026-12-30' },
+  { path: '/timemachine/memories', priority: 0.8, changeFrequency: 'daily', lastModified: '2027-01-01' },
+  { path: '/timemachine', priority: 0.8, changeFrequency: 'weekly', lastModified: '2027-01-01' },
+  { path: '/mylens', priority: 0.8, changeFrequency: 'daily', lastModified: '2027-01-01' },
   { path: '/words',        priority: 0.6, changeFrequency: 'daily',   lastModified: '2026-11-18' }, // 단어장 — 레터 키워드 기반, 매일 갱신
   // 서비스 소개 랜딩이며 푸터 링크 대상이므로 색인 대상이다.
   { path: '/onboarding',   priority: 0.4, changeFrequency: 'daily',   lastModified: '2026-10-13' },
@@ -52,7 +59,7 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
   { path: '/timeline/chronicle', priority: 0.8, changeFrequency: 'monthly' as const, lastModified: '2026-10-04' },
   ...DECADES.map((d) => ({ path: `/timeline/decade/${d.key}`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: '2026-10-04' })),
   ...ERAS.map((era) => ({ path: `/timeline/era/${era.slug}`, priority: 0.7, changeFrequency: 'monthly' as const, lastModified: '2026-10-04' })),
-  { path: '/about',        priority: 0.3, changeFrequency: 'yearly',  lastModified: '2026-08-11' },
+  { path: '/about',        priority: 0.3, changeFrequency: 'yearly',  lastModified: '2027-01-01' },
   { path: '/contact',      priority: 0.3, changeFrequency: 'yearly',  lastModified: '2026-08-08' },
   { path: '/terms',        priority: 0.2, changeFrequency: 'yearly',  lastModified: '2026-08-08' },
   { path: '/privacy',      priority: 0.2, changeFrequency: 'yearly',  lastModified: '2026-08-08' },
@@ -76,21 +83,20 @@ function daysBetween(isoDate: string): number {
 }
 
 // 기사 목록 API는 응답 경량화로 lenses[].video_url을 비워 내려준다. 영상 정보는 영상 채널 목록에 있으므로 기사 id(채널 접미사 -video 제거)로 연결한다.
-function videoSitemapExtension(l: CmsLens, byLensId: Map<string, CmsVideo>): Pick<MetadataRoute.Sitemap[number], 'videos'> {
-  const v = byLensId.get(l.id);
-  if (!v?.video_url) return {};
+function watchEntry(lens: CmsLens, video?: CmsVideo): MetadataRoute.Sitemap[number] | null {
+  const media = watchMedia(video?.video_url, video?.thumbnail_url);
+  if (!media) return null;
+  const title = seoHeadline(lens.headline);
   return {
-    videos: [
-      {
-        title: escapeXml(seoHeadline(l.headline)),
-        // Next는 videos 필드를 이스케이프하지 않으며 `&t=24s` 같은 쿼리가 그대로 나가면 사이트맵 전체가 파싱 오류가 된다.
-        thumbnail_loc: escapeXml(v.thumbnail_url || l.cover_image_url || `${BASE}/og-image.png`),
-        description: escapeXml(l.context || seoHeadline(l.headline)),
-        content_loc: escapeXml(v.video_url),
-        publication_date: v.published_at || l.published_at || `${l.date}T07:00:00+09:00`,
-        family_friendly: 'yes',
-      },
-    ],
+    url: BASE + watchPath(lens.id),
+    images: [escapeXml(media.poster)],
+    videos: [{
+      title: escapeXml(title),
+      thumbnail_loc: escapeXml(media.poster),
+      description: escapeXml((lens.context || title).slice(0, 2048)),
+      ...(media.embedUrl ? { player_loc: escapeXml(media.embedUrl) } : { content_loc: escapeXml(media.contentUrl!) }),
+      publication_date: lens.published_at || lens.date,
+    }],
   };
 }
 
@@ -105,6 +111,16 @@ export async function generateSitemaps(): Promise<{ id: string }[]> {
 
 async function coreEntries(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
+
+  const publicPages = new Set([
+    '/character-chat', '/story/year-end-tax', '/story/year-end-tax-talk',
+    ...STORY_BUNDLES.map(b => b.href).filter(h => h.startsWith('/story/')),
+    ...indicators.map(i => indicatorPath(i.slug)),
+    ...EDITORS.map(e => '/letter/editors/' + encodeURIComponent(e.id)),
+    ...curations.map(c => '/timemachine/topic/' + encodeURIComponent(c.id)),
+    '/style',
+  ]);
+  for (const path of publicPages) entries.push({ url: BASE + path });
 
   // 정적 라우트
   for (const r of STATIC_ROUTES) {
@@ -192,34 +208,32 @@ async function articleEntries(month: string): Promise<MetadataRoute.Sitemap> {
   const lensPromise = fetchAllLensPosts();
   const videosPromise = fetchAllVideos(); // 실패 시 빈 배열을 돌려주므로 먼저 시작해도 안전하다
   // 오늘의 이슈(4가지 시선) — 하루 하나씩 실제 발행된 글만 존재하므로 전부 포함해도 안전하다.
-  try {
-    // 최신 1,000건 상한을 넘는 과거 글까지 전부 포함한다(fetchAllLensPosts 참조).
-    const lensPosts = await lensPromise;
-    const byLensId = new Map<string, CmsVideo>((await videosPromise).map((v) => [v.id.replace(/-video$/, ''), v]));
-    for (const l of lensPosts) {
-      if (l.date.slice(0, 7) !== month) continue;
-      const daysOld = daysBetween(l.date);
-      entries.push({
-        url: `${BASE}${lensPath(l)}`,
-        // lastmod는 최초 발행 시각이다. updated_at은 일괄 백필 시 저장 시각으로 덮여 대부분 같은 날짜가 되므로 쓰지 않는다.
-        // 실제 수정일이 아니면 구글이 lastmod를 신뢰하지 않으며, changeFrequency 'never'와도 일관된다.
-        lastModified: new Date(l.published_at || l.date + 'T07:00:00+09:00'),
-        changeFrequency: 'never',
-        priority: freshnessPriority(daysOld),
-        // 웹툰 채널 글은 panels가 비어 있어 images가 나가지 않으므로, lens 글의 웹툰 형식(lenses[].images) 이미지를 대표 이미지와 함께 알린다.
-        images: Array.from(
-          new Set(
-            [l.cover_image_url, ...(l.lenses ?? []).flatMap((x) => (x.images ?? []).map((im) => im.url))].filter(
-              (u): u is string => Boolean(u),
-            ),
+  // 최신 1,000건 상한을 넘는 과거 글까지 전부 포함한다(fetchAllLensPosts 참조).
+  const lensPosts = await lensPromise;
+  // 전체 목록 장애로 정상적인 월별 사이트맵을 빈 결과로 덮어쓰지 않는다.
+  if (!lensPosts.length) throw new Error('No articles available for sitemap');
+  const byLensId = new Map<string, CmsVideo>((await videosPromise).map((v) => [v.id.replace(/-video$/, ''), v]));
+  for (const l of lensPosts) {
+    if (l.date.slice(0, 7) !== month) continue;
+    const daysOld = daysBetween(l.date);
+    entries.push({
+      url: `${BASE}${lensPath(l)}`,
+      // lastmod는 최초 발행 시각이다. updated_at은 일괄 백필 시 저장 시각으로 덮여 대부분 같은 날짜가 되므로 쓰지 않는다.
+      // 실제 수정일이 아니면 구글이 lastmod를 신뢰하지 않으며, changeFrequency 'never'와도 일관된다.
+      lastModified: new Date(l.published_at || l.date + 'T07:00:00+09:00'),
+      changeFrequency: 'never',
+      priority: freshnessPriority(daysOld),
+      // 목록은 컷 배열을 생략하므로 본문 사진과 표지를 먼저 알린다. 나머지 컷은 기사 HTML에 포함된다.
+      images: Array.from(
+        new Set(
+          [l.photo_image_url, l.cover_image_url, ...(l.lenses ?? []).flatMap((x) => (x.images ?? []).map((im) => im.url))].filter(
+            (u): u is string => Boolean(u && /^https?:\/\//i.test(u)),
           ),
         ),
-        // 영상 형식이 있으면 기사 페이지에 있는 영상(VideoObject와 같은 값)을 알린다. content_loc가 없으면 넣지 않는다.
-        ...videoSitemapExtension(l, byLensId),
-      });
-    }
-  } catch {
-    /* lens API 불통이면 생략 */
+      ).map(escapeXml),
+    });
+    const watch = watchEntry(l, byLensId.get(l.id));
+    if (watch) entries.push(watch);
   }
 
   return entries;

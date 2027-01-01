@@ -44,13 +44,19 @@ const styles = () =>
     } // 옛 Safari는 <style>로 넣는다
   }));
 // 정적 파일은 카드 형식만 제공한다. 계산·설명·기준일을 한 관측 쌍으로 함께 갱신한다.
-const cards = () =>
-  (dataOnce ||= get('/mylens/data/cards', 'json').then(async (d) => {
+let lastLive;
+const cards = () => {
+  const live = window.__MYLENS_LIVE__;
+  if (live !== lastLive) {
+    lastLive = live;
+    dataOnce = null;
+  }
+  return (dataOnce ||= get('/mylens/data/cards', 'json').then(async (d) => {
     if (d?.contract !== DATA || !d.cards || !d.articles) return null;
     const c = d.cards['fx-jpy'];
     if (!c || c.fixed) return d;
-    let rate = window.__MYLENS_LIVE__?.travel?.yen;
-    if (!rate && !window.__MYLENS_LIVE__) {
+    let rate = live?.travel?.yen;
+    if (!rate && !live) {
       const row = (await get('/mylens/data/living', 'json'))?.yen;
       const last = row?.series?.at(-1),
         prev = row?.series?.at(-2);
@@ -79,6 +85,7 @@ const cards = () =>
     for (const text of Object.values(c.say)) text[1] = basis;
     return d;
   }));
+};
 
 // 기존 금액 메모와 함께 보관한다. 저장하지 않은 선택지는 비워 둔다.
 export { wrong, styles, cards };

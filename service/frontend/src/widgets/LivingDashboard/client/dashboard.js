@@ -22,7 +22,6 @@ import { animateIn } from './appearance.js';
 
 function setupStaticUI() {
   setupHome();
-  $('notificationIcon').innerHTML = icon('bell');
   $('editConditions').innerHTML = icon('settings') + '<span>내 조건 수정</span>';
   $('editPins').innerHTML = '편집' + icon('edit');
   $('prevBrief').innerHTML = icon('left');
@@ -53,11 +52,10 @@ function updateNavigation() {
   $('indicatorTitle').hidden = !indicators;
   $('pinFilter').hidden = !indicators;
   $('radarTitle').hidden = !topic;
-  for (const link of $('livingNav').children) {
+  for (const link of $('livingNav').querySelectorAll('a[data-id]')) {
     if (link.dataset.id === menu.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  document.title = `${menu.label} · MY LENS`;
 }
 function externalLink(providerId, label = '', className = 'btn', customUrl = '') {
   const provider = DATA.providers[providerId];
@@ -136,7 +134,7 @@ function renderHero(animate = true) {
   const [caption, detail] = LIVE_ON ? splitCaption(model.caption) : [model.caption, ''];
   $('heroCaption').textContent = caption;
   $('heroTitle').classList.toggle('pending', tileState(model.id) !== 'live');
-  const desc = document.querySelector('.hero-description');
+  const desc = $('hero').querySelector('.hero-description');
   if (!desc.dataset.base) desc.dataset.base = desc.textContent;
   const reason = state.selected === 'stock' && tileState('stock') === 'live'
       ? '최근 분기 영업이익을 전년 동기와 비교했어요.'

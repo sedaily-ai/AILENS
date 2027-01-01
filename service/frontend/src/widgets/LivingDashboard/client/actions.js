@@ -12,7 +12,7 @@ import {
 import { state } from './state.js';
 import { calendarEvents } from './context.js';
 import { noticeList, readNotices } from './notices.js';
-import { applyTheme, showToast, goTop } from './appearance.js';
+import { showToast, goTop } from './appearance.js';
 import { renderNews } from './news.js';
 import { renderTiles } from './dashboard.js';
 import { navigate, selectTopic, shiftTopic } from './navigation.js';
@@ -69,9 +69,6 @@ function handleAction(button) {
     case 'pinFilter':
       state.onlyPins = !state.onlyPins;
       renderTiles();
-      break;
-    case 'theme':
-      applyTheme(state.theme === 'dark' ? 'light' : 'dark');
       break;
     case 'info':
       openInfo();

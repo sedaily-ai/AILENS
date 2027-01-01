@@ -73,13 +73,14 @@ export const LENS_LIST_TITLE = '오늘의 이슈, 4가지 시선';
 export const LENS_LIST_DESCRIPTION =
   '서울경제신문 기자가 취재한 그날의 경제 이슈를 레터·웹툰·팟캐스트·영상 네 가지 형식으로 담았습니다. 같은 뉴스도 읽고, 보고, 듣는 방식을 바꿔 고르면 더 쉽게 이해됩니다. 시그널·부동산·경제·금융·산업·정치·사회·국제·문화 이슈를 날짜순으로 모아 보세요.';
 
-export function buildLensJsonLd(items: CmsLens[]) {
+export function buildLensJsonLd(items: CmsLens[], page = 1) {
+  const url = SITE_URL + (page === 1 ? '/lens' : '/lens/page/' + page);
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    '@id': `${SITE_URL}/lens#collection`,
-    url: `${SITE_URL}/lens`,
-    name: LENS_LIST_TITLE,
+    '@id': url + '#collection',
+    url,
+    name: page === 1 ? LENS_LIST_TITLE : LENS_LIST_TITLE + ' — ' + page + '페이지',
     description: LENS_LIST_DESCRIPTION,
     inLanguage: 'ko-KR',
     isPartOf: { '@id': `${SITE_URL}/#website` },

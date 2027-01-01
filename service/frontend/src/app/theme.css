@@ -1,0 +1,70 @@
+/* 기본 지면의 색은 유지하고, 야간에는 생활경제와 같은 바탕을 쓴다. */
+:root[data-theme="dark"] {
+  color-scheme: only dark;
+  --color-bg: #0b1721;
+  --color-text: #e2f0f5;
+  --color-text-primary: #f0f8fc;
+  --color-text-secondary: #c7dce6;
+  --color-text-muted: #a1b8c6;
+  --color-surface-subtle: #192f3e;
+  --color-border: #354e5d;
+  --color-main: #86b5ff;
+  --color-sub: #99c7ff;
+  --color-accent-primary: #99c7ff;
+  --color-text-danger: #ff9b9b;
+  --lens-ink: var(--color-text-primary);
+  --lens-secondary: var(--color-text-secondary);
+  --lens-muted: var(--color-text-muted);
+  --lens-rule: var(--color-border);
+  --lens-panel: #122532;
+  --lens-soft: var(--color-surface-subtle);
+  --lens-link: var(--color-sub);
+  --nav-surface: var(--lens-panel);
+  --nav-rule: var(--lens-rule);
+  --nav-text: var(--lens-secondary);
+  --nav-accent: #63dec9;
+
+  /* Tailwind의 글자와 바탕을 구분해 사진 위의 흰 글자와 진한 버튼은 유지한다. */
+  & .bg-white { background-color: var(--color-bg); }
+  & :is(.bg-gray-50, .bg-slate-50, .bg-gray-100, .bg-slate-100, .hover\:bg-gray-50:hover, .hover\:bg-gray-100:hover) { background-color: var(--lens-soft); }
+  & :is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-200) { border-color: var(--lens-rule); }
+  & :is(.text-black, .text-gray-900, .text-gray-800, .text-slate-900, .text-slate-800, .hover\:text-gray-900:hover) { color: var(--lens-ink); }
+  & :is(.text-gray-700, .text-gray-600, .text-slate-700, .text-slate-600) { color: var(--lens-secondary); }
+  & :is(.text-gray-500, .text-gray-400, .text-slate-500, .text-slate-400) { color: var(--lens-muted); }
+
+  & .hdr-paper {
+    background: var(--lens-panel);
+    border-color: var(--lens-rule);
+    box-shadow: none;
+  }
+  & .hdr-sedaily { filter: brightness(0) invert(1); }
+  & .hdr-tab { color: var(--lens-secondary); }
+  & :is(.hdr-tab-on, .hdr-tab:hover) { color: var(--lens-ink); }
+  & .hdr-sep { background: var(--lens-rule); }
+  & .hdr-glide { background: var(--lens-soft); }
+  & .hdr-pending { background: var(--lens-link); }
+  & .hdr-tab:has(.hdr-pending) { color: var(--lens-link); }
+}
+
+.lens-theme {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--lens-secondary, #374151);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lens-theme:hover { background: var(--color-surface-subtle); }
+.lens-theme > span { align-items: center; gap: 6px; display: inline-flex; }
+.lens-theme svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.lens-theme .to-light, [data-theme="dark"] .lens-theme .to-dark { display: none; }
+[data-theme="dark"] .lens-theme .to-light { display: inline-flex; }
+.sf-soc .lens-theme { padding-inline: 8px; }
+
+/* 기사 지면의 하늘·종이 질감이 야간 본문을 덮지 않도록 한다. */
+html[data-theme="dark"] .sky-shell:has(.art-main)::after { background: var(--color-bg); }
+html[data-theme="dark"] .sky-shell .art-main { --article-paper: var(--color-bg); }
+html[data-theme="dark"] .sky-shell .sky-panel { background: transparent; }

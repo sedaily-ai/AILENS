@@ -4,7 +4,7 @@ const KEY = 'lens-card.v1',
   DATA = 'lens-card-data.v1',
   MAX = 50,
   DAYS = 365;
-const BASE = new URL('.', (me && me.src) || location.href).href;
+const BASE = new URL('.', (me && me.src) || new URL('/mylens/embed/', location.origin)).href;
 const HOME = (me && me.dataset.home) || new URL('/mylens', location.origin).href;
 
 // 만 원 단위의 공개 구간. 기사와 홈에서 같은 허용 목록을 사용한다.

@@ -1,3 +1,4 @@
+import { root, signal } from './scope.js';
 import { DATA } from './catalog.js';
 import { LIVE_ON, townCache } from './observations.js';
 import { state } from './state.js';
@@ -18,11 +19,14 @@ function cacheTown(district, town) {
         changed = true;
       } else next = Math.min(next, item.expiresAt);
     }
-    if (Number.isFinite(next)) setTimeout(tick, next - now);
+    if (Number.isFinite(next) && !signal.aborted) {
+      const timer = setTimeout(tick, next - now);
+      signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    }
     return changed;
   }
   function tick() {
-    if (expire()) document.dispatchEvent(new CustomEvent('townchange', { detail: district }));
+    if (expire()) root.dispatchEvent(new CustomEvent('townchange', { detail: district }));
   }
   expire();
 }
@@ -37,7 +41,7 @@ async function loadTown(district, force) {
   };
   try {
     const res = await fetch('/mylens/data/town?gu=' + encodeURIComponent(info.code), {
-      cache: 'no-store',
+      cache: 'no-store', signal,
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     cacheTown(district, await res.json());
@@ -46,7 +50,7 @@ async function loadTown(district, force) {
       error: true,
     };
   }
-  document.dispatchEvent(new CustomEvent('townchange', { detail: district }));
+  root.dispatchEvent(new CustomEvent('townchange', { detail: district }));
 }
 async function refreshTown() {
   const district = state.profile.district;

@@ -1,16 +1,16 @@
-.root { margin: 26px 0 0; padding: 14px 0 0; border-top: 1px solid #d2cfc5; }
+.root { margin: 26px 0 0; padding: 14px 0 0; border-top: 1px solid var(--lens-rule, #d2cfc5); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.head h2 { color: #1c1a17; font-size: 20px; font-weight: 750; line-height: 1.35; letter-spacing: -.04em; }
-.head a { padding: 8px 0; color: #194975; font-size: 13px; font-weight: 700; letter-spacing: -.025em; }
+.head h2 { color: var(--lens-ink, #1c1a17); font-size: 20px; font-weight: 750; line-height: 1.35; letter-spacing: -.04em; }
+.head a { padding: 8px 0; color: var(--lens-link, #194975); font-size: 13px; font-weight: 700; letter-spacing: -.025em; }
 .head a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .columns { display: grid; gap: 16px; }
-.columns ul { margin: 0; padding: 0 20px 14px; border: 1px solid #dedbd2; border-radius: 10px; overflow: hidden; background: #fff; list-style: none; }
-.columns li + li { margin-top: 13px; padding-top: 12px; border-top: 1px solid #dedbd2; }
+.columns ul { margin: 0; padding: 0 20px 14px; border: 1px solid var(--lens-rule, #dedbd2); border-radius: 10px; overflow: hidden; background: var(--lens-panel, #fff); list-style: none; }
+.columns li + li { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--lens-rule, #dedbd2); }
 .columns a { display: block; color: inherit; }
 .photo { position: relative; display: block; aspect-ratio: 16 / 9; margin: 0 -20px 13px; overflow: hidden; background: #e6e3da; }
 .photo img { object-fit: cover; }
 .columns h3 {
-  color: #1c1a17;
+  color: var(--lens-ink, #1c1a17);
   font-size: 17px;
   font-weight: 650;
   line-height: 25px;
@@ -18,20 +18,20 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.columns a:hover h3 { color: #1f4e84; }
+.columns a:hover h3 { color: var(--lens-link, #1f4e84); }
 /* 카드마다 구분선 높이가 같도록 줄 수를 고정한다. 첫 이야기는 제목과 본문을 합쳐 네 줄(제목이 두 줄이면 본문이 두 줄), 아래 이야기 제목은 한 줄. */
 .lead { display: -webkit-box; height: 100px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .lead > span { display: block; }
 .columns li + li h3 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .columns p {
-  color: #514d45;
+  color: var(--lens-secondary, #514d45);
   font-size: 15px;
   line-height: 25px;
   letter-spacing: -.02em;
 }
-.meta { display: flex; gap: 8px; margin-top: 5px; color: #6b675f; font-size: 13px; }
-.meta b { color: #3a3731; font-weight: 600; }
-.root a:focus-visible { outline: 2px solid #194975; outline-offset: 3px; border-radius: 6px; }
+.meta { display: flex; gap: 8px; margin-top: 5px; color: var(--lens-muted, #6b675f); font-size: 13px; }
+.meta b { color: var(--lens-secondary, #3a3731); font-weight: 600; }
+.root a:focus-visible { outline: 2px solid var(--lens-link, #194975); outline-offset: 3px; border-radius: 6px; }
 @media (min-width: 768px) {
   .columns { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 }

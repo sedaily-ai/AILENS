@@ -2,6 +2,7 @@
 
 import { useId, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import NextImage from 'next/image';
 import Link from 'next/link';
 import { SITE_URL } from '@/shared/constants/site';
 import { printerSound } from '../birthday/lib/printerSound';
@@ -12,7 +13,7 @@ import { StampCelebration, type CelebrationContent } from '../birthday/StampCele
 import { ArticleModal } from './ArticleModal';
 import { MEMORY_PATHS, publicIssuePath } from './data/memoryRoutes';
 import { ArchiveIssue } from './ArchiveIssue';
-import { nearestPaper } from './data/paperCalendar';
+import { archivedPaper, anniversaries, nearestPaper } from './data/paperCalendar';
 import { newspaperImageUrl } from '../birthday/lib/birthdayNewspaper';
 import { ITEM_PRICES, itemMultiples } from '../birthday/lib/birthdayItemPrices';
 import { CPI_MONTHLY } from '../birthday/data/birthdayCatalog';
@@ -79,7 +80,22 @@ export function MemoryResult({ sharedDate }: { sharedDate?: string }) {
     window.addEventListener('hashchange', restore);
     return () => window.removeEventListener('hashchange', restore);
   }, [sharedDate]);
-  if (!route || draft === undefined) return <p role="status">1면을 펼치는 중이에요.</p>;
+  if (!route || draft === undefined) {
+    const date = sharedDate && archivedPaper(sharedDate);
+    if (!date) return <p role="status">1면을 펼치는 중이에요.</p>;
+    const story = issues.find(([day]) => day === date);
+    return <article className="mx-auto max-w-2xl px-5 py-8">
+      <h1 className="text-2xl font-bold">{date} 서울경제 1면</h1>
+      {sharedDate !== date && <p>{sharedDate} 지면이 없어 가까운 발행일의 1면을 보여드립니다.</p>}
+      {story && <p>{story[3]}</p>}
+      <a href={SITE_URL + newspaperImageUrl(date)}>
+        <NextImage unoptimized src={SITE_URL + newspaperImageUrl(date)} alt={date + ' 서울경제신문 1면' + (story ? ' · ' + story[2] : '')}
+          width={768} height={1086} style={{ width: '100%', height: 'auto' }} />
+      </a>
+      <nav aria-label="다른 해 같은 날">{anniversaries(date).map(a =>
+        <Link key={a.date} className="mr-4 underline" prefetch={false} href={publicIssuePath(a.date)}>{a.date} 1면</Link>)}</nav>
+    </article>;
+  }
   const personal =
     draft && !draft.original && draft.date === route.issue.date && draft.photo?.news !== '/retro-friends.png'
       ? draft

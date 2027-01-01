@@ -1,53 +1,13 @@
-<!DOCTYPE html>
-<html lang="ko" data-theme="light">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
-<link rel="canonical" href="https://ailens.sedaily.ai/mylens">
-<meta name="description" content="서울경제 MY LENS에서 생활경제 지표와 관련 보도를 출처와 기준일별로 확인하세요.">
-<title>MY LENS · 생활경제</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%230D2B40'/%3E%3Cpath d='M23 28L42 36L30 35L38 42L19 32Z' fill='%2323B8AF'/%3E%3Cpath d='M14 17C18 14 24 16 27 21L34 30C29 35 20 36 14 31C9 27 9 21 14 17Z' fill='%23F5FFFC'/%3E%3Cpath d='M11 23C10 17 15 13 20 14C24 14 27 18 27 22L22 26L16 23Z' fill='%23267E91'/%3E%3Cpath d='M19 24C23 14 30 9 41 7C39 17 34 24 25 28L20 28Z' fill='%2347E0C3'/%3E%3Cpath d='M22 26C30 23 35 17 41 7C40 20 35 28 27 30Z' fill='%2313A59E'/%3E%3Cpath d='M12 20L5 23L13 25Z' fill='%23FFC66B'/%3E%3Ccircle cx='16' cy='19.5' r='1.8' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/widget/pretendard.css">
-<link rel="stylesheet" href="/mylens/dashboard.css">
-<link rel="stylesheet" href="/mylens/detail.css">
-<link rel="stylesheet" href="/mylens/home.css">
-<link rel="stylesheet" href="/mylens/dialogs.css">
-<meta property="og:title" content="MY LENS · 내 생활경제">
-<meta property="og:url" content="https://ailens.sedaily.ai/mylens">
-<meta property="og:image" content="https://ailens.sedaily.ai/og-image.png">
-<!-- analytics -->
-</head>
-<body>
-<a class="skip-link" href="#mainContent">본문으로 바로가기</a>
+<nav class="lens-service-nav" id="livingNav" aria-label="생활경제">
+  <a href="/mylens" data-do="nav" data-id="home">브리핑</a>
+  <a href="/mylens#indicators" data-do="nav" data-id="indicators">경제 지표</a>
+  <a href="/mylens#calendar" data-do="nav" data-id="calendar">경제 달력</a>
+  <button id="notificationButton" data-do="notices" aria-haspopup="dialog">
+    생활경제 알림 <span id="unreadCount" aria-hidden="true" hidden></span>
+  </button>
+</nav>
 
-<header class="site-header">
-  <div class="wrap header-inner">
-    <div class="home-brand">
-      <button id="brandButton" data-do="nav" data-id="home" aria-label="MY LENS 홈">
-        <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
-          <circle cx="16" cy="19" r="12" stroke="currentColor" stroke-width="6" fill="none"/>
-          <path d="M28 0Q29 7 36 8Q29 9 28 16Q27 9 20 8Q27 7 28 0" fill="#39cba2" stroke="var(--surface)" stroke-width="1.6" paint-order="stroke"/>
-        </svg>
-        <span>MY LENS</span>
-      </button>
-    </div>
-    <nav class="living-nav" id="livingNav" aria-label="생활경제">
-      <a href="/mylens#indicators" data-do="nav" data-id="indicators">경제 지표</a>
-      <a href="/mylens#calendar" data-do="nav" data-id="calendar">경제 달력</a>
-    </nav>
-    <div class="tools">
-      <button class="icon-button" id="notificationButton" data-do="notices" title="알림센터" aria-label="알림센터">
-        <span id="notificationIcon"></span>
-        <span class="notification-dot" id="notificationDot" hidden></span>
-      </button>
-      <button class="header-profile" data-do="account" id="accountButton" hidden></button>
-    </div>
-  </div>
-</header>
-
-<main class="wrap main-content" id="mainContent">
-  <!-- unavailable -->
+<main class="main-content" id="mainContent">
   <div id="dashboard">
     <div id="homeOverview">
       <div class="overview-columns">
@@ -67,6 +27,7 @@
           <button id="profileButton" data-do="profile">
             <span id="profileHint">내 조건</span><span id="profileSummary"></span>
           </button>
+          <button class="text-button" data-do="account" id="accountButton" hidden></button>
         </section>
       </div>
       <section class="topic-directory" aria-labelledby="topicTitle">
@@ -331,22 +292,14 @@
     </div>
     <p class="calendar-note" id="calendarNote"></p>
   </section>
-</main>
-
-<footer class="site-footer">
-  <div class="wrap footer-inner">
+  <aside class="living-info" aria-label="생활경제 이용 안내">
+    <p>AI가 공공데이터와 기사를 요약합니다. 금융 거래나 신청 전에는 원자료와 기준일, 적용 조건을 확인하세요.</p>
     <div>
-      <div class="footer-brand"><b>MY LENS</b><span>서울경제신문</span></div>
-      <p class="footer-copy">AI가 공공데이터와 기사를 요약합니다. 금융 거래나 신청 전에는 원자료와 기준일, 적용 조건을 확인하세요.</p>
+      <button class="text-button" data-do="info">생활경제 안내</button>
+      <button class="text-button" data-do="top" id="topButton">맨 위로 ↑</button>
     </div>
-    <div class="footer-tools">
-      <a href="/" class="text-button" aria-label="AI LENS로 돌아가기">AI LENS ↗</a>
-      <button class="text-button" id="themeButton" data-do="theme"></button>
-      <button class="text-button" data-do="info">서비스 안내</button>
-      <button class="text-button top-button" data-do="top" id="topButton">맨 위로 ↑</button>
-    </div>
-  </div>
-</footer>
+  </aside>
+</main>
 
 <dialog id="dialog" class="dialog" aria-labelledby="dialogTitle">
   <div class="dialog-head">
@@ -364,16 +317,3 @@
   </svg>
   <span id="toastMessage"></span>
 </div>
-
-<noscript>
-  <div class="wrap" style="padding:24px 0;color:#b93649">
-    생활경제 맞춤 계산과 경제 달력을 사용하려면 브라우저의 자바스크립트를 활성화해 주세요.
-  </div>
-</noscript>
-
-<script id="living-data" type="application/json"><!-- payload --></script>
-<script>window.__MYLENS_LIVE__=JSON.parse(document.getElementById("living-data").textContent)</script>
-<script src="/mylens/embed/lens-card.js"></script>
-<script type="module" src="/mylens/dashboard.js"></script>
-</body>
-</html>

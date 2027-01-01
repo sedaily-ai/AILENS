@@ -10,7 +10,7 @@ import { CARD_SIZES, CARD_TEXT_MAX } from '../renderCompareCard';
 
 // 비교 카드 공유 페이지 — SNS에 퍼지는 링크(신청서 모듈 F "SNS 공유 링크(OG 태그)").
 // 링크 미리보기는 og.png(같은 기사의 4형식 첫 마디)를 보여 주고, 들어온 사람은 카드를 본 뒤 원래 기사(4형식 탭)로 이어진다.
-// 기사와 내용이 겹치는 얇은 페이지라 색인하지 않고 정본은 기사 주소로 둔다.
+// 공개 비교 카드도 탐색할 수 있으며 내용이 겹치는 원기사를 정본으로 둔다.
 export const revalidate = 300;
 
 type Params = { params: Promise<{ id: string }> };
@@ -36,7 +36,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: `${SITE_URL}${lensPath(lens)}` },
-    robots: { index: false, follow: true },
     openGraph: { type: 'article', url: pageUrl, siteName: 'AI LENS', title, description, images: [image] },
     twitter: { card: 'summary_large_image', title, description, images: [image.url] },
   };

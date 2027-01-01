@@ -33,7 +33,7 @@ export function DayLead({ day, label }: { day: string; label: string }) {
       <h2>{headline ? <Link prefetch={false} href={href}>{headline}</Link> : settled && <Link prefetch={false} href={href}>그날의 서울경제 1면</Link>}</h2>
     </div>
     <Link prefetch={false} className={s.frontPage} href={href} aria-label={`${issue} 서울경제 1면 보기`}>
-      <Image unoptimized fill src={newspaperPreviewUrl(issue, 640)} alt="" onError={event => { event.currentTarget.parentElement!.hidden = true; }} />
+      <Image unoptimized fill src={newspaperPreviewUrl(issue, 640)} alt={issue + ' 서울경제 신문 1면'} onError={event => { event.currentTarget.parentElement!.hidden = true; }} />
     </Link>
   </>;
 }

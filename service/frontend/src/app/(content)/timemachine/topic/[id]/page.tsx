@@ -1,17 +1,26 @@
-import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { TopicPage } from '@/widgets/TimemachinePage';
+import { curations } from '@/features/news-feed/components/memory/data/curations';
+import { serviceMeta } from '@/shared/lib/seo/meta/servicePage';
 
 type Props = { params: Promise<{ id: string }> };
 
-// 주제 데이터는 클라이언트 모듈(features/news-feed) 안에 있어 서버 파일에서 읽지 않는다.
-// 목업 단계 — 날짜와 설명 검수 전이라 검색에 내지 않는다.
-export const metadata: Metadata = {
-  title: '컬렉션 | 서울경제 타임머신',
-  description: '하나의 주제로 엮은 서울경제 지면을 한 장씩 넘겨 봅니다.',
-  robots: { index: false, follow: true },
-};
-
-export default async function Page({ params }: Props) {
+async function topic({ params }: Props) {
   const { id } = await params;
-  return <TopicPage id={id} />;
+  const entry = curations.find(c => c.id === id);
+  if (!entry) notFound();
+  return entry;
+}
+
+export async function generateMetadata(props: Props) {
+  const entry = await topic(props);
+  return serviceMeta({ path: '/timemachine/topic/' + entry.id, title: entry.title + ' · 서울경제 타임머신',
+    description: entry.blurb + ' 서울경제 지면을 모은 예시 컬렉션입니다.' });
+}
+
+export default async function Page(props: Props) {
+  return <>
+    <p className="px-4 py-2 text-center text-sm">예시 컬렉션입니다. 사건 날짜와 설명은 당시 지면에서 확인하세요.</p>
+    <TopicPage id={(await topic(props)).id} />
+  </>;
 }

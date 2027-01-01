@@ -1,0 +1,33 @@
+/* 타임머신과 생활경제의 보조 메뉴. 생활경제 Shadow DOM에도 같은 파일을 넣는다. */
+.lens-service-nav {
+  box-sizing: border-box;
+  display: flex;
+  position: sticky;
+  top: var(--lens-header-height);
+  z-index: 50;
+  height: var(--lens-nav-height);
+  justify-content: center;
+  gap: clamp(16px, 5vw, 44px);
+  background: var(--nav-surface, #fff);
+  border-bottom: 1px solid var(--nav-rule, #dedede);
+  color: var(--nav-text, #494641);
+  font: 600 clamp(14px, 3.7vw, 16px)/1.4 Pretendard, sans-serif;
+  white-space: nowrap;
+}
+.lens-service-nav > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  min-width: 44px;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+.lens-service-nav > :is([aria-current], :hover) { color: var(--nav-accent, #191715); }
+.lens-service-nav > [aria-current] { font-weight: 800; box-shadow: inset 0 -2px currentColor; }
+.lens-service-nav > :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (max-width: 389px) {
+  .lens-service-nav { gap: 10px; font-size: 13px; }
+}

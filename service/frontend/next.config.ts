@@ -5,7 +5,6 @@ import { SITE_URL } from "./src/shared/constants/site";
 const nextConfig: NextConfig = {
   // SSR 모드: admin 발행이 재빌드 없이 즉시 반영되려면 매 요청마다 서버가 렌더링해야 한다.
   output: "standalone",
-  outputFileTracingIncludes: { "/mylens": ["./src/widgets/LivingDashboard/dashboard.html"] },
   // 열린 탭이 이전 빌드의 RSC와 새 화면을 섞지 않게 한다.
   deploymentId: process.env.DEPLOYMENT_VERSION,
   // 응답 헤더 X-Powered-By: Next.js를 내보내지 않는다(보안 점검 2026-11: 프레임워크 노출 제거).
@@ -63,7 +62,7 @@ const nextConfig: NextConfig = {
   async headers() {
     const swr = (sMaxAge: number, stale: number) => `public, s-maxage=${sMaxAge}, stale-while-revalidate=${stale}`;
     return [
-      { source: "/sitemap/:path*", headers: [{ key: "Cache-Control", value: swr(3600, 86400) }] },
+      { source: "/sitemap/:path*", headers: [{ key: "Cache-Control", value: swr(300, 300) }] },
       { source: "/news-sitemap.xml", headers: [{ key: "Cache-Control", value: swr(300, 1800) }] },
       { source: "/rss.xml", headers: [{ key: "Cache-Control", value: swr(600, 1800) }] },
       { source: "/:slug/rss.xml", headers: [{ key: "Cache-Control", value: swr(600, 1800) }] },

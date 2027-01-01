@@ -83,3 +83,12 @@ export const cardImage = (card: { id: string; image?: string }) =>
 
 /** 카드 한 장을 가리키는 짧은 이름. 공유 주소와 비슷한 카드 찾기에 쓴다. */
 export const cardKey = (card: { id: string; image?: string }) => (card.image ?? card.id).replace(/^\/.*\//, '').replace(/\.webp$/, '');
+
+export const cardsPath = '/timemachine/cards';
+export const cardPath = (card: MemoryCard) => card.ref
+  ? '/timemachine/memories?card=' + encodeURIComponent(cardKey(card))
+  : cardsPath + '/' + encodeURIComponent(cardKey(card));
+
+export const cardAlt = (card: MemoryCard) => card.alt.trim() && card.alt !== card.title
+  ? card.alt
+  : `${card.dateISO} 서울경제 ${card.id ? '기사' : '지면'} 기반 AI 삽화 · ${card.title}`;

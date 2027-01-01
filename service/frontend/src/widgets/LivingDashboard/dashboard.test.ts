@@ -1,36 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { build } from 'esbuild';
-import { dashboardDocument, dashboardTemplate } from './document';
+import { readFile } from 'node:fs/promises';
 
-describe('MY LENS 독립 문서', () => {
-  it('외부 화면 없이 로컬 자산을 사용하며 데이터에서 스크립트가 실행되지 않는다', async () => {
-    const data = { states: {}, src: {}, asOf: '2026-12-30', text: '</script><script>alert(1)</script>$&' };
-    const html = dashboardDocument(await dashboardTemplate(), data, true);
-    expect(html).not.toMatch(/<iframe|<script[^>]+src="https:\/\/my\.sedaily\.ai/i);
-    expect(html).toContain('/mylens/dashboard.js');
-    expect(html).toContain('AI LENS로 돌아가기');
-    expect(html).not.toContain(data.text);
-    const payload = html.match(/id="living-data" type="application\/json">([^<]*)<\/script>/)?.[1];
-    expect(JSON.parse(payload!)).toEqual(data);
-    expect(html.match(/gtag\('config'/g)).toHaveLength(1);
+describe('MY LENS 생활경제', () => {
+  const dashboardTemplate = () => readFile('src/widgets/LivingDashboard/dashboard.html', 'utf8');
+  it('공통 레이아웃과 스크립트를 중복 삽입하지 않는다', async () => {
+    expect(await dashboardTemplate()).not.toMatch(/<iframe|<script|<html|<body|<head>/i);
+  });
+  it('중복 제호와 푸터 없이 생활경제 알림과 조건 저장을 구분한다', async () => {
+    const html = await dashboardTemplate();
+    expect(html).not.toMatch(/<header|<footer|themeButton/);
+    expect(html).toMatch(/data-do="notices"[^>]*>\s*생활경제 알림/);
+    expect(html).toMatch(/id="homePins"[\s\S]*?id="accountButton"/);
+    for (const action of ['notices', 'account', 'info', 'top']) {
+      expect(html.split(`data-do="${action}"`)).toHaveLength(2);
+    }
   });
   it('경제 지표와 달력은 상단 링크로 열고 본문에는 중복 탭을 두지 않는다', async () => {
     const template = await dashboardTemplate();
     const ids = Array.from(template.matchAll(/\sid="([^"]+)"/g), ([, id]) => id);
     expect(new Set(ids).size).toBe(ids.length);
     const nav = template.match(/<nav[^>]*id="livingNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-    expect(nav?.match(/href="[^"]+"/g)).toEqual(['href="/mylens#indicators"', 'href="/mylens#calendar"']);
+    expect(nav?.match(/href="[^"]+"/g)).toEqual(['href="/mylens"', 'href="/mylens#indicators"', 'href="/mylens#calendar"']);
     expect(template).not.toContain('role="tablist"');
     expect(template).toContain('id="topicLinks"');
     for (const id of ['topicBrief', 'radarSection', 'todayShelf']) {
       expect(template).toMatch(new RegExp(`<section(?=[^>]* id="${id}")(?=[^>]* hidden)[^>]*>`));
     }
-  });
-  it('수집 실패를 사용자에게 표시하고 임의 수치를 주입하지 않는다', async () => {
-    const html = dashboardDocument(await dashboardTemplate(), null, false);
-    expect(html).toContain('다시 시도');
-    expect(html).toContain('application/json">null</script>');
-    expect(html).not.toContain('googletagmanager');
   });
   it('대시보드 진입점에서 순환 의존성과 누락된 모듈을 검사한다', async () => {
     const { metafile } = await build({

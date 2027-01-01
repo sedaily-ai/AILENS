@@ -6,7 +6,7 @@ import { issueLetterPath } from '@/shared/lib/api/issueLettersSeoApi';
 import type { IssueLetter } from './data/letterTypes';
 
 // 모아쓰기 레터의 검색·공유용 메타데이터와 구조화 데이터(JSON-LD). 정식 오픈(2026-10-12)부터 검색엔진에 노출한다.
-// 에디터 필터 화면(/letter/editors/{id})은 목록과 내용이 겹쳐 색인에서 뺀다(noindex, follow, canonical=/letter).
+
 
 const OG_IMAGE = { url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: 'AI LENS 레터' };
 const LIST_TITLE = '레터 — 하나의 이슈, 여러 관점';
@@ -46,12 +46,11 @@ export function buildLetterMetadata(letter: IssueLetter): Metadata {
   };
 }
 
-export function buildLetterEditorMetadata(name: string, intro: string): Metadata {
+export function buildLetterEditorMetadata(name: string, intro: string, id: string): Metadata {
   return {
     title: `${name}의 레터`,
     description: intro,
-    robots: { index: false, follow: true },
-    alternates: { canonical: `${SITE_URL}/letter` },
+    alternates: { canonical: `${SITE_URL}/letter/editors/${encodeURIComponent(id)}` },
   };
 }
 

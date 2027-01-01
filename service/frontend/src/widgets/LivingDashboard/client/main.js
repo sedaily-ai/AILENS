@@ -1,11 +1,14 @@
 import './observations.js';
+import { root, signal, listen } from './scope.js';
+import { openTravel } from './travel.js';
+import { mountToday } from '../../../features/living-economy/today.js';
 import { DATA } from './catalog.js';
 import { prefetchTown } from './town.js';
 import { $ } from './format.js';
 import { local, normalizedProfile, normalizedPins, storedConditions, state, account } from './state.js';
 import { recalculate } from './ranking.js';
 import { noticeKey, renderNoticeBadge } from './notices.js';
-import { applyTheme, showToast } from './appearance.js';
+import { showToast } from './appearance.js';
 import { setupStaticUI, updateNavigation, fitHero, renderAgent } from './dashboard.js';
 import { navigate, currentRoute, renderDashboard, rerenderAll, shiftTopic } from './navigation.js';
 import { closeDialog } from './dialog.js';
@@ -18,7 +21,7 @@ import { updateEventSelection } from './calendar.js';
 import { compareAccount } from './accountState.js';
 import { initAccount, openAccount } from './account.js';
 
-document.addEventListener('townchange', (event) => updateTownView(event.detail));
+listen(root, 'townchange', (event) => updateTownView(event.detail));
 function updateTownView(district) {
   if (district === state.profile.district) {
     const brief =
@@ -30,7 +33,7 @@ function updateTownView(district) {
   }
   if (state.dialogMode === 'profile') updateProfilePreview();
 }
-document.addEventListener('click', (event) => {
+listen(root, 'click', (event) => {
   const button = event.target.closest('[data-do]');
   if (!button || button.disabled) return;
   if (button.matches('a') && (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) return;
@@ -42,7 +45,7 @@ $('dialog').addEventListener('cancel', (event) => {
   dismissDialog();
 });
 $('dialog').addEventListener('close', () => {
-  if (!$('dialog').open) document.body.classList.remove('modal-open');
+  if (!$('dialog').open) document.body.classList.remove('living-modal-open');
 });
 $('dialog').addEventListener('click', (event) => {
   if (event.target !== $('dialog')) return;
@@ -144,11 +147,11 @@ $('hero').addEventListener(
   },
 );
 let resizeFrame = 0;
-window.addEventListener('resize', () => {
+listen(window, 'resize', () => {
   cancelAnimationFrame(resizeFrame);
   resizeFrame = requestAnimationFrame(fitHero);
 });
-window.addEventListener('storage', (event) => {
+listen(window, 'storage', (event) => {
   if (state.dialogMode === 'profile' || state.dialogMode === 'calculate' || state.dialogMode === 'editPins')
     return;
   if (event.key === 'mylens-v4-profile43') {
@@ -168,13 +171,9 @@ window.addEventListener('storage', (event) => {
     renderNoticeBadge();
     if (state.dialogMode === 'notices') openNotices(state.noticeFilter);
   }
-  if (event.key === 'mylens-v4-theme') {
-    applyTheme(local.get('theme', 'light'), false);
-  }
   if (event.key === 'mylens-v4-readSignature43') renderAgent();
 });
 setupStaticUI();
-applyTheme(state.theme, false);
 recalculate();
 updateNavigation();
 renderDashboard(false);
@@ -185,11 +184,11 @@ function restoreMenu() {
   navigate(menu, { restore: true, scroll: false });
 }
 restoreMenu();
-window.addEventListener('popstate', restoreMenu);
+listen(window, 'popstate', restoreMenu);
 prefetchTown();
 const mailLink = new URLSearchParams(location.search).get('settings') === 'email';
 initAccount().then(() => {
-  if (mailLink && !$('dialog').open) mailSettings();
+  if (!signal.aborted && mailLink && !$('dialog').open) mailSettings();
 });
 // 홈 '까치의 생활경제' 세 번째 칸에서 오면 그 브리핑을 바로 연다.
 const brief = new URLSearchParams(location.search).get('brief');
@@ -201,5 +200,11 @@ if (new URLSearchParams(location.search).get('login') === 'failed') {
   history.replaceState(null, '', '/mylens#home');
   showToast('로그인을 마치지 못했어요. 로그인 버튼을 눌러 다시 시도해 주세요.');
 }
-await import('../../../../public/mylens/embed/today.js');
-await import('./travel.js');
+mountToday(root, signal);
+openTravel();
+signal.addEventListener('abort', () => {
+  cancelAnimationFrame(resizeFrame);
+  clearTimeout(state.toastTimer);
+  clearTimeout(state.dialogToastTimer);
+  document.body.classList.remove('living-modal-open');
+}, { once: true });

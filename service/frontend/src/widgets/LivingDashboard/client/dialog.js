@@ -1,11 +1,13 @@
+import { root, signal } from './scope.js';
 import { $ } from './format.js';
 import { state } from './state.js';
 
 function openDialog(title, body, mode = 'normal', fixed = '', drawer = false) {
+  if (signal.aborted) return;
   const dialog = $('dialog');
   if (!dialog.open) {
-    state.lastFocus = document.activeElement;
-    document.body.classList.add('modal-open');
+    state.lastFocus = root.activeElement;
+    document.body.classList.add('living-modal-open');
   }
   state.dialogMode = mode;
   dialog.dataset.mode = mode;
@@ -22,7 +24,7 @@ function openDialog(title, body, mode = 'normal', fixed = '', drawer = false) {
 }
 function closeDialog() {
   if ($('dialog').open) $('dialog').close();
-  document.body.classList.remove('modal-open');
+  document.body.classList.remove('living-modal-open');
   state.dialogMode = '';
   state.pendingPin = null;
   state.dialogParent = null;

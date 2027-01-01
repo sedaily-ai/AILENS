@@ -2,8 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link, { useLinkStatus } from 'next/link';
+import { ThemeButton } from '@/shared/ui/theme/ThemeButton';
 import { UserMenu } from '@/features/auth';
 import { prefetchSearchIndex } from '@/shared/lib/search/searchIndex';
 import { CategoryHoverMenu, useCategoryHover } from './CategoryHoverMenu';
@@ -62,7 +62,7 @@ const TAB_BASE =
 // 2026-12-16 시안 B(신문 지면 톤) — 파랑 대신 먹색 글자 + 남색 밑줄(활성), 비활성은 따뜻한 회갈색. 밑줄·구분선은 아래 HEADER_CSS의 .hdr-tab 규칙.
 const TAB_ACTIVE = 'text-[#1c1a17] font-bold hdr-tab-on';
 const TAB_IDLE = 'font-medium text-[#5c554b] hover:text-[#1c1a17]';
-const HEADER_INK = '#1c1a17';
+const HEADER_INK = 'var(--lens-ink, #1c1a17)';
 const HEADER_ACCENT = '#1f3a5f';
 // 모바일 헤더를 쓰는 조건: 폭 1200px 미만(카테고리 9개와 400px 검색창이 나란히 안 들어감) 또는 터치 기기(호버 메뉴를 못 씀).
 // CSS 모듈은 이 상수를 못 읽으므로 HeaderSearch.module.css·CategoryHoverMenu.module.css에도 같은 조건이 적혀 있다. 함께 고친다.
@@ -72,18 +72,25 @@ const HEADER_CSS = `
   /* --hdr-brand: 맨 위 'LENS' 줄의 높이.
      --hdr-mast: 헤더 전체 높이에서 57px를 뺀 값. 헤더 아래에 붙는 다른 화면의 고정 바·목차·앵커가 calc(… + var(--hdr-mast, 0px))로 따른다(헤더가 없으면 0px).
      PC는 68(LENS) + 54(메뉴 줄) + 1(선) = 123px, 모바일·태블릿은 52 + 56 + 1 = 109px. 높이를 바꿀 때는 두 값과 .hdr-row를 함께 고친다. */
-  :root { --hdr-brand: 68px; --hdr-mast: 66px; }
+  :root { --lens-header-height: calc(57px + var(--hdr-mast)); --hdr-brand: 68px; --hdr-mast: 66px; }
   .hdr-mast { position: relative; display: flex; align-items: flex-end; justify-content: center; height: var(--hdr-brand); }
   .hdr-mast > a { display: flex; align-items: flex-end; height: 100%; padding: 0 12px 13px; }
   .hdr-mast > a:hover { opacity: 1; }
   .hdr-mast > a:focus-visible { outline: 2px solid ${HEADER_ACCENT}; outline-offset: -2px; border-radius: 6px; }
   /* 아이콘 폭만큼 왼쪽을 음수로 당겨, 아이콘을 뺀 LENS 글자가 화면 한가운데에 온다. */
-  .hdr-favicon { position: relative; z-index: 1; width: 34px; height: 34px; margin: 0 10px 0 -44px; }
+  .hdr-favicon {
+    border-radius: 50%;
+    background:
+      linear-gradient(white,white) center / 100% 6% no-repeat,
+      linear-gradient(white,white) center / 6% 100% no-repeat,
+      conic-gradient(#ef4444 25%, #f59e0b 0 50%, #10b981 0 75%, #3b82f6 0);
+    position: relative; z-index: 1; width: 34px; height: 34px; margin: 0 10px 0 -44px; }
   .hdr-wordmark { font: 700 44px/.8 Georgia, 'Times New Roman', serif; letter-spacing: -.055em; padding-right: .055em; color: ${HEADER_INK}; }
   /* 제호가 움직일 때만 보이는 소개 문구. 자리를 차지하지 않게 띄워 둔다. */
   .hdr-line { position: absolute; left: 0; bottom: 17px; visibility: hidden; color: ${HEADER_INK}; font: 900 24px/26px Georgia, 'Noto Serif KR', serif; letter-spacing: -.055em; white-space: nowrap; pointer-events: none; }
   /* 로고 줄 오른쪽 끝: (홈이 아니면) 검색창과 로그인. 가운데 로고를 밀지 않게 띄워 둔다. */
-  .hdr-tools { position: absolute; inset: 0; margin-inline: auto; padding: 16px clamp(24px, 3.5vw, 44px) 0; align-items: center; justify-content: flex-end; gap: 20px; pointer-events: none; }
+  .hdr-content { width: calc(100% - 2 * var(--lens-content-gutter)); max-width: var(--lens-content-width); margin-inline: auto; }
+  .hdr-tools { position: absolute; inset: 0; padding-top: 16px; align-items: center; justify-content: flex-end; gap: 20px; pointer-events: none; }
   .hdr-tools > * { pointer-events: auto; }
   /* 메뉴 줄(PC). 간격은 글자·아이콘이 보이는 자리 기준이라, 버튼과 탭의 안쪽 여백은 음수 마진으로 상쇄한다. */
   .hdr-row { height: 54px; gap: 40px; }
@@ -112,10 +119,9 @@ const HEADER_CSS = `
     .hdr-actions > .hdr-action { margin-inline: 0; }
     .hdr-actions > .hdr-action:last-child { margin-right: -4px; }
   }
+  .hdr-pending { position:absolute; inset:auto 8px 0; height:3px; background:#1d4ed8; }
+  .hdr-tab:has(.hdr-pending) { color:#1d4ed8; }
   .hdr-paper { background: #fff; border-bottom: 1px solid #2b2823; box-shadow: 0 2px 0 #fff, 0 3px 0 #d3d5da; }
-  @media screen and (max-width: 767px) {
-    .hdr-paper > .mx-auto { padding-inline: clamp(16px, 5.13vw, 22px) !important; }
-  }
   @media ${COMPACT_MEDIA} {
     .hdr-logo, .hdr-paper .hdr-action { min-height: 44px; }
     .hdr-paper .hdr-action { min-width:44px; }
@@ -283,16 +289,14 @@ function TabLabel({ tab }: { tab: HeaderTab }) {
   );
 }
 
+function NavigationStatus() {
+  const { pending } = useLinkStatus();
+  return pending ? <span role="status" className="hdr-pending"><span className="sr-only">이동 중</span></span> : null;
+}
+
 function DesktopTab({ tab }: { tab: HeaderTab }) {
-  const router = useRouter();
   const cls = `${TAB_BASE} ${tab.active ? TAB_ACTIVE : TAB_IDLE}`;
   const href = tab.href;
-  // hover/touch 시점에 router.prefetch — viewport 자동 prefetch 위에
-  // 강한 의도 신호로 청크/RSC 가 더 빨리 따뜻해진다.
-  const warm = () => {
-    try { router.prefetch(href); } catch { /* noop */ }
-  };
-  if (tab.key === "mylens") return <a href={href} className={cls}><TabLabel tab={tab} /></a>;
   if (tab.external) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
@@ -305,11 +309,9 @@ function DesktopTab({ tab }: { tab: HeaderTab }) {
       href={href}
       aria-current={tab.active ? 'page' : undefined}
       className={cls}
-      onMouseEnter={warm}
-      onFocus={warm}
-      onTouchStart={warm}
     >
       <TabLabel tab={tab} />
+      <NavigationStatus />
     </Link>
   );
 }
@@ -373,7 +375,7 @@ function MobileDrawer({
           right: 0,
           height: '100%',
           width: 'min(75vw, 320px)',
-          background: '#fff',
+          background: 'var(--color-bg)',
           boxShadow: '-12px 0 40px -16px rgba(0,0,0,0.25)',
           display: 'flex',
           flexDirection: 'column',
@@ -394,8 +396,9 @@ function MobileDrawer({
           </button>
         </div>
         {/* 로그인. 데스크톱은 헤더 우측 UserMenu가 상시 보이지만 모바일은 그 자리가 숨겨져(hdr-when-wide) 있으므로, 드로어 최상단에 같은 UserMenu를 재사용한다. */}
-        <div className="px-5 py-3 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
           <UserMenu />
+          <ThemeButton />
         </div>
         <nav className="flex-1 overflow-y-auto p-3 flex flex-col gap-1">
           {tabs.map((tab, i) => {
@@ -404,9 +407,7 @@ function MobileDrawer({
             // (동기로 close 하면 panel unmount → navigation race cancel 가능)
             const deferClose = () => requestAnimationFrame(onClose);
             const rowStyle = { '--i': i } as React.CSSProperties;
-            const row = tab.key === "mylens" ? (
-              <a href={tab.href} onClick={deferClose} className={`${cls} hdr-row-in`} style={rowStyle}><TabLabel tab={tab} /></a>
-            ) : tab.external ? (
+            const row = tab.external ? (
               <a href={tab.href} target="_blank" rel="noopener noreferrer" onClick={deferClose} className={`${cls} hdr-row-in`} style={rowStyle}>
                 <TabLabel tab={tab} />
               </a>
@@ -433,8 +434,8 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
   // 데스크톱 1차 줄에는 tier:'more'(타임라인·게임) 탭도 두지 않는다("더보기" 드롭다운은 2026-10-11 삭제). 모바일 드로어에는 보여준다.
   const primaryTabs = tabs.filter((t) => t.tier !== 'more');
   const primaryNavRef = useRef<HTMLElement>(null);
-  const { glideRef: navGlideRef, inkRef: navInkRef, onOver: onNavOver, onLeave: onNavLeave, onClick: onNavClick } = useNavFx(primaryNavRef, activeKeyOf(primaryTabs));
-  const activeKey = primaryTabs.find((tab) => tab.active)?.key;
+  const activeKey = activeKeyOf(primaryTabs);
+  const { glideRef: navGlideRef, inkRef: navInkRef, onOver: onNavOver, onLeave: onNavLeave, onClick: onNavClick } = useNavFx(primaryNavRef, activeKey);
   useEffect(() => {
     const nav = primaryNavRef.current;
     if (!nav) return;
@@ -465,7 +466,8 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
       {/* 큰 LENS 제호. 누르면 홈으로 간다. */}
       <div className="hdr-mast">
         <LensMast intro={intro} />
-        <div className="hdr-tools hdr-when-wide" style={{ maxWidth: 1320 }}>
+        <div className="hdr-content hdr-tools hdr-when-wide">
+          <ThemeButton compact />
           <HeaderSearch />
           {/* 로그인 / 사용자 메뉴 — 미로그인 시 '로그인' 버튼, 로그인 시 드롭다운 */}
           <div className="hdr-user hdr-when-wide items-center">
@@ -474,7 +476,7 @@ export function Header({ tabs, onSearch, searchOpen = false, frosted, intro }: H
         </div>
       </div>
       {/* 페이지가 바뀌어도 브랜드·주요 서비스 탭·검색의 위치를 유지한다. */}
-      <div className="mx-auto" style={{ maxWidth: 1320, paddingInline: 'clamp(24px, 3.5vw, 44px)' }}>
+      <div className="hdr-content">
         <div className="hdr-row flex items-center">
           {/* 서울경제신문 본사이트로 나가는 로고(대표 로고 + 글자 로고, 둘 다 sedaily.com 원본 그림). 새 탭으로 연다. */}
           <a href="https://www.sedaily.com" target="_blank" rel="noopener noreferrer" className={logoCls} aria-label="서울경제신문 사이트(새 탭)">

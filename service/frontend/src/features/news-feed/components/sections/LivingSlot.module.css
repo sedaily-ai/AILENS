@@ -1,14 +1,14 @@
-.slot{--ink:#102d46;--meta:#586368;--accent:#2a5bd0;--rule:#d2cfc5;font:14px/1.5 'Pretendard',sans-serif;word-break:keep-all;color:var(--ink);letter-spacing:-.025em;text-align:left;margin:34px 0 26px;padding:20px 0 24px;background:#dcefee}
+.slot{--ink:var(--lens-ink, #102d46);--meta:var(--lens-muted, #586368);--accent:var(--lens-link, #2a5bd0);--rule:var(--lens-rule, #d2cfc5);font:14px/1.5 'Pretendard',sans-serif;word-break:keep-all;color:var(--ink);letter-spacing:-.025em;text-align:left;margin:34px 0 26px;padding:20px 0 24px;background:var(--lens-panel, #dcefee)}
 /* MY LENS 카드의 연한 청록을 구역 전체에 깐다. 그림자로 화면 양 끝까지 칠하고 위아래는 잘라, 안의 내용은 본문 폭 그대로다. */
-.slot{box-shadow:0 0 0 100vmax #dcefee;clip-path:inset(0 -100vmax)}
+.slot{box-shadow:0 0 0 100vmax var(--lens-panel, #dcefee);clip-path:inset(0 -100vmax)}
 /* 색 띠가 구역을 나누므로 바로 아래 구역의 윗줄은 뺀다. */
 .slot+section{padding-top:0;border-top:0}
 .slot :is(p,h2,h3,figure,figcaption,small){margin:0}
 .slot .head,.slot .row,.slot .bottom,.slot .strip{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.slot h2{color:#1c1a17;font:750 20px/1.35 'Pretendard',sans-serif;letter-spacing:-.04em}
+.slot h2{color:var(--lens-ink, #1c1a17);font:750 20px/1.35 'Pretendard',sans-serif;letter-spacing:-.04em}
 .slot .head>span{font:700 11px/1 'Pretendard',sans-serif;letter-spacing:.12em;color:var(--meta)}
-.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin:12px 0 0;padding:14px 22px 12px;border:1px solid #dedbd2;border-radius:10px;background:#fff}
-.slot .tools .link{padding:8px 0;color:#194975;font-size:13px}
+.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin:12px 0 0;padding:14px 22px 12px;border:1px solid var(--lens-rule, #dedbd2);border-radius:10px;background:var(--lens-panel, #fff)}
+.slot .tools .link{padding:8px 0;color:var(--lens-link, #194975);font-size:13px}
 @media(min-width:741px){.slot .rail article+article{position:relative}.slot .rail article+article:before{content:"";position:absolute;inset:0 auto 0 -20px;border-left:1px solid var(--rule)}}
 .slot a{display:block;color:inherit;text-decoration:none;min-width:0}
 .slot .row{justify-content:flex-start;gap:9px;flex-wrap:wrap}
