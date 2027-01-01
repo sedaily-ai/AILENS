@@ -840,3 +840,62 @@ export interface BigKindsSearchResponse {
   sort_applied: "relevance" | "date";
   articles: BigKindsArticle[];
 }
+
+export type CatalogSeries = {
+  code: string;
+  name: string;
+  topic: string;
+  source: string;
+  cadence: string;
+  unit: string;
+  points: [string, number, boolean][];
+};
+
+export type DataHealth = {
+  catalog: {
+    series: CatalogSeries[];
+    runs: {
+      at: string;
+      status: "published" | "failed" | "archive_failed";
+      sources: { name: string; result: string; count: number | null }[];
+    }[];
+  } | null;
+  batchRead: string | null;
+  publication: {
+    at: string;
+    rows: {
+      label: string;
+      alias: string | null;
+      at: string | null;
+      count: number | null;
+      calls: number | null;
+      result: string;
+    }[];
+  } | null;
+  checked: string;
+  liveAt: string | null;
+  pipeline: string | null;
+  errors: string[];
+  feeds: {
+    name: string;
+    source: string;
+    screen: string;
+    basis: string | null;
+    period?: string | null;
+    count: number;
+    unit: string;
+    collected: string | null;
+    issues: string[];
+  }[];
+  keys: {
+    name: string;
+    alias: string;
+    use: string;
+    link: string;
+    result?: string;
+    owner: string | null;
+    expiry: string | null;
+    accessed: string | null;
+    issues: string[];
+  }[];
+};
