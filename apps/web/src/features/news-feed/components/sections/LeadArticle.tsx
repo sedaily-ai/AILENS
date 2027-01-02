@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type TouchEvent } from 'react';
+import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { inlineSegments, lensPath } from '@ailens/domain';
@@ -43,7 +43,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
   // 홈은 읽기로 시작한다. 탭을 직접 고른 경우에만 상세의 저장 형식을 덮어쓴다.
   const [selected, setSelected] = useState<number | null>(null);
   const at = selected ?? 0;
-  const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const audio = useLength('audio', brief?.audio);
   const video = useLength('video', brief?.video);
   const format = formats[at] ?? 'letter';
@@ -61,13 +61,18 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
     if (next >= 0 && next < formats.length) setSelected(next);
   };
   const swipe = (e: TouchEvent) => {
-    if (!touch) return;
-    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
-    setTouch(null);
+    const start = touch.current;
+    touch.current = null;
+    if (!start || e.touches.length || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
   };
   const still = format === 'webtoon' ? brief?.cut?.url : photo;
   const infographic = format === 'webtoon' && brief?.cuts === 1;
+  const action: Record<LensFormat, string> = {
+    letter: '이어서 읽기', webtoon: infographic ? '인포그래픽 크게 보기' : '웹툰 보기',
+    podcast: '팟캐스트 듣기', video: '영상 보기',
+  };
   const direct = format === 'video' && brief?.video && !resolveVideo(brief.video);
 
   return (
@@ -86,10 +91,9 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
       <h3><Link href={href} prefetch>{title}<ArticlePending /></Link></h3>
 
       {brief?.summary && (
-        <section className={s.brief} aria-label="LENS 요약">
-          <h4><i aria-hidden>✦</i>LENS 요약</h4>
+        <section className={s.brief}>
+          <h4><i aria-hidden>✦</i>AI 요약</h4>
           <p>{inlineSegments(brief.summary, { numbers: true }).map((seg, i) => (seg.kind === 'text' ? seg.text : <b key={i}>{seg.text}</b>))}</p>
-          <em className={s.ai}>AI 요약</em>
         </section>
       )}
 
@@ -102,13 +106,16 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
         ))}
       </div>
 
-      <div className={s.stage} data-fade={direct || infographic ? undefined : ''} data-own-swipe
-        onTouchStart={(e) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY })} onTouchEnd={swipe} onTouchCancel={() => setTouch(null)}>
+      <div className={s.stage} data-fade={direct || infographic ? undefined : ''} data-own-swipe>
         <div className={s.media} data-format={format} data-infographic={infographic || undefined}>
           {direct ? (
             <video key="video" controls playsInline preload="none" poster={brief.videoThumb ?? photo ?? undefined} src={brief.video!} aria-label={`${title} 영상`} />
           ) : (
-            <Link href={href} prefetch={false} tabIndex={-1} aria-hidden>
+            <Link href={href} prefetch={false} tabIndex={infographic ? undefined : -1} aria-hidden={infographic ? undefined : true}
+              onTouchStart={({ touches }) => {
+                touch.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+              }}
+              onTouchEnd={swipe} onTouchCancel={() => { touch.current = null; }}>
               {still
                 ? <Image key={still} src={still} alt={infographic ? brief?.cut?.caption || title : ''} fill loading="eager" sizes="(max-width: 700px) 100vw, 900px" data-hero-img
                     // 세로 인물 사진은 가로 칸에 꽉 채우면 얼굴만 남는다. 사진 전체를 보인다.
@@ -120,7 +127,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
           {format === 'podcast' && brief?.audio && !resolveVideo(brief.audio) && <audio controls preload="none" src={brief.audio} aria-label={`${title} 팟캐스트`} />}
         </div>
         {/* 사진 끝이 옅어지는 자리에 버튼을 올린다. 재생기는 아래쪽 조작 막대를 가리지 않게 버튼을 그 밑에 둔다. */}
-        <Link className={s.cta} href={href} prefetch={false}>LENS에서 계속 읽기<ArticlePending /></Link>
+        <Link className={s.cta} href={href} prefetch={false}>{selected === null ? '기사 열기' : action[format]}<ArticlePending /></Link>
       </div>
     </article>
   );

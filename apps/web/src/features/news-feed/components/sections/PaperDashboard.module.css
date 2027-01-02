@@ -19,7 +19,7 @@
 .credit > span:first-child > * + *::before { content: '·'; margin: 0 6px; }
 .credit b { color: var(--lens-link, #1d4f9f); font-weight: 700; }
 .credit a { color: var(--lens-link, #1d4f9f); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.lead h3 { margin: 10px 0 14px; font-size: clamp(23px, 2.2vw, 28px); font-weight: 800; line-height: 1.34; letter-spacing: -.045em; text-wrap: balance; }
+.lead h3 { margin: 10px 0 14px; font-size: clamp(23px, 2.2vw, 28px); font-weight: 800; line-height: 1.34; letter-spacing: -.045em; text-wrap: balance; overflow-wrap: anywhere; }
 .lead h3 a { display: block; position: relative; }
 .lead h3 a:hover { color: var(--blue); }
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
@@ -30,6 +30,7 @@
 .stage { position: relative; margin-top: 14px; }
 .media { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--lens-soft, #e9edf3); }
 .media > a { position: absolute; inset: 0; }
+.media[data-infographic] > a:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
 .media img { object-fit: cover; object-position: 50% 25%; }
 .media img[data-tall] { object-fit: contain; object-position: 50% 50%; }
 .media[data-format=webtoon] img { object-fit: cover; object-position: 50% 30%; }
@@ -48,11 +49,10 @@
 .stage[data-fade] .media .caption { z-index: 1; inset: auto auto 72px 50%; width: max-content; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 10px; background: var(--lens-panel, #ffffffe6); color: var(--ink); text-align: center; translate: -50% 0; }
 
 /* 제목과 형식 탭 사이 — 가로형 요약 */
-.brief { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; padding: 14px 18px; border-radius: 10px; background: linear-gradient(140deg, var(--lens-soft, #eaf1ff), var(--lens-soft, #f3eefe)); }
-.brief h4 { flex: none; margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -.03em; color: var(--lens-link, #1f4fbf); }
+.brief { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; padding: 14px 16px; border-radius: 8px; background: var(--lens-soft, #f3f6fa); }
+.brief h4 { flex: none; margin: 0; font-size: 14px; font-weight: 800; letter-spacing: -.03em; color: var(--lens-link, #1f4fbf); }
 .brief h4 i { margin-right: 6px; color: var(--lens-link, #6c5ce7); font-style: normal; }
-.brief .ai { background: var(--lens-panel, #fff); }
-.root .brief p { flex: 1; min-width: 0; color: var(--lens-secondary, #2c3546); font-size: 15px; line-height: 1.6; letter-spacing: -.02em; }
+.root .brief p { flex: 1; min-width: 0; color: var(--lens-secondary, #2c3546); font-size: 15px; line-height: 1.7; letter-spacing: -.014em; }
 .brief p b { color: var(--ink); font-weight: 750; }
 
 /* 오른쪽 — 최신 글과 그 아래 투표 */
@@ -94,6 +94,10 @@
 @media (min-width: 700px) {
   .root { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .lead, .side { grid-column: 1 / -1; }
+  .cards[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+  .cards[data-count="1"] > li { display: grid; grid-template-columns: minmax(0, 1fr) 36%; align-items: center; gap: 16px; padding-bottom: 14px; }
+  .cards[data-count="1"] .links { margin-top: 0 !important; border-top: none; }
   .cards { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 700px) and (max-width: 1099px) {
@@ -104,7 +108,7 @@
 @media (min-width: 1100px) {
   .root { gap: 28px 48px; }
   .root[data-side] { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); }
-  /* 두 칸의 아래 끝을 맞춘다. 왼쪽이 짧으면 사진이, 오른쪽이 짧으면 최신 글 간격이 늘어난다. */
+  /* 왼쪽이 짧으면 사진을 늘린다. 최신 글과 투표 간격은 고정한다. */
   .lead { display: flex; flex-direction: column; }
   .stage { display: flex; flex: 1 0 auto; flex-direction: column; }
   .media { flex: 1 0 auto; }
@@ -112,7 +116,7 @@
   .side { display: flex; flex-direction: column; grid-column: 2; }
 }
 @media (max-width: 699px) {
-  .tabs button { flex-direction: column; gap: 2px; text-align: center; }
+  .tabs button { min-width: 0; font-size: clamp(12px, 3.5vw, 14px); flex-direction: column; gap: 2px; text-align: center; }
   .cta { width: 100%; }
   .stage[data-fade] .cta { bottom: 12px; width: calc(100% - 24px); }
   .stage[data-fade] .media { aspect-ratio: 4 / 3; }
