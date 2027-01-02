@@ -19,14 +19,12 @@ test('새 지면이 올라오기 전 아침에는 어제 지면을 그대로 둔
   expect(homeEdition(posts, at('2026-12-26T07:30')).rest).toBeNull();
 });
 
-test('신문이 쉬는 날이 이어져도 날마다 다른 기사를 네 건씩 싣는다', () => {
-  const sat = homeEdition(posts, at('2026-12-26T12:00'));
-  const sun = homeEdition(posts, at('2026-12-27T00:10'));
-  expect(sat.rest).toEqual({ day: '2026-12-26', paper: '2026-12-25', fresh: false });
-  expect(sun.rest?.day).toBe('2026-12-27');
-  for (const home of [sat, sun]) for (const s of sections) expect(home.posts.filter((p) => p.paper_section === s)).toHaveLength(4);
-  const shown = [...ids(homeEdition(posts, at('2026-12-25T09:00')).posts), ...ids(sat.posts), ...ids(sun.posts)];
-  expect(new Set(shown).size).toBe(shown.length);
+test('휴간일에도 표시 날짜와 각 면의 기사 날짜가 일치한다', () => {
+  for (const time of ['2026-12-26T12:00', '2026-12-27T00:10']) {
+    const home = homeEdition(posts, at(time));
+    expect(home.rest?.paper).toBe('2026-12-25');
+    expect(ids(home.posts)).toEqual(ids(issue('2026-12-25')));
+  }
 });
 
 test('월요일 아침에는 새 지면이 올라올 때까지 일요일 화면을 둔다', () => {
@@ -41,10 +39,11 @@ test('쉬는 날 일반 기사가 올라오면 종합 면에 먼저 싣는다', 
   expect(ids(home.posts.filter((p) => p.paper_section === '전체'))).toEqual(['n1', 'n2']);
 });
 
-test('닷새 연휴에도 날마다 다른 기사가 나온다', () => {
-  // 마지막 지면 전 일주일 치 지면 6번 = 면마다 24건.
-  const week = ['2027-02-04', '2027-02-03', '2027-02-02', '2027-02-01', '2027-01-30', '2027-01-29', '2027-01-28'].flatMap(issue);
-  const shown = [5, 6, 7, 8, 9].flatMap((d) => ids(homeEdition(week, at(`2027-02-0${d}T13:00`)).posts));
-  expect(shown).toHaveLength(5 * 16);
-  expect(new Set(shown).size).toBe(shown.length);
+test('1월 1일자 13건에 12월 31일 기사를 보충하지 않는다', () => {
+  const latest = issue('2027-01-01').filter(p => p.display_order! < [3,4,4,2][sections.indexOf(p.paper_section!)]);
+  const input = [...issue('2026-12-31'), ...latest];
+  for (const day of ['01','02','03']) {
+    const home = homeEdition(input, at('2027-01-' + day + 'T13:00'));
+    expect(ids(home.posts)).toEqual(ids(latest));
+  }
 });

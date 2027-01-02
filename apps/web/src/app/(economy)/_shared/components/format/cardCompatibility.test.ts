@@ -19,7 +19,7 @@ it.each([1, 8])('이미지 %i개에서 탭, 실제 갤러리, 분석 유형을 �
     id: 'sample', editor_id: 'test', headline: '제목', context: '본문', date: '2026-12-30',
     cover_image_url: null, source_url: null, lenses: [item], is_cms: true,
   };
-  expect(lensPerspectiveFor(item, 0).short).toBe(count === 1 ? '카드뉴스' : '웹툰');
+  expect(lensPerspectiveFor(item, 0).short).toBe(count === 1 ? '인포그래픽' : '웹툰');
   expect(formatAmount(lens, 0, undefined).text).toBe(count === 1 ? '1장' : '8컷');
   expect(webtoonVariant(images)).toBe(count === 1 ? 'card' : 'v1');
   const html = renderToStaticMarkup(createElement(WebtoonCutGallery, { cuts: images }));

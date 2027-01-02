@@ -19,3 +19,9 @@ describe('pickTopArticle', () => {
     expect(pickTopArticle([lens('newest', '전체'), lens('older', '전체')])?.id).toBe('newest');
   });
 });
+
+it('이전 지면의 편집 순번이 더 빨라도 최신 지면을 고른다', () => {
+  const older = { ...lens('old', '전체', 0), date: '2026-12-31' };
+  const newer = { ...lens('new', '전체', 2), date: '2027-01-01' };
+  expect(pickTopArticle([older, newer])?.id).toBe('new');
+});

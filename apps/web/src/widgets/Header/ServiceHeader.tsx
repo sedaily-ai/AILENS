@@ -26,7 +26,7 @@ export function ServiceHeader() {
       <Header tabs={buildHeaderTabs(active)} intro={path === '/'}
         searchOpen={open} onSearch={() => setOpen(!open)} />
       {path === '/' && (
-        <p className="my-3 text-center text-sm font-medium tracking-tight">같은 기사를 읽기·웹툰·팟캐스트·영상으로.</p>
+        <p className="my-3 text-center text-sm font-medium tracking-tight">같은 기사를 읽기·인포그래픽·팟캐스트·영상으로.</p>
       )}
       <SearchOverlay open={open} onClose={() => setOpen(false)} />
     </>

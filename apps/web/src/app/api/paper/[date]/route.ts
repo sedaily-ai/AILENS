@@ -7,7 +7,7 @@ import { pickLensPostsForHome } from '@/shared/lib/content/homeFeedTrim';
 export async function GET(_req: Request, { params }: { params: Promise<{ date: string }> }) {
   const { date } = await params;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ posts: [] }, { status: 400 });
-  const posts = await withLetterLead(toLensPreviewSummaries(pickLensPostsForHome(await fetchLensPostsOnDate(date))));
+  const posts = await withLetterLead(toLensPreviewSummaries(pickLensPostsForHome((await fetchLensPostsOnDate(date)).filter(p => p.date === date))), { brief: true });
   return NextResponse.json(
     { posts },
     { headers: { 'Cache-Control': posts.length > 0 ? 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' : 'no-store' } },

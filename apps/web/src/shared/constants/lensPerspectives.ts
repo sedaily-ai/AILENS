@@ -73,11 +73,11 @@ export const LENS_PERSPECTIVES: readonly LensPerspective[] = [
   },
   {
     ordinal: '②',
-    short: '웹툰',
+    short: '인포그래픽',
     full: '그림으로 가볍게 보고 싶은 사람',
-    tagline: '이야기로 스르륵 넘겨보고 싶다면',
-    duration: '30초 스와이프',
-    content: '8컷 만화 — 등장인물 대화를 따라가면 금방 이해돼요',
+    tagline: '기사의 핵심을 한눈에 보고 싶다면',
+    duration: '1장',
+    content: '기사의 핵심과 근거를 한 장에 담았어요.',
     illustration: '/lens/role-2-worker.png',
     icon: Image,
     color: BRAND_ACCENTS[1].accent,
@@ -152,9 +152,13 @@ export function lensPerspectiveFor(item: { format?: LensFormat; label?: string; 
   const format = lensFormatFor(item, index);
   const perspective = lensPerspectiveAt(LENS_FORMATS.indexOf(format));
   if (format === 'webtoon' && item?.images?.length === 1) {
-    const { name, amount } = visualFormat(item.images.length);
-    return { ...perspective, short: name, full: '한 장으로 보는 뉴스', duration: amount,
+    const { amount } = visualFormat(item.images.length);
+    return { ...perspective, short: '인포그래픽', full: '한 장으로 보는 뉴스', duration: amount,
       tagline: '기사의 핵심을 한눈에', content: '한 장에 담은 핵심 내용을 글로도 읽을 수 있어요.' };
+  }
+  if (format === 'webtoon') {
+    return { ...perspective, short: '웹툰', duration: visualFormat(item?.images?.length ?? 0).amount,
+      tagline: '이야기로 넘겨보기', content: '등장인물의 대화를 따라 읽어 보세요.' };
   }
   return perspective;
 }

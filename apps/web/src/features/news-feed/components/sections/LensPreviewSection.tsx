@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { PaperDateNav } from '@/shared/ui/navigation/PaperDateNav';
 import { ArticlePending } from '@/shared/ui/effects/ArticlePending';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fetchLensPosts, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
@@ -21,6 +22,7 @@ import { paperTuneVars, usePaperTune } from './PaperTuner';
 
 type Props = {
   initialItems?: CmsLens[];
+  paperDates?: string[];
   variant?: 'home' | 'archive';
   editorPicks?: EditorPicks;
   restDay?: RestDay | null;
@@ -33,9 +35,9 @@ type Props = {
 };
 
 export function LensPreviewSection({
-  initialItems, variant = 'home', headerAction, intro, tail, side, below, restDay = null, editorPicks,
+  initialItems, paperDates, variant = 'home', headerAction, intro, tail, side, below, restDay = null, editorPicks,
 }: Props) {
-  const items = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
+  const latest = useServerSeededList<CmsLens[], null>(initialItems, null, () => fetchLensPosts(100), (data) => data.length > 0 /* 빈 응답으로 SSR 프리페치 결과를 덮지 않는다 */);
   // 지면 질감·사진 톤(CSS 변수). 개발 서버에서는 오른쪽 조절 패널로 바꿀 수 있다(PaperTuner.tsx).
   const [tune, setTune] = usePaperTune();
   // 시안 비교 룩 — 주소의 ?look= 값(마운트 후 1회). 기본 외 룩은 정해진 질감값을 쓴다.
@@ -60,6 +62,42 @@ export function LensPreviewSection({
   const [articleAt, setArticleAt] = useState(0);
   const [turnDir, setTurnDir] = useState<1 | -1>(1);
 
+  const [archive, setArchive] = useState<{ date: string; posts: CmsLens[] } | null>(null);
+  const [loading, setLoading] = useState('');
+  const [failed, setFailed] = useState('');
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  const items = archive?.posts ?? latest;
+  const latestDate = restDay?.paper ?? latest?.[0]?.date;
+
+  async function selectIssue(date: string) {
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
+    setFailed('');
+    setLoading(date);
+    try {
+      let posts = latest;
+      if (date !== latestDate) {
+        const response = await fetch(`/api/paper/${date}`, { signal: request.signal });
+        if (!response.ok) throw new Error('지면 조회 실패');
+        posts = (await response.json()).posts as CmsLens[];
+      }
+      if (request.signal.aborted) return;
+      if (!posts?.length || (date !== latestDate && posts.some(post => post.date !== date))) {
+        throw new Error('지면 날짜 불일치');
+      }
+      setArchive(date === latestDate ? null : { date, posts });
+      setActiveTab(current => pickSection(posts, current).length ? current :
+        Math.max(0, SECTIONS.findIndex((_, index) => pickSection(posts, index).length)));
+      setArticleAt(0);
+    } catch {
+      if (!request.signal.aborted) setFailed(date);
+    } finally {
+      if (!request.signal.aborted) setLoading('');
+    }
+  }
+
   // 탭 전환 방향에 따라 지면이 넘어가는 모션 방향을 정한다(오른쪽 탭이면 왼쪽으로).
   function selectTab(i: number) {
     if (i === activeTab) return;
@@ -78,7 +116,8 @@ export function LensPreviewSection({
   const hero = sectionArticles[0] ?? null;
   // 신문이 없는 날은 띠에 그날 날짜를 쓰고, 지난 지면 링크는 가장 최근 지면으로 보낸다.
   const shownDate = restDay?.day ?? hero?.date;
-  const issueDate = restDay?.paper ?? hero?.date;
+  const issueDate = archive?.date ?? restDay?.paper ?? sectionArticles[articleAt]?.date ?? hero?.date ?? items?.[0]?.date;
+  const onlineSection = !archive && restDay?.fresh && activeTab === 0;
   if (!items?.length) return null;
 
   return (
@@ -112,11 +151,11 @@ export function LensPreviewSection({
             <span className="lz-ear-v">{SECTIONS.length}개 면 · 기사 {SECTIONS.reduce((n, _s, i) => n + Math.min(4, pickSection(items, i).length), 0)}건</span>
           </span>
           <span className="lz-np-center">
-            <span className="lz-np-title">LENS</span>
+            <span className="lz-np-title">AI LENS</span>
             <span className="lz-np-sub"><span className="lz-orn" aria-hidden>◆</span>서울경제신문이 만드는 오늘의 지면<span className="lz-orn" aria-hidden>◆</span></span>
           </span>
         </div>}
-        {/* 홈은 날짜 줄을 두지 않는다. 화면 낭독기용 제목만 남긴다. */}
+        {/* 홈에서는 지면 탭 위에 날짜 이동을 표시한다. */}
         {homePaper ? <h2 className="sr-only">{restDay ? fullPaperDate(shownDate) : paperTitle(shownDate)}</h2> : <div className="lz-mast">
           <div className="lz-mast-l">
             {/* 실제 날짜를 제목으로 사용해 날짜를 넘겨도 제목이 맞도록 한다. 화면에는 지면처럼 연도까지 쓴 날짜를 보인다. */}
@@ -153,12 +192,22 @@ export function LensPreviewSection({
             ))}</ul>
             <p>아래에서는 최근 AI LENS 지면을 다시 볼 수 있어요.</p>
           </section>
-        ) : restDay && (
-          <p className={styles.rest}>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일자 AI LENS 지면이 아직 없어요. {restDay.fresh ? '종합은 그날 나온 기사, 나머지 면은 최근 지면에서 다시 골랐어요.' : '최근 지면에서 다시 볼 만한 기사를 골랐어요.'}</p>
+        ) : restDay && !archive && (
+          <p className={styles.rest}>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일자 AI LENS 지면이 아직 없어요. {restDay.fresh ? '종합은 그날 나온 기사, 나머지 면은 가장 최근 지면이에요.' : '가장 최근 지면을 보여드려요.'}</p>
         )}
         <div>
         <div className="min-w-0">
         {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
+        {homePaper && issueDate && <div className={styles.dateBar}>
+          <time dateTime={issueDate}><span>{fullPaperDate(issueDate)} 지면</span></time>
+          {archive && latestDate && <button className={styles.latestIssue} onClick={() => selectIssue(latestDate)} type="button">최신 지면</button>}
+          {paperDates?.length
+            ? <PaperDateNav date={issueDate} dates={paperDates} select={selectIssue} />
+            : <Link href={`/paper/${issueDate}`}>지난 지면 보기</Link>}
+        </div>}
+        {loading && <p role="status">{loading} 지면을 불러오고 있어요.</p>}
+        {failed && <p role="alert">지면을 불러오지 못했습니다. <Link href={`/paper/${failed}`}>{failed} 지면 열기</Link></p>}
+        {homePaper && onlineSection && <p className={styles.rest}>{fullPaperDate(shownDate)} 온라인 기사</p>}
         <div className="lz-tabbar">
           <div className="lz-tabs" role="group" aria-label="지면 고르기">
             {SECTIONS.map((s, i) => {
@@ -180,13 +229,6 @@ export function LensPreviewSection({
           </div>
           {homePaper && (
             <div className={styles.right}>
-            {/* 오늘 날짜가 아니라 지금 보이는 기사들의 지면 날짜. 신문이 없는 날에는 마지막 지면 날짜가 그대로 남는다. */}
-            {issueDate && (
-              <time dateTime={issueDate}>
-                <span className={styles.full}>{fullPaperDate(issueDate)} 지면</span>
-                <span className={styles.brief}>{Number(issueDate.slice(5, 7))}.{Number(issueDate.slice(8))} 지면</span>
-              </time>
-            )}
             {sectionArticles.length > 1 && <div className={styles.pager} role="group" aria-label="대표 기사 넘기기">
               <span aria-live="polite">기사 {articleAt + 1} / {sectionArticles.length}</span>
               <button type="button" aria-label="이전 기사" disabled={articleAt === 0} onClick={() => setArticleAt(articleAt - 1)}><ChevronLeft size={18} aria-hidden /></button>

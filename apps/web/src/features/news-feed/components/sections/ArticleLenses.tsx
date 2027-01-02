@@ -29,7 +29,7 @@ export function FrontStory({ post, format, href, onOpen }: { post: CmsLens; form
     return <Link className={styles.story} href={href} onClick={onOpen}>오늘 1면 · {headline} →</Link>;
   }
   const photo = pickLensPhoto(post);
-  const action = { letter: '레터 읽기', webtoon: '웹툰 펼치기', podcast: '팟캐스트 듣기', video: '영상 재생' }[preferred.id];
+  const action = { letter: '레터 읽기', webtoon: post.brief?.cuts === 1 || post.lenses.find(l => l.label === '웹툰')?.images?.length === 1 ? '인포그래픽 보기' : '웹툰 펼치기', podcast: '팟캐스트 듣기', video: '영상 재생' }[preferred.id];
   return (
     <Link className={styles.story} href={href} data-format={preferred.id} onClick={onOpen}>
       {photo && <Image src={photo} alt="" fill sizes="350px" />}
