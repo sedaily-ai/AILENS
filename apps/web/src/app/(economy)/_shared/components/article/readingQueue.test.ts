@@ -72,3 +72,12 @@ it('목록은 가까운 글부터 겹치지 않게 채우고, 모자라면 있�
   expect(readingList(cards,current,[],['드론']).map(c => c.id)).toEqual(['드론 운용','재밍 논쟁','same']);
   expect(readingList(cards,current,[],['드론'],1)).toHaveLength(1);
 });
+
+it('전월세 기사에 엇갈린 하나로 정치 기사를 연결하지 않는다', () => {
+  const post = { ...current, headline: '엇갈린 전월세 전망', category: '부동산' };
+  const cards = [card('p','정치','엇갈린 여야 반응'), card('s','부동산','서울 분양 일정')];
+  expect(readingQueue(cards, post, [], ['엇갈린'])).toMatchObject({id:'s', label:'같은 분야'});
+  expect(readingQueue(cards, post, ['s'])).toBeNull();
+  expect(readingQueue([card('p','정치','전월세 정책 공방')], post, [])).toBeNull();
+  expect(readingQueue([card('s','부동산','전월세는 하락')], post, [])?.label).toBe('전월세');
+});

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { CmsLensItem } from '@/shared/lib/api/cmsPostTypes';
-import { initialFormatIndex, visibleLensFormats } from './visibleLensFormats';
+import { entryFormatIndex, initialFormatIndex, visibleLensFormats } from './visibleLensFormats';
 
 const items: CmsLensItem[] = [
   { label: '레터', question: '', bullets: ['요약'] },
@@ -21,4 +21,12 @@ it('실제 미디어와 읽을 수 있는 팟캐스트 대본은 유지한다', 
     { ...items[2], media_url: null, transcript: '대본' }, { ...items[3], video_url: '/v.mp4' }];
   expect(visibleLensFormats(restored)).toEqual(restored);
   expect(visibleLensFormats([])).toEqual([]);
+});
+
+it('직접 선택한 읽기와 딥링크를 우선하고 일반 진입 시 저장된 형식을 복원한다', () => {
+  expect(entryFormatIndex(['letter', 'podcast'], '', 2)).toBe(1);
+  expect(entryFormatIndex(['letter', 'podcast'], '?format=letter', 2)).toBe(0);
+  expect(entryFormatIndex(['letter', 'video'], '?v=4', 0)).toBe(1);
+  expect(entryFormatIndex(['letter', 'video'], '', 1)).toBe(0);
+  expect(entryFormatIndex(['letter', 'video'], '', null)).toBe(0);
 });

@@ -24,7 +24,7 @@ function item(card: LensCard, topic?: string): ReadingItem {
 
 // 한 단어만 겹쳐도 연결될 수 있으므로 부사와 기사에 흔한 표현은 제목 매칭에서 뺀다.
 const genericWords = new Set([
-  '가능성', '전망치', '가운데', '대통령', '전문가', '내년부터', '올해부터', '본격화', '사상최대',
+  '엇갈린', '엇갈려', '엇갈렸다', '가능성', '전망치', '가운데', '대통령', '전문가', '내년부터', '올해부터', '본격화', '사상최대',
   '이렇게', '어떻게', '오히려', '하지만', '여전히', '어느새', '갑자기', '결국은', '그러나',
   '그동안', '최근에', '지난해', '올해는', '내년엔', '이르면', '빠르면', '때문에', '어디까지',
 ]);
@@ -32,9 +32,15 @@ const genericWords = new Set([
 // 숫자를 제거한 뒤 남는 단위와 조사(예: 7년으로)는 주제가 아니다.
 const unitOnly = /^(?:년|개월|월|일|시간|분|조원|억원|만원|명|건|배|개)(?:에서|으로|부터|까지|보다|만에|동안|가량|이상|이하|중에|마다|에도|이나)$/;
 
+function isTopic(word: string) {
+  return word.length >= 2 && !/^\d+$/.test(word) && !genericWords.has(word)
+    && !unitOnly.test(word) && !/(?:했지만|했는데|하면서|했다가|했다고|합니다|했습니다|됐다|했다|한다|된다)$/.test(word);
+}
+
 function titleTerms(headline: string) {
   return new Set((displayHeadline(headline).match(/[가-힣A-Za-z]{3,}/g) ?? [])
-    .filter(word => !genericWords.has(word) && !unitOnly.test(word)));
+    .map(word => word.replace(/^([가-힣]{3,}?)(?:에서는|에서도|으로는|에서|으로|부터|까지|보다|에는|에도|은|는|이|가|을|를|의|에|와|과)$/, '$1'))
+    .filter(isTopic));
 }
 
 function section(category?: string | null) {
@@ -48,11 +54,11 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
   for (const card of cards) {
     if (ids.has(card.id)) titles.add(displayHeadline(card.headline));
   }
-  const topics = new Set<string>(editorialTopics);
+  const topics = new Set<string>(editorialTopics.filter(isTopic));
   for (const lens of current.lenses ?? []) {
     for (const {term} of lens.keywords ?? []) {
       const key = term.trim().replace(/\s*\([^)]*\)$/, '');
-      if (key.length >= 2 && !/^\d+$/.test(key) && !unitOnly.test(key)) topics.add(key);
+      if (isTopic(key)) topics.add(key);
     }
   }
   const candidates = cards.filter(card => {
@@ -84,6 +90,8 @@ export function readingQueue(cards: LensCard[], current: Pick<CmsLens,'id'|'head
   for (const card of candidates) {
     const overlap = [...titleTerms(card.headline)].filter(t => headlineTerms.has(t));
     if (!overlap.length) continue;
+    // 정치 기사로 넘어갈 때 제목 한 단어만으로 관련성을 단정하지 않는다.
+    if (!sameSection(card) && section(card.category) === '정치' && overlap.length < 2) continue;
     if (overlap.length > shared.length ||
         (overlap.length === shared.length && best && !sameSection(best) && sameSection(card))) {
       shared = overlap;

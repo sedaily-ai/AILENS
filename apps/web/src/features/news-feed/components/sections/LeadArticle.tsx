@@ -10,6 +10,8 @@ import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { clock } from '@/shared/lib/media/mediaPlayerFormat';
 import { resolveVideo } from '@/shared/lib/media/videoEmbed';
 import { ArticlePending } from '@/shared/ui/effects/ArticlePending';
+import { readFormat } from '@/shared/lib/onboardingStorage';
+import { entryFormatIndex } from '@/shared/lib/content/visibleLensFormats';
 import { readyFormats } from '../../lib/readyFormats';
 import { reporterLabel } from '@/shared/lib/content/reporterLabel';
 import s from './PaperDashboard.module.css';
@@ -19,8 +21,7 @@ function formatName(post: CmsLens, format: LensFormat) {
   return format === 'webtoon' && post.brief?.cuts === 1 ? '카드뉴스' : NAME[format];
 }
 
-/** 레터는 기사 페이지의 기본 화면이라 주소를 그대로 쓴다. */
-export const formatHref = (post: CmsLens, format: LensFormat) => lensPath(post) + (format === 'letter' ? '' : `?format=${format}`);
+export const formatHref = (post: CmsLens, format: LensFormat) => lensPath(post) + `?format=${format}`;
 
 /** 음성·영상 길이(초). 파일 앞부분만 읽어 알아내며, 데이터 절약 모드에서는 받지 않는다. */
 function useLength(kind: 'audio' | 'video', src: string | null | undefined): number | undefined {
@@ -41,7 +42,13 @@ function useLength(kind: 'audio' | 'video', src: string | null | undefined): num
 export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
   const { brief } = post;
   const formats = readyFormats(post);
-  const [at, setAt] = useState(0);
+  const [saved, setSaved] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const at = selected ?? entryFormatIndex(formats, '', saved);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setSaved(readFormat()));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
   const audio = useLength('audio', brief?.audio);
   const video = useLength('video', brief?.video);
@@ -55,7 +62,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
     podcast: audio ? clock(audio) : '',
     video: video ? clock(video) : '',
   };
-  const go = (step: number) => setAt((now) => Math.max(0, Math.min(formats.length - 1, now + step)));
+  const go = (step: number) => setSelected(Math.max(0, Math.min(formats.length - 1, at + step)));
   const swipe = (e: TouchEvent) => {
     if (!touch) return;
     const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
@@ -78,7 +85,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
           <em className={s.ai}>AI 재구성</em>
         </span>
       </div>
-      <h3><Link href={lensPath(post)} prefetch>{title}<ArticlePending /></Link></h3>
+      <h3><Link href={href} prefetch>{title}<ArticlePending /></Link></h3>
 
       {brief?.summary && (
         <section className={s.brief} aria-label="LENS 요약">
@@ -90,7 +97,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
 
       <div className={s.tabs} role="group" aria-label="이 기사를 볼 형식">
         {formats.map((f, i) => (
-          <button key={f} type="button" aria-pressed={i === at} data-format={f} onClick={() => setAt(i)}>
+          <button key={f} type="button" aria-pressed={i === at} data-format={f} onClick={() => setSelected(i)}>
             <i className={s.icon} data-format={f} aria-hidden />
             <span>{formatName(post, f)}<small>{amount[f] || '\u00a0'}</small></span>
           </button>

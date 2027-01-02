@@ -122,7 +122,7 @@ export function LensMast({ intro = false }: { intro?: boolean }) {
     <Link href="/" onPointerEnter={intro ? (e) => { if (e.pointerType === 'mouse') play(); } : undefined}>
       {/* 브라우저 탭 아이콘(파비콘)과 같은 그림 */}
       <span ref={ball} aria-hidden="true" className="hdr-favicon" />
-      <span ref={word} className="hdr-wordmark">LENS</span>
+      <span ref={word} className="hdr-wordmark whitespace-nowrap">AI LENS</span>
       {intro && <span ref={line} aria-hidden className="hdr-line">{PHRASE}</span>}
     </Link>
   );

@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { fetchLensBySlug, type CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { trackEvent } from '@/shared/lib/tracking/trackEvent';
-import { LENS_FORMATS, parseLensView, lensFormatFor, lensPanelId } from '@/shared/constants/lensPerspectives';
-import { visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
+import { LENS_FORMATS, lensFormatFor, lensPanelId } from '@/shared/constants/lensPerspectives';
+import { readFormat } from '@/shared/lib/onboardingStorage';
+import { entryFormatIndex, visibleLensFormats } from '@/shared/lib/content/visibleLensFormats';
 import { articleFormatSample } from '../components/format/lensSamples';
 import { useNewsReadingSignal } from '@/entities/user';
 
@@ -72,10 +73,8 @@ export function useLensFormatTabs(slug: string, initialLens: CmsLens | null | un
   useEffect(() => {
     if (count === 0) return;
     // v는 고정된 네 형식의 순서다. 빠진 형식이 있어도 같은 주소가 같은 형식을 연다.
-    const explicit = parseLensView(window.location.search);
-    const preferred = explicit === null ? new URLSearchParams(window.location.search).get('format') : LENS_FORMATS[explicit];
-    const i = preferred ? lens?.lenses?.findIndex((item, index) => lensFormatFor(item, index) === preferred) ?? -1 : -1;
-    if (i < 0 || i >= count) return;
+    const available = (lens?.lenses ?? []).map(lensFormatFor);
+    const i = entryFormatIndex(available, window.location.search, readFormat());
     const raf = requestAnimationFrame(() => setActive(i));
     return () => cancelAnimationFrame(raf);
     // 딥링크 진입에서는 설명(showDesc)을 띄우지 않는다. 탭을 직접 누르면(select()) 표시된다.

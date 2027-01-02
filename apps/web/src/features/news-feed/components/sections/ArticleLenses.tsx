@@ -19,8 +19,7 @@ const FORMATS: { id: Format; label: string; icon: ReactNode }[] = [
   { id: 'video', label: '영상', icon: <><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" /></> },
 ];
 
-/** 레터는 기사 페이지의 기본 화면이라 주소를 그대로 쓴다. */
-const formatHref = (href: string, id: Format) => (id === 'letter' ? href : `${href}?format=${id}`);
+const formatHref = (href: string, id: Format) => `${href}?format=${id}`;
 
 /** 오늘의 1면 카드. href는 고른 형식으로 여는 기사 주소. */
 export function FrontStory({ post, format, href, onOpen }: { post: CmsLens; format: number; href: string; onOpen: () => void }) {
