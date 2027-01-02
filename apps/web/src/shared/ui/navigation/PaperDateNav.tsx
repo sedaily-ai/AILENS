@@ -26,6 +26,11 @@ export function PaperDateNav({ date, dates, select }: { date: string; dates: str
   const newer = dates.filter(d => d > date).at(-1);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  function closeCalendar() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
   const has = useMemo(() => new Set(dates), [dates]);
 
   useEffect(() => {
@@ -33,7 +38,7 @@ export function PaperDateNav({ date, dates, select }: { date: string; dates: str
     const onDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeCalendar();
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
@@ -49,18 +54,20 @@ export function PaperDateNav({ date, dates, select }: { date: string; dates: str
         .pn-nav > a, .pn-nav > span { display:inline-flex; align-items:center; min-height:36px; color:var(--lens-link,#194975); }
         @media (max-width: 500px) { .lz-mast:has(.pn-nav) { grid-template-columns: 1fr; gap: 2px; } }
         .pn-nav > span { color:var(--lens-muted,#757575); opacity:.65; }
+        .pn-nav > span { padding-inline: 7.5px; }
+        .pn-nav :focus-visible { outline: 2px solid var(--lens-link,#194975); outline-offset: 2px; }
         .pn-cal { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(17,24,39,.055); color: #475569; flex-shrink: 0; cursor: pointer; transition: background .15s ease, color .15s ease; }
         .pn-cal:hover { background: #e2e8f0; }
-        .pn-cal[aria-expanded='true'] { background: #5b8def; color: #fff; }
+        .pn-cal[aria-expanded='true'] { background: #1f5fd0; color: #fff; }
         .pn-cal:focus:not(:focus-visible), .pn-arrow:focus:not(:focus-visible) { outline: none; }
-        .pn-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; width: min(330px, calc(100vw - 32px)); padding: 16px 16px 14px; border-radius: 18px; background: #fff; border: 1px solid rgba(17,24,39,.07); box-shadow: 0 2px 4px rgba(17,24,39,.04), 0 18px 44px -8px rgba(17,24,39,.18); animation: pn-in .16s ease-out; }
+        .pn-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; width: min(330px, calc(100vw - 44px)); padding: 16px 16px 14px; border-radius: 18px; background: #fff; border: 1px solid rgba(17,24,39,.07); box-shadow: 0 2px 4px rgba(17,24,39,.04), 0 18px 44px -8px rgba(17,24,39,.18); animation: pn-in .16s ease-out; }
         @keyframes pn-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-        .pn-arrow { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent; color: #9ca3af; flex-shrink: 0; cursor: pointer; transition: background .15s ease, color .15s ease; }
+        .pn-arrow { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent; color: #52627a; flex-shrink: 0; cursor: pointer; transition: background .15s ease, color .15s ease; }
         .pn-arrow:hover:not(:disabled) { background: #f1f5f9; color: #374151; }
         .pn-arrow:disabled { opacity: .3; cursor: default; }
         .pn-drop { display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 8px; border: none; border-radius: 10px; background: transparent; font-size: 14.5px; font-weight: 700; color: #111827; cursor: pointer; transition: background .12s ease; }
         .pn-drop:hover, .pn-drop[aria-expanded='true'] { background: #f1f5f9; }
-        .pn-drop svg { color: #9ca3af; }
+        .pn-drop svg { color: #52627a; }
         .pn-drop:focus:not(:focus-visible), .pn-item:focus:not(:focus-visible) { outline: none; }
         .pn-menu { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 5; min-width: 96px; max-height: 204px; overflow-y: auto; padding: 6px 4px 6px 6px; border-radius: 14px; background: #fff; border: 1px solid rgba(17,24,39,.08); box-shadow: 0 10px 28px -6px rgba(17,24,39,.2); scrollbar-width: thin; scrollbar-color: #d5deee transparent; }
         .pn-menu::-webkit-scrollbar { width: 6px; }
@@ -69,25 +76,25 @@ export function PaperDateNav({ date, dates, select }: { date: string; dates: str
         .pn-menu::-webkit-scrollbar-thumb:hover { background: #aebfe0; background-clip: padding-box; }
         .pn-item { display: block; width: 100%; height: 36px; padding: 0 12px; border: none; border-radius: 9px; background: transparent; text-align: left; font-size: 14px; font-weight: 600; color: #374151; cursor: pointer; white-space: nowrap; }
         .pn-item:hover:not(:disabled) { background: #f1f5f9; }
-        .pn-item.is-cur { background: #5b8def; color: #fff; }
+        .pn-item.is-cur { background: #1f5fd0; color: #fff; }
         .pn-item:disabled { color: #d1d5db; cursor: default; }
         .pn-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; }
-        .pn-gwk { font-size: 12px; font-weight: 500; color: #9ca3af; padding: 2px 0 6px; }
-        .pn-gday { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 auto; border-radius: 50%; font-size: 14px; font-weight: 600; color: #374151; text-decoration: none; transition: background .12s ease; }
+        .pn-gwk { font-size: 12px; font-weight: 500; color: #52627a; padding: 2px 0 6px; }
+        .pn-gday { display: flex; align-items: center; justify-content: center; width: min(36px, 100%); height: 36px; margin: 0 auto; border-radius: 50%; font-size: 14px; font-weight: 600; color: #374151; text-decoration: none; transition: background .12s ease; }
         a.pn-gday:hover { background: #f1f5f9; }
         .pn-gday.is-off { font-weight: 400; color: #d1d5db; }
-        .pn-gday.is-cur { background: #5b8def; color: #fff; }
+        .pn-gday.is-cur { background: #1f5fd0; color: #fff; }
         @media (prefers-reduced-motion: reduce) { .pn-pop { animation: none; } }
       `}</style>
       {older ? <Link rel="prev" href={paperPath(older)} prefetch={false} onNavigate={navigate(older, select)}><ChevronLeft size={15} aria-hidden />이전 지면</Link> : <span aria-disabled="true">이전 지면</span>}
       {newer ? <Link rel="next" href={paperPath(newer)} prefetch={false} onNavigate={navigate(newer, select)}>다음 지면<ChevronRight size={15} aria-hidden /></Link> : <span aria-disabled="true">다음 지면</span>}
       <div ref={rootRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-        <button type="button" className="pn-cal" aria-label="달력으로 날짜 선택" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
+        <button type="button" ref={trigger} className="pn-cal" aria-label="달력으로 날짜 선택" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
           <CalendarDays size={16} strokeWidth={2.1} />
         </button>
         {open && (
           <div className="pn-pop" role="dialog" aria-label="지면 날짜 선택">
-            <MonthGrid date={date} dates={dates} has={has} select={select} onPick={() => setOpen(false)} />
+            <MonthGrid date={date} dates={dates} has={has} select={select} onPick={closeCalendar} />
           </div>
         )}
       </div>

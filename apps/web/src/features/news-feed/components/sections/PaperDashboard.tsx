@@ -43,7 +43,7 @@ export function PaperDashboard({ posts, at, titleOf, excerptOf, side }: { posts:
         </div>
       )}
 
-      <ul className={s.cards}>
+      {rest.length > 0 && <ul className={s.cards} data-count={rest.length}>
         {rest.map((post) => {
           const photo = pickLensPhoto(post);
           return (
@@ -64,7 +64,7 @@ export function PaperDashboard({ posts, at, titleOf, excerptOf, side }: { posts:
             </li>
           );
         })}
-      </ul>
+      </ul>}
     </div>
   );
 }

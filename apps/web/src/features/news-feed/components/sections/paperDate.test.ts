@@ -40,3 +40,14 @@ test('지난 지면의 날짜 선택기를 유지하고 홈 전용 이동 버튼
   expect(html).toContain('sp-lead-h');
   expect(html).not.toContain('이전 지면 보기');
 });
+
+test('최신 지면에서도 복귀 버튼 자리를 유지하고 후속 기사 수에 맞게 배치한다', () => {
+  const date = '2027-01-01';
+  for (const count of [0, 1, 2, 3]) {
+    const initialItems = issue(date).slice(0, count + 1);
+    const html = renderToStaticMarkup(createElement(LensPreviewSection, { initialItems, paperDates: [date, '2026-12-31'] }));
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>최신 지면<\/button>/);
+    if (count) expect(html).toContain(`data-count="${count}"`);
+    else expect(html).not.toContain('data-count=');
+  }
+});

@@ -28,7 +28,8 @@ export function HomeLatest({ items }: { items: LatestItem[] }) {
                 <h3>{plainHeadline(item.title)}</h3>
                 <span><b>{item.label}</b> <time dateTime={item.publishedAt ?? item.date}>{postedAgo(item.publishedAt, item.date, now)}</time></span>
               </span>
-              <span className={s.photo}>{item.thumb && <Image src={item.thumb} alt="" fill sizes="100px" />}</span>
+              <span className={s.photo}>{item.thumb && <Image src={item.thumb} alt="" fill sizes="100px"
+                onLoad={({ currentTarget: img }) => img.toggleAttribute('data-wide', img.naturalWidth >= 2.4 * img.naturalHeight)} />}</span>
             </Link>
           </li>
         ))}

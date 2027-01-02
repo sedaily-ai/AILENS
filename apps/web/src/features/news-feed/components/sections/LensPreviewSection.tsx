@@ -184,13 +184,12 @@ export function LensPreviewSection({
         )}
         {restDay?.online?.length ? (
           <section className={styles.online} aria-label="오늘의 온라인 기사">
-            <h2>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일 온라인 주요 기사</h2>
+            <div className={styles.onlineHeading}><h2>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일 온라인 주요 기사</h2><small aria-hidden>서울경제 원문 ↗</small></div>
             <ul>{restDay.online.map(article => (
               <li key={article.url}><a href={article.url} target="_blank" rel="noopener noreferrer">
-                <span>{article.category} · 서울경제 원문 ↗</span>{article.title}
+                <span className={styles.category}>{article.category}</span>{article.title}<span className="sr-only"> 서울경제 원문, 새 창</span>
               </a></li>
             ))}</ul>
-            <p>아래에서는 최근 AI LENS 지면을 다시 볼 수 있어요.</p>
           </section>
         ) : restDay && !archive && (
           <p className={styles.rest}>{Number(restDay.day.slice(5, 7))}월 {Number(restDay.day.slice(8))}일자 AI LENS 지면이 아직 없어요. {restDay.fresh ? '종합은 그날 나온 기사, 나머지 면은 가장 최근 지면이에요.' : '가장 최근 지면을 보여드려요.'}</p>
@@ -199,13 +198,12 @@ export function LensPreviewSection({
         <div className="min-w-0">
         {/* 지면 탭 — 신문 섹션 색인(면 기호 + 섹션명 + 기사 수). */}
         {homePaper && issueDate && <div className={styles.dateBar}>
-          <time dateTime={issueDate}><span>{fullPaperDate(issueDate)} 지면</span></time>
-          {archive && latestDate && <button className={styles.latestIssue} onClick={() => selectIssue(latestDate)} type="button">최신 지면</button>}
+          <span role="status">{loading ? `${loading} 지면 불러오는 중…` : <time dateTime={issueDate}><span>{fullPaperDate(issueDate)} 지면</span></time>}</span>
+          {latestDate && <button disabled={!archive && !loading} className={styles.latestIssue} onClick={() => selectIssue(latestDate)} type="button">최신 지면</button>}
           {paperDates?.length
             ? <PaperDateNav date={issueDate} dates={paperDates} select={selectIssue} />
             : <Link href={`/paper/${issueDate}`}>지난 지면 보기</Link>}
         </div>}
-        {loading && <p role="status">{loading} 지면을 불러오고 있어요.</p>}
         {failed && <p role="alert">지면을 불러오지 못했습니다. <Link href={`/paper/${failed}`}>{failed} 지면 열기</Link></p>}
         {homePaper && onlineSection && <p className={styles.rest}>{fullPaperDate(shownDate)} 온라인 기사</p>}
         <div className="lz-tabbar">
