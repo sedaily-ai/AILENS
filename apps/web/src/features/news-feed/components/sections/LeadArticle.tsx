@@ -10,8 +10,6 @@ import { kstDateTimeLabel } from '@/shared/lib/date/date';
 import { clock } from '@/shared/lib/media/mediaPlayerFormat';
 import { resolveVideo } from '@/shared/lib/media/videoEmbed';
 import { ArticlePending } from '@/shared/ui/effects/ArticlePending';
-import { readFormat } from '@/shared/lib/onboardingStorage';
-import { entryFormatIndex } from '@/shared/lib/content/visibleLensFormats';
 import { readyFormats } from '../../lib/readyFormats';
 import { reporterLabel } from '@/shared/lib/content/reporterLabel';
 import s from './PaperDashboard.module.css';
@@ -42,19 +40,15 @@ function useLength(kind: 'audio' | 'video', src: string | null | undefined): num
 export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
   const { brief } = post;
   const formats = readyFormats(post);
-  const [saved, setSaved] = useState<number | null>(null);
+  // 홈은 읽기로 시작한다. 탭을 직접 고른 경우에만 상세의 저장 형식을 덮어쓴다.
   const [selected, setSelected] = useState<number | null>(null);
-  const at = selected ?? entryFormatIndex(formats, '', saved);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setSaved(readFormat()));
-    return () => cancelAnimationFrame(frame);
-  }, []);
+  const at = selected ?? 0;
   const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
   const audio = useLength('audio', brief?.audio);
   const video = useLength('video', brief?.video);
   const format = formats[at] ?? 'letter';
   const photo = pickLensPhoto(post);
-  const href = formatHref(post, format);
+  const href = selected === null ? lensPath(post) : formatHref(post, format);
   const reporter = reporterLabel(post.reporter_name);
   const amount: Record<LensFormat, string> = {
     letter: brief ? `약 ${brief.minutes}분` : '',
@@ -62,7 +56,10 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
     podcast: audio ? clock(audio) : '',
     video: video ? clock(video) : '',
   };
-  const go = (step: number) => setSelected(Math.max(0, Math.min(formats.length - 1, at + step)));
+  const go = (step: number) => {
+    const next = at + step;
+    if (next >= 0 && next < formats.length) setSelected(next);
+  };
   const swipe = (e: TouchEvent) => {
     if (!touch) return;
     const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
