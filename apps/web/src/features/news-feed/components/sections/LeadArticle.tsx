@@ -18,7 +18,7 @@ import s from './PaperDashboard.module.css';
 
 const NAME: Record<LensFormat, string> = { letter: '읽기', webtoon: '웹툰', podcast: '팟캐스트', video: '영상' };
 function formatName(post: CmsLens, format: LensFormat) {
-  return format === 'webtoon' && post.brief?.cuts === 1 ? '카드뉴스' : NAME[format];
+  return format === 'webtoon' && post.brief?.cuts === 1 ? '인포그래픽' : NAME[format];
 }
 
 export const formatHref = (post: CmsLens, format: LensFormat) => lensPath(post) + `?format=${format}`;
@@ -70,6 +70,7 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
   };
   const still = format === 'webtoon' ? brief?.cut?.url : photo;
+  const infographic = format === 'webtoon' && brief?.cuts === 1;
   const direct = format === 'video' && brief?.video && !resolveVideo(brief.video);
 
   return (
@@ -104,21 +105,21 @@ export function LeadArticle({ post, title }: { post: CmsLens; title: string }) {
         ))}
       </div>
 
-      <div className={s.stage} data-fade={direct ? undefined : ''} data-own-swipe
+      <div className={s.stage} data-fade={direct || infographic ? undefined : ''} data-own-swipe
         onTouchStart={(e) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY })} onTouchEnd={swipe} onTouchCancel={() => setTouch(null)}>
-        <div className={s.media} data-format={format}>
+        <div className={s.media} data-format={format} data-infographic={infographic || undefined}>
           {direct ? (
             <video key="video" controls playsInline preload="none" poster={brief.videoThumb ?? photo ?? undefined} src={brief.video!} aria-label={`${title} 영상`} />
           ) : (
             <Link href={href} prefetch={false} tabIndex={-1} aria-hidden>
               {still
-                ? <Image key={still} src={still} alt="" fill loading="eager" sizes="(max-width: 700px) 100vw, 900px" data-hero-img
+                ? <Image key={still} src={still} alt={infographic ? brief?.cut?.caption || title : ''} fill loading="eager" sizes="(max-width: 700px) 100vw, 900px" data-hero-img
                     // 세로 인물 사진은 가로 칸에 꽉 채우면 얼굴만 남는다. 사진 전체를 보인다.
                     onLoad={(e) => { const img = e.currentTarget; img.toggleAttribute('data-tall', img.naturalWidth < img.naturalHeight * 1.1); }} />
                 : <span className={s.blank}>{post.category ?? '서울경제'}</span>}
             </Link>
           )}
-          {format === 'webtoon' && brief?.cut?.caption && <p className={s.caption}>{brief.cut.caption.replace('　', ' · ')}</p>}
+          {!infographic && format === 'webtoon' && brief?.cut?.caption && <p className={s.caption}>{brief.cut.caption.replace('　', ' · ')}</p>}
           {format === 'podcast' && brief?.audio && !resolveVideo(brief.audio) && <audio controls preload="none" src={brief.audio} aria-label={`${title} 팟캐스트`} />}
         </div>
         {/* 사진 끝이 옅어지는 자리에 버튼을 올린다. 재생기는 아래쪽 조작 막대를 가리지 않게 버튼을 그 밑에 둔다. */}

@@ -3,7 +3,7 @@ import { onlineHeadlines } from '@/shared/lib/content/onlineHeadlines';
 import { kstTodayStr } from '@/shared/lib/date/date';
 import { fetchHomeLiving } from '@/features/living-economy/server/feeds';
 import { FeedPage } from "@/widgets/FeedPage";
-import { fetchLensPosts, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
+import { fetchPaperDates, fetchLensPosts, fetchCmsPosts, toLensPreviewSummaries, withLetterLead } from "@/shared/lib/api/cmsPostsApi";
 import { buildArchiveItems } from "@/shared/lib/content/archiveItems";
 import { trimArchiveItemsForHome } from "@/shared/lib/content/homeFeedTrim";
 import { homeEdition, type RestDay } from "@/shared/lib/content/homeEdition";
@@ -19,6 +19,7 @@ interface HomeContentProps {
   initialLensPosts: CmsLens[];
   initialArchiveItems: ArchiveItem[];
   dayCards: DayCards;
+  paperDates: string[];
   restDay: RestDay | null;
   latest: LatestItem[];
   editorPicks: EditorPicks;
@@ -29,6 +30,7 @@ function HomeContent({
   initialLensPosts,
   initialArchiveItems,
   dayCards,
+  paperDates,
   restDay,
   latest,
   editorPicks,
@@ -39,6 +41,7 @@ function HomeContent({
       initialLensPosts={initialLensPosts}
       initialArchiveItems={initialArchiveItems}
       dayCards={dayCards}
+      paperDates={paperDates}
       restDay={restDay}
       latest={latest}
       editorPicks={editorPicks}
@@ -92,17 +95,20 @@ export default async function HomePage() {
   const edition = homeEdition(initialLensPosts);
   const today = kstTodayStr();
   const lastPaper = initialLensPosts.filter(p => p.paper_section).reduce((last, p) => p.date > last ? p.date : last, '');
-  const [lensPreviewPosts, editorPicks, online] = await Promise.all([
+  const [lensPreviewPosts, editorPicks, online, dates] = await Promise.all([
     withLetterLead(toLensPreviewSummaries(edition.posts), { brief: true }),
     loadEditorPicks(initialLensPosts),
     lastPaper && lastPaper < today && !initialLensPosts.some(p => p.date === today)
       ? fetchDayArticles(today).then(rows => onlineHeadlines(rows, today))
       : [],
+    fetchPaperDates().catch(() => []),
   ]);
 
+  const paperDates = [...new Set([...dates, ...initialLensPosts.filter(p => p.paper_section).map(p => p.date)])].sort().reverse();
   return (
     <HomeContent
       living={living}
+      paperDates={paperDates}
       initialLensPosts={lensPreviewPosts}
       initialArchiveItems={initialArchiveItems}
       dayCards={dayCards}

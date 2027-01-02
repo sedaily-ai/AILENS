@@ -7,7 +7,7 @@ import { SITE_URL } from '@/shared/constants/site';
 
 /** 검색 결과·공유 카드용 설명. 화면 부제(config.description)에 서비스 설명을 붙여 80~130자로 만든다. */
 function metaDescription(config: EconCategoryConfig): string {
-  return `${config.description} 서울경제신문 기자가 취재한 ${config.label} 이슈를 AI LENS가 레터·웹툰·팟캐스트·영상 4가지 형식으로 정리합니다.`;
+  return `${config.description} 서울경제신문 기자가 취재한 ${config.label} 이슈를 AI LENS가 레터·인포그래픽·팟캐스트·영상 4가지 형식으로 정리합니다.`;
 }
 
 export function buildCategoryMetadata(config: EconCategoryConfig): Metadata {
@@ -82,7 +82,7 @@ export function buildCategoryJsonLd(config: EconCategoryConfig, items: ArchiveIt
     author: {
       '@type': 'Organization',
       name: 'AI LENS 편집팀',
-      description: '서울경제신문 기자들이 취재한 원본 기사를 바탕으로 AI가 레터·웹툰·팟캐스트·영상을 자동으로 만들어 발행하고, 편집팀이 발행 후 점검해 오류를 바로잡습니다.',
+      description: '서울경제신문 기자들이 취재한 원본 기사를 바탕으로 AI가 레터·인포그래픽·팟캐스트·영상을 자동으로 만들어 발행하고, 편집팀이 발행 후 점검해 오류를 바로잡습니다.',
       url: `${SITE_URL}/about`,
       parentOrganization: { '@id': `${SITE_URL}/#organization` },
     },

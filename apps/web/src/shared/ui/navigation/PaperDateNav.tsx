@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { paperPath } from './paperShared';
+import { paperPath } from '@/shared/lib/content/paperPath';
 
 // 지난 지면 날짜 이동 — 이전·이후 날짜로 한 번에 이동하고 원하는 날짜를 바로 고를 수 있다.
 //  - 제목 바로 오른쪽 달력 아이콘: 월 단위 달력(팝업). 먼 날짜를 한 번에 고를 때 쓴다.
@@ -11,7 +11,19 @@ import { paperPath } from './paperShared';
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-export function PaperDateNav({ date, dates }: { date: string; dates: string[] }) {
+type SelectDate = (day: string) => void;
+
+function navigate(day: string, select?: SelectDate) {
+  if (!select) return undefined;
+  return (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    select(day);
+  };
+}
+
+export function PaperDateNav({ date, dates, select }: { date: string; dates: string[]; select?: SelectDate }) {
+  const older = dates.find(d => d < date);
+  const newer = dates.filter(d => d > date).at(-1);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const has = useMemo(() => new Set(dates), [dates]);
@@ -31,8 +43,12 @@ export function PaperDateNav({ date, dates }: { date: string; dates: string[] })
   }, [open]);
 
   return (
-    <div>
+    <div className="pn-nav" role="group" aria-label="지면 날짜 이동">
       <style>{`
+        .pn-nav { display:flex; align-items:center; gap:6px; margin-left:auto; font-size:13px; white-space:nowrap; }
+        .pn-nav > a, .pn-nav > span { display:inline-flex; align-items:center; min-height:36px; color:var(--lens-link,#194975); }
+        @media (max-width: 500px) { .lz-mast:has(.pn-nav) { grid-template-columns: 1fr; gap: 2px; } }
+        .pn-nav > span { color:var(--lens-muted,#757575); opacity:.65; }
         .pn-cal { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(17,24,39,.055); color: #475569; flex-shrink: 0; cursor: pointer; transition: background .15s ease, color .15s ease; }
         .pn-cal:hover { background: #e2e8f0; }
         .pn-cal[aria-expanded='true'] { background: #5b8def; color: #fff; }
@@ -63,13 +79,15 @@ export function PaperDateNav({ date, dates }: { date: string; dates: string[] })
         .pn-gday.is-cur { background: #5b8def; color: #fff; }
         @media (prefers-reduced-motion: reduce) { .pn-pop { animation: none; } }
       `}</style>
+      {older ? <Link rel="prev" href={paperPath(older)} prefetch={false} onNavigate={navigate(older, select)}><ChevronLeft size={15} aria-hidden />이전 지면</Link> : <span aria-disabled="true">이전 지면</span>}
+      {newer ? <Link rel="next" href={paperPath(newer)} prefetch={false} onNavigate={navigate(newer, select)}>다음 지면<ChevronRight size={15} aria-hidden /></Link> : <span aria-disabled="true">다음 지면</span>}
       <div ref={rootRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <button type="button" className="pn-cal" aria-label="달력으로 날짜 선택" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
           <CalendarDays size={16} strokeWidth={2.1} />
         </button>
         {open && (
           <div className="pn-pop" role="dialog" aria-label="지면 날짜 선택">
-            <MonthGrid date={date} dates={dates} has={has} onPick={() => setOpen(false)} />
+            <MonthGrid date={date} dates={dates} has={has} select={select} onPick={() => setOpen(false)} />
           </div>
         )}
       </div>
@@ -77,7 +95,7 @@ export function PaperDateNav({ date, dates }: { date: string; dates: string[] })
   );
 }
 
-function MonthGrid({ date, dates, has, onPick }: { date: string; dates: string[]; has: Set<string>; onPick: () => void }) {
+function MonthGrid({ date, dates, has, select, onPick }: { select?: SelectDate; date: string; dates: string[]; has: Set<string>; onPick: () => void }) {
   const [year, setYear] = useState(Number(date.slice(0, 4)));
   const [month, setMonth] = useState(Number(date.slice(5, 7)));
   // 연·월 제목을 눌러 드롭다운(목록)으로 바로 고른다. 목록은 날짜 격자 자리를 잠깐 대신한다.
@@ -152,7 +170,7 @@ function MonthGrid({ date, dates, has, onPick }: { date: string; dates: string[]
               );
             }
             return (
-              <Link key={v} href={paperPath(v)} prefetch={false} className={`pn-gday${v === date ? ' is-cur' : ''}`} aria-current={v === date ? 'date' : undefined} onClick={onPick}>
+              <Link key={v} href={paperPath(v)} prefetch={false} className={`pn-gday${v === date ? ' is-cur' : ''}`} aria-current={v === date ? 'date' : undefined} onNavigate={navigate(v, select)} onClick={onPick}>
                 {d}
               </Link>
             );

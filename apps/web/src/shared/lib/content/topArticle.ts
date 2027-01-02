@@ -9,6 +9,7 @@ export function pickTopArticle(posts: CmsLens[]): CmsLens | null {
   const candidates = posts.filter((p) => p.paper_section === '전체');
   if (candidates.length === 0) return null;
   const sorted = [...candidates].sort((a, b) => {
+    if (a.date !== b.date) return b.date.localeCompare(a.date);
     const oa = a.display_order;
     const ob = b.display_order;
     if (oa != null && ob != null) return oa - ob;

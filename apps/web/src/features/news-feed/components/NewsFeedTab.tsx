@@ -26,6 +26,7 @@ interface Props {
   /** 지면 안 '20년 전 오늘' 카드 두 장. 카드 목록은 widgets에 있어 FeedPage가 넘긴다. */
   dayCards?: DayCards;
   /** 신문이 없는 날이면 그날 정보. 지면이 있는 날은 null. */
+  paperDates?: string[];
   restDay?: RestDay | null;
   /** 기사 카드 오른쪽 '최신 글' 목록. */
   latest?: LatestItem[];
@@ -47,6 +48,7 @@ export function NewsFeedTab({
   initialLensPosts,
   initialArchiveItems,
   dayCards,
+  paperDates,
   restDay,
   latest,
   sidebar,
@@ -90,7 +92,7 @@ export function NewsFeedTab({
              */}
             {initialLensPosts?.length ? (
               <div style={{ paddingBottom: 'clamp(36px, 4.4vw, 52px)' }}>
-                <LensPreviewSection editorPicks={editorPicks} initialItems={initialLensPosts} restDay={restDay} intro={homeIntro} tail={tail} side={side} below={below} />
+                <LensPreviewSection editorPicks={editorPicks} initialItems={initialLensPosts} paperDates={paperDates} restDay={restDay} intro={homeIntro} tail={tail} side={side} below={below} />
               </div>
             ) : archiveItems.length ? (
               <>{homeIntro}<LivingSlot feed={living} /><LatestGridSection items={archiveItems} /></>

@@ -1,3 +1,4 @@
+import { paperPath } from '@/shared/lib/content/paperPath';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import { SITE_URL } from '@/shared/constants/site';
 import { seoHeadline } from '@ailens/domain';
@@ -22,9 +23,7 @@ export function paperDateLabel(date: string): string {
   return `${year}년 ${month}월 ${day}일`;
 }
 
-export function paperPath(date: string): string {
-  return `/paper/${date}`;
-}
+export { paperPath };
 
 /** 검색 결과용 설명 — 각 지면의 대표(첫) 기사 제목을 이어 붙인다. */
 export function buildPaperDescription(date: string, items: CmsLens[]): string {

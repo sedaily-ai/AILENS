@@ -15,7 +15,7 @@ import { GA_ID } from '@/shared/constants/analytics';
 // Pretendard는 동적 서브셋 CSS(pretendard.css)로 로드한다. 글자 조각별 약 12KB 파일을 필요한 만큼만 받아, 전체 글리프 woff2(굵기당 약 780KB)를 받는 것보다 모바일 용량·LCP에 유리하다.
 import { SITE_URL } from "@/shared/constants/site";
 const SITE_TITLE = "서울경제 AI LENS | 오늘의 경제 뉴스와 생활경제 지표, 웹툰·팟캐스트·영상으로 보는 이슈";
-const SITE_DESC = "서울경제신문 기자가 취재한 경제 뉴스를 글·웹툰·팟캐스트·영상으로 만나보세요. MY LENS에서 금리와 환율의 기준일을 확인하고, 타임머신에서 과거 신문 1면과 카드뉴스를 찾아볼 수 있습니다.";
+const SITE_DESC = "서울경제신문 기자가 취재한 경제 뉴스를 글·인포그래픽·팟캐스트·영상으로 만나보세요. MY LENS에서 금리와 환율의 기준일을 확인하고, 타임머신에서 과거 신문 1면과 카드뉴스를 찾아볼 수 있습니다.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

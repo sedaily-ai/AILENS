@@ -6,7 +6,7 @@ import { HomeSideBar } from '@/widgets/HomeSideBar';
 import { LensPreviewSection } from '@/features/news-feed';
 import type { CmsLens } from '@/shared/lib/api/cmsPostsApi';
 import type { TodayLetterCardLike } from '@/shared/lib/api/todayLettersApi';
-import { PaperDateNav } from './PaperDateNav';
+import { PaperDateNav } from '@/shared/ui/navigation/PaperDateNav';
 import { paperDateLabel, paperPath, parsePaperDate } from './paperShared';
 
 /** "2026-10-07" → "10월 7일" */

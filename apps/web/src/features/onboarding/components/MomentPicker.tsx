@@ -33,7 +33,7 @@ const HAIR = '#d9d7d0';
 // 형태 순서 = 기사 페이지 탭 순서(?v=1~4). 그림은 /start 두 번째 질문의 형태 그림(GlanceArt).
 const FORMATS: { glance: GlanceId; name: string; desc: string }[] = [
   { glance: 'text', name: '레터', desc: '제목과 글로 결론부터 읽기' },
-  { glance: 'comic', name: '웹툰', desc: '컷으로 넘겨 보기' },
+  { glance: 'comic', name: '인포그래픽', desc: '한 장으로 핵심 보기' },
   { glance: 'sound', name: '팟캐스트', desc: '귀로 듣기' },
   { glance: 'video', name: '영상', desc: '자막과 그래픽으로 훑기' },
 ];

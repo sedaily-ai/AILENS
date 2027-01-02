@@ -1,7 +1,7 @@
 import type { CmsLens, CmsLensItem } from '@/shared/lib/api/cmsPostTypes';
 import { seoHeadline, stripMarks } from '@ailens/domain';
 import { displayCategoryLabel } from '@ailens/domain';
-import { LENS_FORMATS, lensPerspectiveAt, type LensFormat } from '@/shared/constants/lensPerspectives';
+import { LENS_FORMATS, lensPerspectiveFor, type LensFormat } from '@/shared/constants/lensPerspectives';
 
 // 비교 카드(신청서 모듈 F "텍스트 기반 비교 카드 자동 생성") — 같은 기사가 레터·웹툰·팟캐스트·영상에서 각각 어떻게 시작하는지
 // 첫 마디를 한 장에 나란히 놓는다. 이미지(card/[id]/[file]/route.tsx)와 공유 페이지(card/[id]/page.tsx)가 같은 데이터를 쓴다.
@@ -113,7 +113,7 @@ function openingOf(format: LensFormat, l: CmsLensItem | undefined): string {
 
 export function buildCompareCard(lens: CmsLens, maxChars: number): CompareCardData {
   const entries = LENS_FORMATS.map((format, i) => {
-    const p = lensPerspectiveAt(i);
+    const p = lensPerspectiveFor(lens.lenses?.[i], i);
     const text = clip(openingOf(format, lens.lenses?.[i]), maxChars);
     return { format, label: p.short, who: p.full, color: p.color, tint: p.tint, text };
   }).filter((e) => e.text);

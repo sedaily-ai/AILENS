@@ -26,6 +26,7 @@ interface Props {
   initialArchiveItems?: ArchiveItem[];
   /** 지면 안 '20년 전 오늘' 카드 두 장. */
   dayCards?: DayCards;
+  paperDates?: string[];
   restDay?: RestDay | null;
   /** 기사 카드 오른쪽 '최신 글' 목록. */
   latest?: LatestItem[];
@@ -38,6 +39,7 @@ export function FeedPage({
   initialLensPosts,
   initialArchiveItems,
   dayCards: servedCards,
+  paperDates,
   restDay,
   latest,
   editorPicks,
@@ -100,7 +102,7 @@ export function FeedPage({
             initialLensPosts={initialLensPosts}
             initialArchiveItems={initialArchiveItems}
             dayCards={dayCards}
-            restDay={restDay}
+            paperDates={paperDates} restDay={restDay}
             latest={latest}
           />
         )}
@@ -111,7 +113,7 @@ export function FeedPage({
           <h2 className="mb-4 text-xl font-bold">서울경제 AI LENS 이용 안내</h2>
           <details className="border-t py-3">
             <summary className="cursor-pointer font-semibold">기사와 AI가 만든 콘텐츠는 어떻게 다른가요?</summary>
-            <p className="mt-2">서울경제신문 기자가 취재한 기사를 AI가 레터·웹툰·팟캐스트·영상으로 재구성합니다. 편집팀은 발행 후 내용을 점검합니다. <Link className="underline" href="/about">제작 과정</Link>을 읽어보거나 <Link className="underline" href="/contact">오류를 알려주세요</Link>.</p>
+            <p className="mt-2">서울경제신문 기자가 취재한 기사를 AI가 레터·인포그래픽·팟캐스트·영상으로 재구성합니다. 편집팀은 발행 후 내용을 점검합니다. <Link className="underline" href="/about">제작 과정</Link>을 읽어보거나 <Link className="underline" href="/contact">오류를 알려주세요</Link>.</p>
           </details>
           <details className="border-t py-3">
             <summary className="cursor-pointer font-semibold">금리와 환율은 언제 기준인가요?</summary>

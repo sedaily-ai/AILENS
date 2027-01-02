@@ -50,7 +50,7 @@ export function FormatGlanceSection({ glance }: { glance: OnboardingGlance | nul
                     href={`${glance.articleHref}?v=${index + 1}`}
                     onClick={() => trackEvent('onboarding_glance_click', { format: e.format })}
                   >
-                    {VIEW_AS[e.format]} →
+                    {e.format === 'webtoon' ? e.label + '으로 보기' : VIEW_AS[e.format]} →
                   </Link>
                 </li>
               );
@@ -64,7 +64,7 @@ export function FormatGlanceSection({ glance }: { glance: OnboardingGlance | nul
             이 기사 4가지로 보기
           </Link>
           <p className="ob-note">
-            카드의 문장은 발행된 읽기·웹툰·팟캐스트·영상의 첫 부분을 그대로 옮긴 것이며, 네 형식 모두 같은 서울경제 기사를 바탕으로 합니다.
+            카드의 문장은 발행된 각 형식의 첫 부분을 그대로 옮긴 것이며, 네 형식 모두 같은 서울경제 기사를 바탕으로 합니다.
           </p>
         </article>
       ) : (
