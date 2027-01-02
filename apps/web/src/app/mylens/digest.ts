@@ -18,7 +18,12 @@ export function digestLead(entries:Pick<Entry,'report'>[]){
 
 function matches({topic,report}:Entry,a:Article) {
   if(topic==='stocks') return !!report.earnings && a.dims?.company?.includes(report.earnings.code);
-  if(topic==='exchange') return report.currency==='JPY'?/엔화|원[·/⁄]엔/.test(a.fact):/달러|원화/.test(a.fact);
+  if(topic==='exchange') {
+    const yen=report.currency==='JPY';
+    const pair=yen ? /(?<![가-힣\d])원[·ㆍ/⁄\s]?엔(?![가-힣])/ : /(?<![가-힣\d])원[·ㆍ/⁄\s]?달러(?![가-힣])/;
+    const currency=yen ? /엔화|엔저|엔고|100엔/ : /달러|USD/i;
+    return pair.test(a.fact) || (currency.test(a.fact) && /(?<!전)(?<!교)(?<!상)환율|(?<![가-힣])환전|외환|(?:달러|엔화)\s?(?:강세|약세)/.test(a.fact));
+  }
   if(topic==='wallet') return a.dims?.topic?.includes('price') && /물가|장바구니|농산물/.test(a.fact);
   if(topic==='house') return report.query.includes('금리')?/주담대|주택담보대출/.test(a.fact):
     a.fact.includes(report.query.split(' ')[0]) && /전세|아파트|매매|집값/.test(a.fact);

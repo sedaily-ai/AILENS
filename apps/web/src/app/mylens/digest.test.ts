@@ -21,3 +21,9 @@ it('주제와 일치하는 서울경제 기사만 중복 없이 연결한다',()
   const matched=relatedNews([yen,yen],[article,{...article,link:'https://example.org/'},{...article,link:'https://www.sedaily.com/article/124',fact:'달러 환율'}]);
   expect(matched.map(m=>m.article)).toEqual([article]);
 });
+it('원화 결제나 달러 투자액만으로 환전 기사에 연결하지 않는다',()=>{
+  const usd={...yen,report:{...yen.report,currency:'USD' as const}};
+  const match=(fact:string)=>relatedNews([usd,yen],[{fact,link:'https://www.sedaily.com/article/123',eventAt:'2027-01-01',basis:'1/1'}]);
+  for(const title of ['법원엔 강경 대응','두나무 원화 거래액 증가','두나무 1억 달러 투자','달러 결제 전환율 개선','원화 스테이블코인']) expect(match(title)).toHaveLength(0);
+  for(const title of ['원·엔 환율 상승','원/달러 급등','엔화 강세','달러 환전']) expect(match(title)).toHaveLength(1);
+});

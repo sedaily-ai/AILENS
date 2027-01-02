@@ -8,6 +8,7 @@ import { LensFormatPanel } from '@/app/(economy)/_shared/components';
 import { PERSONAS } from '../lib/personas';
 import { eunneun, euro } from '../lib/korean';
 import { ResultCarousel } from './ResultCarousel';
+import { todayView } from '../lib/today';
 import type { Shares } from '../lib/distribution';
 import { resultTitle, type Glance, type Moment, type Resolved } from '../lib/moments';
 import { OnboardingHeader } from './OnboardingHeader';
@@ -24,7 +25,8 @@ export function MomentResult({
   shares,
   onChangeFormat,
   onBack,
-  onLater,
+  onOpen,
+  onHome,
 }: {
   moment: Moment;
   glance: Glance;
@@ -34,7 +36,8 @@ export function MomentResult({
   shares: Shares | null;
   onChangeFormat: (index: number) => void;
   onBack: () => void;
-  onLater: () => void;
+  onOpen: (href: string) => void;
+  onHome: () => void;
 }) {
   const p = lensPerspectiveAt(formatIndex);
   const persona = PERSONAS[moment.id][glance.id];
@@ -48,7 +51,8 @@ export function MomentResult({
       ? `${glance.hook} 다만 ${resolved.reason} ${ro} 보여드릴게요.`
       : `${glance.hook} ${ro} 보여드릴게요.`;
 
-  const l = lens?.lenses?.[formatIndex];
+  const view = todayView(lens, formatIndex);
+  const l = view?.item;
   const photo = lens ? pickLensPhoto(lens) : null;
 
   // 온보딩에는 형식 탭 스와이프가 없으므로(포맷은 위 칩으로 선택) no-op이다.
@@ -138,8 +142,8 @@ export function MomentResult({
       )}
 
       <div style={{ textAlign: 'center', padding: '24px 0 32px' }}>
-        <button type="button" onClick={onLater} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#3d70de' }}>
-          이 형태로 오늘 지면 보기 →
+        <button type="button" onClick={view ? () => onOpen(view.href) : onHome} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#3d70de' }}>
+          {view ? '이 형태로 오늘 지면 보기 →' : '홈으로 이동 →'}
         </button>
       </div>
     </div>

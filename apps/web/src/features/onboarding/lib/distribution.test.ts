@@ -16,7 +16,7 @@ describe('toShares', () => {
       min_sample: 50,
       counts: { lunch: row(10, 5, 0, 5), 'commute-home': row(5, 10, 0, 5), walk: row(0, 0, 10, 0), bed: row(0, 0, 0, 10) },
     });
-    expect(s).not.toBeNull();
+    expect(s?.total).toBe(60);
     expect(s!.situation).toEqual({ lunch: 33, 'commute-home': 33, walk: 17, bed: 17 });
     expect(Object.values(s!.situation).reduce((a, b) => a + b, 0)).toBe(100);
     expect(s!.glance).toEqual({ text: 25, comic: 25, sound: 17, video: 33 });

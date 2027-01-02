@@ -5,6 +5,7 @@ import { GLANCES, MOMENTS, type GlanceId, type MomentId } from './moments';
 // 표본이 적어 서버가 counts를 주지 않거나 요청이 실패하면 null을 돌려주고, 화면은 분포 카드를 숨긴다.
 
 export interface Shares {
+  total?: number;
   /** 상황별 비중(%) — 합 100. */
   situation: Record<MomentId, number>;
   /** 전체에서 각 "눈이 먼저 가는 곳"을 고른 비중(%) — 합 100. */
@@ -34,5 +35,5 @@ export function toShares(d: OnboardingDistribution | null): Shares | null {
   const cell = (m: MomentId, g: GlanceId) => counts[m]?.[g] ?? 0;
   const byMoment = Object.fromEntries(momentIds.map((m) => [m, glanceIds.reduce((a, g) => a + cell(m, g), 0)])) as Record<MomentId, number>;
   const byGlance = Object.fromEntries(glanceIds.map((g) => [g, momentIds.reduce((a, m) => a + cell(m, g), 0)])) as Record<GlanceId, number>;
-  return { situation: percents(momentIds, byMoment), glance: percents(glanceIds, byGlance) };
+  return { total: d.total, situation: percents(momentIds, byMoment), glance: percents(glanceIds, byGlance) };
 }

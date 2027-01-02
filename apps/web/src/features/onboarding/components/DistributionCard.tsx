@@ -44,6 +44,7 @@ function Bar({ label, value, mine, delay }: { label: string; value: number; mine
 }
 
 export function DistributionCard({ moment, glance, part, shares }: { moment: Moment; glance: Glance; part: 'time' | 'glance'; shares: Shares }) {
+  const sample = shares.total ? `응답 ${shares.total.toLocaleString('ko-KR')}건 중` : '전체 응답 중';
   return (
     <section aria-label="다른 분들의 선택" style={{ boxSizing: 'border-box', padding: '18px 18px 16px', borderRadius: 18, background: '#f8fafc', border: '1px solid #eef1f6', textAlign: 'left' }}>
       <style>{`
@@ -55,7 +56,7 @@ export function DistributionCard({ moment, glance, part, shares }: { moment: Mom
       {part === 'time' && (
         <>
           {/* 1단계 답: 어떤 시간에 뉴스를 보는지 */}
-          <Head art={<Mascot name={SCENE_OF_MOMENT[moment.id]} height={92} />} kicker="전체 중" big={`${shares.situation[moment.id]}%`} tail="가 이 시간에 뉴스를 봐요" />
+          <Head art={<Mascot name={SCENE_OF_MOMENT[moment.id]} height={92} />} kicker={sample} big={`${shares.situation[moment.id]}%`} tail="가 이 시간에 뉴스를 봐요" />
           <p style={{ margin: '14px 0 9px', fontSize: 12.5, fontWeight: 700, color: '#374151' }}>다들 언제 뉴스를 볼까요</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {MOMENTS.map((m, i) => (
@@ -68,7 +69,7 @@ export function DistributionCard({ moment, glance, part, shares }: { moment: Mom
       {part === 'glance' && (
         <>
           {/* 2단계 답: 무엇이 먼저 눈에 들어오는지 */}
-          <Head art={<Mascot name={POSE_OF_GLANCE[glance.id]} height={92} />} kicker="전체 중" big={`${shares.glance[glance.id]}%`} tail={`가 나처럼 ${FIRST[glance.id]} 봐요`} />
+          <Head art={<Mascot name={POSE_OF_GLANCE[glance.id]} height={92} />} kicker={sample} big={`${shares.glance[glance.id]}%`} tail={`가 나처럼 ${FIRST[glance.id]} 봐요`} />
           <p style={{ margin: '14px 0 9px', fontSize: 12.5, fontWeight: 700, color: '#374151' }}>다들 무엇부터 볼까요</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {GLANCES.map((g, i) => (
