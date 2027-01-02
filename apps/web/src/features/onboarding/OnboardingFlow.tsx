@@ -107,7 +107,11 @@ export function OnboardingFlow() {
         saveFormat(i);
       }}
       onBack={() => setGlance(null)}
-      onLater={exitToHome}
+      onOpen={(href) => {
+        markOnboardingCompleted();
+        router.push(href);
+      }}
+      onHome={exitToHome}
     />
   );
 }
